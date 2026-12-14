@@ -1,0 +1,155 @@
+{
+  "schemaVersion": "0.1.0",
+  "synthetic": true,
+  "term": "T-DEMO",
+  "profile": {
+    "id": "P-DEMO",
+    "theoryMinutesPerCredit": 50,
+    "practicalMinutesPerCredit": 100,
+    "break": [
+      "12:10",
+      "12:40"
+    ],
+    "status": "illustrative",
+    "slots": [
+      {
+        "id": "S01",
+        "start": "08:00",
+        "end": "10:30",
+        "segments": [
+          [
+            "08:00",
+            "10:30"
+          ]
+        ]
+      },
+      {
+        "id": "S02",
+        "start": "10:30",
+        "end": "13:30",
+        "segments": [
+          [
+            "10:30",
+            "12:10"
+          ],
+          [
+            "12:40",
+            "13:30"
+          ]
+        ]
+      },
+      {
+        "id": "S03",
+        "start": "13:30",
+        "end": "16:00",
+        "segments": [
+          [
+            "13:30",
+            "16:00"
+          ]
+        ]
+      },
+      {
+        "id": "S04",
+        "start": "16:00",
+        "end": "18:30",
+        "segments": [
+          [
+            "16:00",
+            "18:30"
+          ]
+        ]
+      }
+    ]
+  },
+  "courses": [
+    {
+      "id": "C01",
+      "theoryCredits": 3,
+      "practicalCredits": 0,
+      "demand": 5
+    },
+    {
+      "id": "C02",
+      "theoryCredits": 3,
+      "practicalCredits": 0,
+      "demand": 6
+    },
+    {
+      "id": "C03",
+      "theoryCredits": 0,
+      "practicalCredits": 1,
+      "demand": 2
+    }
+  ],
+  "instructors": [
+    {
+      "id": "I01",
+      "appointment": "faculty",
+      "eligible": [
+        "C01",
+        "C02"
+      ],
+      "availability": [
+        {
+          "day": "Monday",
+          "start": "15:00",
+          "end": "18:30"
+        }
+      ]
+    },
+    {
+      "id": "I02",
+      "appointment": "visiting",
+      "eligible": [
+        "C02"
+      ],
+      "availability": [
+        {
+          "day": "Monday",
+          "start": "08:00",
+          "end": "18:30"
+        }
+      ]
+    },
+    {
+      "id": "I03",
+      "appointment": "unknown",
+      "eligible": [
+        "C03"
+      ],
+      "availability": [
+        {
+          "day": "Saturday",
+          "start": "08:00",
+          "end": "13:30"
+        }
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "id": "SEC01",
+      "course": "C01",
+      "instructor": "I01",
+      "day": "Monday",
+      "slot": "S04",
+      "room": "R01",
+      "state": "draft"
+    },
+    {
+      "id": "SEC02",
+      "course": "C02",
+      "instructor": "I02",
+      "day": "Monday",
+      "slot": "S04",
+      "room": "R02",
+      "state": "draft"
+    }
+  ],
+  "expected": {
+    "demand": 13,
+    "active": 2,
+    "remaining": 11
+  }
+}
