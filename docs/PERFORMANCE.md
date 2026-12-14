@@ -1,6 +1,6 @@
 # Zero-cost performance engineering plan
 
-Status: planned, not implemented or benchmarked. Execution tracker: [issue #6](https://github.com/mohammadrezamie/university-course-scheduler/issues/6).
+Status: initial Apps Script one-call bootstrap implemented in source; CI pending, actual service latency not measured. Execution tracker: [issue #6](https://github.com/mohammadrezamie/university-course-scheduler/issues/6).
 
 ## Constraints and ownership
 
@@ -54,3 +54,5 @@ If quota or latency still prevents acceptable operation, document evidence and c
 - [Apps Script quotas](https://developers.google.com/apps-script/guides/services/quotas)
 - [CacheService behavior](https://developers.google.com/apps-script/reference/cache/cache-service)
 - [Client/server communication](https://developers.google.com/apps-script/guides/html/communication)
+
+Initial call-count improvement: Apps Script startup now makes one authorized schedulerBootstrap call instead of schedulerPilotTerms + schedulerSession + schedulerIntakeRead; refresh one instead of two. It reuses the current locked intake snapshot; no shared confidential cache, no bypass of authorization. Mocked browser coverage checks initial RPC count. This is not a measured live speedup. Continue with batched Sheets reads, profiling and durable write correctness before wider changes.

@@ -70,3 +70,7 @@ Real instructor records, evaluations, administrative reference documents, backup
 ## License
 
 Code: [MIT](LICENSE). Third-party notices and reference reuse are documented in [docs/REFERENCE_REUSE.md](docs/REFERENCE_REUSE.md). Institutional marks and fonts have separate rights and notices; see [branding](assets/branding/README.md) and [font license](assets/fonts/estedad/OFL.txt).
+
+## Apps Script-first premium release candidate
+
+The existing Apps Script adapter is the preferred initial platform subject to identity, multi-term data durability, quota, recovery and release checks. The shared UI is self-contained and Persian RTL. See [current direction](docs/APPS_SCRIPT_FIRST.md). The local reference remains available; no migration or live deployment has been performed.
