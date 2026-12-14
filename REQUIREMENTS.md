@@ -50,3 +50,6 @@ Availability/room/quality unknowns must be surfaced, not silently treated as con
 - Aliases do not cause duplicate demand; locked sections remain unchanged by auto-scheduling.
 - A low-confidence or absent evaluation is visibly unknown, and quality balance is auditable.
 - No real personal data, credentials, or deployment identifiers in public source control.
+
+## Mandatory institutional branding
+The user requires all three supplied logos (Artificial Intelligence & Data Analysis Research Center, Islamic Azad University, and Science and Research Branch) in the final user interface and student timetable exports. Preserve the marks and support replaceable institutional branding for other installations. Actual logo integration is pending; verify reproduction permissions before redistributing assets in the public repository.
