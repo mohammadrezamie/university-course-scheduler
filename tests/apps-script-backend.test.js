@@ -10,13 +10,13 @@ function accessTests(allows,change){
  const owner={id:"owner@example.invalid"},editor={id:"editor@example.invalid"},viewer={id:"viewer@example.invalid"};let n=0;
  const t=(name,value)=>{if(!value)throw Error(name);n++};const fails=fn=>{try{fn();return false}catch{return true}};
  t("editor intake",allows(config,editor,"T","pilotIntake"));
- t("editor cannot assess",!allows(config,editor,"T","manageQuality"));
- t("editor cannot propose",!allows(config,editor,"T","propose"));
- t("viewer export only",allows(config,viewer,"T","export")&&!allows(config,viewer,"T","pilotRead")&&!allows(config,viewer,"T","create"));
+ t("member can assess",allows(config,editor,"T","manageQuality"));
+ t("member can propose",allows(config,editor,"T","propose"));
+ t("legacy viewer becomes full member",["export","pilotRead","create","approve","readHistory","lock","acceptProposal"].every(op=>allows(config,viewer,"T",op)));
  t("scope denied",!allows(config,editor,"R","read"));
  t("unlisted denied",!allows(config,{id:"nobody@example.invalid"},"T","read"));
- t("editor cannot manage",fails(()=>change(config,editor,"T",{email:"new@example.invalid",role:"viewer"})));
- t("admin grant normalized",change(config,owner,"T",{email:" NEW@EXAMPLE.INVALID ",role:"editor"})["new@example.invalid"].role==="editor");
+ t("editor cannot manage",fails(()=>change(config,editor,"T",{email:"new@example.invalid",role:"member"})));
+ t("admin grant normalized",change(config,owner,"T",{email:" NEW@EXAMPLE.INVALID ",role:"member"})["new@example.invalid"].role==="member");
  t("admin cannot promote",fails(()=>change(config,owner,"T",{email:"new@example.invalid",role:"admin"})));
  t("owner cannot remove self",fails(()=>change(config,owner,"T",{email:owner.id,role:"remove"})));
  t("other admin protected",fails(()=>change(config,owner,"T",{email:"other@example.invalid",role:"remove"})));
