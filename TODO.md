@@ -5,15 +5,19 @@
 Owner target: first usable release in one to two days; scope limit, not a guaranteed delivery date. See docs/DARSCHIN_REFERENCE.md.
 
 - [x] Inventory DarsChin main read-only and review relevant source/docs/tests; adopt overlap-cluster layout and day navigation, rerun 15 export checks.
-- [ ] Prioritize functional entry/edit and private end-to-end pilot; no additional platform rewrite.
+- [x] Add standalone synthetic Persian pilot UI, validated intake and scheduling controls; add private Apps Script source and build scripts.
+- [x] Run 172 regression checks in JS runtime, including 27 new intake/integration checks.
+- [ ] Verify actual browser interactions and responsive layout, configure isolated Apps Script project and run permission/concurrency tests.
 
 - [x] Record clarified user workflow, theory slot rules, four operational instructor groups and overall/estimated assessment requirements in docs/MVP.md.
 - [x] Implement overall instructor score and separate estimated-course status; record user-delegated editable criterion weights.
-- [ ] Provide simple Persian catalog, instructor/group, eligibility, availability, demand and assessment entry/edit workflows; support manual adjustment of drafts.
+- [x] Implement basic Persian catalog, instructor/group, eligibility, availability, demand, aliases and timing entry/edit plus draft assignment controls in synthetic pilot.
+- [ ] Add assessment entry/edit to private UI, safe term creation/archive, and authorized multi-term/real catalog edits.
 - [x] Implement initial student-safe RTL HTML export with seven-day continuous axis, parallel lanes and provisional/confirmed labels.
 - [x] Add open per-credit timing settings, optional curriculum entry ranges and external source department flag to prototype.
 - [x] Execute 140 regression checks in JS runtime and verify migrated synthetic workbook.
-- [ ] Build usable Persian frontend forms, schedule editing/preview and final responsive/printable output (browser visual verification, compact export); test with synthetic data.
+- [x] Implement basic Persian frontend, draft schedule editing and HTML preview/download source; verify synthetic API end-to-end.
+- [ ] Verify real browser behavior and improve responsive/printable output (compact export).
 - [ ] Implement guided rule-change migration/re-audit for existing generated-slot assignments and stable official group labels.
 - [ ] Secure private backend deployment and run end-to-end synthetic pilot; verify permissions, atomic acceptance and multi-user behavior before real data.
 - [ ] Confirm latest allowed one/two-credit end and break times and remaining slot templates; use confirmed or explicitly provisional draft rules, without inventing official times.
