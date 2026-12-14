@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +23,6 @@ jobs:
       - run: npm test
       - run: npm run build:demo
       - run: npm run build:apps-script
-      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npm install --no-save --package-lock=false playwright@1.66.0
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
