@@ -10,6 +10,6 @@ function parseQualitySheets(tabs,policy,createModel){
     return {id,weight:number(r["وزن"],"وزن"),minSamples:number(r["حداقل پاسخ"],"حداقل پاسخ"),min:scale.min,max:scale.max,approved:str(r["وضعیت"])==="تأییدشده"};
   });
   const aggregates=read("ارزیابی تجمیعی",["شناسه استاد","شناسه ترم","شناسه درس","شناسه معیار","میانگین","تعداد پاسخ","منبع","وضعیت اطمینان"]).map(r=>({instructor:str(r["شناسه استاد"]),term:str(r["شناسه ترم"]),course:str(r["شناسه درس"]),criterion:str(r["شناسه معیار"]),mean:number(r["میانگین"],"میانگین",true),sampleCount:number(r["تعداد پاسخ"],"تعداد پاسخ",true)??0,source:str(r["منبع"]),verified:str(r["وضعیت اطمینان"])==="تأییدشده"||(policy.demo&&str(r["وضعیت اطمینان"])==="تأیید آزمایشی")}));
-  return createModel({criteria,aggregates,terms:policy.terms,sources:policy.sources,demo:policy.demo,approved:policy.approved===true,allowEstimates:policy.allowEstimates===true});
+  return createModel({criteria,aggregates,terms:policy.terms,sources:policy.sources,demo:policy.demo,approved:policy.approved===true,allowEstimates:policy.allowEstimates!==false});
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={parseQualitySheets};
