@@ -26,6 +26,9 @@ See [v0.6 implementation and usability requirements](docs/MVP_V06.md) and [synth
 ## Try the synthetic pilot
 Download [examples/pilot-demo.html](examples/pilot-demo.html) and open it locally, or run `npm run build:demo`. Fictional in-memory data only; no real records. See [pilot guide](docs/PILOT_V07.md) for functionality, limitations and private deployment prerequisites.
 
+## Private synthetic pilot installation
+See [v0.8 installation guide](docs/PILOT_V08.md) and ready-to-copy [Code.gs](deployment/Code.gs), [Index.html](web/Index.html), [manifest](deployment/appsscript.json). Deployment is not automatic and real data is not supported before access verification.
+
 ## Project documentation
 - [Initial usable release (MVP)](docs/MVP.md): latest product priorities, time-slot rules, instructor classification and quality policy.
 - [Requirements](REQUIREMENTS.md)
