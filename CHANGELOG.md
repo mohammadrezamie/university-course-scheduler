@@ -34,3 +34,5 @@
 Actual Apps Script deployment, concurrent/atomic live writes, functional Persian input/edit frontend, rule-change migration, browser/print verification and policy configuration remain pending. Backend completion takes precedence over UI polish.
 
 - Reviewed the DarsChin reference repository read-only and recorded selective reuse/first-release scope. Improved independent overlap clusters and day navigation in the existing HTML export, regenerated synthetic example, and ran all 15 export checks (five added) successfully. No change to DarsChin, no dependency migration, and no browser or deployment verification.
+
+- v0.7.0: added functional Persian pilot forms and schedule controls, guarded synthetic single-term intake service and Apps Script endpoint source, offline synthetic demo and deployment packaging source. 172 repository regression checks ran successfully in a JavaScript runtime. Browser DOM interactions, Node CLI, actual deployment, multi-user persistence, private assessment entry and multi-term intake remain unverified or unfinished.
