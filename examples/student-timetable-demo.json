@@ -1,0 +1,282 @@
+{
+  "term": "DEMO",
+  "termLabel": "نمونه ساختگی – برنامه ترم آینده مهندسی برق",
+  "synthetic": true,
+  "profile": {
+    "slots": [
+      {
+        "id": "A",
+        "start": "08:00",
+        "end": "10:30",
+        "segments": [
+          [
+            "08:00",
+            "10:30"
+          ]
+        ]
+      },
+      {
+        "id": "B",
+        "start": "10:30",
+        "end": "13:30",
+        "segments": [
+          [
+            "10:30",
+            "12:10"
+          ],
+          [
+            "12:40",
+            "13:30"
+          ]
+        ]
+      },
+      {
+        "id": "C",
+        "start": "09:40",
+        "end": "11:20",
+        "segments": [
+          [
+            "09:40",
+            "11:20"
+          ]
+        ],
+        "provisional": true
+      },
+      {
+        "id": "D",
+        "start": "13:30",
+        "end": "16:00",
+        "segments": [
+          [
+            "13:30",
+            "16:00"
+          ]
+        ]
+      },
+      {
+        "id": "E",
+        "start": "08:00",
+        "end": "08:50",
+        "segments": [
+          [
+            "08:00",
+            "08:50"
+          ]
+        ],
+        "provisional": true
+      }
+    ]
+  },
+  "courses": [
+    {
+      "id": "M",
+      "name": "ریاضی ۱",
+      "theoryCredits": 3,
+      "practicalCredits": 0
+    },
+    {
+      "id": "P",
+      "name": "فیزیک ۱",
+      "theoryCredits": 3,
+      "practicalCredits": 0
+    },
+    {
+      "id": "C",
+      "name": "مدارهای الکتریکی ۱",
+      "theoryCredits": 3,
+      "practicalCredits": 0
+    },
+    {
+      "id": "G",
+      "name": "درس عمومی نمونه",
+      "theoryCredits": 2,
+      "practicalCredits": 0
+    },
+    {
+      "id": "L",
+      "name": "درس یک‌واحدی نمونه",
+      "theoryCredits": 1,
+      "practicalCredits": 0
+    }
+  ],
+  "instructors": [
+    {
+      "id": "I0",
+      "name": "استاد فرضی A"
+    },
+    {
+      "id": "I1",
+      "name": "استاد فرضی B"
+    },
+    {
+      "id": "I2",
+      "name": "استاد فرضی C"
+    },
+    {
+      "id": "I3",
+      "name": "استاد فرضی D"
+    },
+    {
+      "id": "I4",
+      "name": "استاد فرضی E"
+    },
+    {
+      "id": "I5",
+      "name": "استاد فرضی F"
+    },
+    {
+      "id": "I6",
+      "name": "استاد فرضی G"
+    },
+    {
+      "id": "I7",
+      "name": "استاد فرضی H"
+    },
+    {
+      "id": "I8",
+      "name": "استاد فرضی I"
+    },
+    {
+      "id": "I9",
+      "name": "استاد فرضی J"
+    }
+  ],
+  "rooms": [],
+  "aliases": [
+    {
+      "course": "C",
+      "alias": "مدار الکتریکی ۱",
+      "curriculum": "چارت قدیم",
+      "entryThrough": "۱۴۰۲ (فرضی)",
+      "approved": true
+    }
+  ],
+  "sections": [
+    {
+      "id": "M0",
+      "course": "M",
+      "instructor": "I0",
+      "day": "Saturday",
+      "slot": "A",
+      "state": "draft",
+      "group": 1
+    },
+    {
+      "id": "M1",
+      "course": "M",
+      "instructor": "I1",
+      "day": "Saturday",
+      "slot": "A",
+      "state": "draft",
+      "group": 2
+    },
+    {
+      "id": "M2",
+      "course": "M",
+      "instructor": "I2",
+      "day": "Saturday",
+      "slot": "A",
+      "state": "draft",
+      "group": 3
+    },
+    {
+      "id": "M3",
+      "course": "M",
+      "instructor": "I3",
+      "day": "Saturday",
+      "slot": "A",
+      "state": "draft",
+      "group": 4
+    },
+    {
+      "id": "M4",
+      "course": "M",
+      "instructor": "I4",
+      "day": "Saturday",
+      "slot": "A",
+      "state": "draft",
+      "group": 5
+    },
+    {
+      "id": "M5",
+      "course": "M",
+      "instructor": "I5",
+      "day": "Saturday",
+      "slot": "A",
+      "state": "draft",
+      "group": 6
+    },
+    {
+      "id": "M6",
+      "course": "M",
+      "instructor": "I6",
+      "day": "Saturday",
+      "slot": "A",
+      "state": "draft",
+      "group": 7
+    },
+    {
+      "id": "M7",
+      "course": "M",
+      "instructor": "I7",
+      "day": "Saturday",
+      "slot": "A",
+      "state": "draft",
+      "group": 8
+    },
+    {
+      "id": "P1",
+      "course": "P",
+      "instructor": "I8",
+      "day": "Saturday",
+      "slot": "A",
+      "state": "draft",
+      "group": 1
+    },
+    {
+      "id": "C1",
+      "course": "C",
+      "instructor": "I2",
+      "day": "Saturday",
+      "slot": "B",
+      "state": "draft",
+      "group": 1
+    },
+    {
+      "id": "G1",
+      "course": "G",
+      "instructor": "I9",
+      "day": "Saturday",
+      "slot": "C",
+      "state": "draft",
+      "group": 1
+    },
+    {
+      "id": "M8",
+      "course": "M",
+      "instructor": "I0",
+      "day": "Sunday",
+      "slot": "D",
+      "state": "draft",
+      "group": 9
+    },
+    {
+      "id": "P2",
+      "course": "P",
+      "instructor": "I3",
+      "day": "Tuesday",
+      "slot": "B",
+      "state": "draft",
+      "group": 2
+    },
+    {
+      "id": "L1",
+      "course": "L",
+      "instructor": "I4",
+      "day": "Friday",
+      "slot": "E",
+      "state": "draft",
+      "group": 1
+    }
+  ]
+}
