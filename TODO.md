@@ -11,8 +11,11 @@
 - [ ] Expand and validate the spreadsheet contract (types, required fields, mapping, formula expansion, full data validation and localization).
 - [x] Implement first portable validation and availability candidate core; execute 24 synthetic regression checks.
 - [ ] Run Node CLI/CI tests; extend core for cohort conflicts, capacity, alias resolution, multi-session rules and full schema validation.
-- [ ] Build and test Persian Sheets-to-engine adapter and connect protected Apps Script service.
-- [ ] Build secure manual scheduling workflow and multi-section timetable.
+- [x] Implement Persian Sheets-to-engine adapter and verify synthetic live spreadsheet readback.
+- [x] Implement role-aware assignment service and draft Apps Script adapter; 24 additional regression checks.
+- [ ] Verify production identity, permissions and standalone deployment; migrate audit headers and implement room availability mapping; exercise real concurrent requests and atomic write failures.
+- [ ] Finish secure manual scheduling backend and test all authoritative writes.
+- [ ] Defer visual/UI polish until backend, automatic proposals, and integration tests are complete.
 - [ ] Test simultaneous edits, invalid schedules, aliases, break handling and missing assessments.
 - [ ] Add solver proposal generation, lock support, explanations and quality balancing.
 - [ ] Test with authorized private pilot data and document setup for other universities.
