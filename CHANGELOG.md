@@ -46,3 +46,5 @@ Actual Apps Script deployment, concurrent/atomic live writes, functional Persian
 - Installation progress: owner reports saving initial private properties. Provided local signing-key generation and restricted test-deployment instructions. No secrets committed or live deployment verified.
 
 - Owner reported successful first Apps Script web app deployment, Version 1. Runtime, access settings, signing key and data connection remain unverified; deployment identifiers are not committed.
+
+- v0.9.0: owner reports the initial private UI opened. User requested equal operational access for all approved team members with change history. Implemented unified team permissions, protected membership administration, searchable read-only audit view and refreshed Persian sidebar/dashboard. Regenerated deployment and offline demo. 15 role + 4 batch + 13 integration checks passed in JS runtime; no live deployment changes, full regression/browser/concurrency verification pending. Membership intent/completion logs cross two non-atomic stores; direct edits bypass application history. Mandatory institutional logos still pending.
