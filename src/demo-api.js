@@ -1,9 +1,9 @@
 /* Standalone synthetic in-memory pilot. Never use as a live backend. */
-function createSyntheticPilotApi(deps){
+function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساختگی",seed=true}={}){
  const {intakeSchema,createIntakeModel,parseWorkspace,createScheduler,createAssignmentService,createProposalService,stableJson,generateProposals,createQualityModel,parseQualitySheets,createQualityIntake,summarizeQuality,buildStudentTimetable,renderStudentTimetable,exportStudentFiles}=deps;
- const term="T-DEMO",opts={demo:true},actor={id:"synthetic-admin"},copy=x=>JSON.parse(JSON.stringify(x));
+ const term=termId,opts={demo:true},actor={id:"synthetic-admin"},copy=x=>JSON.parse(JSON.stringify(x));
  let seq=0,clock=()=>Date.now(),audit=[];
- const tabs={"ترم‌ها":[["شناسه ترم","عنوان ترم","شناسه قوانین","وضعیت"],[term,"ترم ساختگی","P","آزمایشی"]],"قوانین":[["شناسه قوانین","عنوان قاعده","مقدار","وضعیت"],...Object.entries({"شروع روز":"08:00","پایان روز":"18:30","شروع وقفه":"12:10","پایان وقفه":"12:40","تدریس نظری به ازای واحد":50,"تدریس عملی به ازای واحد":100}).map(([k,v])=>["P",k,v,"تأیید آزمایشی"])],"بازه‌های کلاس":[["شناسه قوانین","شناسه بازه","نوع درس","واحد نظری","واحد عملی","شروع اشغال","پایان اشغال","دقیقه تدریس","وضعیت"],...[
+ const tabs={"ترم‌ها":[["شناسه ترم","عنوان ترم","شناسه قوانین","وضعیت"],[term,termName,"P","آزمایشی"]],"قوانین":[["شناسه قوانین","عنوان قاعده","مقدار","وضعیت"],...Object.entries({"شروع روز":"08:00","پایان روز":"18:30","شروع وقفه":"12:10","پایان وقفه":"12:40","تدریس نظری به ازای واحد":50,"تدریس عملی به ازای واحد":100}).map(([k,v])=>["P",k,v,"تأیید آزمایشی"])],"بازه‌های کلاس":[["شناسه قوانین","شناسه بازه","نوع درس","واحد نظری","واحد عملی","شروع اشغال","پایان اشغال","دقیقه تدریس","وضعیت"],...[
  ["S1","08:00","10:30"],["S2","10:30","13:30"],["S3","13:30","16:00"],["S4","16:00","18:30"]].map(([s,a,b])=>["P",s,"نظری",3,0,a,b,150,"نمونه اولیه"])],"بخش‌های تدریس":[["شناسه قوانین","شناسه بازه","شماره بخش","شروع","پایان"],["P","S1",1,"08:00","10:30"],["P","S2",1,"10:30","12:10"],["P","S2",2,"12:40","13:30"],["P","S3",1,"13:30","16:00"],["P","S4",1,"16:00","18:30"]],"کلاس‌ها و منابع":[["شناسه منبع","عنوان","نوع","ظرفیت","وضعیت"]],"تخصیص‌ها":[["شناسه کلاس","شناسه ترم","شناسه درس","شناسه استاد","روز","شناسه بازه","شناسه منبع","وضعیت","قفل","نسخه","شماره گروه"]]};
  for(const schema of Object.values(intakeSchema()))tabs[schema.tab]=[[...(schema.term?["شناسه ترم"]:schema.profile?["شناسه قوانین"]:[]),...schema.fields.map(f=>f[0]),...(schema.derived||[])]];
  let data=tabs;
@@ -12,6 +12,7 @@ function createSyntheticPilotApi(deps){
  const revise=()=>stableJson(data);
  const assertTerm=t=>{if(t!==term)throw Error("ترم آزمایشی نامعتبر است.")};
  const add=(table,values)=>{data=intake.apply(data,term,opts,{table,values,row:null}).tabs;};
+ if(seed){
  add("courses",["C01","101","ریاضی ۱ (نمونه)","3","0"]);
  add("courses",["C02","102","مدارهای الکتریکی ۱ (نمونه)","3","0"]);
  add("courses",["C03","103","درس عمومی (نمونه)","2","0"]);
@@ -22,6 +23,7 @@ function createSyntheticPilotApi(deps){
  for(const row of [["I01","دوشنبه","15:00","18:30"],["I02","دوشنبه","08:00","18:30"],["I03","شنبه","08:00","13:30"]])add("availability",[...row,"تأیید آزمایشی"]);
  for(const row of [["C01","3"],["C02","4"],["C03","2"]])add("demand",row);
  add("aliases",["C02","مدار الکتریکی ۱ (نمونه)","چارت قدیم","تأیید آزمایشی","","1402"]);
+ }
  add("timing",["1","","","",""]);add("timing",["2","","","",""]);
  const week={Saturday:"شنبه",Sunday:"یکشنبه",Monday:"دوشنبه",Tuesday:"سه‌شنبه",Wednesday:"چهارشنبه",Thursday:"پنجشنبه",Friday:"جمعه"},states={draft:"پیش‌نویس",approved:"تأییدشده",cancelled:"لغوشده"};
  function row(s){return [s.id,term,s.course,s.instructor,week[s.day],s.slot,s.room||"",states[s.state],s.locked?"بله":"خیر",s.revision,s.group||""]}
@@ -31,7 +33,7 @@ function createSyntheticPilotApi(deps){
  // Synthetic quality evidence only. These values are not operational scores.
  const criterionNames=["وضوح و کیفیت تدریس","تسلط علمی","نظم و آمادگی","عدالت در ارزیابی","پاسخ‌گویی","تجربه یادگیری"];
  const criteria=[30,25,15,15,5,10].map((weight,i)=>({id:"K"+(i+1),weight,min:0,max:100,minSamples:5}));
- let qualityTabs={"معیارهای پیشنهادی":[["شناسه معیار","عنوان معیار","وزن","حداقل پاسخ","وضعیت"],...criteria.map((c,i)=>[c.id,criterionNames[i],c.weight,c.minSamples,"پیشنهادی"])],"ارزیابی تجمیعی":[["شناسه استاد","شناسه ترم","شناسه درس","شناسه معیار","میانگین","تعداد پاسخ","منبع","وضعیت اطمینان"],...[["I01","C01",85],["I02","C02",72]].flatMap(([instructor,course,mean])=>criteria.map(c=>[instructor,"PAST-DEMO",course,c.id,mean,10,"DEMO","تأیید آزمایشی"]))]};
+ let qualityTabs={"معیارهای پیشنهادی":[["شناسه معیار","عنوان معیار","وزن","حداقل پاسخ","وضعیت"],...criteria.map((c,i)=>[c.id,criterionNames[i],c.weight,c.minSamples,"پیشنهادی"])],"ارزیابی تجمیعی":[["شناسه استاد","شناسه ترم","شناسه درس","شناسه معیار","میانگین","تعداد پاسخ","منبع","وضعیت اطمینان"],...(seed?[["I01","C01",85],["I02","C02",72]]:[]).flatMap(([instructor,course,mean])=>criteria.map(c=>[instructor,"PAST-DEMO",course,c.id,mean,10,"DEMO","تأیید آزمایشی"]))]};
  const qualityPolicy={enabled:true,demo:true,terms:["PAST-DEMO"],sources:["DEMO"],scales:Object.fromEntries(criteria.map(c=>[c.id,{min:c.min,max:c.max}])),allowEstimates:true};
  const qualityIntake=createQualityIntake({parse:parseQualitySheets,createModel:createQualityModel});
  const quality=()=>parseQualitySheets(qualityTabs,qualityPolicy,createQualityModel);
@@ -57,4 +59,55 @@ function createSyntheticPilotApi(deps){
  schedulerStudentExport(t,confirmedOnly=false){assertTerm(t);return renderStudentTimetable(buildStudentTimetable(read().workspace,{confirmedOnly}))}
  };
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={createSyntheticPilotApi};
+
+/* In-memory multi-term demo only. Isolated stores preserve the current live pilot guard. */
+function createMultiTermDemoApi(deps){
+ const registry=deps.createAcademicRegistry(),stores=new Map(),events=[];let seq=0;
+ const actor="synthetic-admin",now=()=>new Date().toISOString();
+ function apply(cmd){const e=registry.apply(cmd,actor,now());events.push(e);return e}
+ apply({action:"createTerm",id:"T-DEMO",name:"ترم ساختگی"});
+ stores.set("T-DEMO",createSyntheticPilotApi(deps));
+ function store(t,write=false){const info=registry.term(t);if(write&&info.archived)throw Error("ترم بایگانی شده و فقط خواندنی است.");return stores.get(t)}
+ const read=(t)=>store(t).schedulerIntakeRead(t);
+ const model=(t,programs,confirmedOnly=false)=>{
+  const w=read(t).workspace,sections=registry.filterSections(w,programs);
+  const title=registry.term(t).name;
+  const scoped=programs==null?"همه رشته‌ها":programs.map(p=>{const x=registry.list(t).programs.find(q=>q.id===p);return p===""?"بدون دسته‌بندی":[x.major,x.degree,x.track].filter(Boolean).join(" – ")}).join("، ");
+  // Preserve whole-term group numbers before filtering; compute labels from original full term.
+  const full=deps.buildStudentTimetable(w,{confirmedOnly});
+  const numbered=new Map(full.days.flatMap(d=>d.classes.map(c=>[c.id,c])));
+  const selected=new Set(sections.map(s=>s.id));
+  const result=deps.buildStudentTimetable({...w,termLabel:title+" | "+scoped,sections:w.sections.filter(s=>selected.has(s.id))},{confirmedOnly});
+  for(const d of result.days)for(const c of d.classes){const n=numbered.get(c.id);if(n){c.group=n.group;c.groupProvisional=n.groupProvisional}}
+  return result;
+ };
+ const api={
+  schedulerPilotTerms:()=>registry.list().terms.map(x=>x.id),
+  schedulerAcademicRead:t=>registry.list(t),
+  schedulerAcademicSave(t,cmd){
+   if(cmd.action==="createTerm"){
+    if(stores.size>=20)throw Error("سقف ترم‌های نمونه تکمیل شده است.");
+    const id="T-"+(++seq),name=String(cmd.name??"");
+    const fresh=createSyntheticPilotApi(deps,{termId:id,termName:name,seed:false});
+    apply({action:"createTerm",id,name});stores.set(id,fresh);return {ok:true,id};
+   }
+   store(t,true);
+   if(cmd.action==="archiveTerm"&&registry.list().terms.filter(x=>!x.archived).length<=1)throw Error("حداقل یک ترم فعال باقی بماند.");
+   if(cmd.action==="createProgram"){apply({...cmd,term:t,id:"P-"+(++seq)});return {ok:true}}
+   if(cmd.action==="setSectionPrograms"&&!read(t).workspace.sections.some(s=>s.id===cmd.section&&s.state!=="cancelled"))throw Error("کلاس پیدا نشد.");
+   if(!["archiveTerm","setSectionPrograms"].includes(cmd.action))throw Error("عملیات نامعتبر است.");
+   apply({...cmd,term:t});return {ok:true};
+  },
+  schedulerSession:t=>({...store(t).schedulerSession(t),archived:registry.term(t).archived}),
+  schedulerCommand:cmd=>store(cmd.term,true).schedulerCommand(cmd),
+  schedulerAcceptProposal:ticket=>store(ticket.payload.term,true).schedulerAcceptProposal(ticket),
+  schedulerHistory(t){const base=store(t).schedulerHistory(t);return {...base,events:[...base.events,...events.filter(e=>e.term===t).map(e=>({time:e.time,actor:e.actor,action:e.action,record:e.record,before:JSON.stringify(e.before),after:JSON.stringify(e.after),source:"ترم و رشته"}))].sort((a,b)=>b.time.localeCompare(a.time)).slice(0,100)}},
+  schedulerStudentExport(t,confirmedOnly=false,programs=null){return deps.renderStudentTimetable(model(t,programs,confirmedOnly))},
+  schedulerStudentExportFile(t,format,confirmedOnly=false,programs=null){if(!["xlsx","svg"].includes(format))throw Error("نوع فایل نامعتبر است.");const files=deps.exportStudentFiles(model(t,programs,confirmedOnly));return format==="svg"?{mime:"image/svg+xml",text:files.svg()}:{mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes:Array.from(files.xlsx())}}
+ };
+ for(const name of ["schedulerAccessRead","schedulerIntakeRead","schedulerRead","schedulerQualityEntryRead","schedulerQualityOverview"])api[name]=(t,...args)=>store(t)[name](t,...args);
+ for(const name of ["schedulerIntakeSave","schedulerPropose","schedulerQualityEntrySave"])api[name]=(t,...args)=>store(t,true)[name](t,...args);
+ return api;
+}
+
+if(typeof module!=="undefined"&&module.exports)module.exports={createSyntheticPilotApi,createMultiTermDemoApi};
