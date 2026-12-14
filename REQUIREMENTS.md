@@ -7,6 +7,8 @@ See [MVP scope](docs/MVP.md) for the latest user decisions. Prioritize a usable 
 
 See [v0.6 user decisions](docs/MVP_V06.md) for the latest optional-rule behavior, default weights, curriculum entry ranges, seven-day continuous timetable and long-term UX requirements.
 
+The owner authorized a read-only DarsChin (Vahedchi) reference review and a one-to-two-day MVP target. See [review and reuse boundary](docs/DARSCHIN_REFERENCE.md). Keep this release standalone and lightweight; no wholesale platform migration.
+
 ## Purpose
 An open-source collaborative university course scheduler. Administrators enter demand, instructor eligibility and availability, institutional rules, and optional quality assessments. The system supports both guided manual allocation and automatic timetable proposals. Rules must be configurable across institutions and terms.
 
