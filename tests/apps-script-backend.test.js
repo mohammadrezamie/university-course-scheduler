@@ -27,3 +27,28 @@ function accessTests(allows,change){
  return n;
 }
 console.log(accessTests(roleAllows_,changePilotRole_)+" role management checks passed");
+
+const {pilotBackupAllowed_,buildPilotBackup_}=require("../src/apps-script-backend");
+function backupChecks(allowed,build){
+ let n=0;const t=(l,x)=>{if(!x)throw Error(l);n++};const fails=fn=>{try{fn();return false}catch{return true}};
+ const config={profiles:{T:{demo:true}},roles:{root:{role:"admin",terms:["T"]},member:{role:"member",terms:["T"]}},spreadsheetId:"PRIVATE_ID",evaluationId:"PRIVATE_Q",qualityPolicies:{T:{demo:true}}};
+ t("admin backup allowed",allowed(config,{id:"root"},"T"));
+ t("member backup denied",!allowed(config,{id:"member"},"T"));
+ t("cross term denied",!allowed(config,{id:"root"},"R"));
+ t("multi-term workbook denied",!allowed({...config,profiles:{...config.profiles,R:{demo:true}}},{id:"root"},"T"));
+ t("real data guard",!allowed({...config,profiles:{T:{demo:false}}},{id:"root"},"T"));
+ t("assessment same workbook denied",!allowed({...config,evaluationId:config.spreadsheetId},{id:"root"},"T"));
+ const sheet=(name,values,formulas)=>({getName:()=>name,getDataRange:()=>({getNumRows:()=>values.length,getNumColumns:()=>values[0].length,getValues:()=>values,getFormulas:()=>formulas,getNumberFormats:()=>values.map(row=>row.map(()=>"General"))})});
+ const book=sheets=>({getSheets:()=>sheets,getSpreadsheetTimeZone:()=>"Asia/Tehran",getSpreadsheetLocale:()=>"en_US"});
+ const raw=build([{kind:"schedule",book:book([sheet("sample",[[0,new Date("2026-01-01T00:00:00Z")],["",5]],[["",""],["","=2+3"]]),sheet("audit",[["event"]],[[""]])])},{kind:"quality",book:book([sheet("assessment",[[91]],[[""]])])}],"T",config.profiles.T,config.qualityPolicies.T,"2026-01-01T00:00:00Z");
+ const x=JSON.parse(raw);
+ t("both workbooks and history",x.books.length===2&&x.books[0].sheets[1].name==="audit");
+ t("zero and blank distinct",x.books[0].sheets[0].values[0][0]===0&&x.books[0].sheets[0].values[1][0]==="");
+ t("dates and formula retained",x.books[0].sheets[0].values[0][1].date==="2026-01-01T00:00:00.000Z"&&x.books[0].sheets[0].formulas[1][1]==="=2+3");
+ t("no workbook IDs or role list",!raw.includes("PRIVATE_ID")&&!raw.includes("PRIVATE_Q")&&!raw.includes('"roles"'));
+ t("not a demo import",x.format==="vahedchin-private-pilot");
+ const huge={getName:()=>"large",getDataRange:()=>({getNumRows:()=>300001,getNumColumns:()=>1})};
+ t("size limit enforced",fails(()=>build([{kind:"schedule",book:book([huge])}],"T",{},null,"now")));
+ return n;
+}
+console.log(backupChecks(pilotBackupAllowed_,buildPilotBackup_)+" private backup checks passed");
