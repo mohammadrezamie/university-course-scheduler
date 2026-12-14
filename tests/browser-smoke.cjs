@@ -2,6 +2,8 @@ const { chromium }=require("playwright");
 const assert=require("node:assert/strict"),path=require("node:path"),{pathToFileURL}=require("node:url");
 (async()=>{
  const browser=await chromium.launch({headless:true});
+ const fs=require("node:fs"),os=require("node:os"),dir=fs.mkdtempSync(path.join(os.tmpdir(),"vahedchin-browser-local-"));
+ let local;
  try {
  const page=await browser.newPage({viewport:{width:1366,height:900}});
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
@@ -54,6 +56,23 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  assert.deepEqual(errors,[]);
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
- console.log("Browser smoke passed: assessment edit, manual assignment, seven-day preview and mobile viewport.");
- }finally{await browser.close();}
+ const file=path.join(dir,"local.sqlite");
+ require("../src/local-workspace").initializeLocalWorkspace(file);
+ local=await require("../src/local-server").startLocalServer(file);
+ const localPage=await browser.newPage({viewport:{width:1366,height:900}});
+ await localPage.goto(local.url);
+ await localPage.getByRole("heading",{name:"بانک دروس",exact:true}).waitFor();
+ await localPage.locator("#nav").getByRole("button",{name:"ترم و رشته"}).click();
+ await localPage.getByLabel("عنوان ترم",{exact:true}).fill("ترم پایدار آزمایشی");
+ await localPage.getByRole("button",{name:"ایجاد ترم",exact:true}).click();
+ await localPage.getByText("ترم جدید ایجاد شد.",{exact:true}).waitFor();
+ await localPage.close();await local.close();local=null;
+ local=await require("../src/local-server").startLocalServer(file);
+ const reopened=await browser.newPage();
+ await reopened.goto(local.url);
+ await reopened.getByRole("heading",{name:"بانک دروس",exact:true}).waitFor();
+ assert.equal(await reopened.locator("#term option").count(),2);
+ await reopened.close();
+ console.log("Browser smoke passed: demo and durable local restart.");
+ }finally{await browser.close();if(local)await local.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
