@@ -156,7 +156,7 @@ function schedulerQualityOverview(term){
     return {enabled:!!quality,instructors:w.instructors.map(i=>({id:i.id,name:i.name,appointment:i.appointment,department:i.department,external:i.external===true,overall:quality?quality.overall(i.id):{score:null,evaluatedCourses:0},courses:i.eligible.map(course=>({course,...(quality?quality.estimate(i.id,course):{status:"unknown",score:null,directScore:null,evaluatedCourses:0})}))}))};
   }finally{lock.releaseLock();}
 }
-function schedulerStudentExport(term,confirmedOnly=false){
+function studentExportModel_(term,confirmedOnly=false){
   const actor=activeActor_(),config=backendConfig_();
   if(!roleAllows_(config,actor,term,"read"))throw Error("دسترسی ندارید.");
   const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
@@ -164,8 +164,16 @@ function schedulerStudentExport(term,confirmedOnly=false){
     if(!roleAllows_(backendConfig_(),actor,term,"read"))throw Error("دسترسی ندارید.");
     const w=readSnapshot_(SpreadsheetApp.openById(config.spreadsheetId),term,config);
     if(confirmedOnly===true&&createScheduler(w).audit().some(x=>!x.ok))throw Error("برنامه دارای تداخل است.");
-    return renderStudentTimetable(buildStudentTimetable(w,{confirmedOnly:confirmedOnly===true}));
+    return buildStudentTimetable(w,{confirmedOnly:confirmedOnly===true});
   }finally{lock.releaseLock();}
+}
+function schedulerStudentExport(term,confirmedOnly=false){return renderStudentTimetable(studentExportModel_(term,confirmedOnly));}
+function schedulerStudentExportFile(term,format,confirmedOnly=false){
+ if(!["xlsx","svg"].includes(format))throw Error("نوع فایل نامعتبر است.");
+ const files=exportStudentFiles(studentExportModel_(term,confirmedOnly));
+ if(format==="svg")return {mime:"image/svg+xml",text:files.svg()};
+ const bytes=Array.from(files.xlsx(),n=>n>127?n-256:n);
+ return {mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",base64:Utilities.base64Encode(bytes)};
 }
 function schedulerAcceptProposal(ticket){
   return proposalService_().accept(activeActor_(),ticket);
