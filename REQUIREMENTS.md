@@ -3,6 +3,8 @@
 Current product contract. See [PROJECT_STATE.md](PROJECT_STATE.md) for implementation and verification status; the current prototype is not production-ready. Backend durability and security take priority while basic UX and performance remain release gates.
 
 ## Release priority
+Iran-accessible ordinary use is mandatory; do not rely on an unavailable or prohibited external service for login, runtime or data. The recommended candidate is an already authorized managed host, subject to resource and network preflight. An initial release under a unified future product brand is a proposal, not a completed rename. Any subsequent application replacement requires a verified data migration contract and recovery. No purchase or live deployment without approval. See [transition decision](docs/IRAN_ACCESSIBLE_TRANSITION.md).
+
 The owner prefers Apps Script for the initial release if the full functional and safety requirements can be met, with premium Persian UI and acceptable measured performance. Preserve the existing portable core and local reference implementation. The platform choice remains conditional on identity, durable atomic writes, quota and recovery evidence; do not silently weaken requirements or deploy real records. See [Apps Script-first decision](docs/APPS_SCRIPT_FIRST.md).
 
 The owner reaffirmed zero mandatory operating cost and fastest practical first release, followed by safe updates. Reuse existing code and infrastructure where feasible; avoid unnecessary new dependencies or platform work. Do not waive confidentiality, authenticated access, durable writes, verified recovery or basic export correctness. No paid service or live deployment without approval.
