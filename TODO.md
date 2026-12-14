@@ -73,3 +73,6 @@ Do not collect real evaluations or publish operational data until access and sur
 
 - [x] Owner reports saving six initial private Script Properties; independent verification remains pending.
 - [ ] Provision local signing secret and verify editor-only test deployment before enabling synthetic pilot.
+
+- [x] Owner reports successful first web app deployment (Version 1).
+- [ ] Verify owner-only deployment settings, confirm signing key saved privately, and open the disabled web app as owner before isolated synthetic activation.
