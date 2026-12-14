@@ -22,8 +22,9 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 ### Usable-first execution order (owner reaffirmed)
 - [x] Education XLSX draft implementation and download test (#4); PR #12 CI passed and merged.
 - [x] Local durable workspace integration and browser restart (#1/#3); PR #13 CI passed and merged.
-- [x] Local invited accounts, root management and authenticated actor test source (#2); verify CI.
-- [ ] Complete report detail persistence, production authentication/security review, shared private deployment, backup and end-to-end release gate.
+- [x] Local invited accounts, root management and authenticated actor (#2); PR #14 exact-head push CI passed and merged.
+- [x] Per-class report detail persistence, HTML/XLSX integration and browser test source (#4); verify CI.
+- [ ] Production authentication/security review, zero-cost shared private deployment feasibility, protected backup and end-to-end release gate; verify print and actual Excel, approval and remaining report scope.
 - [ ] Freeze nonessential optimization, advanced curriculum and backup orchestration; deliver safe incremental upgrades after first usable release.
 
 ## P1 — quality, alongside P0

@@ -147,7 +147,7 @@ function createMultiTermDemoApi(deps,backup=null){
  function educationEntry(t,section){return education.get(JSON.stringify([t,section]));}
  function educationDetails(t,w){
   const details=Object.create(null);
-  for(const section of w.sections){const entry=educationEntry(t,section.id);if(entry&&entry.course===section.course&&entry.instructor===section.instructor)details[section.id]=entry.details;}
+  for(const section of w.sections){const entry=educationEntry(t,section.id);if(entry&&entry.course===section.course&&entry.instructor===section.instructor){const d={...entry.details};if(!d.givenName&&!d.familyName){delete d.givenName;delete d.familyName;}details[section.id]=d;}}
   return details;
  }
  function educationReport(t,metadata){const w=read(t).workspace;return deps.buildEducationReport(w,metadata,educationDetails(t,w));}
