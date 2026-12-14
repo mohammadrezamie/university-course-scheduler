@@ -805,7 +805,7 @@ if(typeof module!=="undefined"&&module.exports)module.exports={buildEducationRep
 /* Standalone synthetic in-memory pilot. Never use as a live backend. */
 function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساختگی",seed=true,restore=null}={}){
  const {intakeSchema,createIntakeModel,parseWorkspace,createScheduler,createAssignmentService,createProposalService,stableJson,generateProposals,createQualityModel,parseQualitySheets,createQualityIntake,summarizeQuality,buildStudentTimetable,renderStudentTimetable,exportStudentFiles}=deps;
- const term=termId,opts={demo:true},actor={id:"synthetic-admin"},copy=x=>JSON.parse(JSON.stringify(x));
+ const term=termId,opts={demo:true},actor={id:deps.actorId||"synthetic-admin"},copy=x=>JSON.parse(JSON.stringify(x));
  let seq=0,clock=()=>Date.now(),audit=[];
  const tabs={"ترم‌ها":[["شناسه ترم","عنوان ترم","شناسه قوانین","وضعیت"],[term,termName,"P","آزمایشی"]],"قوانین":[["شناسه قوانین","عنوان قاعده","مقدار","وضعیت"],...Object.entries({"شروع روز":"08:00","پایان روز":"18:30","شروع وقفه":"12:10","پایان وقفه":"12:40","تدریس نظری به ازای واحد":50,"تدریس عملی به ازای واحد":100}).map(([k,v])=>["P",k,v,"تأیید آزمایشی"])],"بازه‌های کلاس":[["شناسه قوانین","شناسه بازه","نوع درس","واحد نظری","واحد عملی","شروع اشغال","پایان اشغال","دقیقه تدریس","وضعیت"],...[
  ["S1","08:00","10:30"],["S2","10:30","13:30"],["S3","13:30","16:00"],["S4","16:00","18:30"]].map(([s,a,b])=>["P",s,"نظری",3,0,a,b,150,"نمونه اولیه"])],"بخش‌های تدریس":[["شناسه قوانین","شناسه بازه","شماره بخش","شروع","پایان"],["P","S1",1,"08:00","10:30"],["P","S2",1,"10:30","12:10"],["P","S2",2,"12:40","13:30"],["P","S3",1,"13:30","16:00"],["P","S4",1,"16:00","18:30"]],"کلاس‌ها و منابع":[["شناسه منبع","عنوان","نوع","ظرفیت","وضعیت"]],"تخصیص‌ها":[["شناسه کلاس","شناسه ترم","شناسه درس","شناسه استاد","روز","شناسه بازه","شناسه منبع","وضعیت","قفل","نسخه","شماره گروه"]]};
@@ -885,7 +885,7 @@ function createMultiTermDemoApi(deps,backup=null){
  const clone=x=>JSON.parse(JSON.stringify(x));
  if(backup&&(!backup.registry||!Array.isArray(backup.registry.terms)||!Array.isArray(backup.registry.programs)||!Array.isArray(backup.registry.links)||!Array.isArray(backup.stores)||!Array.isArray(backup.events)||!Number.isSafeInteger(backup.seq)||backup.seq<0||backup.events.length>100000))throw Error("پشتیبان نامعتبر است.");
  const registry=deps.createAcademicRegistry(),stores=new Map(),events=[];let seq=0;
- const actor="synthetic-admin",now=()=>new Date().toISOString();
+ const actor=deps.actorId||"synthetic-admin",now=()=>new Date().toISOString();
  function apply(cmd){const e=registry.apply(cmd,actor,now());events.push(e);return e}
  if(!backup){
   apply({action:"createTerm",id:"T-DEMO",name:"ترم ساختگی"});
@@ -992,7 +992,7 @@ const navs=[["courses","بانک دروس"],["instructors","استادان"],["e
 let state=null,term="",tab="courses",busy=false,request=0,editRow=null,role=null,archived=false,academic=null;
 const roleNames={admin:"مدیر عضویت",member:"عضو تیم"};
 const navIcons={overview:"◈",courses:"▤",instructors:"♙",eligibility:"↔",availability:"◷",demand:"≡",aliases:"≋",timing:"⚙",quality:"☆",schedule:"▦",export:"↓",history:"↺",access:"⊙",academic:"▥"};
-function allowedNav(){return [["overview","نمای کلی"],...(window.pilotDemo?[["academic","ترم و رشته"],["backup","پشتیبان‌گیری"]]:role==="admin"?[["backup","پشتیبان‌گیری"]]:[]),...navs,["history","تاریخچه تغییرات"],["access","اعضای تیم"]].filter(([id])=>["admin","member"].includes(role)&&(id!=="access"||role==="admin")&&(!archived||["overview","academic","backup","export","history"].includes(id)));}
+function allowedNav(){return [["overview","نمای کلی"],...(window.pilotDemo?[["academic","ترم و رشته"],["backup","پشتیبان‌گیری"]]:role==="admin"?[["backup","پشتیبان‌گیری"]]:[]),...navs,["history","تاریخچه تغییرات"],["access","اعضای تیم"]].filter(([id])=>["admin","member"].includes(role)&&(id!=="access"||role==="admin"&&!window.localAccountMode)&&(!archived||["overview","academic","backup","export","history"].includes(id)));}
 const el=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt!=null)x.textContent=txt;if(cls)x.className=cls;return x};
 const button=(txt,fn,cls)=>{const x=el("button",txt,cls);x.type="button";x.onclick=fn;return x};
 const msg=(text="",error=false)=>{$("message").textContent=text;$("message").className="msg"+(error?" error":"")};

@@ -33,7 +33,7 @@ Download the repository and open [web/Landing.html](web/Landing.html), [examples
 
 ## Local persistent synthetic workspace
 
-Run the existing Persian UI with local SQLite persistence (no hosting, no new package dependencies). Use fictional data only; this is not an authenticated shared service. See [setup and limitations](docs/LOCAL_WORKSPACE.md).
+Run the existing Persian UI with local SQLite persistence (no hosting, no new package dependencies). An optional local invited-account mode is implemented; use fictional data only. This is not a production or online shared service. See [setup and limitations](docs/LOCAL_WORKSPACE.md).
 
 ## Development
 

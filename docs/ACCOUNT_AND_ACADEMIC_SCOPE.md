@@ -14,3 +14,6 @@ Current Apps Script pilot uses Google identity, a private allowlist and a delibe
 
 ## Reference inspection
 Read-only source-tree inventories: tnacompany (4,396 files), DarsChin (646 files), mano-studio (589 files), non-truncated. Targeted relevant files examined, not exhaustive line-by-line audits. DarsChin's MIT-licensed workbook export and major-first academic administration patterns, session revocation and root-owner checks are relevant; its current JSON storage and seven-day bearer-token approach are not a production template. Takin skills inform UX, Persian typography and browser QA; Mano quality guidance informs exact-head evidence and progressive disclosure. Adopt only relevant guidance; do not inherit their repository-specific commands, deployment rules or product-specific requirements.
+
+## Local account increment
+An optional synthetic loopback account mode now exercises the protected root, independent invited members, reset/disable revocation, server-side authorization and actor IDs. Generated random credentials are not human passwords. See [local workspace](LOCAL_WORKSPACE.md). Production identity/provider selection, HTTPS secure cookies, account recovery and backup custody, distributed/session limits and independent review remain release blockers. No deployment or billing change.

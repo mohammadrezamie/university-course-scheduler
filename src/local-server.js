@@ -5,25 +5,32 @@ const {readFileSync}=require("node:fs");
 const {join}=require("node:path");
 const {randomBytes,timingSafeEqual}=require("node:crypto");
 const {openLocalWorkspace}=require("./local-workspace");
+const {openAccounts}=require("./local-accounts");
+const {accountPage}=require("./account-page");
 const MAX_REQUEST=2_000_000;
-function clientScript(token){
+function clientScript(token,identity=null){
  return `<script>
  window.localPilot=true;
+ window.localAccountMode=${JSON.stringify(!!identity)};
+ if(window.localAccountMode)document.addEventListener("DOMContentLoaded",()=>{const bar=document.createElement("div");bar.style.cssText="padding:8px;text-align:center";const out=document.createElement("button");out.textContent="خروج";out.onclick=async()=>{await fetch("/rpc",{method:"POST",headers:{"Content-Type":"application/json","X-Vahedchin-Local":${JSON.stringify(token)}},body:JSON.stringify({method:"accountLogout",args:[]})});location.replace("/");};bar.append(out);if(${JSON.stringify(identity?.role==="root")}){const a=document.createElement("a");a.href="/accounts";a.textContent="مدیریت حساب‌ها";bar.append(a);}document.body.prepend(bar);});
  window.pilotDemo=new Proxy({}, {get(_target,name){return async (...args)=>{
   const response=await fetch("/rpc",{method:"POST",headers:{"Content-Type":"application/json","X-Vahedchin-Local":${JSON.stringify(token)}},body:JSON.stringify({method:name,args,revision:window.localRevision??null})});
   const data=await response.json();
+  if(response.status===401){location.replace("/");throw Error("نشست پایان یافته است.");}
   if(!response.ok)throw Error(data.error||"ارتباط محلی ناموفق است.");
   window.localRevision=data.revision;
   return data.result;
  };}});
  </script>`;
 }
-async function startLocalServer(file,{port=0}={}){
+async function startLocalServer(file,{port=0,accountsFile=null}={}){
  const workspace=openLocalWorkspace(file);
+ let accounts;
+ try{accounts=accountsFile?openAccounts(accountsFile):null;}catch(e){workspace.close();throw e;}
  const token=randomBytes(32).toString("hex");
  const ui=readFileSync(join(__dirname,"../web/Index.html"),"utf8");
  const html=ui.replace("<!-- DEMO_RUNTIME -->",()=>clientScript(token));
- if(html===ui){workspace.close();throw Error("Missing UI runtime marker.");}
+ if(html===ui){accounts?.close();workspace.close();throw Error("Missing UI runtime marker.");}
  let origin;
  const server=http.createServer(async(req,res)=>{
   res.setHeader("Cache-Control","no-store");
@@ -32,9 +39,12 @@ async function startLocalServer(file,{port=0}={}){
   res.setHeader("X-Frame-Options","DENY");
   const reply=(status,value)=>{res.writeHead(status,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(value));};
   if(req.headers.host!==new URL(origin).host){reply(403,{error:"دسترسی محلی نامعتبر است."});return;}
-  if(req.method==="GET"&&req.url==="/"){
+  const session=(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("vchsession="))?.slice(11);
+  if(req.method==="GET"&&["/","/accounts"].includes(req.url)){
    if(req.headers["sec-fetch-site"]==="cross-site"){reply(403,{error:"دسترسی محلی نامعتبر است."});return;}
-   res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});res.end(html);return;
+   const who=accounts?.identity(session);if(req.url==="/accounts"&&who?.role!=="root"){reply(403,{error:"دسترسی ندارید."});return;}
+   res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});
+   res.end(accounts?(who?(req.url==="/accounts"?accountPage(token,true):ui.replace("<!-- DEMO_RUNTIME -->",()=>clientScript(token,who))):accountPage(token)):html);return;
   }
   if(req.method!=="POST"||req.url!=="/rpc"){reply(404,{error:"مسیر نامعتبر است."});return;}
   const supplied=req.headers["x-vahedchin-local"];
@@ -52,21 +62,26 @@ async function startLocalServer(file,{port=0}={}){
    }
    let request;
    try{request=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{reply(400,{error:"درخواست نامعتبر است."});return;}
-   if(!request||typeof request.method!=="string"){reply(400,{error:"درخواست نامعتبر است."});return;}
-   const result=workspace.call(request.method,request.args,request.revision);
+   if(!request||typeof request.method!=="string"||!Array.isArray(request.args)||request.args.length>5){reply(400,{error:"درخواست نامعتبر است."});return;}
+   if(accounts&&request.method==="accountLogin"){const value=accounts.login(...request.args);accounts.logout(session);res.setHeader("Set-Cookie","vchsession="+value+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800");reply(200,{result:{ok:true}});return;}
+   const who=accounts?.identity(session);
+   if(accounts&&!who){reply(401,{error:"ابتدا وارد حساب شوید."});return;}
+   if(accounts&&request.method==="accountLogout"){accounts.logout(session);res.setHeader("Set-Cookie","vchsession=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");reply(200,{result:{ok:true}});return;}
+   if(accounts&&request.method==="accountManage"){reply(200,{result:accounts.manage(session,...(request.args||[]))});return;}
+   const result=workspace.call(request.method,request.args,request.revision,who||null);
    reply(200,result);
   }catch(error){
    // Do not leak database paths or stack traces to the client.
    const message=typeof error.message==="string"&&/^[\u0600-\u06ff]/.test(error.message)?error.message:"ذخیره یا خواندن اطلاعات ناموفق بود.";
-   reply(error.code==="STALE_REVISION"?409:400,{error:message});
+   reply(error.code==="STALE_REVISION"?409:error.code==="DENIED"?403:error.code==="RATE_LIMIT"?429:400,{error:message});
   }
  });
  server.requestTimeout=15000;
  server.headersTimeout=10000;
  try{
   await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(port,"127.0.0.1",resolve);});
- }catch(error){workspace.close();throw error;}
+ }catch(error){accounts?.close();workspace.close();throw error;}
  origin="http://127.0.0.1:"+server.address().port;
- return {url:origin,close:()=>new Promise((resolve,reject)=>server.close(error=>{workspace.close();error?reject(error):resolve();}))};
+ return {url:origin,close:()=>new Promise((resolve,reject)=>server.close(error=>{accounts?.close();workspace.close();error?reject(error):resolve();}))};
 }
 module.exports={startLocalServer};
