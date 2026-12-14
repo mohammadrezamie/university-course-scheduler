@@ -1,0 +1,50 @@
+/* Standalone synthetic in-memory pilot. Never use as a live backend. */
+function createSyntheticPilotApi(deps){
+ const {intakeSchema,createIntakeModel,parseWorkspace,createScheduler,createAssignmentService,createProposalService,stableJson,generateProposals,createQualityModel,summarizeQuality,buildStudentTimetable,renderStudentTimetable}=deps;
+ const term="T-DEMO",opts={demo:true},actor={id:"synthetic-admin"},copy=x=>JSON.parse(JSON.stringify(x));
+ let seq=0,clock=()=>Date.now(),audit=[];
+ const tabs={"ترم‌ها":[["شناسه ترم","عنوان ترم","شناسه قوانین","وضعیت"],[term,"ترم ساختگی","P","آزمایشی"]],"قوانین":[["شناسه قوانین","عنوان قاعده","مقدار","وضعیت"],...Object.entries({"شروع روز":"08:00","پایان روز":"18:30","شروع وقفه":"12:10","پایان وقفه":"12:40","تدریس نظری به ازای واحد":50,"تدریس عملی به ازای واحد":100}).map(([k,v])=>["P",k,v,"تأیید آزمایشی"])],"بازه‌های کلاس":[["شناسه قوانین","شناسه بازه","نوع درس","واحد نظری","واحد عملی","شروع اشغال","پایان اشغال","دقیقه تدریس","وضعیت"],...[
+ ["S1","08:00","10:30"],["S2","10:30","13:30"],["S3","13:30","16:00"],["S4","16:00","18:30"]].map(([s,a,b])=>["P",s,"نظری",3,0,a,b,150,"نمونه اولیه"])],"بخش‌های تدریس":[["شناسه قوانین","شناسه بازه","شماره بخش","شروع","پایان"],["P","S1",1,"08:00","10:30"],["P","S2",1,"10:30","12:10"],["P","S2",2,"12:40","13:30"],["P","S3",1,"13:30","16:00"],["P","S4",1,"16:00","18:30"]],"کلاس‌ها و منابع":[["شناسه منبع","عنوان","نوع","ظرفیت","وضعیت"]],"تخصیص‌ها":[["شناسه کلاس","شناسه ترم","شناسه درس","شناسه استاد","روز","شناسه بازه","شناسه منبع","وضعیت","قفل","نسخه","شماره گروه"]]};
+ for(const schema of Object.values(intakeSchema()))tabs[schema.tab]=[[...(schema.term?["شناسه ترم"]:schema.profile?["شناسه قوانین"]:[]),...schema.fields.map(f=>f[0]),...(schema.derived||[])]];
+ let data=tabs;
+ const intake=createIntakeModel({parse:parseWorkspace,engine:createScheduler});
+ const read=()=>intake.describe(data,term,opts);
+ const revise=()=>stableJson(data);
+ const assertTerm=t=>{if(t!==term)throw Error("ترم آزمایشی نامعتبر است.")};
+ const add=(table,values)=>{data=intake.apply(data,term,opts,{table,values,row:null}).tabs;};
+ add("courses",["C01","101","ریاضی ۱ (نمونه)","3","0"]);
+ add("courses",["C02","102","مدارهای الکتریکی ۱ (نمونه)","3","0"]);
+ add("courses",["C03","103","درس عمومی (نمونه)","2","0"]);
+ add("instructors",["I01","استاد فرضی الف","هیئت علمی","گروه نمونه","","خیر"]);
+ add("instructors",["I02","استاد فرضی ب","مدعو","گروه نمونه","","خیر"]);
+ add("instructors",["I03","استاد فرضی ج","نامشخص","گروه دیگر","","بله"]);
+ for(const [i,c] of [["I01","C01"],["I01","C02"],["I02","C02"],["I03","C03"]])add("eligibility",[i,c,"تأیید آزمایشی",""]);
+ for(const row of [["I01","دوشنبه","15:00","18:30"],["I02","دوشنبه","08:00","18:30"],["I03","شنبه","08:00","13:30"]])add("availability",[...row,"تأیید آزمایشی"]);
+ for(const row of [["C01","3"],["C02","4"],["C03","2"]])add("demand",row);
+ add("aliases",["C02","مدار الکتریکی ۱ (نمونه)","چارت قدیم","تأیید آزمایشی","","1402"]);
+ add("timing",["1","","","",""]);add("timing",["2","","","",""]);
+ const week={Saturday:"شنبه",Sunday:"یکشنبه",Monday:"دوشنبه",Tuesday:"سه‌شنبه",Wednesday:"چهارشنبه",Thursday:"پنجشنبه",Friday:"جمعه"},states={draft:"پیش‌نویس",approved:"تأییدشده",cancelled:"لغوشده"};
+ function row(s){return [s.id,term,s.course,s.instructor,week[s.day],s.slot,s.room||"",states[s.state],s.locked?"بله":"خیر",s.revision,s.group||""]}
+ function persist(before,next,event){if(before)data["تخصیص‌ها"][before.row-1]=row(next);else data["تخصیص‌ها"].push(row(next));audit.push(copy(event))}
+ const authorization=(a,t)=>a.id===actor.id&&t===term;
+ const assignment=createAssignmentService({repository:{transaction(t,fn){assertTerm(t);return fn({read:()=>read().workspace,commit({before,next,audit:event}){persist(before,next,event)}})}},engine:createScheduler,authorize:authorization,makeId:()=>`SEC${++seq}`,now:()=>new Date(clock()).toISOString()});
+ // Synthetic quality evidence only. These values are not operational scores.
+ const criteria=[30,25,15,15,5,10].map((weight,i)=>({id:"K"+(i+1),weight,min:0,max:100,minSamples:5}));
+ let aggregates=[["I01","C01",85],["I02","C02",72]].flatMap(([instructor,course,mean])=>criteria.map(c=>({instructor,course,criterion:c.id,term:"PAST-DEMO",source:"DEMO",mean,sampleCount:10,verified:true})));
+ const quality=()=>createQualityModel({criteria,aggregates,terms:["PAST-DEMO"],sources:["DEMO"],demo:true,allowEstimates:true});
+ const qualityStamp=()=>stableJson(aggregates);
+ // Signer is deliberately noncryptographic and confined to standalone in-memory demo.
+ const proposal=createProposalService({repository:{transaction(t,fn){assertTerm(t);return fn({read:()=>({workspace:read().workspace,qualityStamp:qualityStamp()}),commitAll({sections,events}){data["تخصیص‌ها"].push(...sections.map(row));audit.push(...copy(events))}})}},engine:createScheduler,authorize:authorization,sign:x=>"demo:"+x,verify:(x,s)=>s==="demo:"+x,digest:x=>x,makeId:()=>`SEC${++seq}`,now:clock});
+ return {
+ schedulerPilotTerms:()=>[term],
+ schedulerIntakeRead(t){assertTerm(t);return {...read(),revision:revise()}},
+ schedulerIntakeSave(t,cmd){assertTerm(t);if(cmd.revision!==revise())throw Error("اطلاعات تغییر کرده است.");data=intake.apply(data,term,opts,cmd).tabs;return {ok:true}},
+ schedulerCommand(cmd){assertTerm(cmd.term);return assignment.execute(actor,cmd)},
+ schedulerRead(t,c){assertTerm(t);return {candidates:createScheduler(read().workspace).candidates(c)}},
+ schedulerPropose(t){assertTerm(t);const w=read().workspace,r=generateProposals(w,{engine:createScheduler,quality:quality(),summarize:summarizeQuality});return {...r,proposals:r.proposals.map(p=>({...p,ticket:p.additions.length?proposal.issue(actor,w,qualityStamp(),p.additions):null}))}},
+ schedulerAcceptProposal(ticket){return proposal.accept(actor,ticket)},
+ schedulerQualityOverview(t){assertTerm(t);const q=quality();return {enabled:true,instructors:read().workspace.instructors.map(i=>({...i,overall:q.overall(i.id),courses:i.eligible.map(course=>({course,...q.estimate(i.id,course)}))}))}},
+ schedulerStudentExport(t,confirmedOnly=false){assertTerm(t);return renderStudentTimetable(buildStudentTimetable(read().workspace,{confirmedOnly}))}
+ };
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={createSyntheticPilotApi};
