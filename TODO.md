@@ -64,3 +64,9 @@ Advanced multi-session rules, complex optimization, optional draft re-optimizati
 - [ ] Prepare release, user guide and deployment instructions.
 
 Do not collect real evaluations or publish operational data until access and survey rules are approved.
+
+## Private installation and branding checkpoint
+- [x] User-reported creation of the private script project and saving the three installation files (not independently verified).
+- [x] Create and verify separate owner-only synthetic scheduling and assessment copies; add private assessment audit headers and synthetic sample thresholds.
+- [ ] Configure private Script Properties, locally generated signing secret, and verify restricted deployment and user identity before enabling the pilot.
+- [ ] Integrate all three user-supplied mandatory institutional logos into final UI and student timetable outputs; check original asset quality and branding permissions before public redistribution.
