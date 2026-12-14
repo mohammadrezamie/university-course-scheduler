@@ -31,6 +31,9 @@ Download [examples/pilot-demo.html](examples/pilot-demo.html) and open it locall
 ## Private synthetic pilot installation
 See [v0.8 installation guide](docs/PILOT_V08.md) and ready-to-copy [Code.gs](deployment/Code.gs), [Index.html](web/Index.html), [manifest](deployment/appsscript.json). Deployment is not automatic and real data is not supported before access verification.
 
+## Vahedchin 0.10 preview
+Open [Persian landing source](web/Landing.html) and [standalone synthetic demo](examples/pilot-demo.html) locally after downloading the repository. Demo includes in-memory multi-term/program classification and student-safe Excel/image export. It is not a real account system. See [account and academic requirements](docs/ACCOUNT_AND_ACADEMIC_SCOPE.md) and [read-only reference reuse](docs/REFERENCE_REUSE.md).
+
 ## Project documentation
 - [Initial usable release (MVP)](docs/MVP.md): latest product priorities, time-slot rules, instructor classification and quality policy.
 - [Requirements](REQUIREMENTS.md)
