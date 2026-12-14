@@ -921,7 +921,7 @@ function schedulerHistory(term){
 function doGet(){
  const actor=activeActor_(),config=backendConfig_();
  if(!Object.keys(config.profiles).some(t=>config.profiles[t]?.demo===true&&roleAllows_(config,actor,t,"read")))throw Error("دسترسی به پایلوت ندارید.");
- return HtmlService.createHtmlOutputFromFile("Index").setTitle("سامانه برنامه‌ریزی دروس – پایلوت");
+ return HtmlService.createHtmlOutputFromFile("Index").setTitle("واحدچین – پایلوت خصوصی");
 }
 
 if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,buildProposalBatch,roleAllows_,changePilotRole_};
