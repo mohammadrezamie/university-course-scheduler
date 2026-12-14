@@ -1,0 +1,25 @@
+# Documentation index
+
+## Current contracts
+- [Product requirements](../REQUIREMENTS.md) and [MVP workflow](MVP.md)
+- [Accounts and academic scope](ACCOUNT_AND_ACADEMIC_SCOPE.md)
+- [Data durability](DATA_DURABILITY.md)
+- [Education-office report](EDUCATION_REPORT.md)
+- [Visual identity](BRAND_DESIGN.md)
+- [Reference reuse and attribution](REFERENCE_REUSE.md)
+- [Current project state](../PROJECT_STATE.md) and [active roadmap](../TODO.md)
+
+## Technical reference
+- [Architecture prototype](ARCHITECTURE.md)
+- [Scheduling core](SCHEDULER_CORE.md)
+- [Backend and adapters](BACKEND.md)
+- [Planner](PLANNER.md)
+- [Signed proposal acceptance](PROPOSAL_ACCEPTANCE.md)
+
+## Historical implementation checkpoints
+These describe earlier versions and may contain superseded status or policies. Use current contracts and actual source to resolve differences.
+- [v0.6](MVP_V06.md), [v0.7 pilot](PILOT_V07.md), [v0.8 installation](PILOT_V08.md)
+- [Initial DarsChin reference](DARSCHIN_REFERENCE.md)
+- [Changelog](../CHANGELOG.md) and Git history
+
+The existing Apps Script pilot is isolated and synthetic. No public private-source links, real instructor records, credentials or backup data.

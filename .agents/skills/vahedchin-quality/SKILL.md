@@ -1,16 +1,12 @@
 ---
 name: vahedchin-quality
-description: Develop and verify coherent Vahedchin Persian UX, academic scope, privacy, exports and release batches.
+description: Apply Vahedchin product scope, repository hygiene, privacy and evidence requirements to all changes.
 ---
 
-# Vahedchin development and quality
-
-Read PROJECT_STATE.md, REQUIREMENTS.md, TODO.md and actual current source before modifying anything. See docs/REFERENCE_REUSE.md for read-only provenance.
-
-- Keep Persian RTL labels, logical CSS direction and stable hidden IDs; technical code, numbers and embedded English need appropriate direction. Keep optional academic details progressively disclosed.
-- Preserve one clear primary action, loading/error/empty states, keyboard focus, readable mobile layouts, six footer marks, and distinct Vahedchin identity.
-- All authorized operational members have equal access; root alone administers accounts. Verify server-side authorization and revocation, never store plaintext passwords or secrets in a sheet or repository. Keep real records out of public code. Logs identify authenticated actors, with no passwords or tokens.
-- Validate the full term against shared instructors/resources. Academic program filters are for presentation, never a way around conflicts. Do not copy previous term allocations/evaluations implicitly. Keep historical terms readable and protected.
-- Export student-safe data only; preserve group identity, continuous time and parallel sections. Reject spreadsheet formula injection; test actual XLSX structure and image readability, including dense schedules.
-- Use synthetic fixtures, targeted regression and actual browser checks (desktop/mobile, keyboard, RTL); distinguish source, build, installed smoke, deployment and real multi-user evidence. Do not call a missing or blocked test successful.
-- Consolidate meaningful changes before asking the owner to reinstall. No live access or deployment changes without explicit approval and verification. Record source changes, tests and blockers in the project handoff and changelog.
+# Product and evidence
+- Read AGENTS.md, PROJECT_STATE.md, REQUIREMENTS.md, TODO.md and actual relevant source.
+- Keep the first usable release small. True same-load aliases are explicit; different credit signatures need separate IDs. Preserve historical records and full-term instructor/resource conflict checks.
+- Approved members have equal operational access; root administers accounts. No real records, private references, secrets or operational logs in public files/issues.
+- Reuse authorized reference repos read-only; record license/provenance in docs/REFERENCE_REUSE.md. Do not import their deployment instructions or private configuration.
+- Use existing issues with measurable acceptance criteria. Separate implementation, unit/build evidence, browser evidence and live verification. Never close unverified work or report unsupported performance.
+- Follow the data/release and UI/report skills when relevant. Update handoff and changelog in the same coherent batch; preserve user decisions and do not request repeated installation steps.
