@@ -53,3 +53,6 @@ Availability/room/quality unknowns must be surfaced, not silently treated as con
 
 ## Mandatory institutional branding
 The user requires all three supplied logos (Artificial Intelligence & Data Analysis Research Center, Islamic Azad University, and Science and Research Branch) in the final user interface and student timetable exports. Preserve the marks and support replaceable institutional branding for other installations. Actual logo integration is pending; verify reproduction permissions before redistributing assets in the public repository.
+
+## Simplified team access (latest user decision)
+All individually authenticated and allowlisted team members have equal operational access within the assigned term, including assessment data. Do not introduce representative/viewer restrictions. Keep a separate protected membership administrator as an implementation safeguard, and keep Google deployment access separate from application membership. Provide searchable read-only change history with authenticated actor, time, operation, record, before and after; retain full logs in private workbooks. Do not expose logs in student exports. App-mediated writes are audited; direct spreadsheet or property edits are outside this guarantee.
