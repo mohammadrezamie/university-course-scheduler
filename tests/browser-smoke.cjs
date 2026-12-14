@@ -28,6 +28,11 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await page.getByRole("button",{name:"ساخت پیش‌نمایش"}).click();
  await page.frameLocator("iframe").first().getByText("استاد فرضی الف",{exact:false}).first().waitFor();
  assert.equal(await page.frameLocator("iframe").first().locator(".day").count(),7);
+ await page.getByRole("button",{name:"بازخوانی جزئیات کلاس"}).click();
+ await page.getByLabel("ظرفیت درس اصلی",{exact:true}).fill("0");
+ await page.getByLabel("تاریخ امتحان",{exact:true}).fill("1405/01/01");
+ await page.getByRole("button",{name:"ذخیره جزئیات آموزش"}).click();
+ await page.getByText("جزئیات آموزش ذخیره شد. پیش‌نمایش را دوباره بسازید.",{exact:true}).waitFor();
  const educationDownload=page.waitForEvent("download");
  await page.getByRole("button",{name:"دریافت Excel آموزش (.xlsx)",exact:true}).click();
  const education=await educationDownload;
@@ -36,6 +41,7 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  assert.equal(educationBytes.readUInt32LE(0),0x04034b50);
  assert.ok(educationBytes.includes(Buffer.from("گزارش آموزش")));
  assert.ok(educationBytes.includes(Buffer.from("ظرفیت درس اصلی")));
+ assert.ok(educationBytes.includes(Buffer.from("1405/01/01")));
  await nav.getByRole("button",{name:"ترم و رشته"}).click();
  await page.getByLabel("عنوان ترم",{exact:true}).fill("ترم جدید آزمایشی");
  await page.getByText("استفاده از بانک دروس، استادان و نام‌های جایگزین ترم جاری (اختیاری)",{exact:true}).click();

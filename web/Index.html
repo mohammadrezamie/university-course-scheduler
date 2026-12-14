@@ -169,9 +169,48 @@ function renderBackup(p){
  box.append(save,el("h3","بازیابی نسخه قبلی"),file,restore);p.append(box,el("p","فایل را در محل خصوصی نگه دارید. داده‌های نمونه همچنان با بستن صفحه از حافظه خارج می‌شوند؛ پیش از خروج، نسخه پشتیبان بگیرید.","muted"));
 }
 
+function renderEducationDetailsEditor(section){
+ if(!window.pilotDemo)return;
+ const active=state.workspace.sections.filter(s=>s.state!=="cancelled");
+ const container=el("div",null,"formbox");container.append(el("h3","جزئیات کلاس برای گزارش آموزش"),el("p","برای هر کلاس ثبت‌شده، اطلاعات تکمیلی را جداگانه ذخیره کنید. تاریخ و کدها را مطابق سند رسمی وارد کنید؛ خانه خالی یعنی نامشخص.","muted"));
+ if(!active.length){container.append(el("p","ابتدا یک کلاس ثبت کنید."));section.append(container);return;}
+ const choose=select(active.map(s=>[s.id,courseName(s.course)+" · "+instructorName(s.instructor)+" · "+days[s.day]+" · "+slotName(s.slot)+" · "+s.id]),active[0].id),panel=el("div");
+ field("کلاس گزارش آموزش",choose,container);
+ let loaded=null;
+ choose.onchange=()=>{loaded=null;panel.replaceChildren();};
+ container.append(button("بازخوانی جزئیات کلاس",()=>action(async()=>{
+  const id=choose.value,res=await rpc("schedulerEducationDetailsRead",term,id);loaded=id;panel.replaceChildren();
+  if(res.needsReview)panel.append(el("p","درس یا استاد این کلاس تغییر کرده است. جزئیات قبلی در تاریخچه محفوظ‌اند؛ دوباره بررسی و ثبت کنید.","access-note"));
+  const value=res.details||{},grid=el("div",null,"fields"),inputs={};
+  for(const [k,l,type] of [["familyName","نام خانوادگی استاد","text"],["givenName","نام استاد","text"],["mainCapacity","ظرفیت درس اصلی","number"],["examDate","تاریخ امتحان","text"],["examTime","ساعت امتحان","time"],["notes","توضیحات آموزش","text"]]){
+   const x=el("input");x.type=type;if(type==="number"){x.min="0";x.max="100000";x.step="1"}else x.maxLength=k==="notes"?2000:k==="examDate"?40:240;x.value=value[k]??"";inputs[k]=x;field(l,x,grid);if(res.readOnly)x.disabled=true;
+  }
+  panel.append(grid);
+  const eqBox=el("div"),entries=[],explicit=el("input");explicit.type="checkbox";explicit.checked=Object.hasOwn(value,"equivalents");explicit.disabled=res.readOnly;
+  field("ثبت معادل‌های رسمی به‌جای نام‌های جایگزین",explicit,panel);panel.append(eqBox);
+  function addEq(v={}){
+   if(entries.length>=30)return;
+   const row=el("div",null,"fields"),fields={};
+   for(const [k,l,type] of [["title","عنوان درس معادل","text"],["type","نوع درس معادل","text"],["programCode","کد رشته معادل","text"],["capacity","ظرفیت درس معادل","number"]]){
+    const x=el("input");x.type=type;if(type==="number"){x.min="0";x.max="100000";x.step="1"}else x.maxLength=240;x.value=v[k]??"";fields[k]=x;field(l,x,row);if(res.readOnly)x.disabled=true;
+   }
+   const entry={row,fields};entries.push(entry);const remove=button("حذف معادل",()=>{entries.splice(entries.indexOf(entry),1);row.remove()});remove.disabled=res.readOnly;row.append(remove);eqBox.append(row);
+  }
+  for(const e of value.equivalents||[])addEq(e);
+  const add=button("افزودن معادل",()=>{explicit.checked=true;addEq()});add.disabled=res.readOnly;panel.append(add);
+  const save=button("ذخیره جزئیات آموزش",()=>action(async()=>{
+   if(loaded!==choose.value)throw Error("ابتدا جزئیات کلاس را بازخوانی کنید.");
+   const cap=x=>x.value===""?null:Number(x.value);
+   const data=Object.fromEntries(Object.entries(inputs).map(([k,x])=>[k,k==="mainCapacity"?cap(x):x.value]));
+   if(explicit.checked)data.equivalents=entries.map(({fields})=>({title:fields.title.value,type:fields.type.value,programCode:fields.programCode.value,capacity:cap(fields.capacity)}));
+   showResult(await rpc("schedulerEducationDetailsSave",term,id,data));msg("جزئیات آموزش ذخیره شد. پیش‌نمایش را دوباره بسازید.");
+  }),"primary");save.disabled=res.readOnly;panel.append(save);
+ })));container.append(panel);section.append(container);
+}
+
 function renderEducationExport(p){
- const section=el("section",null,"education-export");section.append(el("h2","گزارش رسمی آموزش"),el("p","پیش‌نویس قابل چاپ A4 افقی، با ردیف‌های تخصیص‌نیافته و ستون‌های ظرفیت، معادل و امتحان. اطلاعات تکمیلی هنوز در بانک اطلاعاتی ذخیره نمی‌شوند. این گزارش فعلاً برای کل ترم است.","muted"));
- const grid=el("div",null,"fields"),inputs={};for(const [key,label] of [["major","رشته"],["degree","مقطع"],["track","گرایش"],["programCode","کد رشته / گروه"],["headName","نام و نام خانوادگی مدیر گروه"],["version","نسخه گزارش"]]){const x=el("input");x.maxLength=120;inputs[key]=x;field(label,x,grid)}section.append(grid);
+ const section=el("section",null,"education-export");section.append(el("h2","گزارش رسمی آموزش"),el("p","پیش‌نویس قابل چاپ A4 افقی، با ردیف‌های تخصیص‌نیافته و ستون‌های ظرفیت، معادل و امتحان. در نسخه چندترمی، جزئیات کلاس‌ها قابل ثبت است. این گزارش فعلاً برای کل ترم است.","muted"));
+ const grid=el("div",null,"fields"),inputs={};for(const [key,label] of [["major","رشته"],["degree","مقطع"],["track","گرایش"],["programCode","کد رشته / گروه"],["headName","نام و نام خانوادگی مدیر گروه"],["version","نسخه گزارش"]]){const x=el("input");x.maxLength=120;inputs[key]=x;field(label,x,grid)}section.append(grid);renderEducationDetailsEditor(section);
  const frame=el("iframe");frame.title="پیش‌نمایش گزارش آموزش";frame.setAttribute("sandbox","");let html="";
  const download=button("دریافت گزارش چاپی",()=>{if(!html)return;const u=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"})),a=el("a");a.href=u;a.download="vahedchin-education-report.html";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)});download.disabled=true;
  const bar=el("div",null,"toolbar");bar.append(button("ساخت پیش‌نویس آموزش",()=>action(async()=>{const meta=Object.fromEntries(Object.entries(inputs).map(([k,x])=>[k,x.value]));html=await rpc("schedulerEducationReport",term,meta);const font=document.getElementById("vahedchin-font")?.textContent||"";html=html.replace("</style>",font+"</style>");frame.srcdoc=html;download.disabled=false;download.dataset.wasDisabled="0"}),"primary"),download,button("دریافت Excel آموزش (.xlsx)",()=>action(async()=>{const meta=Object.fromEntries(Object.entries(inputs).map(([k,x])=>[k,x.value]));const r=await rpc("schedulerEducationReportFile",term,meta),bytes=r.bytes?Uint8Array.from(r.bytes):Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0)),u=URL.createObjectURL(new Blob([bytes],{type:r.mime})),a=el("a");a.href=u;a.download="vahedchin-education-report.xlsx";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)})));
