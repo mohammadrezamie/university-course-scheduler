@@ -1,0 +1,37 @@
+const { createScheduler } = require("../src/scheduler");
+const fixture = require("../examples/synthetic-workspace.json");
+function runTests(createScheduler,base){
+  const copy=x=>JSON.parse(JSON.stringify(x));let passed=0;
+  const test=(label,fn)=>{if(!fn())throw new Error("Failed: "+label);passed++;};
+  const codes=(x,k)=>x.errors.some(e=>e.code===k);
+  let f=copy(base),e=createScheduler(f);
+  test("break excludes teaching",()=>e.slotTiming("S02").teachingMinutes===150&&e.slotTiming("S02").occupiedMinutes===180);
+  test("existing parallel classes valid",()=>e.audit().every(x=>x.ok)&&e.timetable().length===2);
+  test("demand",()=>e.demand("C01").remaining===4&&e.demand("C02").remaining===5);
+  f.sections=[];e=createScheduler(f);
+  const cand={course:"C01",instructor:"I01",day:"Monday",slot:"S04",room:"R01",state:"draft"};
+  test("15:00 availability yields only 16:00 slot",()=>{const s=new Set(e.candidates("C01").results.filter(x=>x.instructor==="I01").map(x=>x.slot));return s.size===1&&s.has("S04");});
+  test("unavailable earlier",()=>codes(e.validate({...cand,slot:"S03"}),"NOT_AVAILABLE"));
+  test("wrong eligibility",()=>codes(e.validate({...cand,instructor:"I02"}),"NOT_ELIGIBLE"));
+  test("one practical credit not three theory credits",()=>codes(e.validate({...cand,course:"C03"}),"SLOT_MISMATCH"));
+  test("no practical slot not fabricated",()=>e.candidates("C03").reasons[0].code==="NO_SLOT");
+  test("unknown room",()=>codes(e.validate({...cand,room:"R99"}),"UNKNOWN_ROOM"));
+  test("unknown quality not zero",()=>e.validate(cand).warnings.some(x=>x.code==="QUALITY_UNKNOWN"));
+  f=copy(base);e=createScheduler(f);
+  test("instructor conflict",()=>codes(e.validate({...cand,course:"C02",room:null}),"INSTRUCTOR_OVERLAP"));
+  test("room conflict",()=>codes(e.validate({...cand,instructor:"I02",course:"C02"}),"ROOM_OVERLAP"));
+  test("approved locked edit",()=>{const x=copy(base);x.sections[0].locked=true;const y=createScheduler(x);return codes(y.validate(x.sections[0],{editId:x.sections[0].id}),"LOCKED")&&y.audit()[0].ok;});
+  test("back to back not overlap",()=>{const x=copy(base);x.sections=[{...x.sections[1],slot:"S03"}];const y=createScheduler(x);return y.validate({...cand,course:"C02",instructor:"I02",room:"R02"}).ok;});
+  test("cancelled section releases capacity",()=>{const x=copy(base);x.sections[0].state="cancelled";return createScheduler(x).validate({...cand,room:"R01"}).ok;});
+  test("workload cap",()=>{const x=copy(base);x.instructors[0].maxCredits=2;return codes(createScheduler(x).validate(cand),"WORKLOAD");});
+  test("unconfirmed availability rejected",()=>{const x=copy(base);x.sections=[];x.instructors[0].availability[0].confirmed=false;return codes(createScheduler(x).validate(cand),"NOT_AVAILABLE");});
+  test("adjacent intervals cover full slot",()=>{const x=copy(base);x.sections=[];x.instructors[0].availability=[{day:"Monday",start:"16:00",end:"17:00",confirmed:true},{day:"Monday",start:"17:00",end:"18:30",confirmed:true}];return createScheduler(x).validate(cand).ok;});
+  test("gap does not cover occupancy",()=>{const x=copy(base);x.sections=[];x.instructors[0].availability=[{day:"Monday",start:"16:00",end:"17:00",confirmed:true},{day:"Monday",start:"17:01",end:"18:30",confirmed:true}];return codes(createScheduler(x).validate(cand),"NOT_AVAILABLE");});
+  test("eight parallel sections",()=>{const x=copy(base);x.sections=[];x.instructors=[];x.rooms=[];for(let i=0;i<8;i++){const instructor="IX"+i,room="RX"+i;x.instructors.push({id:instructor,eligible:["C01"],availability:[{day:"Monday",start:"16:00",end:"18:30",confirmed:true}]});x.rooms.push({id:room,types:["theory"],availability:[{day:"Monday",start:"16:00",end:"18:30",confirmed:true}]});x.sections.push({id:"X"+i,course:"C01",instructor,day:"Monday",slot:"S04",room,state:"draft"});}x.courses[0].demand=8;const y=createScheduler(x);return y.audit().every(z=>z.ok)&&y.timetable().length===8&&y.demand("C01").remaining===0;});
+  test("bad slot rejected",()=>{const x=copy(base);x.profile.slots[1].segments=[["10:30","13:00"]];try{createScheduler(x);return false;}catch{return true;}});
+  test("strict room availability",()=>{const x=copy(base);x.profile.requireConfirmedRoom=true;x.rooms[0].availability=[];return codes(createScheduler(x).validate(cand),"ROOM_UNCONFIRMED");});
+  test("duplicate section ID rejected",()=>codes(createScheduler(base).validate({...cand,id:"SEC01"}),"DUPLICATE_ID"));
+  test("excess demand reported without negative remaining",()=>{const x=copy(base);x.courses[0].demand=0;const y=createScheduler(x);return y.demand("C01").excess===1&&y.demand("C01").remaining===0&&y.validate(cand).warnings.some(z=>z.code==="DEMAND_FILLED");});
+  return passed;
+}
+console.log(runTests(createScheduler, fixture) + " tests passed");
