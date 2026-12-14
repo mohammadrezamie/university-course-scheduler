@@ -205,6 +205,23 @@ function pilotContext_(term,fn,operation="pilotIntake"){
   return fn({actor,config,opts,ss,tabs,model,data,revision});
  }finally{lock.releaseLock();}
 }
+// One authenticated RPC for initial term selection and routine refresh; no shared user-data cache.
+function pilotTermList_(config,actor){
+ return Object.keys(config.profiles).filter(term=>config.profiles[term]?.demo===true&&roleAllows_(config,actor,term,"read"));
+}
+function buildPilotBootstrap_(context,term){
+ const terms=pilotTermList_(context.config,context.actor);
+ if(!terms.includes(term))throw Error("دسترسی ندارید.");
+ return {terms,term,session:{role:context.config.roles[context.actor.id].role==="admin"?"admin":"member",archived:false},intake:{...context.data,revision:context.revision}};
+}
+function schedulerBootstrap(requestedTerm){
+ const actor=activeActor_(),config=backendConfig_(),terms=pilotTermList_(config,actor);
+ if(!terms.length)throw Error("ترم آزمایشی مجاز پیدا نشد.");
+ const term=requestedTerm==null||requestedTerm===""?terms[0]:requestedTerm;
+ if(!terms.includes(term))throw Error("دسترسی ندارید.");
+ // pilotContext rechecks current permission under the lock before fetching the snapshot.
+ return pilotContext_(term,c=>buildPilotBootstrap_(c,term),"pilotRead");
+}
 function schedulerIntakeRead(term){return pilotContext_(term,c=>({...c.data,revision:c.revision}),"pilotRead");}
 function schedulerPilotTerms(){
  const actor=activeActor_(),config=backendConfig_();
@@ -363,4 +380,4 @@ function doGet(){
  return HtmlService.createHtmlOutputFromFile("Index").setTitle("واحدچین – پایلوت خصوصی");
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,buildProposalBatch,roleAllows_,changePilotRole_,pilotBackupAllowed_,buildPilotBackup_};
+if(typeof module!=="undefined"&&module.exports)module.exports={buildPilotBootstrap_,pilotTermList_,buildAssignmentBatch,buildProposalBatch,roleAllows_,changePilotRole_,pilotBackupAllowed_,buildPilotBackup_};
