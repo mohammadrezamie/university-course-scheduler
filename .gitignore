@@ -32,3 +32,6 @@ backups/
 *.backup
 playwright-report/
 test-results/
+
+# Local encrypted backup files (still private)
+*.vchbackup

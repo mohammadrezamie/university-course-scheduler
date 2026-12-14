@@ -14,7 +14,9 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Local transactional snapshot reference adapter and regression test source.
 - [x] PR #9 exact-head CI passed and merged.
 - [x] Local schema journal, explicit migration rehearsal and isolated recovery test source.
-- [ ] Verify new exact-head CI; implement production integration and exercise encrypted private backup and recovery. No provider change authorized.
+- [x] PR #10 exact-head CI passed and merged.
+- [x] Local encrypted logical backup and isolated restore test source (also advances #7).
+- [ ] Verify new exact-head CI; implement production integration, independent key custody/storage, scheduled backups, retention and recovery drills. No provider change authorized.
 
 ## P1 — quality, alongside P0
 - [ ] [#6 Persian UX, branding and performance](https://github.com/mohammadrezamie/university-course-scheduler/issues/6). Basic accessible UX and performance verification remain release gates; further aesthetic refinement is iterative.
