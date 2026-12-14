@@ -37,13 +37,16 @@ function roleAllows_(config,actor,term,action){
   if(!entry||!Array.isArray(entry.terms)||!entry.terms.includes(term))return false;
   return entry.role==="admin"||(entry.role==="editor"&&["read","create","update","cancel"].includes(action))||(entry.role==="viewer"&&action==="read");
 }
-function readSnapshot_(ss,term,config){
-  const opts=Object.prototype.hasOwnProperty.call(config.profiles,term)?config.profiles[term]:null;
-  if(!opts)throw Error("قوانین ترم تنظیم نشده است.");
+function readWorkspaceTabs_(ss){
   const tabs={};
   SCHEDULER_TABS_.forEach(name=>{const sheet=ss.getSheetByName(name);if(!sheet)throw Error("تب پیدا نشد: "+name);tabs[name]=sheet.getDataRange().getDisplayValues();});
   ["اندازه کلاس","حضور منابع","ورودی‌ها","دروس ورودی‌ها","نام‌های جایگزین","قوانین واحدی"].forEach(name=>{const sheet=ss.getSheetByName(name);if(sheet)tabs[name]=sheet.getDataRange().getDisplayValues();});
-  return parseWorkspace(tabs,term,opts);
+  return tabs;
+}
+function readSnapshot_(ss,term,config){
+  const opts=Object.prototype.hasOwnProperty.call(config.profiles,term)?config.profiles[term]:null;
+  if(!opts)throw Error("قوانین ترم تنظیم نشده است.");
+  return parseWorkspace(readWorkspaceTabs_(ss),term,opts);
 }
 function requireHeaders_(sheet,headers){
   if(!sheet||JSON.stringify(sheet.getRange(1,1,1,headers.length).getDisplayValues()[0])!==JSON.stringify(headers))throw Error("ساختار ستون‌های ثبت معتبر نیست.");
@@ -165,4 +168,44 @@ function schedulerStudentExport(term,confirmedOnly=false){
 function schedulerAcceptProposal(ticket){
   return proposalService_().accept(activeActor_(),ticket);
 }
+
+function pilotContext_(term,fn){
+ const actor=activeActor_();if(!roleAllows_(backendConfig_(),actor,term,"pilotIntake"))throw Error("دسترسی ندارید.");
+ const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
+ try{
+  const config=backendConfig_();if(!roleAllows_(config,actor,term,"pilotIntake"))throw Error("دسترسی ندارید.");
+  const opts=Object.prototype.hasOwnProperty.call(config.profiles,term)?config.profiles[term]:null;
+  const ss=SpreadsheetApp.openById(config.spreadsheetId),tabs=readWorkspaceTabs_(ss);
+  const model=createIntakeModel({parse:parseWorkspace,engine:createScheduler});
+  const data=model.describe(tabs,term,opts);
+  const revision=Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,stableJson(tabs),Utilities.Charset.UTF_8));
+  return fn({actor,config,opts,ss,tabs,model,data,revision});
+ }finally{lock.releaseLock();}
+}
+function schedulerIntakeRead(term){return pilotContext_(term,c=>({...c.data,revision:c.revision}));}
+function schedulerPilotTerms(){
+ const actor=activeActor_(),config=backendConfig_();
+ return Object.keys(config.profiles).filter(term=>config.profiles[term]?.demo===true&&roleAllows_(config,actor,term,"pilotIntake"));
+}
+function schedulerIntakeSave(term,command){
+ return pilotContext_(term,c=>{
+  if(command?.revision!==c.revision)throw Error("اطلاعات تغییر کرده است؛ صفحه را تازه کنید.");
+  const change=c.model.apply(c.tabs,term,c.opts,command),sheet=c.ss.getSheetByName(change.tab),audit=c.ss.getSheetByName("گزارش تغییرات");
+  requireHeaders_(audit,AUDIT_HEADERS_);
+  if(change.row>sheet.getMaxRows())throw Error("ظرفیت جدول آزمایشی تکمیل شده است.");
+  const val=v=>({userEnteredValue:{stringValue:String(v??"")}});
+  const requests=Object.entries(change.changes).map(([col,v])=>({updateCells:{start:{sheetId:sheet.getSheetId(),rowIndex:change.row-1,columnIndex:Number(col)},rows:[{values:[val(v)]}],fields:"userEnteredValue"}}));
+  const auditRow=[new Date().toISOString(),c.actor.id,"ویرایش ورودی",change.tab+":"+change.row,"",term,JSON.stringify(change.before),JSON.stringify(change.after)];
+  requests.push({appendCells:{sheetId:audit.getSheetId(),rows:[{values:auditRow.map(val)}],fields:"userEnteredValue"}});
+  if(!roleAllows_(backendConfig_(),c.actor,term,"pilotIntake"))throw Error("دسترسی ندارید.");
+  Sheets.Spreadsheets.batchUpdate({requests},c.config.spreadsheetId);
+  return {ok:true};
+ });
+}
+function doGet(){
+ const actor=activeActor_(),config=backendConfig_();
+ if(!Object.keys(config.profiles).some(t=>config.profiles[t]?.demo===true&&roleAllows_(config,actor,t,"pilotIntake")))throw Error("دسترسی به پایلوت ندارید.");
+ return HtmlService.createHtmlOutputFromFile("Index").setTitle("سامانه برنامه‌ریزی دروس – پایلوت");
+}
+
 if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,buildProposalBatch,roleAllows_};
