@@ -29,10 +29,10 @@ function generateProposals(workspace,{engine,quality=null,summarize,beamWidth=20
     const q=summarize([...base,...additions],scoreModel),counts=new Map();
     for(const a of additions)counts.set(a.course,(counts.get(a.course)||0)+1);
     const coverage=courses.filter(c=>c.demand>0).map(c=>Math.min(1,(initial.demand(c.id).active+(counts.get(c.id)||0))/c.demand));
-    return {added:additions.length,minimumCoverage:coverage.length?Math.min(...coverage):1,resourceWarnings:warnings.filter(x=>["ROOM_MISSING","ROOM_UNCONFIRMED","CAPACITY_UNKNOWN"].includes(x.code)).length,cohortWarnings:warnings.filter(x=>x.code==="COHORT_WARNING").length,quality:q};
+    return {added:additions.length,minimumCoverage:coverage.length?Math.min(...coverage):1,timingWarnings:warnings.filter(x=>x.code==="TIMING_PROVISIONAL").length,resourceWarnings:warnings.filter(x=>["ROOM_MISSING","ROOM_UNCONFIRMED","CAPACITY_UNKNOWN"].includes(x.code)).length,cohortWarnings:warnings.filter(x=>x.code==="COHORT_WARNING").length,quality:q};
   }
   function rank(a,b){const x=a.metrics,y=b.metrics;
-    return y.added-x.added || y.minimumCoverage-x.minimumCoverage || x.resourceWarnings-y.resourceWarnings || x.cohortWarnings-y.cohortWarnings ||
+    return y.added-x.added || y.minimumCoverage-x.minimumCoverage || x.timingWarnings-y.timingWarnings || x.resourceWarnings-y.resourceWarnings || x.cohortWarnings-y.cohortWarnings ||
       (qualityApplied?((y.quality.minimum??0)-(x.quality.minimum??0)||(y.quality.mean??0)-(x.quality.mean??0)||(x.quality.spread??0)-(y.quality.spread??0)):0) || a.signature.localeCompare(b.signature);
   }
   function node(additions,warnings){return {additions,warnings,signature:signature(additions),metrics:metrics(additions,warnings)}}
