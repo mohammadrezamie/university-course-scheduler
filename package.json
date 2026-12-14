@@ -7,9 +7,10 @@
     "build:demo": "node scripts/build-demo.js",
     "build:apps-script": "node scripts/build-apps-script.js",
     "test:browser": "node tests/browser-smoke.cjs",
-    "test:storage": "node tests/transactional-store.test.js && node tests/storage-migration.test.js && node tests/encrypted-backup.test.js && node tests/local-workspace.test.js",
+    "test:storage": "node tests/transactional-store.test.js && node tests/storage-migration.test.js && node tests/encrypted-backup.test.js && node tests/local-workspace.test.js && node tests/local-accounts.test.js",
     "local:init": "node scripts/local-workspace.js init",
-    "local:start": "node scripts/local-workspace.js serve"
+    "local:start": "node scripts/local-workspace.js serve",
+    "local:accounts-init": "node scripts/local-workspace.js accounts-init"
   },
   "engines": {
     "node": ">=22.13.0"
