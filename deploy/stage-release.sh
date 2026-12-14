@@ -9,10 +9,12 @@ fi
 sha="$1"
 root="$2"
 [[ "$root" = /* && -d "$root" && ! -L "$root" ]] || { echo 'Existing release root required' >&2; exit 2; }
-root="$(realpath -e -- "$root")"
-[[ "$root" != / && "$root" != /opt && "$root" != /var && "$root" != /var/lib && "$root" != /etc ]] || exit 2
+# Refuse aliases, symlink ancestors, other projects and broad/shared roots.
+[[ "$root" = "$(realpath -e -- "$root")" && "$root" = */vahedchi-scheduler/releases ]] || { echo 'Dedicated canonical vahedchi-scheduler/releases root required' >&2; exit 2; }
+[[ "$(id -u)" != 0 ]] || { echo 'Stage as the unprivileged release operator, never root' >&2; exit 2; }
 repo="$(git rev-parse --show-toplevel)"
 [[ "$(git -C "$repo" rev-parse --verify "$sha^{commit}")" = "$sha" ]] || exit 2
+[[ "$(git -C "$repo" show "$sha:package.json" | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>console.log(JSON.parse(s).name));')" = university-course-scheduler ]] || { echo "Wrong application repository" >&2; exit 2; }
 dest="$root/$sha"
 # mkdir is exclusive: never overwrite or delete any old release or database.
 mkdir -- "$dest"

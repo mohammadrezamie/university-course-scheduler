@@ -83,3 +83,5 @@ Actual Apps Script deployment, concurrent/atomic live writes, functional Persian
 - PR #17 exact-head CI passed (run 49418521154) and merged. Recorded owner requirement for Iran accessibility and proposed existing-host/future-product transition architecture. No actual brand change, domain purchase, provider activation, host inspection, deployment, credentials or data migration. Existing-host capacity and target compatibility remain unverified.
 
 - Owner reserved vahedchi.ir and is preparing the host independently. Added isolated synthetic shared VPS deployment kit, protected health probe, corrected explicit Host HTTP regression, exact-SHA staging, restricted unit and deny-by-default proxy template. No service activation, host changes, domain purchase, private data or new costs. CI pending.
+
+- PR #19 passed exact-head CI (run 49421550499) and merged. Added read-only first-install capacity/isolation checks, strict dedicated release-root and repository guards, and low CPU/I/O scheduling priority after further reference operational source review. Seven check groups pending CI. No host, other repo or private QA runner change.
