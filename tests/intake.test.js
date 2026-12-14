@@ -22,6 +22,11 @@ function intakeTests(createIntakeModel,intakeSchema,parse,engine){
  test("external department required",()=>throws(()=>save("instructors",["X","نمونه","نامشخص","","","بله"])));
  w["تخصیص‌ها"].push(["A","T","C","I","دوشنبه","S","","پیش‌نویس","خیر",1]);
  test("input edit cannot invalidate existing class",()=>throws(()=>save("eligibility",["I","C","نامشخص",""],2)));
+ test("historical credit signature protected",()=>throws(()=>save("courses",["C","101","نمونه","2","1"],2)));
+ test("rename without credit change",()=>save("courses",["C","101","عنوان جدید نمونه","3","0"],2).row===2);
+ test("independent new mixed course",()=>save("courses",["C2","102","عنوان جدید نمونه","2","1"]).changes[5]==="ترکیبی");
+ w["تخصیص‌ها"][1][7]="لغوشده";
+ test("cancelled history protected",()=>throws(()=>save("courses",["C","101","عنوان جدید نمونه","2","0"],2)));
  return n;
 }
 console.log(intakeTests(createIntakeModel,intakeSchema,parseWorkspace,createScheduler)+" intake tests passed");
