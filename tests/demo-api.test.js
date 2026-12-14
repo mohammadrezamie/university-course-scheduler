@@ -15,5 +15,6 @@ function demoTests(create,deps){const a=create(deps),term=a.schedulerPilotTerms(
  const snapshot=read();t("form save",()=>a.schedulerIntakeSave(term,{revision:snapshot.revision,table:"courses",row:null,values:["NEW","104","نمونه جدید","1","0"]}).ok&&read().workspace.courses.some(c=>c.id==="NEW"));
  t("stale form blocked",()=>{try{a.schedulerIntakeSave(term,{revision:snapshot.revision,table:"courses",row:null,values:["Z","105","نمونه","1","0"]});return false}catch{return true}});
  t("assessment save and recalculation",()=>{const q=a.schedulerQualityEntryRead(term),r=q.records.find(x=>x.values[0]==="I01");return a.schedulerQualityEntrySave(term,{revision:q.revision,row:r.row,values:r.values.map((x,i)=>i===4?"95":x)}).ok&&a.schedulerQualityOverview(term).instructors[0].overall.score>85});
+ t("history identifies actor and before/after for all three write types",()=>{const h=a.schedulerHistory(term).events;return h.some(x=>x.action==="create"&&x.actor==="synthetic-admin"&&JSON.parse(x.before)===null&&JSON.parse(x.after).course==="C01")&&h.some(x=>x.action==="ویرایش ورودی"&&JSON.parse(x.after)[0]==="NEW")&&h.some(x=>x.source==="ارزیابی"&&JSON.parse(x.before)[4]==="85"&&JSON.parse(x.after)[4]==="95")});
  return n;}
 console.log(demoTests(createSyntheticPilotApi,deps)+" synthetic pilot integration tests passed");
