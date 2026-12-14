@@ -42,7 +42,8 @@ async function startLocalServer(file,{port=0,accountsFile=null}={}){
   const session=(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("vchsession="))?.slice(11);
   if(req.method==="GET"&&["/","/accounts"].includes(req.url)){
    if(req.headers["sec-fetch-site"]==="cross-site"){reply(403,{error:"دسترسی محلی نامعتبر است."});return;}
-   res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});const who=accounts?.identity(session);if(req.url==="/accounts"&&who?.role!=="root"){res.end(accountPage(token));return;}
+   const who=accounts?.identity(session);if(req.url==="/accounts"&&who?.role!=="root"){reply(403,{error:"دسترسی ندارید."});return;}
+   res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});
    res.end(accounts?(who?(req.url==="/accounts"?accountPage(token,true):ui.replace("<!-- DEMO_RUNTIME -->",()=>clientScript(token,who))):accountPage(token)):html);return;
   }
   if(req.method!=="POST"||req.url!=="/rpc"){reply(404,{error:"مسیر نامعتبر است."});return;}
@@ -61,8 +62,8 @@ async function startLocalServer(file,{port=0,accountsFile=null}={}){
    }
    let request;
    try{request=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{reply(400,{error:"درخواست نامعتبر است."});return;}
-   if(!request||typeof request.method!=="string"){reply(400,{error:"درخواست نامعتبر است."});return;}
-   if(accounts&&request.method==="accountLogin"){const value=accounts.login(...(request.args||[]));res.setHeader("Set-Cookie","vchsession="+value+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800");reply(200,{result:{ok:true}});return;}
+   if(!request||typeof request.method!=="string"||!Array.isArray(request.args)||request.args.length>5){reply(400,{error:"درخواست نامعتبر است."});return;}
+   if(accounts&&request.method==="accountLogin"){const value=accounts.login(...request.args);accounts.logout(session);res.setHeader("Set-Cookie","vchsession="+value+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800");reply(200,{result:{ok:true}});return;}
    const who=accounts?.identity(session);
    if(accounts&&!who){reply(401,{error:"ابتدا وارد حساب شوید."});return;}
    if(accounts&&request.method==="accountLogout"){accounts.logout(session);res.setHeader("Set-Cookie","vchsession=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");reply(200,{result:{ok:true}});return;}

@@ -15,4 +15,14 @@ Reads and writes use a global storage revision; if another page/process changes 
 
 The local backup panel does not offer destructive import; the existing encrypted backup helpers can create and validate a separate private backup and restore to a new file using a separately managed key. See [durability guide](DATA_DURABILITY.md). The SQLite file itself is plaintext, and no backup schedule is enabled. Never run two different code/schema versions against the same file without a reviewed migration.
 
-Tests: npm run test:storage and npm run test:browser. Current test source includes durable manual assignment and term creation, stale read/write rejection, denied internal/raw ticket calls, origin/token rejection and browser restart. Exact-head results pending. Independent invited accounts, revocation, actual actor audit, HTTPS hosting, production deployment and protected real records are not implemented by this local pilot.
+Tests: npm run test:storage and npm run test:browser. Current test source includes durable manual assignment and term creation, stale read/write rejection, denied internal/raw ticket calls, origin/token rejection and browser restart. PR #13 exact-head CI passed (run 49415970371). Independent invited accounts, revocation, actual actor audit, HTTPS hosting, production deployment and protected real records are not implemented by this local pilot.
+
+## Optional local invited-account mode
+
+For fictional account tests, use a separate restricted account database. Initialize only once in a private interactive terminal; do not capture its output in logs or CI:
+
+```sh
+npm run local:accounts-init -- ~/vahedchin-local/accounts.sqlite owner
+npm run local:start -- ~/vahedchin-local/workspace.sqlite ~/vahedchin-local/accounts.sqlite
+```
+The root credential is a generated 64-character hexadecimal secret displayed once; copy it privately. It is not a human-selected password and has no default. Root can create, reset, disable or enable member accounts from the Persian account page; share generated secrets privately. Reset/disable revokes previous sessions, restart logs everyone out, and root cannot disable or reset itself through the UI. The 8-hour session uses HttpOnly/SameSite Strict cookies and checks current active status/generation on each request. Cookies intentionally omit Secure only for local HTTP; this mode must never be exposed publicly. Accounts store salted SHA-256 digests of high-entropy generated secrets (not suitable for human passwords), not plaintext. Login limit is process-local. No real account data, no root recovery workflow, no distributed sessions or production audit/backup procedure; use established auth/security review before online deployment. Account DB is separate from domain backup and needs a separately protected recovery process. Do not start without the account file for any real-data system. Unauthenticated local mode remains synthetic only.

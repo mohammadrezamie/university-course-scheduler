@@ -72,7 +72,20 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await reopened.goto(local.url);
  await reopened.getByRole("heading",{name:"بانک دروس",exact:true}).waitFor();
  assert.equal(await reopened.locator("#term option").count(),2);
- await reopened.close();
+ await reopened.close();await local.close();local=null;
+ const accountsFile=path.join(dir,"accounts.sqlite"),root=require("../src/local-accounts").initializeAccounts(accountsFile,"owner");
+ local=await require("../src/local-server").startLocalServer(file,{accountsFile});
+ const authPage=await browser.newPage();await authPage.goto(local.url);
+ await authPage.getByLabel("نام کاربری").fill(root.username);
+ await authPage.getByLabel("رمز اختصاصی").fill(root.secret);
+ await authPage.getByRole("button",{name:"ورود",exact:true}).click();
+ await authPage.getByRole("heading",{name:"بانک دروس",exact:true}).waitFor();
+ await authPage.getByRole("link",{name:"مدیریت حساب‌ها"}).click();
+ await authPage.getByLabel("نام کاربری").fill("member-test");
+ await authPage.getByRole("button",{name:"انجام عملیات"}).click();
+ await authPage.getByText("انجام شد.",{exact:true}).waitFor();
+ assert.match(await authPage.locator("#secret").textContent(),/^[a-f0-9]{64}$/);
+ await authPage.close();
  console.log("Browser smoke passed: demo and durable local restart.");
  }finally{await browser.close();if(local)await local.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

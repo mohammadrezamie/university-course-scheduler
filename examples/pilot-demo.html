@@ -992,7 +992,7 @@ const navs=[["courses","بانک دروس"],["instructors","استادان"],["e
 let state=null,term="",tab="courses",busy=false,request=0,editRow=null,role=null,archived=false,academic=null;
 const roleNames={admin:"مدیر عضویت",member:"عضو تیم"};
 const navIcons={overview:"◈",courses:"▤",instructors:"♙",eligibility:"↔",availability:"◷",demand:"≡",aliases:"≋",timing:"⚙",quality:"☆",schedule:"▦",export:"↓",history:"↺",access:"⊙",academic:"▥"};
-function allowedNav(){return [["overview","نمای کلی"],...(window.pilotDemo?[["academic","ترم و رشته"],["backup","پشتیبان‌گیری"]]:role==="admin"?[["backup","پشتیبان‌گیری"]]:[]),...navs,["history","تاریخچه تغییرات"],["access","اعضای تیم"]].filter(([id])=>["admin","member"].includes(role)&&(id!=="access"||role==="admin")&&(!archived||["overview","academic","backup","export","history"].includes(id)));}
+function allowedNav(){return [["overview","نمای کلی"],...(window.pilotDemo?[["academic","ترم و رشته"],["backup","پشتیبان‌گیری"]]:role==="admin"?[["backup","پشتیبان‌گیری"]]:[]),...navs,["history","تاریخچه تغییرات"],["access","اعضای تیم"]].filter(([id])=>["admin","member"].includes(role)&&(id!=="access"||role==="admin"&&!window.localAccountMode)&&(!archived||["overview","academic","backup","export","history"].includes(id)));}
 const el=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt!=null)x.textContent=txt;if(cls)x.className=cls;return x};
 const button=(txt,fn,cls)=>{const x=el("button",txt,cls);x.type="button";x.onclick=fn;return x};
 const msg=(text="",error=false)=>{$("message").textContent=text;$("message").className="msg"+(error?" error":"")};
