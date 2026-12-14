@@ -1,7 +1,10 @@
-# Proposed architecture (not yet implemented)
+# Proposed architecture (prototype stage)
 
 ## First delivery
 Google Sheets as collaborative data store and review surface; Google Apps Script as validation, transaction-like write service and UI layer. Design a platform-independent scheduling core with explicit input/output schema. Evaluate a solver (e.g. CP-SAT) later; integration/runtime/hosting are undecided. Apps Script alone does not run native Python solvers.
+
+## Prototype workspace
+Two native Persian Google Sheets workbooks were created with synthetic data, separating scheduling (17 tabs) from restricted evaluation (3 tabs). See [draft contract](../schema/workspace-v0.1.json) and [synthetic fixture](../examples/synthetic-workspace.json). No real deployment identifiers are stored in the repository. Dashboard counts were verified by readback. Formula expansion, schema validation, access controls and scheduling engine remain open. Persian UI labels are distinct from language-neutral internal IDs. Direct spreadsheet editing is not safe for operational assignments.
 
 ## Logical entities
 | Entity | Key fields |
