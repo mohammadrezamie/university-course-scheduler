@@ -1,0 +1,56 @@
+# Zero-cost performance engineering plan
+
+Status: planned, not implemented or benchmarked. Execution tracker: [issue #6](https://github.com/mohammadrezamie/university-course-scheduler/issues/6).
+
+## Constraints and ownership
+
+- The owner requires zero mandatory operating cost: no paid hosting, database, domain, subscription, billing activation or metered add-on. Verify current consumer-account quotas and terms before a release. Free does not mean unlimited.
+- Keep the existing Apps Script pilot and portable scheduling core. No platform migration, new production deployment, or live data access is authorized by this plan.
+- This is a P1 workstream within #6, alongside P0. #1 owns transactional persistence and migrations; #2 owns identity and revocation; #3 owns planning/intake; #4 owns reports; #5 and #7 own release and recovery. Do not duplicate their implementation or alter their acceptance criteria. Coordinate shared adapters through small reviewed interfaces; avoid concurrent edits to the same files. No schema/API changes without the owning issue's review.
+- Use fictional data only in the public repository, CI and performance evidence. Keep real records, private identifiers and credentials out of caches, browser persistent storage and logs. Preserve authorization, audit, revision checks, conflict detection and durability. Performance is never a reason to bypass them.
+
+## 1. Establish a reproducible baseline
+
+Record exact commit, browser/device, network profile, fixture sizes, deployment type, account/quota context and timestamp. Distinguish local synthetic demo from isolated Apps Script pilot; do not treat local speed as live latency.
+- Fixture profiles: small (30 courses, 15 instructors, 60 offerings), medium (150/60/300), stress (500/200/1000). Use deterministic generated records and realistic constraints; adapt fixtures to the domain model and document actual counts.
+- Measure first usable screen, initial data load, term switch, filtering, edit acknowledgement, durable save, manual conflict check, automatic proposal and exports. Separate browser rendering, RPC round-trip, server computation and storage access where observable.
+- Capture cold-like first requests and warm repeats separately (at least 20 samples per profile/operation where quotas permit), p50/p95, errors, payload bytes, service calls per action and long tasks. Report sample size and limitations; first request is not proof of a server cold start.
+- Exercise bounded simultaneous synthetic users (1, 3, 5), respecting quotas and isolated-pilot approval. Never run unbounded load against Google or production.
+
+## 2. Optimize only measured bottlenecks
+
+### Apps Script / adapter
+- Consolidate initial reads into a bounded bootstrap call; avoid RPC waterfalls and duplicate in-flight reads. Fetch current term and essential metadata first, optional panels on demand. Keep error handlers and cancellation/stale-response guards.
+- Batch spreadsheet range reads/writes where the active adapter uses Sheets. Avoid per-row or per-cell service calls and redundant flushes; measure calls. Preserve the storage adapter's approved commit/lock/revision protocol; batching alone does not provide transactions.
+- Cache only authorized, safe derived results where beneficial. Use bounded TTL, term/revision keys and invalidation after successful writes. Cache misses/evictions must work normally. Do not cache credentials, sensitive evaluations or private user payloads in shared cache. Never trust a cached permission decision; check current authorization on protected operations. Cache is not durable storage.
+- Apply bounded retries only to transient, retry-safe reads or idempotent writes; use backoff and explicit error states. Prevent duplicate writes and quota exhaustion. Keep quota headroom and fail safely.
+
+### Browser / portable core
+- Render a responsive shell, defer secondary panels, paginate large tables, debounce search, minimize full rerenders and avoid duplicate asset loads. Measure before adding complexity.
+- Profile planner/conflict loops and use indexes or memoization only where result equivalence is tested. Consider a Web Worker for expensive pure computation only after confirming Apps Script HTML-service compatibility; keep a synchronous fallback. Server must still validate authoritative changes.
+- Use in-memory client cache only for authorized data, clear it on sign-out or access changes. Persistent browser storage is restricted to non-sensitive preferences or synthetic data; never persist real records or authentication secrets for speed.
+- Show saving/pending/error states; do not report success until durable acknowledgement. Handle stale revisions and preserve unsaved input where safe.
+- Retain current RTL, accessibility, branding, report and export contracts. No framework rewrite or new runtime dependency without a measured need and review.
+
+## 3. Provisional performance targets
+
+These are engineering goals, not measured claims or guarantees. Reassess against baseline with evidence.
+- Medium fixture: p95 local filter/interaction response <= 150 ms; no recurring main-thread tasks over 50 ms during normal filtering.
+- Warm pilot: aim for p95 initial essential data and routine read <= 2 s, durable edit acknowledgement <= 3 s, measured separately from cold-like startup and network variability.
+- Reduce redundant RPC/service calls and target at least 30% p95 improvement for the measured dominant bottleneck, when feasible; record baseline and after values rather than inventing gains.
+- Planner and export: report p95 at each fixture size; no output, correctness, or responsiveness regression. Prefer visible progress for lengthy work rather than misleading instant completion.
+- No added mandatory cost, unauthorized data disclosure, lost writes, authorization bypass, stale overwrite or quota-related failure in the agreed synthetic test profile. Document limitations and quota budget. No hidden paid fallback.
+
+## 4. Integration and release evidence
+
+Use an isolated branch for code implementation; group related optimizations into a coherent increment. Start with profiling and safe UI/RPC work that does not collide with P0. Integrate persistence-dependent tuning only after coordination with #1/#2. Run existing Node tests, both builds, Chromium smoke, new performance/call-count regression tests, cache invalidation and authorization/concurrency checks as applicable. Preserve generated artifact reproducibility. Use tolerant timing gates in CI; stable call-count/correctness assertions are preferred over flaky hard timing assertions. Record exact-head evidence, before/after table and rollback instructions in the issue. Private live-like pilot verification and deployment remain under #5/#7 and owner approval.
+
+If quota or latency still prevents acceptable operation, document evidence and compare genuinely zero-cost alternatives, access from the intended user location, privacy, durability, limits and migration cost. No migration or paid service without explicit owner approval.
+
+## Official references
+
+- [Apps Script performance best practices](https://developers.google.com/apps-script/guides/support/best-practices)
+- [HTML Service best practices](https://developers.google.com/apps-script/guides/html/best-practices)
+- [Apps Script quotas](https://developers.google.com/apps-script/guides/services/quotas)
+- [CacheService behavior](https://developers.google.com/apps-script/reference/cache/cache-service)
+- [Client/server communication](https://developers.google.com/apps-script/guides/html/communication)
