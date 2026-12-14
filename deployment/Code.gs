@@ -227,7 +227,7 @@ function intakeSchema(){
  eligibility:{tab:"دروس استادان",title:"دروس قابل تدریس",fields:[["شناسه استاد","instructor"],["شناسه درس","course"],["وضعیت صلاحیت","choice",["تأیید آزمایشی","تأییدشده","نامشخص"]],["اولویت","optionalNumber"]],key:[0,1]},
  availability:{tab:"حضور استادان",title:"زمان حضور",fields:[["شناسه استاد","instructor"],["روز","choice",["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"]],["شروع","time"],["پایان","time"],["وضعیت","choice",["تأیید آزمایشی","تأییدشده","نامشخص"]]],key:[0,1,2,3],term:true},
  demand:{tab:"نیازسنجی",title:"نیازسنجی",fields:[["شناسه درس","course"],["کلاس موردنیاز","number"]],key:[0],term:true},
- aliases:{tab:"نام‌های جایگزین",title:"چارت و نام درس",fields:[["شناسه درس","course"],["نام جایگزین","required"],["چارت","required"],["وضعیت تطبیق","choice",["تأیید آزمایشی","تأییدشده","نیازمند تأیید","ردشده"]],["از ورودی","text"],["تا ورودی","text"]],key:[0,1,2]},
+ aliases:{tab:"نام‌های جایگزین",title:"نام درس در چارت‌های دیگر",fields:[["شناسه درس","course"],["نام جایگزین","required"],["چارت","required"],["وضعیت تطبیق","choice",["تأیید آزمایشی","تأییدشده","نیازمند تأیید","ردشده"]],["از ورودی","text"],["تا ورودی","text"]],key:[0,1,2]},
  timing:{tab:"قوانین واحدی",title:"قواعد زمانی",fields:[["واحد نظری","choice",["1","2"]],["پایان مجاز","optionalTime"],["شروع وقفه","optionalTime"],["پایان وقفه","optionalTime"],["بدون وقفه","choice",["","بله","خیر"]]],key:[0],profile:true}
  };
 }
@@ -272,6 +272,8 @@ function createIntakeModel({parse,engine}){
   const k=x=>JSON.stringify(s.key.map(i=>x[i]));
   if(before.tables[key].rows.some(r=>r.row!==command.row&&k(r.values)===k(vals)))fail("این رکورد قبلاً ثبت شده است.");
   if(key==="courses"&&+vals[3]+ +vals[4]===0)fail("مجموع واحد درس باید بیشتر از صفر باشد.");
+  // Preserve the credit signature of courses referenced by historical sections.
+  if(key==="courses"&&selected&&[3,4].some(i=>+selected.values[i]!==+vals[i])&&before.workspace.sections.some(x=>x.course===vals[0]))fail("این درس سابقه تخصیص دارد. برای تعداد یا نوع واحد جدید، درس جدید تعریف کنید تا سوابق حفظ شوند.");
   if(key==="availability"&&vals[3]<=vals[2])fail("پایان حضور باید بعد از شروع باشد.");
   if(key==="instructors"&&vals[5]==="بله"&&!vals[3])fail("گروه مبدأ را وارد کنید.");
   const next=clone(tabs),rows=next[s.tab],header=rows[0].map(str),row=selected?selected.row:rows.length+1,record=selected?(rows[row-1]||[]).slice():Array(header.length).fill("");
@@ -1041,10 +1043,39 @@ function schedulerHistory(term){
  }finally{lock.releaseLock();}
 }
 
+/* Read-only data export for the isolated private pilot; never a restore endpoint. */
+function pilotBackupAllowed_(config,actor,term){
+ const terms=Object.keys(config.profiles||{});
+ return terms.length===1&&terms[0]===term&&config.profiles[term]?.demo===true&&roleAllows_(config,actor,term,"manageAccess")&&(!config.evaluationId||(config.evaluationId!==config.spreadsheetId&&config.qualityPolicies[term]?.demo===true));
+}
+function buildPilotBackup_(books,term,profile,qualityPolicy,now){
+ let cells=0;
+ const readBook=({kind,book})=>({kind,timezone:book.getSpreadsheetTimeZone(),locale:book.getSpreadsheetLocale(),sheets:book.getSheets().map(sheet=>{
+  const range=sheet.getDataRange();cells+=range.getNumRows()*range.getNumColumns();if(cells>300000)throw Error("حجم پشتیبان زیاد است؛ از فایل‌های خصوصی Drive کپی بگیرید.");
+  const values=range.getValues().map(row=>row.map(v=>v instanceof Date?{date:v.toISOString()}:v));
+  return {name:sheet.getName(),values,formulas:range.getFormulas(),formats:range.getNumberFormats()};
+ })});
+ const result={format:"vahedchin-private-pilot",schemaVersion:1,term,createdAt:now,profile,qualityPolicy:qualityPolicy??null,books:books.map(readBook)};
+ const raw=JSON.stringify(result);if(raw.length>12000000)throw Error("حجم پشتیبان زیاد است.");
+ return raw;
+}
+function schedulerPrivateBackup(term){
+ const actor=activeActor_(),lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
+ try{
+  const c=backendConfig_();if(!pilotBackupAllowed_(c,actor,term))throw Error("پشتیبان کامل فقط برای مدیر پایلوت مستقل مجاز است.");
+  const book=SpreadsheetApp.openById(c.spreadsheetId);
+  const w=createIntakeModel({parse:parseWorkspace,engine:createScheduler}).describe(readWorkspaceTabs_(book),term,c.profiles[term]).workspace;
+  if(!w.synthetic)throw Error("فقط پایلوت آزمایشی");
+  const books=[{kind:"schedule",book}];if(c.evaluationId)books.push({kind:"quality",book:SpreadsheetApp.openById(c.evaluationId)});
+  // Exclude credentials, role allowlist, script properties and workbook identifiers.
+  return buildPilotBackup_(books,term,c.profiles[term],c.qualityPolicies[term],new Date().toISOString());
+ }finally{lock.releaseLock();}
+}
+
 function doGet(){
  const actor=activeActor_(),config=backendConfig_();
  if(!Object.keys(config.profiles).some(t=>config.profiles[t]?.demo===true&&roleAllows_(config,actor,t,"read")))throw Error("دسترسی به پایلوت ندارید.");
  return HtmlService.createHtmlOutputFromFile("Index").setTitle("واحدچین – پایلوت خصوصی");
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,buildProposalBatch,roleAllows_,changePilotRole_};
+if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,buildProposalBatch,roleAllows_,changePilotRole_,pilotBackupAllowed_,buildPilotBackup_};
