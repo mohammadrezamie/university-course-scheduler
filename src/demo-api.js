@@ -1,6 +1,6 @@
 /* Standalone synthetic in-memory pilot. Never use as a live backend. */
 function createSyntheticPilotApi(deps){
- const {intakeSchema,createIntakeModel,parseWorkspace,createScheduler,createAssignmentService,createProposalService,stableJson,generateProposals,createQualityModel,summarizeQuality,buildStudentTimetable,renderStudentTimetable}=deps;
+ const {intakeSchema,createIntakeModel,parseWorkspace,createScheduler,createAssignmentService,createProposalService,stableJson,generateProposals,createQualityModel,parseQualitySheets,createQualityIntake,summarizeQuality,buildStudentTimetable,renderStudentTimetable}=deps;
  const term="T-DEMO",opts={demo:true},actor={id:"synthetic-admin"},copy=x=>JSON.parse(JSON.stringify(x));
  let seq=0,clock=()=>Date.now(),audit=[];
  const tabs={"ترم‌ها":[["شناسه ترم","عنوان ترم","شناسه قوانین","وضعیت"],[term,"ترم ساختگی","P","آزمایشی"]],"قوانین":[["شناسه قوانین","عنوان قاعده","مقدار","وضعیت"],...Object.entries({"شروع روز":"08:00","پایان روز":"18:30","شروع وقفه":"12:10","پایان وقفه":"12:40","تدریس نظری به ازای واحد":50,"تدریس عملی به ازای واحد":100}).map(([k,v])=>["P",k,v,"تأیید آزمایشی"])],"بازه‌های کلاس":[["شناسه قوانین","شناسه بازه","نوع درس","واحد نظری","واحد عملی","شروع اشغال","پایان اشغال","دقیقه تدریس","وضعیت"],...[
@@ -29,10 +29,14 @@ function createSyntheticPilotApi(deps){
  const authorization=(a,t)=>a.id===actor.id&&t===term;
  const assignment=createAssignmentService({repository:{transaction(t,fn){assertTerm(t);return fn({read:()=>read().workspace,commit({before,next,audit:event}){persist(before,next,event)}})}},engine:createScheduler,authorize:authorization,makeId:()=>`SEC${++seq}`,now:()=>new Date(clock()).toISOString()});
  // Synthetic quality evidence only. These values are not operational scores.
+ const criterionNames=["وضوح و کیفیت تدریس","تسلط علمی","نظم و آمادگی","عدالت در ارزیابی","پاسخ‌گویی","تجربه یادگیری"];
  const criteria=[30,25,15,15,5,10].map((weight,i)=>({id:"K"+(i+1),weight,min:0,max:100,minSamples:5}));
- let aggregates=[["I01","C01",85],["I02","C02",72]].flatMap(([instructor,course,mean])=>criteria.map(c=>({instructor,course,criterion:c.id,term:"PAST-DEMO",source:"DEMO",mean,sampleCount:10,verified:true})));
- const quality=()=>createQualityModel({criteria,aggregates,terms:["PAST-DEMO"],sources:["DEMO"],demo:true,allowEstimates:true});
- const qualityStamp=()=>stableJson(aggregates);
+ let qualityTabs={"معیارهای پیشنهادی":[["شناسه معیار","عنوان معیار","وزن","حداقل پاسخ","وضعیت"],...criteria.map((c,i)=>[c.id,criterionNames[i],c.weight,c.minSamples,"پیشنهادی"])],"ارزیابی تجمیعی":[["شناسه استاد","شناسه ترم","شناسه درس","شناسه معیار","میانگین","تعداد پاسخ","منبع","وضعیت اطمینان"],...[["I01","C01",85],["I02","C02",72]].flatMap(([instructor,course,mean])=>criteria.map(c=>[instructor,"PAST-DEMO",course,c.id,mean,10,"DEMO","تأیید آزمایشی"]))]};
+ const qualityPolicy={enabled:true,demo:true,terms:["PAST-DEMO"],sources:["DEMO"],scales:Object.fromEntries(criteria.map(c=>[c.id,{min:c.min,max:c.max}])),allowEstimates:true};
+ const qualityIntake=createQualityIntake({parse:parseQualitySheets,createModel:createQualityModel});
+ const quality=()=>parseQualitySheets(qualityTabs,qualityPolicy,createQualityModel);
+ const qualityStamp=()=>stableJson(qualityTabs);
+ const qualityRevision=()=>stableJson({qualityTabs,workspace:read().workspace});
  // Signer is deliberately noncryptographic and confined to standalone in-memory demo.
  const proposal=createProposalService({repository:{transaction(t,fn){assertTerm(t);return fn({read:()=>({workspace:read().workspace,qualityStamp:qualityStamp()}),commitAll({sections,events}){data["تخصیص‌ها"].push(...sections.map(row));audit.push(...copy(events))}})}},engine:createScheduler,authorize:authorization,sign:x=>"demo:"+x,verify:(x,s)=>s==="demo:"+x,digest:x=>x,makeId:()=>`SEC${++seq}`,now:clock});
  return {
@@ -43,6 +47,8 @@ function createSyntheticPilotApi(deps){
  schedulerRead(t,c){assertTerm(t);return {candidates:createScheduler(read().workspace).candidates(c)}},
  schedulerPropose(t){assertTerm(t);const w=read().workspace,r=generateProposals(w,{engine:createScheduler,quality:quality(),summarize:summarizeQuality});return {...r,proposals:r.proposals.map(p=>({...p,ticket:p.additions.length?proposal.issue(actor,w,qualityStamp(),p.additions):null}))}},
  schedulerAcceptProposal(ticket){return proposal.accept(actor,ticket)},
+ schedulerQualityEntryRead(t){assertTerm(t);const q=qualityIntake.describe(qualityTabs,qualityPolicy,read().workspace);return {enabled:true,revision:qualityRevision(),criteria:q.criteria,terms:q.terms,sources:q.sources,records:q.records}},
+ schedulerQualityEntrySave(t,cmd){assertTerm(t);if(cmd.revision!==qualityRevision())throw Error("اطلاعات ارزیابی تغییر کرده است.");qualityTabs=qualityIntake.apply(qualityTabs,qualityPolicy,read().workspace,cmd).tabs;return {ok:true}},
  schedulerQualityOverview(t){assertTerm(t);const q=quality();return {enabled:true,instructors:read().workspace.instructors.map(i=>({...i,overall:q.overall(i.id),courses:i.eligible.map(course=>({course,...q.estimate(i.id,course)}))}))}},
  schedulerStudentExport(t,confirmedOnly=false){assertTerm(t);return renderStudentTimetable(buildStudentTimetable(read().workspace,{confirmedOnly}))}
  };
