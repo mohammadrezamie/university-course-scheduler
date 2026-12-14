@@ -14,7 +14,7 @@ An open-source collaborative university course scheduler. Administrators enter d
 - Manual allocation: select course, show eligible instructor/slot combinations, reasons for exclusion, demand remaining, and live conflicts. Validate again during commit to prevent concurrent editors from creating conflicts.
 - Automatic allocation: generate draft proposals using the same validation rules, allow locking existing assignments, compare proposals, and report unscheduled sections and reasons. Never silently violate hard constraints or publish automatically.
 - Provide course/instructor/day/cohort views, all concurrent sections, progress dashboard, conflict report, and draft versus approved status.
-- Collaborate with role-based access, change history, approval and locking. Google Sheets + Apps Script is the proposed first implementation, with a portable scheduling core. Actual platform deployment and access are not yet established.
+- Collaborate with role-based access, change history, approval and locking. Google Sheets + Apps Script is the proposed first implementation, with a portable scheduling core. Google Drive connectivity and initial folder organization are verified; deployment, ownership and role configuration are not yet established.
 
 ## Evaluation and quality balancing
 - Collect structured student feedback and other authorized assessment sources with configurable criteria (suggested: clarity, mastery, organization, fairness, responsiveness, learning experience). Criteria, weights, response thresholds, and survey process are not yet approved.
