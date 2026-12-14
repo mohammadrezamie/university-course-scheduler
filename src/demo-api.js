@@ -77,10 +77,29 @@ function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساخت
 }
 
 /* In-memory multi-term demo only. Isolated stores preserve the current live pilot guard. */
+// Report-only fields are separate from scheduling inputs. Never infer equivalences or split names.
+function normalizeEducationDetails(value){
+ const plain=x=>x&&typeof x==="object"&&!Array.isArray(x);
+ const text=(x,max=240)=>{if(x==null)return "";if(typeof x!=="string"||x.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(x))throw Error("متن گزارش نامعتبر است.");return x.trim();};
+ const cap=x=>{if(x===null||x==="")return null;if(!Number.isSafeInteger(x)||x<0||x>100000)throw Error("ظرفیت نامعتبر است.");return x;};
+ if(!plain(value)||Object.keys(value).some(k=>!["notes","givenName","familyName","mainCapacity","examDate","examTime","equivalents"].includes(k)))throw Error("جزئیات گزارش نامعتبر است.");
+ const result={notes:text(value.notes,2000),givenName:text(value.givenName),familyName:text(value.familyName),mainCapacity:cap(value.mainCapacity??null),examDate:text(value.examDate,40),examTime:text(value.examTime,20)};
+ if(result.examTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(result.examTime))throw Error("ساعت امتحان نامعتبر است.");
+ if(Object.hasOwn(value,"equivalents")){
+  if(!Array.isArray(value.equivalents)||value.equivalents.length>30)throw Error("تعداد معادل نامعتبر است.");
+  result.equivalents=value.equivalents.map(e=>{
+   if(!plain(e)||Object.keys(e).some(k=>!["title","type","programCode","capacity"].includes(k)))throw Error("معادل نامعتبر است.");
+   const title=text(e.title);if(!title)throw Error("عنوان درس معادل ضروری است.");
+   return {title,type:text(e.type),programCode:text(e.programCode),capacity:cap(e.capacity??null)};
+  });
+ }
+ return result;
+}
+
 function createMultiTermDemoApi(deps,backup=null){
  const clone=x=>JSON.parse(JSON.stringify(x));
  if(backup&&(!backup.registry||!Array.isArray(backup.registry.terms)||!Array.isArray(backup.registry.programs)||!Array.isArray(backup.registry.links)||!Array.isArray(backup.stores)||!Array.isArray(backup.events)||!Number.isSafeInteger(backup.seq)||backup.seq<0||backup.events.length>100000))throw Error("پشتیبان نامعتبر است.");
- const registry=deps.createAcademicRegistry(),stores=new Map(),events=[];let seq=0;
+ const registry=deps.createAcademicRegistry(),stores=new Map(),events=[],education=new Map();let seq=0;
  const actor=deps.actorId||"synthetic-admin",now=()=>new Date().toISOString();
  function apply(cmd){const e=registry.apply(cmd,actor,now());events.push(e);return e}
  if(!backup){
@@ -100,6 +119,16 @@ function createMultiTermDemoApi(deps,backup=null){
   const keys=new Set();for(const l of links){const k=JSON.stringify([l.term,l.section]);if(keys.has(k)||!stores.get(l.term)?.schedulerIntakeRead(l.term).workspace.sections.some(s=>s.id===l.section))throw Error("پیوند کلاس نامعتبر است.");keys.add(k);apply({action:"setSectionPrograms",term:l.term,section:l.section,programs:l.programs});}
   for(const t of terms)if(t.archived)apply({action:"archiveTerm",term:t.id});
   seq=backup.seq;events.length=0;for(const e of clone(backup.events))events.push(e);
+  if(Object.hasOwn(backup,"education")){
+   if(!Array.isArray(backup.education)||backup.education.length>20000)throw Error("جزئیات پشتیبان نامعتبر است.");
+   for(const e of backup.education){
+    if(!e||typeof e.term!=="string"||typeof e.section!=="string"||typeof e.course!=="string"||typeof e.instructor!=="string"||!stores.has(e.term))throw Error("ارجاع گزارش نامعتبر است.");
+    const w=stores.get(e.term).schedulerIntakeRead(e.term).workspace;
+    if(!w.sections.some(x=>x.id===e.section))throw Error("کلاس گزارش پیدا نشد.");
+    const key=JSON.stringify([e.term,e.section]);if(education.has(key))throw Error("جزئیات تکراری گزارش.");
+    education.set(key,{term:e.term,section:e.section,course:e.course,instructor:e.instructor,details:normalizeEducationDetails(e.details)});
+   }
+  }
  }
  function store(t,write=false){const info=registry.term(t);if(write&&info.archived)throw Error("ترم بایگانی شده و فقط خواندنی است.");return stores.get(t)}
  const read=(t)=>store(t).schedulerIntakeRead(t);
@@ -115,8 +144,15 @@ function createMultiTermDemoApi(deps,backup=null){
   for(const d of result.days)for(const c of d.classes){const n=numbered.get(c.id);if(n){c.group=n.group;c.groupProvisional=n.groupProvisional}}
   return result;
  };
+ function educationEntry(t,section){return education.get(JSON.stringify([t,section]));}
+ function educationDetails(t,w){
+  const details=Object.create(null);
+  for(const section of w.sections){const entry=educationEntry(t,section.id);if(entry&&entry.course===section.course&&entry.instructor===section.instructor){const d={...entry.details};if(!d.givenName&&!d.familyName){delete d.givenName;delete d.familyName;}details[section.id]=d;}}
+  return details;
+ }
+ function educationReport(t,metadata){const w=read(t).workspace;return deps.buildEducationReport(w,metadata,educationDetails(t,w));}
  const api={
-  exportState:()=>clone({registry:registry.list(),stores:[...stores].map(([term,api])=>({term,state:api.exportState()})),events,seq}),
+  exportState:()=>clone({registry:registry.list(),stores:[...stores].map(([term,api])=>({term,state:api.exportState()})),events,seq,...(education.size?{education:[...education.values()]}:{})}),
   schedulerPilotTerms:()=>registry.list().terms.map(x=>x.id),
   schedulerAcademicRead:t=>registry.list(t),
   schedulerAcademicSave(t,cmd){
@@ -143,8 +179,25 @@ function createMultiTermDemoApi(deps,backup=null){
   schedulerCommand:cmd=>store(cmd.term,true).schedulerCommand(cmd),
   schedulerAcceptProposal:ticket=>store(ticket.payload.term,true).schedulerAcceptProposal(ticket),
   schedulerHistory(t){const base=store(t).schedulerHistory(t);return {...base,events:[...base.events,...events.filter(e=>e.term===t).map(e=>({time:e.time,actor:e.actor,action:e.action,record:e.record,before:JSON.stringify(e.before),after:JSON.stringify(e.after),source:"ترم و رشته"}))].sort((a,b)=>b.time.localeCompare(a.time)).slice(0,100)}},
-  schedulerEducationReport(t,metadata={}){return deps.renderEducationReport(deps.buildEducationReport(read(t).workspace,metadata));},
-  schedulerEducationReportFile(t,metadata={}){const report=deps.buildEducationReport(read(t).workspace,metadata);return {mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes:Array.from(deps.exportEducationFiles(report).xlsx())};},
+  schedulerEducationDetailsRead(t,sectionId){
+   const w=read(t).workspace,section=w.sections.find(x=>x.id===sectionId&&x.state!=="cancelled");
+   if(!section)throw Error("کلاس فعال پیدا نشد.");
+   const entry=educationEntry(t,sectionId),matches=entry&&entry.course===section.course&&entry.instructor===section.instructor;
+   return clone({details:matches?entry.details:null,needsReview:!!entry&&!matches,readOnly:registry.term(t).archived});
+  },
+  schedulerEducationDetailsSave(t,sectionId,value){
+   store(t,true);
+   const section=read(t).workspace.sections.find(x=>x.id===sectionId&&x.state!=="cancelled");
+   if(!section)throw Error("کلاس فعال پیدا نشد.");
+   if(events.length>=100000)throw Error("سقف تاریخچه تکمیل است.");
+   const details=normalizeEducationDetails(value),key=JSON.stringify([t,sectionId]),before=education.get(key)||null;
+   const after={term:t,section:sectionId,course:section.course,instructor:section.instructor,details};
+   if(!before&&education.size>=20000)throw Error("سقف جزئیات گزارش تکمیل است.");
+   education.set(key,after);events.push({term:t,time:now(),actor,action:"ویرایش جزئیات آموزش",record:sectionId,before:clone(before),after:clone(after)});
+   return {ok:true};
+  },
+  schedulerEducationReport(t,metadata={}){return deps.renderEducationReport(educationReport(t,metadata));},
+  schedulerEducationReportFile(t,metadata={}){const report=educationReport(t,metadata);return {mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes:Array.from(deps.exportEducationFiles(report).xlsx())};},
   schedulerStudentExport(t,confirmedOnly=false,programs=null){return deps.renderStudentTimetable(model(t,programs,confirmedOnly))},
   schedulerStudentExportFile(t,format,confirmedOnly=false,programs=null){if(!["xlsx","svg"].includes(format))throw Error("نوع فایل نامعتبر است.");const files=deps.exportStudentFiles(model(t,programs,confirmedOnly));return format==="svg"?{mime:"image/svg+xml",text:files.svg()}:{mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes:Array.from(files.xlsx())}}
  };

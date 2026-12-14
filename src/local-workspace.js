@@ -15,12 +15,12 @@ const codec = createDemoBackupCodec({ stableJson: deps.stableJson, restore: p =>
 const readMethods = new Set([
   "schedulerPilotTerms","schedulerSession","schedulerAcademicRead","schedulerHistory",
   "schedulerAccessRead","schedulerIntakeRead","schedulerRead","schedulerQualityEntryRead",
-  "schedulerQualityOverview","schedulerEducationReport","schedulerEducationReportFile",
+  "schedulerQualityOverview","schedulerEducationDetailsRead","schedulerEducationReport","schedulerEducationReportFile",
   "schedulerStudentExport","schedulerStudentExportFile","schedulerPropose"
 ]);
 const writeMethods = new Set([
   "schedulerAcademicSave","schedulerIntakeSave","schedulerCommand",
-  "schedulerAcceptProposal","schedulerQualityEntrySave"
+  "schedulerAcceptProposal","schedulerQualityEntrySave","schedulerEducationDetailsSave"
 ]);
 function fail(code,message){return Object.assign(new Error(message),{code});}
 function initializeLocalWorkspace(file){const store=initializeSnapshotStore(file,codec,fresh());store.close();}
