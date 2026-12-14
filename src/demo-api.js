@@ -42,15 +42,16 @@ function createSyntheticPilotApi(deps){
  return {
  schedulerPilotTerms:()=>[term],
  schedulerSession(t){assertTerm(t);return {role:"admin"}},
- schedulerAccessRead(t){assertTerm(t);return {demoOnly:true,users:[{email:"manager@example.invalid",role:"admin",editable:false},{email:"representative@example.invalid",role:"editor",editable:false},{email:"viewer@example.invalid",role:"viewer",editable:false}]}},
+ schedulerHistory(t){assertTerm(t);return {events:audit.slice(-100).reverse().map(e=>({time:e.timestamp,actor:e.actor,action:e.action,record:String(e.id),before:JSON.stringify(e.before),after:JSON.stringify(e.after),source:e.source||"برنامه‌ریزی"})),limitPerSource:100}},
+ schedulerAccessRead(t){assertTerm(t);return {demoOnly:true,users:[{email:"manager@example.invalid",role:"admin",editable:false},{email:"representative@example.invalid",role:"member",editable:false},{email:"viewer@example.invalid",role:"member",editable:false}]}},
  schedulerIntakeRead(t){assertTerm(t);return {...read(),revision:revise()}},
- schedulerIntakeSave(t,cmd){assertTerm(t);if(cmd.revision!==revise())throw Error("اطلاعات تغییر کرده است.");data=intake.apply(data,term,opts,cmd).tabs;return {ok:true}},
+ schedulerIntakeSave(t,cmd){assertTerm(t);if(cmd.revision!==revise())throw Error("اطلاعات تغییر کرده است.");const change=intake.apply(data,term,opts,cmd);data=change.tabs;audit.push({timestamp:new Date(clock()).toISOString(),actor:actor.id,action:"ویرایش ورودی",id:change.tab+":"+change.row,before:change.before,after:change.after});return {ok:true}},
  schedulerCommand(cmd){assertTerm(cmd.term);return assignment.execute(actor,cmd)},
  schedulerRead(t,c){assertTerm(t);return {candidates:createScheduler(read().workspace).candidates(c)}},
  schedulerPropose(t){assertTerm(t);const w=read().workspace,r=generateProposals(w,{engine:createScheduler,quality:quality(),summarize:summarizeQuality});return {...r,proposals:r.proposals.map(p=>({...p,ticket:p.additions.length?proposal.issue(actor,w,qualityStamp(),p.additions):null}))}},
  schedulerAcceptProposal(ticket){return proposal.accept(actor,ticket)},
  schedulerQualityEntryRead(t){assertTerm(t);const q=qualityIntake.describe(qualityTabs,qualityPolicy,read().workspace);return {enabled:true,revision:qualityRevision(),criteria:q.criteria,terms:q.terms,sources:q.sources,records:q.records}},
- schedulerQualityEntrySave(t,cmd){assertTerm(t);if(cmd.revision!==qualityRevision())throw Error("اطلاعات ارزیابی تغییر کرده است.");qualityTabs=qualityIntake.apply(qualityTabs,qualityPolicy,read().workspace,cmd).tabs;return {ok:true}},
+ schedulerQualityEntrySave(t,cmd){assertTerm(t);if(cmd.revision!==qualityRevision())throw Error("اطلاعات ارزیابی تغییر کرده است.");const change=qualityIntake.apply(qualityTabs,qualityPolicy,read().workspace,cmd);qualityTabs=change.tabs;audit.push({timestamp:new Date(clock()).toISOString(),actor:actor.id,action:"ویرایش ارزیابی",id:change.row,before:change.before,after:change.after,source:"ارزیابی"});return {ok:true}},
  schedulerQualityOverview(t){assertTerm(t);const q=quality();return {enabled:true,instructors:read().workspace.instructors.map(i=>({...i,overall:q.overall(i.id),courses:i.eligible.map(course=>({course,...q.estimate(i.id,course)}))}))}},
  schedulerStudentExport(t,confirmedOnly=false){assertTerm(t);return renderStudentTimetable(buildStudentTimetable(read().workspace,{confirmedOnly}))}
  };
