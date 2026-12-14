@@ -83,3 +83,8 @@ Do not collect real evaluations or publish operational data until access and sur
 - [x] Execute 15 role, 4 batch and 13 synthetic integration checks in JS runtime (including before/after history).
 - [ ] Verify full regression suite, browser/mobile visual layout and actual private Google deployment, history and concurrent writes. Test individually authenticated additional accounts before widening Google access. Keep real data disabled until checks pass.
 - [ ] Integrate all three mandatory logos into UI and student export; finish visual/print design.
+
+## Vahedchin branding
+- [x] Preserve all six original WebP images in GitHub and a private project Drive folder; verify original blob hashes.
+- [x] Rename visible product to Vahedchin (واحدچین), add responsive six-logo footer in source and synthetic demo; update server title and deployment source.
+- [ ] Create distinct platform logo and integrate into header and student exports; finish visual verification and consolidate a substantial release before requesting owner-side deployment updates.
