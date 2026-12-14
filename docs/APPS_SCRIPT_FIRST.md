@@ -29,3 +29,6 @@ Official references:
 - [Firebase Authentication](https://firebase.google.com/docs/auth) and [Spark plan](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans)
 
 No live data, credentials, deployment, new subscriptions or billing were introduced.
+
+## Subsequent owner requirement
+Iran accessibility and the proposed existing-host product transition supersede an Apps Script-first preference for production if reliable ordinary access cannot be established. See [transition decision](IRAN_ACCESSIBLE_TRANSITION.md). The single-call optimization and portable UI are retained. No actual platform deployment or purchase has been made.
