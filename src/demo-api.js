@@ -123,8 +123,14 @@ function createMultiTermDemoApi(deps,backup=null){
    if(cmd.action==="createTerm"){
     if(stores.size>=20)throw Error("سقف ترم‌های نمونه تکمیل شده است.");
     const id="T-"+(++seq),name=String(cmd.name??"").normalize("NFC").replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/\s+/g," ").trim();
-    const fresh=createSyntheticPilotApi(deps,{termId:id,termName:name,seed:false});
-    apply({action:"createTerm",id,name});stores.set(id,fresh);return {ok:true,id};
+    let fresh=createSyntheticPilotApi(deps,{termId:id,termName:name,seed:false});
+    if(cmd.copyCatalog===true){
+     const prior=store(t).exportState(),snapshot=fresh.exportState();
+     for(const tab of ["دروس","استادان","نام‌های جایگزین"])snapshot.data[tab]=clone(prior.data[tab]);
+     fresh=createSyntheticPilotApi(deps,{termId:id,termName:name,seed:false,restore:snapshot});
+    }
+    const e=apply({action:"createTerm",id,name});if(cmd.copyCatalog===true)e.after={...e.after,catalogCopiedFrom:t};
+    stores.set(id,fresh);return {ok:true,id};
    }
    store(t,true);
    if(cmd.action==="archiveTerm"&&registry.list().terms.filter(x=>!x.archived).length<=1)throw Error("حداقل یک ترم فعال باقی بماند.");
