@@ -6,11 +6,28 @@ on:
       - 'tests/**'
       - 'web/**'
       - 'scripts/**'
+      - 'assets/**'
+      - 'deployment/**'
+      - 'examples/**'
+      - 'package.json'
+      - '.github/workflows/pilot.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'web/**'
+      - 'scripts/**'
+      - 'assets/**'
+      - 'deployment/**'
+      - 'examples/**'
       - 'package.json'
       - '.github/workflows/pilot.yml'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: pilot-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   checks:
     runs-on: ubuntu-24.04
@@ -20,9 +37,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm test
-      - run: npm run build:demo
-      - run: npm run build:apps-script
+      - name: Node regression tests
+        run: npm test
+      - name: Rebuild synthetic demo
+        run: npm run build:demo
+      - name: Rebuild private pilot bundle
+        run: npm run build:apps-script
+      - name: Verify generated artifacts are current
+        run: |
+          git diff --exit-code -- examples/pilot-demo.html
+          cmp deployment/Code.gs dist/apps-script/Code.gs
+          cmp deployment/appsscript.json dist/apps-script/appsscript.json
+          cmp web/Index.html dist/apps-script/Index.html
       - run: npm install --no-save --package-lock=false playwright@1.66.0
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - name: Chromium end-to-end smoke
+        run: npm run test:browser

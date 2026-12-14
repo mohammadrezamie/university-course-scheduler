@@ -17,3 +17,18 @@ __pycache__/
 .venv/
 *.pyc
 .DS_Store
+
+# Private persistent stores and backups
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+backups/
+*.backup
+playwright-report/
+test-results/
