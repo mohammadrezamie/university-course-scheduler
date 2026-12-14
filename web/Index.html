@@ -134,7 +134,26 @@ function renderHistory(p){
  const bar=el("div",null,"toolbar");bar.append(search,button("بازخوانی تاریخچه",()=>action(async()=>{const r=await rpc("schedulerHistory",term);events=r.events;show()}),"primary"));search.oninput=show;p.append(bar,el("p","نمایش حداکثر ۱۰۰ رویداد اخیر از هر فایل؛ تاریخچه کامل در فایل‌های خصوصی باقی می‌ماند.","muted"),out);
 }
 
-function renderExport(p){p.append(el("h2","خروجی دانشجویی"),el("p","تقویم هفت‌روزه با زمان پیوسته و کلاس‌های هم‌زمان در کنار هم؛ بدون ارزیابی استادان.","muted"));const controls=el("div",null,"toolbar"),frame=el("iframe");frame.title="پیش‌نمایش برنامه هفتگی";frame.setAttribute("sandbox","");let html="";const download=button("دریافت HTML",()=>{if(!html)return;const u=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));const a=el("a");a.href=u;a.download="weekly-timetable.html";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});download.disabled=true;controls.append(button("ساخت پیش‌نمایش",()=>action(async()=>{html=await rpc("schedulerStudentExport",term,false);frame.srcdoc=html;download.disabled=false;download.dataset.wasDisabled="0"}),"primary"),download);p.append(controls,frame)}
+function renderExport(p){
+ p.append(el("h2","خروجی دانشجویی"),el("p","برنامه هفت‌روزه با زمان پیوسته، همه کلاس‌های هم‌زمان و بدون اطلاعات ارزیابی استادان.","muted"));
+ const controls=el("div",null,"toolbar"),frame=el("iframe");frame.title="پیش‌نمایش برنامه هفتگی";frame.setAttribute("sandbox","");
+ const downloadFile=(blob,name)=>{const u=URL.createObjectURL(blob),a=el("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)};
+ let html="";
+ const download=button("دریافت HTML",()=>{if(html)downloadFile(new Blob([html],{type:"text/html;charset=utf-8"}),"vahedchin-timetable.html")});download.disabled=true;
+ async function save(format){const r=await rpc("schedulerStudentExportFile",term,format==="png"?"svg":format,false);
+  if(format==="xlsx"){const bytes=r.bytes?Uint8Array.from(r.bytes):Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0));downloadFile(new Blob([bytes],{type:r.mime}),"vahedchin-timetable.xlsx");return;}
+  const blob=new Blob([r.text],{type:"image/svg+xml;charset=utf-8"});
+  if(format==="svg"){downloadFile(blob,"vahedchin-timetable.svg");return;}
+  const u=URL.createObjectURL(blob);try{
+   const img=new Image();await new Promise((ok,no)=>{img.onload=ok;img.onerror=()=>no(Error("تصویر باز نشد؛ خروجی SVG را دریافت کنید."));img.src=u});
+   const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h||w>8192||h>8192||w*h>16000000)throw Error("تصویر برای PNG خیلی بزرگ است؛ SVG یا اکسل را دریافت کنید.");
+   const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)throw Error("ساخت تصویر ممکن نیست.");
+   ctx.drawImage(img,0,0);const png=await new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error("ذخیره PNG ناموفق بود.")),"image/png"));downloadFile(png,"vahedchin-timetable.png");
+  }finally{URL.revokeObjectURL(u)}
+ }
+ controls.append(button("ساخت پیش‌نمایش",()=>action(async()=>{html=await rpc("schedulerStudentExport",term,false);frame.srcdoc=html;download.disabled=false;download.dataset.wasDisabled="0"}),"primary"),button("دریافت Excel (.xlsx)",()=>action(()=>save("xlsx"))),button("دریافت تصویر PNG",()=>action(()=>save("png"))),button("دریافت SVG",()=>action(()=>save("svg"))),download);
+ p.append(controls,el("p","خروجی پیش‌نویس است. در برنامه‌های بسیار پرتراکم، SVG یا اکسل به جای PNG انتخاب شود.","muted"),frame);
+}
 async function start(){ $("notice").textContent=window.pilotDemo?"نمایش مستقل با داده ساختگی؛ تغییرات فقط تا بازخوانی صفحه باقی می‌مانند. اطلاعات واقعی وارد نکنید.":"پایلوت خصوصی تک‌ترمی، فقط داده آزمایشی؛ دسترسی و استقرار هنوز باید آزموده شوند.";await action(async()=>{const terms=await rpc("schedulerPilotTerms");if(!terms.length)throw Error("ترم آزمایشی مجاز پیدا نشد.");$("term").replaceChildren(...select(terms.map(t=>[t,t]),terms[0]).children);term=terms[0];$("term").onchange=()=>action(async()=>{term=$("term").value;editRow=null;await reload()});await reload()})}
 start();
 </script></body></html>
