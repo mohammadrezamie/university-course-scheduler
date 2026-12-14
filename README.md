@@ -23,6 +23,9 @@ See [proposal acceptance and curriculum aliases](docs/PROPOSAL_ACCEPTANCE.md) fo
 
 See [v0.6 implementation and usability requirements](docs/MVP_V06.md) and [synthetic HTML timetable example](examples/student-timetable-demo.html).
 
+## Try the synthetic pilot
+Download [examples/pilot-demo.html](examples/pilot-demo.html) and open it locally, or run `npm run build:demo`. Fictional in-memory data only; no real records. See [pilot guide](docs/PILOT_V07.md) for functionality, limitations and private deployment prerequisites.
+
 ## Project documentation
 - [Initial usable release (MVP)](docs/MVP.md): latest product priorities, time-slot rules, instructor classification and quality policy.
 - [Requirements](REQUIREMENTS.md)
