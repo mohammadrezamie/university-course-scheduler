@@ -11,6 +11,8 @@ The owner authorized a read-only DarsChin (Vahedchi) reference review and a one-
 
 See [v0.7 functional pilot](docs/PILOT_V07.md): a standalone synthetic UI and guarded single-term demo-only intake are implemented; production/archival and actual deployment remain pending.
 
+See [v0.8 private pilot installation](docs/PILOT_V08.md): synthetic assessment entry/edit and deployment packaging implemented; actual deployment and real intake remain gated.
+
 ## Purpose
 An open-source collaborative university course scheduler. Administrators enter demand, instructor eligibility and availability, institutional rules, and optional quality assessments. The system supports both guided manual allocation and automatic timetable proposals. Rules must be configurable across institutions and terms.
 
