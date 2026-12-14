@@ -1,6 +1,6 @@
 /* Standalone synthetic in-memory pilot. Never use as a live backend. */
 function createSyntheticPilotApi(deps){
- const {intakeSchema,createIntakeModel,parseWorkspace,createScheduler,createAssignmentService,createProposalService,stableJson,generateProposals,createQualityModel,parseQualitySheets,createQualityIntake,summarizeQuality,buildStudentTimetable,renderStudentTimetable}=deps;
+ const {intakeSchema,createIntakeModel,parseWorkspace,createScheduler,createAssignmentService,createProposalService,stableJson,generateProposals,createQualityModel,parseQualitySheets,createQualityIntake,summarizeQuality,buildStudentTimetable,renderStudentTimetable,exportStudentFiles}=deps;
  const term="T-DEMO",opts={demo:true},actor={id:"synthetic-admin"},copy=x=>JSON.parse(JSON.stringify(x));
  let seq=0,clock=()=>Date.now(),audit=[];
  const tabs={"ترم‌ها":[["شناسه ترم","عنوان ترم","شناسه قوانین","وضعیت"],[term,"ترم ساختگی","P","آزمایشی"]],"قوانین":[["شناسه قوانین","عنوان قاعده","مقدار","وضعیت"],...Object.entries({"شروع روز":"08:00","پایان روز":"18:30","شروع وقفه":"12:10","پایان وقفه":"12:40","تدریس نظری به ازای واحد":50,"تدریس عملی به ازای واحد":100}).map(([k,v])=>["P",k,v,"تأیید آزمایشی"])],"بازه‌های کلاس":[["شناسه قوانین","شناسه بازه","نوع درس","واحد نظری","واحد عملی","شروع اشغال","پایان اشغال","دقیقه تدریس","وضعیت"],...[
@@ -53,6 +53,7 @@ function createSyntheticPilotApi(deps){
  schedulerQualityEntryRead(t){assertTerm(t);const q=qualityIntake.describe(qualityTabs,qualityPolicy,read().workspace);return {enabled:true,revision:qualityRevision(),criteria:q.criteria,terms:q.terms,sources:q.sources,records:q.records}},
  schedulerQualityEntrySave(t,cmd){assertTerm(t);if(cmd.revision!==qualityRevision())throw Error("اطلاعات ارزیابی تغییر کرده است.");const change=qualityIntake.apply(qualityTabs,qualityPolicy,read().workspace,cmd);qualityTabs=change.tabs;audit.push({timestamp:new Date(clock()).toISOString(),actor:actor.id,action:"ویرایش ارزیابی",id:change.row,before:change.before,after:change.after,source:"ارزیابی"});return {ok:true}},
  schedulerQualityOverview(t){assertTerm(t);const q=quality();return {enabled:true,instructors:read().workspace.instructors.map(i=>({...i,overall:q.overall(i.id),courses:i.eligible.map(course=>({course,...q.estimate(i.id,course)}))}))}},
+ schedulerStudentExportFile(t,format,confirmedOnly=false){assertTerm(t);if(!["xlsx","svg"].includes(format))throw Error("نوع فایل نامعتبر است.");const files=exportStudentFiles(buildStudentTimetable(read().workspace,{confirmedOnly}));if(format==="svg")return {mime:"image/svg+xml",text:files.svg()};return {mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes:Array.from(files.xlsx())}},
  schedulerStudentExport(t,confirmedOnly=false){assertTerm(t);return renderStudentTimetable(buildStudentTimetable(read().workspace,{confirmedOnly}))}
  };
 }
