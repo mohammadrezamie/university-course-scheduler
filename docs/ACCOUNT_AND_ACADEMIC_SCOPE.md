@@ -21,3 +21,6 @@ An optional synthetic loopback account mode now exercises the protected root, in
 ## Apps Script-first conditional direction
 
 Do not treat execute-as-owner active email as universally reliable. Test intended Google account combinations and private workbook access. If standalone credentials are essential, evaluate managed Firebase Authentication no-cost tier with verified project-bound ID tokens and server-side invitation/root enforcement; no Firebase project provisioned, no passwords stored in Sheets, no paid plan. See [current architecture](APPS_SCRIPT_FIRST.md).
+
+## Unified initial brand
+Owner confirmed Vahedchi Version 1 and future DarsChin replacement; existing independent root/member, privacy and data gates remain. Brand change does not change account IDs, authentication protocol or stored sessions. No automatic migration or credential transfer. See [transition contract](VAHEDCHI_V1_TRANSITION.md).
