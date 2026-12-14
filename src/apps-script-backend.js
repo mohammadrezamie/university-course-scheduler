@@ -79,27 +79,69 @@ function schedulerRead(term,courseId){
     return {term,courses:w.courses.map(c=>({id:c.id,name:c.name,...e.demand(c.id)})),timetable:e.timetable(),audit:e.audit(),candidates:courseId?e.candidates(courseId):null};
   }finally{lock.releaseLock();}
 }
-// Proposal generation is read-only and restricted to term administrators.
-// Do not expose individual scores or raw aggregates to other roles.
+// Proposal tickets are bound to actor, term, complete input snapshot and expiration.
+function proposalCrypto_(){
+  const secret=PropertiesService.getScriptProperties().getProperty("SCHEDULER_PROPOSAL_SECRET");
+  if(!secret||secret.length<43)throw Error("کلید امضای پیشنهاد تنظیم نشده است.");
+  const b64=bytes=>Utilities.base64EncodeWebSafe(bytes);
+  const sign=value=>b64(Utilities.computeHmacSha256Signature(value,secret,Utilities.Charset.UTF_8));
+  const digest=value=>b64(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,value,Utilities.Charset.UTF_8));
+  const verify=(value,signature)=>{const expected=sign(value);if(typeof signature!=="string"||signature.length!==expected.length)return false;let delta=0;for(let i=0;i<expected.length;i++)delta|=expected.charCodeAt(i)^signature.charCodeAt(i);return delta===0;};
+  return {sign,digest,verify};
+}
+function readPlanningInput_(config,term){
+  const workspace=readSnapshot_(SpreadsheetApp.openById(config.spreadsheetId),term,config);
+  const policy=Object.prototype.hasOwnProperty.call(config.qualityPolicies,term)?config.qualityPolicies[term]:null;
+  let quality=null,qualityStamp=null;
+  if(policy&&policy.enabled===true){
+    if(!config.evaluationId||config.evaluationId===config.spreadsheetId||policy.demo!==workspace.synthetic)throw Error("تنظیم ارزیابی نامعتبر است.");
+    const evalBook=SpreadsheetApp.openById(config.evaluationId),tabs={};
+    ["معیارهای پیشنهادی","ارزیابی تجمیعی"].forEach(name=>{const sheet=evalBook.getSheetByName(name);if(!sheet)throw Error("ساختار ارزیابی ناقص است.");tabs[name]=sheet.getDataRange().getDisplayValues();});
+    quality=parseQualitySheets(tabs,policy,createQualityModel);
+    qualityStamp=proposalCrypto_().digest(stableJson({policy,tabs}));
+  }
+  return {workspace,quality,qualityStamp};
+}
+function buildProposalBatch(sectionSheetId,auditSheetId,term,sections,events){
+  if(!sections.length||sections.length!==events.length)throw Error("داده ثبت گروهی نامعتبر است.");
+  const requests=sections.map((s,i)=>buildAssignmentBatch(sectionSheetId,auditSheetId,term,null,s,events[i]));
+  const combine=(sheetId,index)=>({appendCells:{sheetId,rows:requests.flatMap(r=>r[index].appendCells.rows),fields:"userEnteredValue"}});
+  return [combine(sectionSheetId,0),combine(auditSheetId,1)];
+}
+function proposalService_(){
+  return createProposalService({
+    ...proposalCrypto_(),engine:createScheduler,authorize:(a,t,op)=>roleAllows_(backendConfig_(),a,t,op),makeId:()=>Utilities.getUuid(),now:()=>Date.now(),
+    repository:{transaction(term,fn){
+      const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
+      try{
+        const config=backendConfig_(),ss=SpreadsheetApp.openById(config.spreadsheetId);
+        const section=ss.getSheetByName("تخصیص‌ها"),audit=ss.getSheetByName("گزارش تغییرات");
+        requireHeaders_(section,SECTION_HEADERS_);requireHeaders_(audit,AUDIT_HEADERS_);
+        return fn({read:()=>readPlanningInput_(config,term),commitAll({sections,events}){
+          const requests=buildProposalBatch(section.getSheetId(),audit.getSheetId(),term,sections,events);
+          Sheets.Spreadsheets.batchUpdate({requests},config.spreadsheetId);
+        }});
+      }finally{lock.releaseLock();}
+    }}
+  });
+}
 function schedulerPropose(term){
   const actor=activeActor_();
   if(!roleAllows_(backendConfig_(),actor,term,"propose"))throw Error("دسترسی ندارید.");
   const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
-  let w,quality=null;
+  let input;
   try{
     const config=backendConfig_();
     if(!roleAllows_(config,actor,term,"propose"))throw Error("دسترسی ندارید.");
-    w=readSnapshot_(SpreadsheetApp.openById(config.spreadsheetId),term,config);
-    const policy=Object.prototype.hasOwnProperty.call(config.qualityPolicies,term)?config.qualityPolicies[term]:null;
-    if(policy&&policy.enabled===true){
-      if(!config.evaluationId||config.evaluationId===config.spreadsheetId||policy.demo!==w.synthetic)throw Error("تنظیم ارزیابی نامعتبر است.");
-      const evalBook=SpreadsheetApp.openById(config.evaluationId),tabs={};
-      ["معیارهای پیشنهادی","ارزیابی تجمیعی"].forEach(name=>{const sheet=evalBook.getSheetByName(name);if(!sheet)throw Error("ساختار ارزیابی ناقص است.");tabs[name]=sheet.getDataRange().getDisplayValues();});
-      quality=parseQualitySheets(tabs,policy,createQualityModel);
-    }
+    input=readPlanningInput_(config,term);
   }finally{lock.releaseLock();}
+  const {workspace:w,quality,qualityStamp}=input;
   const result=generateProposals(w,{engine:createScheduler,quality,summarize:summarizeQuality});
   if(!roleAllows_(backendConfig_(),actor,term,"propose"))throw Error("دسترسی شما تغییر کرده است.");
-  return {...result,term,existingRevisions:w.sections.map(s=>({id:s.id,revision:s.revision})),message:"پیشنهاد ذخیره نشده است؛ پیش از ثبت، داده‌ها باید دوباره اعتبارسنجی شوند."};
+  const service=proposalService_();
+  return {...result,term,proposals:result.proposals.map(p=>({...p,ticket:p.additions.length?service.issue(actor,w,qualityStamp,p.additions):null})),message:"پیشنهاد ذخیره نشده است؛ اعتبار پیشنهاد ده دقیقه است."};
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,roleAllows_};
+function schedulerAcceptProposal(ticket){
+  return proposalService_().accept(activeActor_(),ticket);
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,buildProposalBatch,roleAllows_};
