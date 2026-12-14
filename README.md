@@ -19,6 +19,8 @@ Run `npm test` with Node.js 18+ (no dependencies). See [scheduling core API and 
 
 See [automatic planning and quality](docs/PLANNER.md) for the v0.4 bounded proposal generator, quality aggregation and capacity/cohort constraints.
 
+See [proposal acceptance and curriculum aliases](docs/PROPOSAL_ACCEPTANCE.md) for v0.5 signed batch acceptance, confirmed aliases and prototype migration.
+
 ## Project documentation
 - [Requirements](REQUIREMENTS.md)
 - [Proposed architecture](docs/ARCHITECTURE.md)
