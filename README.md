@@ -1,2 +1,28 @@
-# university-course-scheduler
+# University Course Scheduler
+
 An open-source intelligent and collaborative university course scheduling system with instructor evaluation and automated timetable optimization.
+
+**Status: specification phase. Not ready for operational use.**
+
+## Goals
+- Combine course demand, instructor eligibility and availability, configurable academic rules and optional instructor evaluation.
+- Support guided manual planning and automatic draft proposals with transparent constraints.
+- Display every concurrent section, prevent instructor/resource conflicts, and track remaining demand.
+- Promote equitable access to effective teaching without treating missing evaluations as poor performance.
+- Support different universities, curricula and terms through configuration.
+
+## Proposed first implementation
+Google Sheets + Google Apps Script for collaboration and validation; portable scheduling engine and optional solver integration. The technical design is not final.
+
+## Project documentation
+- [Requirements](REQUIREMENTS.md)
+- [Proposed architecture](docs/ARCHITECTURE.md)
+- [Roadmap](TODO.md)
+- [Project handoff / Persian](PROJECT_STATE.md)
+- [Changelog](CHANGELOG.md)
+
+## Data privacy
+Use synthetic examples in this public repository. Keep real instructor records, surveys, schedules, private links and credentials in authorized private storage. A separate restricted evaluation store is recommended.
+
+## License
+[MIT](LICENSE).
