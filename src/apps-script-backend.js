@@ -23,7 +23,9 @@ function backendConfig_(){
   const roles=JSON.parse(p.getProperty("SCHEDULER_ROLES")||"{}");
   const profiles=JSON.parse(p.getProperty("SCHEDULER_TERM_OPTIONS")||"{}");
   if(!spreadsheetId)throw Error("تنظیمات ناقص است.");
-  return {spreadsheetId,roles,profiles};
+  const evaluationId=p.getProperty("SCHEDULER_EVALUATION_ID");
+  const qualityPolicies=JSON.parse(p.getProperty("SCHEDULER_QUALITY_POLICIES")||"{}");
+  return {spreadsheetId,roles,profiles,evaluationId,qualityPolicies};
 }
 function activeActor_(){
   const email=Session.getActiveUser().getEmail().trim().toLowerCase();
@@ -76,5 +78,28 @@ function schedulerRead(term,courseId){
     const w=readSnapshot_(SpreadsheetApp.openById(config.spreadsheetId),term,config),e=createScheduler(w);
     return {term,courses:w.courses.map(c=>({id:c.id,name:c.name,...e.demand(c.id)})),timetable:e.timetable(),audit:e.audit(),candidates:courseId?e.candidates(courseId):null};
   }finally{lock.releaseLock();}
+}
+// Proposal generation is read-only and restricted to term administrators.
+// Do not expose individual scores or raw aggregates to other roles.
+function schedulerPropose(term){
+  const actor=activeActor_();
+  if(!roleAllows_(backendConfig_(),actor,term,"propose"))throw Error("دسترسی ندارید.");
+  const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
+  let w,quality=null;
+  try{
+    const config=backendConfig_();
+    if(!roleAllows_(config,actor,term,"propose"))throw Error("دسترسی ندارید.");
+    w=readSnapshot_(SpreadsheetApp.openById(config.spreadsheetId),term,config);
+    const policy=Object.prototype.hasOwnProperty.call(config.qualityPolicies,term)?config.qualityPolicies[term]:null;
+    if(policy&&policy.enabled===true){
+      if(!config.evaluationId||config.evaluationId===config.spreadsheetId||policy.demo!==w.synthetic)throw Error("تنظیم ارزیابی نامعتبر است.");
+      const evalBook=SpreadsheetApp.openById(config.evaluationId),tabs={};
+      ["معیارهای پیشنهادی","ارزیابی تجمیعی"].forEach(name=>{const sheet=evalBook.getSheetByName(name);if(!sheet)throw Error("ساختار ارزیابی ناقص است.");tabs[name]=sheet.getDataRange().getDisplayValues();});
+      quality=parseQualitySheets(tabs,policy,createQualityModel);
+    }
+  }finally{lock.releaseLock();}
+  const result=generateProposals(w,{engine:createScheduler,quality,summarize:summarizeQuality});
+  if(!roleAllows_(backendConfig_(),actor,term,"propose"))throw Error("دسترسی شما تغییر کرده است.");
+  return {...result,term,existingRevisions:w.sections.map(s=>({id:s.id,revision:s.revision})),message:"پیشنهاد ذخیره نشده است؛ پیش از ثبت، داده‌ها باید دوباره اعتبارسنجی شوند."};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,roleAllows_};
