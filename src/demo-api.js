@@ -1,5 +1,5 @@
 /* Standalone synthetic in-memory pilot. Never use as a live backend. */
-function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساختگی",seed=true}={}){
+function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساختگی",seed=true,restore=null}={}){
  const {intakeSchema,createIntakeModel,parseWorkspace,createScheduler,createAssignmentService,createProposalService,stableJson,generateProposals,createQualityModel,parseQualitySheets,createQualityIntake,summarizeQuality,buildStudentTimetable,renderStudentTimetable,exportStudentFiles}=deps;
  const term=termId,opts={demo:true},actor={id:"synthetic-admin"},copy=x=>JSON.parse(JSON.stringify(x));
  let seq=0,clock=()=>Date.now(),audit=[];
@@ -8,10 +8,10 @@ function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساخت
  for(const schema of Object.values(intakeSchema()))tabs[schema.tab]=[[...(schema.term?["شناسه ترم"]:schema.profile?["شناسه قوانین"]:[]),...schema.fields.map(f=>f[0]),...(schema.derived||[])]];
  let data=tabs;
  const intake=createIntakeModel({parse:parseWorkspace,engine:createScheduler});
- const read=()=>intake.describe(data,term,opts);
+ let cached=null;const invalidate=()=>{cached=null};const read=()=>cached||(cached=intake.describe(data,term,opts));
  const revise=()=>stableJson(data);
  const assertTerm=t=>{if(t!==term)throw Error("ترم آزمایشی نامعتبر است.")};
- const add=(table,values)=>{data=intake.apply(data,term,opts,{table,values,row:null}).tabs;};
+ const add=(table,values)=>{data=intake.apply(data,term,opts,{table,values,row:null}).tabs;invalidate();};
  if(seed){
  add("courses",["C01","101","ریاضی ۱ (نمونه)","3","0"]);
  add("courses",["C02","102","مدارهای الکتریکی ۱ (نمونه)","3","0"]);
@@ -27,7 +27,7 @@ function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساخت
  add("timing",["1","","","",""]);add("timing",["2","","","",""]);
  const week={Saturday:"شنبه",Sunday:"یکشنبه",Monday:"دوشنبه",Tuesday:"سه‌شنبه",Wednesday:"چهارشنبه",Thursday:"پنجشنبه",Friday:"جمعه"},states={draft:"پیش‌نویس",approved:"تأییدشده",cancelled:"لغوشده"};
  function row(s){return [s.id,term,s.course,s.instructor,week[s.day],s.slot,s.room||"",states[s.state],s.locked?"بله":"خیر",s.revision,s.group||""]}
- function persist(before,next,event){if(before)data["تخصیص‌ها"][before.row-1]=row(next);else data["تخصیص‌ها"].push(row(next));audit.push(copy(event))}
+ function persist(before,next,event){if(before)data["تخصیص‌ها"][before.row-1]=row(next);else data["تخصیص‌ها"].push(row(next));audit.push(copy(event));invalidate()}
  const authorization=(a,t)=>a.id===actor.id&&t===term;
  const assignment=createAssignmentService({repository:{transaction(t,fn){assertTerm(t);return fn({read:()=>read().workspace,commit({before,next,audit:event}){persist(before,next,event)}})}},engine:createScheduler,authorize:authorization,makeId:()=>`SEC${++seq}`,now:()=>new Date(clock()).toISOString()});
  // Synthetic quality evidence only. These values are not operational scores.
@@ -36,18 +36,34 @@ function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساخت
  let qualityTabs={"معیارهای پیشنهادی":[["شناسه معیار","عنوان معیار","وزن","حداقل پاسخ","وضعیت"],...criteria.map((c,i)=>[c.id,criterionNames[i],c.weight,c.minSamples,"پیشنهادی"])],"ارزیابی تجمیعی":[["شناسه استاد","شناسه ترم","شناسه درس","شناسه معیار","میانگین","تعداد پاسخ","منبع","وضعیت اطمینان"],...(seed?[["I01","C01",85],["I02","C02",72]]:[]).flatMap(([instructor,course,mean])=>criteria.map(c=>[instructor,"PAST-DEMO",course,c.id,mean,10,"DEMO","تأیید آزمایشی"]))]};
  const qualityPolicy={enabled:true,demo:true,terms:["PAST-DEMO"],sources:["DEMO"],scales:Object.fromEntries(criteria.map(c=>[c.id,{min:c.min,max:c.max}])),allowEstimates:true};
  const qualityIntake=createQualityIntake({parse:parseQualitySheets,createModel:createQualityModel});
+ if(restore){
+  const validTables=(incoming,template)=>{
+   if(!incoming||typeof incoming!=="object"||Array.isArray(incoming)||Object.keys(incoming).sort().join("|")!==Object.keys(template).sort().join("|"))throw Error("ساختار جدول پشتیبان نامعتبر است.");
+   for(const [name,rows] of Object.entries(incoming)){
+    const header=template[name][0];
+    if(!Array.isArray(rows)||rows.length<1||rows.length>20000||JSON.stringify(rows[0])!==JSON.stringify(header)||rows.some(r=>!Array.isArray(r)||r.length!==header.length||r.some(v=>v!==null&&typeof v!=="string"&&!(typeof v==="number"&&Number.isFinite(v)))))throw Error("جدول پشتیبان نامعتبر: "+name);
+   }
+  };
+  validTables(restore.data,tabs);validTables(restore.qualityTabs,qualityTabs);
+  if(!Number.isSafeInteger(restore.seq)||restore.seq<0||!Array.isArray(restore.audit)||restore.audit.length>100000)throw Error("سوابق پشتیبان نامعتبر است.");
+  data=copy(restore.data);qualityTabs=copy(restore.qualityTabs);seq=restore.seq;audit=copy(restore.audit);invalidate();
+  const w=read().workspace;
+  if(data["ترم‌ها"][1][1]!==termName||w.sections.some(x=>/^SEC\d+$/.test(x.id)&&Number(x.id.slice(3))>seq))throw Error("شناسه‌های پشتیبان نامعتبرند.");
+  qualityIntake.describe(qualityTabs,qualityPolicy,w);
+ }
  const quality=()=>parseQualitySheets(qualityTabs,qualityPolicy,createQualityModel);
  const qualityStamp=()=>stableJson(qualityTabs);
  const qualityRevision=()=>stableJson({qualityTabs,workspace:read().workspace});
  // Signer is deliberately noncryptographic and confined to standalone in-memory demo.
- const proposal=createProposalService({repository:{transaction(t,fn){assertTerm(t);return fn({read:()=>({workspace:read().workspace,qualityStamp:qualityStamp()}),commitAll({sections,events}){data["تخصیص‌ها"].push(...sections.map(row));audit.push(...copy(events))}})}},engine:createScheduler,authorize:authorization,sign:x=>"demo:"+x,verify:(x,s)=>s==="demo:"+x,digest:x=>x,makeId:()=>`SEC${++seq}`,now:clock});
+ const proposal=createProposalService({repository:{transaction(t,fn){assertTerm(t);return fn({read:()=>({workspace:read().workspace,qualityStamp:qualityStamp()}),commitAll({sections,events}){data["تخصیص‌ها"].push(...sections.map(row));audit.push(...copy(events));invalidate()}})}},engine:createScheduler,authorize:authorization,sign:x=>"demo:"+x,verify:(x,s)=>s==="demo:"+x,digest:x=>x,makeId:()=>`SEC${++seq}`,now:clock});
  return {
+ exportState:()=>copy({data,qualityTabs,seq,audit}),
  schedulerPilotTerms:()=>[term],
  schedulerSession(t){assertTerm(t);return {role:"admin"}},
  schedulerHistory(t){assertTerm(t);return {events:audit.slice(-100).reverse().map(e=>({time:e.timestamp,actor:e.actor,action:e.action,record:String(e.id),before:JSON.stringify(e.before),after:JSON.stringify(e.after),source:e.source||"برنامه‌ریزی"})),limitPerSource:100}},
  schedulerAccessRead(t){assertTerm(t);return {demoOnly:true,users:[{email:"manager@example.invalid",role:"admin",editable:false},{email:"representative@example.invalid",role:"member",editable:false},{email:"viewer@example.invalid",role:"member",editable:false}]}},
- schedulerIntakeRead(t){assertTerm(t);return {...read(),revision:revise()}},
- schedulerIntakeSave(t,cmd){assertTerm(t);if(cmd.revision!==revise())throw Error("اطلاعات تغییر کرده است.");const change=intake.apply(data,term,opts,cmd);data=change.tabs;audit.push({timestamp:new Date(clock()).toISOString(),actor:actor.id,action:"ویرایش ورودی",id:change.tab+":"+change.row,before:change.before,after:change.after});return {ok:true}},
+ schedulerIntakeRead(t){assertTerm(t);return {...copy(read()),revision:revise()}},
+ schedulerIntakeSave(t,cmd){assertTerm(t);if(cmd.revision!==revise())throw Error("اطلاعات تغییر کرده است.");const change=intake.apply(data,term,opts,cmd);data=change.tabs;invalidate();audit.push({timestamp:new Date(clock()).toISOString(),actor:actor.id,action:"ویرایش ورودی",id:change.tab+":"+change.row,before:change.before,after:change.after});return {ok:true}},
  schedulerCommand(cmd){assertTerm(cmd.term);return assignment.execute(actor,cmd)},
  schedulerRead(t,c){assertTerm(t);return {candidates:createScheduler(read().workspace).candidates(c)}},
  schedulerPropose(t){assertTerm(t);const w=read().workspace,r=generateProposals(w,{engine:createScheduler,quality:quality(),summarize:summarizeQuality});return {...r,proposals:r.proposals.map(p=>({...p,ticket:p.additions.length?proposal.issue(actor,w,qualityStamp(),p.additions):null}))}},
@@ -61,12 +77,30 @@ function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساخت
 }
 
 /* In-memory multi-term demo only. Isolated stores preserve the current live pilot guard. */
-function createMultiTermDemoApi(deps){
+function createMultiTermDemoApi(deps,backup=null){
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ if(backup&&(!backup.registry||!Array.isArray(backup.registry.terms)||!Array.isArray(backup.registry.programs)||!Array.isArray(backup.registry.links)||!Array.isArray(backup.stores)||!Array.isArray(backup.events)||!Number.isSafeInteger(backup.seq)||backup.seq<0||backup.events.length>100000))throw Error("پشتیبان نامعتبر است.");
  const registry=deps.createAcademicRegistry(),stores=new Map(),events=[];let seq=0;
  const actor="synthetic-admin",now=()=>new Date().toISOString();
  function apply(cmd){const e=registry.apply(cmd,actor,now());events.push(e);return e}
- apply({action:"createTerm",id:"T-DEMO",name:"ترم ساختگی"});
- stores.set("T-DEMO",createSyntheticPilotApi(deps));
+ if(!backup){
+  apply({action:"createTerm",id:"T-DEMO",name:"ترم ساختگی"});
+  stores.set("T-DEMO",createSyntheticPilotApi(deps));
+ }else{
+  const {terms,programs,links}=backup.registry;
+  if(terms.length<1||terms.length>20||programs.length>2000||links.length>20000||backup.stores.length!==terms.length||!terms.some(t=>t.archived===false))throw Error("محدوده پشتیبان نامعتبر است.");
+  for(const t of terms){
+   if(typeof t.archived!=="boolean"||typeof t.name!=="string"||(!/^T-\d+$/.test(t.id)&&t.id!=="T-DEMO")||(/^T-\d+$/.test(t.id)&&Number(t.id.slice(2))>backup.seq))throw Error("ترم پشتیبان نامعتبر است.");
+   apply({action:"createTerm",id:t.id,name:t.name});
+   const matches=backup.stores.filter(x=>x.term===t.id);
+   if(matches.length!==1||!matches[0].state)throw Error("اطلاعات ترم در پشتیبان ناقص است.");
+   stores.set(t.id,createSyntheticPilotApi(deps,{termId:t.id,termName:t.name,seed:false,restore:matches[0].state}));
+  }
+  for(const p of programs){if(!/^P-\d+$/.test(p.id)||Number(p.id.slice(2))>backup.seq)throw Error("شناسه رشته نامعتبر است.");apply({action:"createProgram",term:p.term,id:p.id,major:p.major,degree:p.degree,track:p.track});}
+  const keys=new Set();for(const l of links){const k=JSON.stringify([l.term,l.section]);if(keys.has(k)||!stores.get(l.term)?.schedulerIntakeRead(l.term).workspace.sections.some(s=>s.id===l.section))throw Error("پیوند کلاس نامعتبر است.");keys.add(k);apply({action:"setSectionPrograms",term:l.term,section:l.section,programs:l.programs});}
+  for(const t of terms)if(t.archived)apply({action:"archiveTerm",term:t.id});
+  seq=backup.seq;events.splice(0,events.length,...clone(backup.events));
+ }
  function store(t,write=false){const info=registry.term(t);if(write&&info.archived)throw Error("ترم بایگانی شده و فقط خواندنی است.");return stores.get(t)}
  const read=(t)=>store(t).schedulerIntakeRead(t);
  const model=(t,programs,confirmedOnly=false)=>{
@@ -82,6 +116,7 @@ function createMultiTermDemoApi(deps){
   return result;
  };
  const api={
+  exportState:()=>clone({registry:registry.list(),stores:[...stores].map(([term,api])=>({term,state:api.exportState()})),events,seq}),
   schedulerPilotTerms:()=>registry.list().terms.map(x=>x.id),
   schedulerAcademicRead:t=>registry.list(t),
   schedulerAcademicSave(t,cmd){
