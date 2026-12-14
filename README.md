@@ -1,49 +1,67 @@
-# Vahedchin | واحدچین
+<div align="center">
+  <img src="assets/branding/vahedchin-mark.svg" width="86" alt="Vahedchin">
+  <h1>Vahedchin | واحدچین</h1>
+  <p dir="rtl">سامانه متن‌باز برنامه‌ریزی گروهی و هوشمند دروس دانشگاهی</p>
+  <p>Collaborative university course scheduling, from demand to timetable.</p>
+</div>
 
-Former technical project name: University Course Scheduler. Vahedchin is a distinct product from Vahedchi (واحدچی).
+[![Synthetic pilot checks](https://github.com/mohammadrezamie/university-course-scheduler/actions/workflows/pilot.yml/badge.svg)](https://github.com/mohammadrezamie/university-course-scheduler/actions/workflows/pilot.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-087D79.svg)](LICENSE)
 
-An open-source intelligent and collaborative university course scheduling system with instructor evaluation and automated timetable optimization.
+[Try the demo](#try-the-demo) · [Roadmap](TODO.md) · [Documentation](docs/README.md) · [Issues](https://github.com/mohammadrezamie/university-course-scheduler/issues)
 
-**Status: private synthetic pilot; the owner reported that the initial deployed UI opened. The latest source is not deployed or verified for real data.**
+## About
 
-## Goals
-- Combine course demand, instructor eligibility and availability, configurable academic rules and optional instructor evaluation.
-- Support guided manual planning and automatic draft proposals with transparent constraints.
-- Display every concurrent section, prevent instructor/resource conflicts, and track remaining demand.
-- Promote equitable access to effective teaching without treating missing evaluations as poor performance.
-- Support different universities, curricula and terms through configuration.
+Vahedchin (واحدچین) helps academic departments turn course demand, instructor eligibility, availability and optional assessments into a conflict-checked semester plan. It is independent of Vahedchi (واحدچی). The original repository name is retained for compatibility.
 
-## Proposed first implementation
-Google Sheets + Google Apps Script for collaboration and validation; portable scheduling engine and optional solver integration. The technical design is not final.
+**Current status: v0.12 development prototype, not production-ready.** An older private Apps Script pilot was opened by the owner; the latest code has not been installed or validated with real users or records.
+
+| Capability | Current evidence |
+| --- | --- |
+| Course/instructor intake, manual scheduling, bounded automatic proposals | Synthetic core and UI |
+| Quality assessments and change history | Synthetic core and UI; live security verification pending |
+| Terms, optional programs, archive and catalog reuse | In-memory demo only |
+| Student HTML/XLSX/SVG and PNG conversion | Implemented; final application/visual QA pending |
+| Education-office 15-column print report | Draft HTML; persistent details and administrative XLSX pending |
+| Backup/restore | Synthetic demo roundtrip and private pilot data export source |
+| Independent accounts, durable multi-term database, automated backups | Planned; release blockers |
+
+## Try the demo
+
+Download the repository and open [web/Landing.html](web/Landing.html), [examples/pilot-demo.html](examples/pilot-demo.html) or the [fictional education report](examples/education-report-demo.html) locally. The demo uses fictional records only; changes are in memory unless explicitly exported and restored. No account is needed for the demo. **Do not enter real information.**
 
 ## Development
-Run `npm test` with Node.js 18+ (no dependencies). See [scheduling core API and limitations](docs/SCHEDULER_CORE.md). See [backend integration and deployment gates](docs/BACKEND.md). The Apps Script backend has not been deployed to Google Sheets.
 
-See [automatic planning and quality](docs/PLANNER.md) for the v0.4 bounded proposal generator, quality aggregation and capacity/cohort constraints.
+Use Node.js 22 for development and CI. The portable core currently has no npm runtime dependencies.
 
-See [proposal acceptance and curriculum aliases](docs/PROPOSAL_ACCEPTANCE.md) for v0.5 signed batch acceptance, confirmed aliases and prototype migration.
+```sh
+npm test
+npm run build:demo
+npm run build:apps-script
+```
 
-See [v0.6 implementation and usability requirements](docs/MVP_V06.md) and [synthetic HTML timetable example](examples/student-timetable-demo.html).
+For browser checks, see [CONTRIBUTING.md](CONTRIBUTING.md). The Apps Script build produces local files under `dist/apps-script/`, not an online deployment. Follow the [private synthetic pilot guide](docs/PILOT_V08.md) only for an isolated test installation.
 
-## Try the synthetic pilot
-Download [examples/pilot-demo.html](examples/pilot-demo.html) and open it locally, or run `npm run build:demo`. Fictional in-memory data only; no real records. See [pilot guide](docs/PILOT_V07.md) for functionality, limitations and private deployment prerequisites.
+## Repository map
 
-## Private synthetic pilot installation
-See [v0.8 installation guide](docs/PILOT_V08.md) and ready-to-copy [Code.gs](deployment/Code.gs), [Index.html](web/Index.html), [manifest](deployment/appsscript.json). Deployment is not automatic and real data is not supported before access verification.
+| Path | Purpose |
+| --- | --- |
+| `src/` | Portable domain logic, export builders, pilot adapters |
+| `web/` | Persian RTL landing and workspace source |
+| `tests/` | Synthetic regression and browser checks |
+| `scripts/` | Reproducible build commands |
+| `deployment/` | Generated Code.gs and manifest for the private pilot |
+| `examples/` | Fictional fixtures and generated previews |
+| `assets/` | Brand assets and licensed typography |
+| `docs/` | Technical and product documentation |
+| `.agents/skills/` | Repository-specific development guidance |
 
-## Vahedchin 0.10 preview
-Open [Persian landing source](web/Landing.html) and [standalone synthetic demo](examples/pilot-demo.html) locally after downloading the repository. Demo includes in-memory multi-term/program classification and student-safe Excel/image export. It is not a real account system. See [account and academic requirements](docs/ACCOUNT_AND_ACADEMIC_SCOPE.md) and [read-only reference reuse](docs/REFERENCE_REUSE.md).
+## Project and contributions
 
-## Project documentation
-- [Initial usable release (MVP)](docs/MVP.md): latest product priorities, time-slot rules, instructor classification and quality policy.
-- [Requirements](REQUIREMENTS.md)
-- [Proposed architecture](docs/ARCHITECTURE.md)
-- [Roadmap](TODO.md)
-- [Project handoff / Persian](PROJECT_STATE.md)
-- [Changelog](CHANGELOG.md)
+Start with [PROJECT_STATE.md](PROJECT_STATE.md), [REQUIREMENTS.md](REQUIREMENTS.md) and [TODO.md](TODO.md). See the [contribution guide](CONTRIBUTING.md), [agent instructions](AGENTS.md), [changelog](CHANGELOG.md) and [security policy](SECURITY.md).
 
-## Data privacy
-Use synthetic examples in this public repository. Keep real instructor records, surveys, schedules, private links and credentials in authorized private storage. A separate restricted evaluation store is recommended.
+Real instructor records, evaluations, administrative reference documents, backups, credentials and private deployment identifiers must never be published in this repository or issues.
 
 ## License
-[MIT](LICENSE).
+
+Code: [MIT](LICENSE). Third-party notices and reference reuse are documented in [docs/REFERENCE_REUSE.md](docs/REFERENCE_REUSE.md). Institutional marks and fonts have separate rights and notices; see [branding](assets/branding/README.md) and [font license](assets/fonts/estedad/OFL.txt).

@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## Unreleased — repository maintenance
+- Created eight prioritized issues with acceptance criteria. Reorganized README, current handoff, roadmap, documentation index, contributor/security instructions, issue/PR templates and scoped skills. Historical decisions remain in Git history.
+- Reviewed CI failure at run 49410871163. Fixed accessible form names and term selection preservation. Run 49411523368 passed all 285 Node checks, both builds and Chromium browser smoke. No new deployment or production data changes.
+
+## Historical development checkpoints (through 0.12.0)
 - Initialized public open-source project documentation.
 - Specified hybrid manual/automatic planning, instructor eligibility and availability, configurable rules, concurrent sections, and evaluation-based equity.
 - Proposed collaborative Google Sheets / Apps Script architecture and private operational data separation.
