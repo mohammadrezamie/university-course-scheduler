@@ -16,4 +16,8 @@
 - Added Persian sheet parsing, validated readback against the synthetic live workbook, a revision-aware role-based assignment service, and disabled-by-default Apps Script atomic batch adapter.
 - Executed 24 additional synthetic checks (9 adapter, 13 service, 2 batch builder); 48 total including earlier core tests.
 
-Actual Apps Script deployment, room availability mapping, concurrent writes, solver and quality evaluation remain unimplemented or unverified. Backend completion takes precedence over UI polish.
+- Added capacity and hard/soft cohort checks; mapped optional room availability and section-size tables.
+- Added configurable quality aggregation, private Persian evaluation adapter, bounded automatic proposals, and administrator-only read-only planning endpoint source.
+- Re-executed all eight repository test scripts: 87 synthetic checks passed in a JavaScript runtime.
+
+Actual Apps Script deployment, real concurrent writes, atomic proposal acceptance, schema migration, multi-session rules and approved evaluation policies remain pending. Backend completion takes precedence over UI polish.
