@@ -26,3 +26,5 @@ Official references: [Google Cloud onboarding](https://cloud.google.com/startup/
 5. Route domain to the verified target only after acceptance, maintain previous release and data snapshot for recovery. Rollback must account for writes accepted after cutover: freeze writes during initial validation, otherwise reconcile post-cutover changes before reverting. Do not restore an older snapshot over newer data. Establish a maintenance window and owner approval.
 
 No private server details, deployment credentials, records, domain registration or production changes in this decision. Host preflight, exact target compatibility, independent account security/recovery, backup restore, UI and load evidence, and authorization remain open.
+
+Owner reserved `vahedchi.ir` and requested preparation of this repository while independently preparing the host. See [shared host runbook](SHARED_HOST_DEPLOYMENT.md). DNS is not yet available; no server changes authorized. The initial visible brand remains pending final rollout confirmation.

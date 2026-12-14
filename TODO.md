@@ -27,7 +27,8 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Premium shared UI and Apps Script single-call bootstrap (#2/#5/#6); PR #17 passed exact-head CI and merged.
 - [ ] Verify authorized existing host capacity, isolation, private storage, HTTPS and ordinary access from Iran; do not depend on restricted external identity or hosting.
 - [ ] Implement versioned synthetic exchange contract and target mapping/reconciliation, preserve audit/history and separate account recovery; verify cutover and rollback.
-- [ ] Fix/review shared-host rehearsal before deployment; Apps Script remains optional fallback only if full requirements and access are verified.
+- [x] Shared-host rehearsal fix, protected health probe, exact-SHA staging, restricted systemd/Nginx templates and operator runbook; CI pending.
+- [ ] Verify owner-prepared host and DNS/TLS when ready; isolated synthetic deployment only after explicit approval. Coordinated backup/root recovery and actual real-data initialization remain release gates. Apps Script remains optional fallback.
 - [ ] Final premium UX/print/Excel/approval QA and authorized release. Alternate hosting PR #16 failed CI and is deferred; no host migration.
 - [ ] Freeze nonessential optimization, advanced curriculum and backup orchestration; deliver safe incremental upgrades after first usable release.
 

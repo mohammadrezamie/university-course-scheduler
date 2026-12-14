@@ -1,0 +1,38 @@
+# Candidate systemd unit; review on the authorized host. Synthetic records only.
+[Unit]
+Description=Vahedchi initial scheduler (synthetic pilot)
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=vahedchi-scheduler
+Group=vahedchi-scheduler
+WorkingDirectory=/opt/vahedchi-scheduler/current
+EnvironmentFile=/etc/vahedchi-scheduler/runtime.env
+ExecStart=/usr/bin/node /opt/vahedchi-scheduler/current/scripts/shared-pilot.js /var/lib/vahedchi-scheduler/workspace.sqlite /var/lib/vahedchi-scheduler/accounts.sqlite
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/var/lib/vahedchi-scheduler
+# Proposed ceilings only; measure actual VPS headroom before adopting.
+MemoryHigh=256M
+MemoryMax=512M
+CPUQuota=50%
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

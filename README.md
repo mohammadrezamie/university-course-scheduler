@@ -74,3 +74,7 @@ Code: [MIT](LICENSE). Third-party notices and reference reuse are documented in 
 ## Apps Script-first premium release candidate
 
 The existing Apps Script adapter is the preferred initial platform subject to identity, multi-term data durability, quota, recovery and release checks. The shared UI is self-contained and Persian RTL. See [current direction](docs/APPS_SCRIPT_FIRST.md). The local reference remains available; no migration or live deployment has been performed.
+
+## Shared VPS preparation (synthetic only)
+
+[Operator runbook and independent deployment kit](docs/SHARED_HOST_DEPLOYMENT.md). Planned origin `vahedchi.ir`, pending domain delivery and host approval. The kit stages source without activating it; do not expose fictional pilot or enter real records until release gates pass.

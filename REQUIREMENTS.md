@@ -74,3 +74,6 @@ Produce a formal Persian RTL education-office report alongside the student timet
 
 ## Usable-first curriculum handling and durable updates
 The owner explicitly defers full curriculum versioning. Support title-only equivalents via confirmed aliases and cohort notes, independent stable IDs for changed credit count/type, added courses and retired courses with zero/no new demand. Preserve historical course/assignment/evaluation records; do not rewrite old loads or merge dissimilar courses. Optional catalog copy on new term must not copy term-specific demand, eligibility, availability, assessments or allocations. Before real-data release require persistent transactional storage, versioned migrations, private backup and verified restore, no silent reset, and audited changes. Prioritize speed and attractive Persian UI without sacrificing data integrity. See docs/DATA_DURABILITY.md.
+
+## Shared host deployment target
+The owner reserved `vahedchi.ir` and is preparing the shared host independently. Keep this application and other services isolated: release paths, runtime account, secrets, data, backups, ports, resource limits and deployment decisions. No automatic deployment from GitHub and no change to other projects. Actual domain, TLS, host capacity and Iran access require verification. Synthetic pilot only until recovery/security/real-data gates pass.
