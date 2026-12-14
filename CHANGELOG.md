@@ -20,4 +20,9 @@
 - Added configurable quality aggregation, private Persian evaluation adapter, bounded automatic proposals, and administrator-only read-only planning endpoint source.
 - Re-executed all eight repository test scripts: 87 synthetic checks passed in a JavaScript runtime.
 
-Actual Apps Script deployment, real concurrent writes, atomic proposal acceptance, schema migration, multi-session rules and approved evaluation policies remain pending. Backend completion takes precedence over UI polish.
+- Implemented signed proposal tickets, actor/term binding, expiry and snapshot verification, full staged validation and draft atomic batch acceptance source.
+- Added confirmed curriculum alias mapping and rejection of duplicate canonical demand.
+- Migrated the synthetic private workbook to 19 tabs and eight audit columns; verified preserved totals.
+- Re-executed all nine repository test scripts: 107 checks passed in a JavaScript runtime.
+
+Actual Apps Script deployment, real concurrent/atomic writes, full formula/schema work, multi-session rules and approved evaluation policies remain pending. Backend completion takes precedence over UI polish.
