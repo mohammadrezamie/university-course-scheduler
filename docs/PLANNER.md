@@ -10,6 +10,8 @@ The adapter can read optional tabs:
 These additions do not establish the university's actual policies. The live workbook has not yet been migrated for the two new tables.
 
 ## Quality
+The latest [MVP scope](MVP.md) changes the intended policy: add a separate overall instructor score and labeled cross-course estimates when direct evidence is missing. The implementation described below is the current direct-only behavior, not the desired final MVP. Preserve direct missing values and do not treat estimates as measured data.
+
 `createQualityModel` accepts explicitly approved criteria, each with a weight, min/max scale and minimum sample size; term and source priorities are explicit. Each instructor/course/criterion selects one verified aggregate from the allowed term/source order. Do not combine potentially overlapping survey samples. Normalize each score to 0–100 then take the weighted mean. Missing or insufficient evidence for any positive-weight criterion yields null, not zero; no cross-course fallback or appointment-type proxy. Sample counts do not constitute a statistical confidence interval. Unapproved policies are rejected outside demo mode.
 
 `summarizeQuality` returns known/unknown counts, known-only mean, full course mean when complete, and whole-plan minimum, mean and spread only when all active sections have evidence. Cancelled sections are excluded.
