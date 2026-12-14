@@ -1,15 +1,11 @@
 {
-  "schemaVersion": "0.1.0",
+  "schemaVersion": "0.2.0",
   "synthetic": true,
   "term": "T-DEMO",
   "profile": {
     "id": "P-DEMO",
     "theoryMinutesPerCredit": 50,
     "practicalMinutesPerCredit": 100,
-    "break": [
-      "12:10",
-      "12:40"
-    ],
     "status": "illustrative",
     "slots": [
       {
@@ -21,7 +17,9 @@
             "08:00",
             "10:30"
           ]
-        ]
+        ],
+        "theoryCredits": 3,
+        "practicalCredits": 0
       },
       {
         "id": "S02",
@@ -36,7 +34,9 @@
             "12:40",
             "13:30"
           ]
-        ]
+        ],
+        "theoryCredits": 3,
+        "practicalCredits": 0
       },
       {
         "id": "S03",
@@ -47,7 +47,9 @@
             "13:30",
             "16:00"
           ]
-        ]
+        ],
+        "theoryCredits": 3,
+        "practicalCredits": 0
       },
       {
         "id": "S04",
@@ -58,9 +60,25 @@
             "16:00",
             "18:30"
           ]
-        ]
+        ],
+        "theoryCredits": 3,
+        "practicalCredits": 0
       }
-    ]
+    ],
+    "days": [
+      "Saturday",
+      "Monday"
+    ],
+    "start": "08:00",
+    "end": "18:30",
+    "breaks": [
+      [
+        "12:10",
+        "12:40"
+      ]
+    ],
+    "requireRoom": false,
+    "requireConfirmedRoom": false
   },
   "courses": [
     {
@@ -94,7 +112,8 @@
         {
           "day": "Monday",
           "start": "15:00",
-          "end": "18:30"
+          "end": "18:30",
+          "confirmed": true
         }
       ]
     },
@@ -108,7 +127,8 @@
         {
           "day": "Monday",
           "start": "08:00",
-          "end": "18:30"
+          "end": "18:30",
+          "confirmed": true
         }
       ]
     },
@@ -122,7 +142,8 @@
         {
           "day": "Saturday",
           "start": "08:00",
-          "end": "13:30"
+          "end": "13:30",
+          "confirmed": true
         }
       ]
     }
@@ -151,5 +172,35 @@
     "demand": 13,
     "active": 2,
     "remaining": 11
-  }
+  },
+  "rooms": [
+    {
+      "id": "R01",
+      "types": [
+        "theory"
+      ],
+      "availability": [
+        {
+          "day": "Monday",
+          "start": "08:00",
+          "end": "18:30",
+          "confirmed": true
+        }
+      ]
+    },
+    {
+      "id": "R02",
+      "types": [
+        "theory"
+      ],
+      "availability": [
+        {
+          "day": "Monday",
+          "start": "08:00",
+          "end": "18:30",
+          "confirmed": true
+        }
+      ]
+    }
+  ]
 }
