@@ -1,0 +1,32 @@
+# Automatic planning and quality (v0.4.0)
+
+## Constraints
+The portable core supports optional `course.expectedSize`, `room.capacity`, `room.availability`, and `workspace.courseCohorts` entries of {course, cohort, policy}. Policies are hard, soft, or none. For two different courses sharing a cohort, either hard policy blocks the overlap, two soft policies warn, and none disables that pair rule. Parallel sections of the same course are allowed. This is a conservative pairwise course/cohort rule, not individual student choice modeling. Enable `profile.requireKnownCapacity` to reject missing sizes/capacity; `requireRoom` and `requireConfirmedRoom` remain separate. Known insufficient capacity is always rejected.
+
+The adapter can read optional tabs:
+- اندازه کلاس: شناسه ترم | شناسه درس | تعداد دانشجویان هر کلاس
+- حضور منابع: شناسه ترم | شناسه منبع | روز | شروع | پایان | وضعیت
+- ورودی‌ها and دروس ورودی‌ها: existing cohort identifiers and mappings; policy values قطعی, ترجیحی, بدون محدودیت. The placeholder نیازمند تعیین is skipped only in demo mode.
+These additions do not establish the university's actual policies. The live workbook has not yet been migrated for the two new tables.
+
+## Quality
+`createQualityModel` accepts explicitly approved criteria, each with a weight, min/max scale and minimum sample size; term and source priorities are explicit. Each instructor/course/criterion selects one verified aggregate from the allowed term/source order. Do not combine potentially overlapping survey samples. Normalize each score to 0–100 then take the weighted mean. Missing or insufficient evidence for any positive-weight criterion yields null, not zero; no cross-course fallback or appointment-type proxy. Sample counts do not constitute a statistical confidence interval. Unapproved policies are rejected outside demo mode.
+
+`summarizeQuality` returns known/unknown counts, known-only mean, full course mean when complete, and whole-plan minimum, mean and spread only when all active sections have evidence. Cancelled sections are excluded.
+
+The private workbook adapter reads criterion weights, minimum response counts, aggregate means, sample counts, sources and verification labels from Persian tabs. Scale bounds and permitted terms/sources are private explicit configuration. Blank criterion weights block an enabled policy instead of assigning defaults.
+
+## Proposal generation
+`generateProposals(workspace, options)` is read-only. A bounded deterministic beam search preserves ALL existing sections (not just locked ones), reuses the same validation for each proposed addition, and never exceeds demand for new additions. Existing hard conflicts block generation. It returns up to a configured number of alternatives, their added sections, metrics and unmet demand with rejection-code counts. Counts describe candidate combinations, not unique instructors or proof of infeasibility.
+
+Ranking: more added sections; higher minimum course-demand coverage; fewer resource warnings; fewer cohort warnings; then (only when comparable quality evidence exists for all relevant eligible candidate pairs and existing active sections) maximize minimum course mean, maximize overall mean, minimize spread. Otherwise quality ranking is disabled rather than imputing unknown evidence. This objective is a proposed policy, not an approved institutional decision. Existing draft sections remain unchanged; optional rearrangement is future work.
+
+Default bounds: beam width 20, at most 10,000 candidate expansions, at most 100 added sections, up to 3 proposals. Initial candidate Cartesian products over 250,000 are refused. Beam pruning or expansion limits can miss feasible or better schedules; no optimality certificate is claimed. Room warnings may remain on draft proposals when profile rules allow them. No publication or automatic writes occur.
+
+The synthetic example adds three sections to the two already scheduled: five of thirteen required, eight unmet; no practical slot is defined. A separate four-instructor/two-course example with scores 100,100,40,40 finds 70/70 course means with all four sections scheduled. These are synthetic illustrations, not real evaluations.
+
+## Server integration and deployment
+The undeployed Apps Script function schedulerPropose(term) is administrator-only, snapshots under the script lock, and checks authorization again before returning. It can optionally read the separate restricted aggregate workbook only when a term-specific policy is explicitly enabled. Set private SCHEDULER_EVALUATION_ID and SCHEDULER_QUALITY_POLICIES (term -> enabled, demo, approved, scales, terms, sources); never commit values or share raw assessment data. The response includes proposal metrics and existing revisions; it is sensitive and must stay within authorized admin workflows. Read-only proposals can become stale; bulk atomic acceptance with snapshot/version checks is not implemented. Do not apply proposal rows directly to Sheets.
+
+## Tests and gaps
+All eight repository test scripts (87 checks) executed in a JavaScript runtime using the checked-in source and synthetic fixture. Node CLI, Apps Script deployment and real concurrent requests are still unverified. Multi-session classes, confirmed alias equivalence mapping, flexible student-choice conflicts, term/room policy approvals, atomic proposal acceptance, live sheet schema migration, and production security remain open.
