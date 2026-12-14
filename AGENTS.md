@@ -1,7 +1,7 @@
 # Repository instructions
 
 ## Start and scope
-Read PROJECT_STATE.md, REQUIREMENTS.md, TODO.md, and the relevant code/tests before changes. Current decisions supersede historical documents. Work on the Vahedchi Version 1 scheduler; DarsChin is its future full successor. Other repositories are read-only except specifically authorized reciprocal decision documentation in DarsChin; no source or deployment changes there without explicit scope. Preserve the approved identity and internal storage identifiers; read docs/VAHEDCHI_V1_TRANSITION.md. User communication is Persian; public code and technical documentation are English, with Persian UI labels.
+Read PROJECT_STATE.md, REQUIREMENTS.md, TODO.md, and the relevant code/tests before changes. Current decisions supersede historical documents. Work on the Vahedchi Version 1 scheduler; DarsChin is its future full successor. Tekin is read-only. Owner reaffirmed permission to write reciprocal progress/decision records in DarsChin; keep to that scope and its review gates, no unrelated source or deployment changes. Read current exact source before reuse. Preserve the approved identity and internal storage identifiers; read docs/VAHEDCHI_V1_TRANSITION.md. User communication is Persian; public code and technical documentation are English, with Persian UI labels.
 
 ## Skills
 - [.agents/skills/vahedchin-quality/SKILL.md](.agents/skills/vahedchin-quality/SKILL.md): always apply product scope, privacy, evidence and issue hygiene.

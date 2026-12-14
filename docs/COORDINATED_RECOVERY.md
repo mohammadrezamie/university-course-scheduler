@@ -1,0 +1,28 @@
+# Coordinated encrypted recovery (synthetic rehearsal)
+
+The original domain-only VCHBK001 format remains readable. The new VCHPAIR1 envelope encrypts the exact logical domain snapshot (revision, schema and migration journal) and account schema 1 (stable IDs, usernames, role, salts/digests, active state, generation and audit), with a fresh AES-256-GCM nonce and authenticated format header. It never includes plaintext credentials or in-memory session tokens. Configuration and proxy secret are not included; protect those separately. The backup is confidential even if only verifiers are present. No password-derived default key.
+
+## Operator-only procedure
+
+Use a privately controlled synthetic environment, Node 22.13+, and an existing restricted 32-byte binary random key file (0600). Keep the key separately from the encrypted backups; verified independent recovery copy required. Generate the key privately, never log it, never store it in Git or beside the backup. Stop the dedicated scheduler service and all writers before capture or root recovery; do not stop the other hosted service. The command's --offline acknowledgement is not proof of shutdown. Capture acquires SQLite reserved write locks in a fixed order on both existing canonical, separate files, reads both logical records, releases locks and writes an exclusive encrypted file. The locks do not prevent arbitrary file replacement or prove that no live service exists.
+
+```sh
+npm run recovery -- create /private/key.bin /private/workspace.sqlite /private/accounts.sqlite /private/new-pair.vch --offline
+npm run recovery -- verify /private/key.bin /private/new-pair.vch
+npm run recovery -- restore /private/key.bin /private/new-pair.vch /private/new-restore-directory
+```
+
+All names above are fictional placeholders. Use an existing restricted parent and a destination directory that does not exist. Verify authenticates and validates both records. Restore validates both before exclusive mkdir, reconstructs exact records, reopens and compares them, never points the running service at the restored files. A failed restore may leave an incomplete private directory; do not use it, do not overwrite or auto-delete it. Independently start the restored pair in an isolated environment, verify known fictional root/member credentials, disabled membership, history, archived terms, revisions and both exports. Never log the backup contents, manifest, user IDs or credential verifiers. CLI outputs only generic success/failure except private interactive root commands.
+
+## Protected root recovery
+
+After stopping writers and independently verifying a paired backup, verify the existing protected root's stable ID privately using:
+```sh
+npm run recovery -- root-id /private/accounts.sqlite --offline
+npm run recovery -- root-recover /private/accounts.sqlite EXPECTED_ROOT_ID --offline
+```
+Both commands require an interactive terminal. Do not record the terminal or paste the ID or one-time credential into chat/issues. The operation requires the exact existing active root ID, changes only its salt/digest/generation in one transaction, preserves account identity and adds an offline-operator audit entry. It never creates or promotes a substitute root. Restart revokes all old process-local sessions; generation invalidates root sessions. Offline operator authorization is the private OS boundary, not a web account. No self-service recovery endpoint or automatic credential reset.
+
+## Limits and gates
+
+No automatic schedule, off-host storage, retention, key rotation, RPO/RTO, directory fsync durability, live shutdown proof or actual host restore configured. Restored SQLite databases contain confidential plaintext domain data; restrict them and their directories. The paired format is bounded to 100 MB encrypted output, 100 accounts and 100,000 account audit rows; exceeding bounds fails rather than truncating. Plan capacity and audit retention before approaching limits. The private domain and account stores remain separate; no atomic multi-file activation. Use complete isolated recovery and approved maintenance/cutover. No automatic migration to DarsChin. Eight regression groups exercise authentication failure, tamper, lock conflict, no overwrite, exact recovery, identity and credential reset with fictional records; initial Node checks passed, final candidate CI pending.

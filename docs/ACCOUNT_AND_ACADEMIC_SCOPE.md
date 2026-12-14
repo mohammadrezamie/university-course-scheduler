@@ -24,3 +24,5 @@ Do not treat execute-as-owner active email as universally reliable. Test intende
 
 ## Unified initial brand
 Owner confirmed Vahedchi Version 1 and future DarsChin replacement; existing independent root/member, privacy and data gates remain. Brand change does not change account IDs, authentication protocol or stored sessions. No automatic migration or credential transfer. See [transition contract](VAHEDCHI_V1_TRANSITION.md).
+
+Offline exact-root recovery now changes only the existing active protected root's generated credential and generation, with explicit expected stable ID and a distinct offline-operator audit entry. No online password reset or automatic promotion. Stop service, take verified paired backup, verify exact root ID and private terminal before invoking; actual operational review required. See [recovery procedure](COORDINATED_RECOVERY.md).

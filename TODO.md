@@ -26,10 +26,12 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Per-class report detail persistence, HTML/XLSX integration and browser test (#4); PR #15 passed and merged (local/multi-term adapter).
 - [x] Premium shared UI and Apps Script single-call bootstrap (#2/#5/#6); PR #17 passed exact-head CI and merged.
 - [ ] Verify authorized existing host capacity, isolation, private storage, HTTPS and ordinary access from Iran; do not depend on restricted external identity or hosting.
-- [ ] Implement versioned synthetic exchange contract and target mapping/reconciliation, preserve audit/history and separate account recovery; verify cutover and rollback.
+- [x] Paired encrypted domain/account recovery and exact-root offline credential recovery source; eight regression groups, final CI pending.
+- [x] Read-only successor schema mapping gap inventory; see docs/SUCCESSOR_MAPPING.md.
+- [ ] Implement versioned synthetic exchange contract, actual target mapping/import and reconciliation; verify feature parity and cutover/rollback.
 - [x] Shared-host rehearsal fix, protected health probe, exact-SHA staging, restricted systemd/Nginx templates and operator runbook; PR #19 passed and merged.
 - [x] Read-only isolation/capacity preflight, stricter staging boundary and low runtime priority; PR #20 passed and merged.
-- [ ] Verify owner-prepared host and DNS/TLS when ready; isolated synthetic deployment only after explicit approval. Coordinated backup/root recovery and actual real-data initialization remain release gates. Apps Script remains optional fallback.
+- [ ] Verify owner-prepared host and DNS/TLS when ready; isolated synthetic deployment only after explicit approval. Operational paired backup/restore and key custody, root recovery drill and actual real-data initialization remain release gates. Apps Script remains optional fallback.
 - [x] Adopt approved Vahedchi v1 brand, preserve six marks and backup IDs; PR #21 passed and merged. Reciprocal DarsChin decision PR #533 recorded, review pending.
 - [ ] Verify owner-approved visuals (including actual browser screenshots), final print/Excel and release gate. Alternate hosting PR #16 failed CI and is deferred; no host migration.
 - [ ] Freeze nonessential optimization, advanced curriculum and backup orchestration; deliver safe incremental upgrades after first usable release.
