@@ -1,0 +1,53 @@
+{
+  "version": "0.1.0",
+  "status": "draft",
+  "locale": "fa",
+  "workbooks": {
+    "scheduling": {
+      "tabs": {
+        "guide": "راهنما",
+        "dashboard": "داشبورد",
+        "terms": "ترم‌ها",
+        "courses": "دروس",
+        "aliases": "نام‌های جایگزین",
+        "cohorts": "ورودی‌ها",
+        "courseCohorts": "دروس ورودی‌ها",
+        "demand": "نیازسنجی",
+        "instructors": "استادان",
+        "instructorCourses": "دروس استادان",
+        "availability": "حضور استادان",
+        "rules": "قوانین",
+        "slots": "بازه‌های کلاس",
+        "teachingSegments": "بخش‌های تدریس",
+        "rooms": "کلاس‌ها و منابع",
+        "sections": "تخصیص‌ها",
+        "audit": "گزارش تغییرات"
+      }
+    },
+    "evaluation": {
+      "tabs": {
+        "guide": "راهنما",
+        "criteria": "معیارهای پیشنهادی",
+        "aggregates": "ارزیابی تجمیعی"
+      }
+    }
+  },
+  "conventions": {
+    "ids": "stable synthetic strings; names are display values",
+    "time": "local HH:mm strings; normalize to minutes before validation",
+    "overlap": "half-open occupied intervals",
+    "unknown": "null; never substitute zero for missing evaluation",
+    "sectionStates": [
+      "draft",
+      "approved",
+      "cancelled"
+    ],
+    "privacy": "separate restricted evaluation workbook; never commit deployment links or real data"
+  },
+  "knownLimits": [
+    "draft spreadsheet only; manual edits bypass validation",
+    "dashboard formulas cover sample demand rows and assignment rows 2 through 1000",
+    "no authoritative rules for other slots, cohorts, room availability, or evaluation weights",
+    "no verified role or ownership configuration"
+  ]
+}
