@@ -38,6 +38,11 @@ function multiTermTests(deps){
  test("archive term",()=>a.schedulerAcademicSave(id,{action:"archiveTerm"}).ok&&a.schedulerSession(id).archived);
  test("archive write blocked",()=>fails(()=>a.schedulerCommand({term:id,action:"create",assignment:{course:"C01"}})));
  test("archived export readable",()=>a.schedulerStudentExport(id,false,[pid]).includes("استاد فرضی الف"));
+ const cloned=a.schedulerAcademicSave(id,{action:"createTerm",name:"ترم با بانک دروس",copyCatalog:true}).id;
+ const clone=a.schedulerIntakeRead(cloned).workspace;
+ test("catalog copied explicitly",()=>clone.courses.length===3&&clone.instructors.length===3&&clone.aliases.length===1);
+ test("no term-specific data copied",()=>clone.courses.every(c=>c.demand===0)&&clone.sections.length===0&&clone.instructors.every(i=>i.eligible.length===0&&i.availability.length===0)&&a.schedulerQualityEntryRead(cloned).records.length===0);
+ test("catalog copy from archived preserves source",()=>a.schedulerSession(id).archived&&a.schedulerIntakeRead(id).workspace.sections.length===1);
  return n;
 }
 console.log(multiTermTests(deps)+" multi-term demo checks passed");
