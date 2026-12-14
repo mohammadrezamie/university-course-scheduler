@@ -1,6 +1,6 @@
 const fs=require("node:fs"),path=require("node:path");
 const root=path.join(__dirname,".."),out=path.join(root,"dist","apps-script");
-const modules=["slot-rules","sheets-adapter","scheduler","intake","assignment-service","proposal-service","quality","quality-sheets-adapter","planner","student-export","apps-script-backend"];
+const modules=["slot-rules","sheets-adapter","scheduler","intake","assignment-service","proposal-service","quality","quality-sheets-adapter","quality-intake","planner","student-export","apps-script-backend"];
 const code=modules.map(m=>fs.readFileSync(path.join(root,"src",m+".js"),"utf8")).join("\n");
 new Function(code); // syntax smoke check only; no Apps Script API execution
 fs.mkdirSync(out,{recursive:true});
