@@ -34,3 +34,7 @@ Read this document first, then [REQUIREMENTS.md](REQUIREMENTS.md), [TODO.md](TOD
 5. [#6](https://github.com/mohammadrezamie/university-course-scheduler/issues/6): visual/performance work throughout, final quality gate before release. [#8](https://github.com/mohammadrezamie/university-course-scheduler/issues/8) is post-MVP.
 
 No new production deployment, account creation, private data modification or migration in the repository-maintenance checkpoint.
+
+## Repository maintenance
+- README and active roadmap consolidated; 8 open prioritized issues, 3 scoped skills and AGENTS.md, contributor/security guides, issue/PR templates, editor conventions and private database/backup ignore patterns are registered. Verified 57 relative links in the central documentation; no missing targets.
+- CI commit a62d7a0d804528082650d9af46a802993674c3e5 adds pull-request checks and byte-for-byte generated artifact gates. [Run 49412557222](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49412557222) was in progress at the checkpoint; only the earlier run is confirmed green. No branch protection, live deployment, production storage or account changes.

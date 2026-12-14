@@ -4,6 +4,8 @@
 - Created eight prioritized issues with acceptance criteria. Reorganized README, current handoff, roadmap, documentation index, contributor/security instructions, issue/PR templates and scoped skills. Historical decisions remain in Git history.
 - Reviewed CI failure at run 49410871163. Fixed accessible form names and term selection preservation. Run 49411523368 passed all 285 Node checks, both builds and Chromium browser smoke. No new deployment or production data changes.
 
+- Added pull-request CI triggers, generated artifact consistency checks, issue/PR templates, editor configuration and private database/backup ignore patterns. Verified 57 relative documentation links. New CI run 49412557222 was in progress at checkpoint; prior green run remains the verified baseline.
+
 ## Historical development checkpoints (through 0.12.0)
 - Initialized public open-source project documentation.
 - Specified hybrid manual/automatic planning, instructor eligibility and availability, configurable rules, concurrent sections, and evaluation-based equity.
