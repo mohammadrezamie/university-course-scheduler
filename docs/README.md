@@ -10,6 +10,7 @@
 - [Current project state](../PROJECT_STATE.md) and [active roadmap](../TODO.md)
 
 ## Technical reference
+- [Zero-cost performance engineering plan](PERFORMANCE.md)
 - [Architecture prototype](ARCHITECTURE.md)
 - [Scheduling core](SCHEDULER_CORE.md)
 - [Backend and adapters](BACKEND.md)
