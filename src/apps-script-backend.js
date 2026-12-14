@@ -175,6 +175,14 @@ function schedulerStudentExportFile(term,format,confirmedOnly=false){
  const bytes=Array.from(files.xlsx(),n=>n>127?n-256:n);
  return {mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",base64:Utilities.base64Encode(bytes)};
 }
+function schedulerEducationReport(term,metadata={}){
+ const actor=activeActor_(),lock=LockService.getScriptLock();
+ if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
+ try{const c=backendConfig_();if(!roleAllows_(c,actor,term,"read"))throw Error("دسترسی ندارید.");
+ const w=readSnapshot_(SpreadsheetApp.openById(c.spreadsheetId),term,c);
+ return renderEducationReport(buildEducationReport(w,metadata));
+ }finally{lock.releaseLock();}
+}
 function schedulerAcceptProposal(ticket){
   return proposalService_().accept(activeActor_(),ticket);
 }
