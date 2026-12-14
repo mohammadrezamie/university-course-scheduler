@@ -141,6 +141,18 @@ function schedulerPropose(term){
   const service=proposalService_();
   return {...result,term,proposals:result.proposals.map(p=>({...p,ticket:p.additions.length?service.issue(actor,w,qualityStamp,p.additions):null})),message:"پیشنهاد ذخیره نشده است؛ اعتبار پیشنهاد ده دقیقه است."};
 }
+// Authorized export only; the rendered document has no evaluation data.
+function schedulerStudentExport(term,confirmedOnly=false){
+  const actor=activeActor_(),config=backendConfig_();
+  if(!roleAllows_(config,actor,term,"read"))throw Error("دسترسی ندارید.");
+  const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
+  try{
+    if(!roleAllows_(backendConfig_(),actor,term,"read"))throw Error("دسترسی ندارید.");
+    const w=readSnapshot_(SpreadsheetApp.openById(config.spreadsheetId),term,config);
+    if(confirmedOnly===true&&createScheduler(w).audit().some(x=>!x.ok))throw Error("برنامه دارای تداخل است.");
+    return renderStudentTimetable(buildStudentTimetable(w,{confirmedOnly:confirmedOnly===true}));
+  }finally{lock.releaseLock();}
+}
 function schedulerAcceptProposal(ticket){
   return proposalService_().accept(activeActor_(),ticket);
 }
