@@ -32,6 +32,9 @@ ReadWritePaths=/var/lib/vahedchi-scheduler
 MemoryHigh=256M
 MemoryMax=512M
 CPUQuota=50%
+CPUWeight=25
+IOWeight=25
+Nice=5
 TasksMax=64
 
 [Install]

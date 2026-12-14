@@ -78,3 +78,5 @@ The existing Apps Script adapter is the preferred initial platform subject to id
 ## Shared VPS preparation (synthetic only)
 
 [Operator runbook and independent deployment kit](docs/SHARED_HOST_DEPLOYMENT.md). Planned origin `vahedchi.ir`, pending domain delivery and host approval. The kit stages source without activating it; do not expose fictional pilot or enter real records until release gates pass.
+
+Run `npm run deploy:preflight` only on the owner-authorized target as the intended unprivileged operator to inspect conservative first-install readiness; it performs no activation. See the runbook for manual gates and limitations.

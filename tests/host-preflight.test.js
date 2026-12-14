@@ -1,0 +1,13 @@
+"use strict";
+const assert=require("node:assert/strict"),{mkdtempSync,mkdirSync,symlinkSync,rmSync,readFileSync}=require("node:fs"),{tmpdir}=require("node:os"),{join}=require("node:path");
+const {supportedNode,availableMemory,listeningPort,inspectPath,evaluate}=require("../deploy/preflight.cjs");
+let n=0;const check=(label,fn)=>{fn();n++;console.log("ok - "+label);};
+check("Node version compatibility",()=>{assert.equal(supportedNode("v22.12.0"),false);assert.equal(supportedNode("v22.13.0"),true);assert.equal(supportedNode("v24.0.0"),true);});
+check("available RAM not total RAM or swap",()=>{assert.equal(availableMemory("MemTotal: 2048000 kB\nMemAvailable: 786432 kB\nSwapFree: 2048000 kB\n"),768);assert.ok(Number.isNaN(availableMemory("MemTotal: 2048000 kB")));});
+check("IPv4 IPv6 and wildcard listener collisions",()=>{for(const endpoint of ["127.0.0.1:8765","0.0.0.0:8765","[::]:8765","*:8765"]){assert.equal(listeningPort("LISTEN 0 128 "+endpoint+" 0.0.0.0:*",8765),true);}assert.equal(listeningPort("LISTEN 0 128 127.0.0.1:18765 0.0.0.0:*",8765),false);});
+check("missing paths and symlink ancestor rejection",()=>{const d=mkdtempSync(join(tmpdir(),"vch-preflight-"));try{mkdirSync(join(d,"real"));symlinkSync(join(d,"real"),join(d,"alias"),"dir");assert.equal(inspectPath(join(d,"real","missing")).safe,true);assert.equal(inspectPath(join(d,"alias","missing")).safe,false);}finally{rmSync(d,{recursive:true,force:true});}});
+const baseline={platform:"linux",node:"v22.13.0",uid:1000,availableMiB:768,ssOk:true,portBusy:false,paths:Array.from({length:3},()=>({safe:true,freeMiB:2048,inodes:10000})),unitKnown:true,unitActive:false};
+check("all required observations must pass",()=>assert.ok(evaluate(baseline).every(x=>x.ok)));
+check("low RAM, missing inventory, occupied port, active unit and root fail closed",()=>{for(const bad of [{availableMiB:767},{ssOk:false},{portBusy:true},{unitKnown:false},{unitActive:true},{uid:0},{paths:[{safe:true,freeMiB:100,inodes:100}]}])assert.ok(evaluate({...baseline,...bad}).some(x=>!x.ok));});
+check("stage guard and unit resource priority",()=>{const stage=readFileSync(join(__dirname,"../deploy/stage-release.sh"),"utf8"),unit=readFileSync(join(__dirname,"../deploy/vahedchi-scheduler.service"),"utf8");assert.ok(stage.includes("*/vahedchi-scheduler/releases")&&stage.includes('git -C "$repo" show "$sha:package.json"')&&stage.includes('$(id -u)'));assert.ok(unit.includes("CPUWeight=25")&&unit.includes("IOWeight=25")&&unit.includes("Nice=5"));});
+console.log(n+" host preflight checks passed");
