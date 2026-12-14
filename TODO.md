@@ -70,3 +70,6 @@ Do not collect real evaluations or publish operational data until access and sur
 - [x] Create and verify separate owner-only synthetic scheduling and assessment copies; add private assessment audit headers and synthetic sample thresholds.
 - [ ] Configure private Script Properties, locally generated signing secret, and verify restricted deployment and user identity before enabling the pilot.
 - [ ] Integrate all three user-supplied mandatory institutional logos into final UI and student timetable outputs; check original asset quality and branding permissions before public redistribution.
+
+- [x] Owner reports saving six initial private Script Properties; independent verification remains pending.
+- [ ] Provision local signing secret and verify editor-only test deployment before enabling synthetic pilot.
