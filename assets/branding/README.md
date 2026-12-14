@@ -1,3 +1,7 @@
 # Vahedchin branding assets
 
 Six original WebP images supplied by the project owner. They are required in the website footer. These marks remain the property of their respective rights holders and are not licensed by the repository's MIT code license. Their presence does not imply institutional approval or endorsement. Preserve the images, including transparency, without recoloring or modifying them. The generic scheduler can replace these deployment-specific marks. The Vahedchin platform logo is a separate asset to be designed.
+
+## Vahedchi v1 identity
+
+The owner-authorized canonical calendar mark is [vahedchi-icon.svg](vahedchi-icon.svg), copied byte-for-byte from DarsChin PR #506 at 6f0154d812e3b6154b366e5783fb25a9f186dd7e, blob c6bea903427301feb456522339b3c73b4d87c014. The prior vahedchin-mark.svg remains historical. See [DarsChin MIT notice](../../licenses/DarsChin-MIT.txt) and [brand direction](../../docs/BRAND_DESIGN.md). No change to six supplied partner marks. Brand use is owner-authorized, not a transfer of third-party trademark rights.

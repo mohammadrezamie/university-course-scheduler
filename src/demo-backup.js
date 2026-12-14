@@ -9,7 +9,7 @@ function createDemoBackupCodec({stableJson,restore}){
  function decode(raw){
   if(typeof raw!=="string"||raw.length>limit+1000)throw Error("حجم فایل پشتیبان نامعتبر است.");
   let b;try{b=JSON.parse(raw)}catch{throw Error("فایل پشتیبان JSON معتبر نیست.")}
-  if(b?.format!=="vahedchin-synthetic")throw Error("فقط پشتیبان نسخه آزمایشی واحدچین پذیرفته می‌شود.");
+  if(b?.format!=="vahedchin-synthetic")throw Error("فقط پشتیبان نسخه آزمایشی واحدچی پذیرفته می‌شود.");
   if(![1,2].includes(b.schemaVersion))throw Error("نسخه پشتیبان پشتیبانی نمی‌شود؛ فایل اصلی را نگه دارید.");
   if(!b.payload||checksum(stableJson(b.payload))!==b.checksum)throw Error("فایل پشتیبان ناقص یا تغییر یافته است.");
   if((b.schemaVersion===2)!==Object.hasOwn(b.payload,"education"))throw Error("نسخه جزئیات پشتیبان نامعتبر است.");

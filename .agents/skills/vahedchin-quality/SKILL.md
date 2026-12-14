@@ -10,3 +10,5 @@ description: Apply Vahedchin product scope, repository hygiene, privacy and evid
 - Reuse authorized reference repos read-only; record license/provenance in docs/REFERENCE_REUSE.md. Do not import their deployment instructions or private configuration.
 - Use existing issues with measurable acceptance criteria. Separate implementation, unit/build evidence, browser evidence and live verification. Never close unverified work or report unsupported performance.
 - Follow the data/release and UI/report skills when relevant. Update handoff and changelog in the same coherent batch; preserve user decisions and do not request repeated installation steps.
+
+- Shared Vahedchi v1/successor direction: read docs/VAHEDCHI_V1_TRANSITION.md; preserve stable IDs and exact approved mark, record reciprocal decisions only when explicitly authorized. Review successor source and mapping, never copy auth secrets, private data or unverified academic policy. No actual cutover before reconciliation and backup recovery.

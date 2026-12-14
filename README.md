@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="assets/branding/vahedchin-mark.svg" width="86" alt="Vahedchin">
-  <h1>Vahedchin | واحدچین</h1>
+  <img src="assets/branding/vahedchi-icon.svg" width="86" alt="Vahedchi">
+  <h1>Vahedchi | واحدچی — Version 1 candidate</h1>
   <p dir="rtl">سامانه متن‌باز برنامه‌ریزی گروهی و هوشمند دروس دانشگاهی</p>
   <p>Collaborative university course scheduling, from demand to timetable.</p>
 </div>
@@ -12,20 +12,21 @@
 
 ## About
 
-Vahedchin (واحدچین) helps academic departments turn course demand, instructor eligibility, availability and optional assessments into a conflict-checked semester plan. It is independent of Vahedchi (واحدچی). The original repository name is retained for compatibility.
+Vahedchi (واحدچی) Version 1 helps academic departments turn course demand, instructor eligibility, availability and optional assessments into a conflict-checked semester plan. This is the initial department-scheduling release of the unified Vahedchi product; the [DarsChin repository](https://github.com/mohammadrezamie/DarsChin) develops its future full successor. The original repository name and internal identifiers are retained. The [transition contract](docs/VAHEDCHI_V1_TRANSITION.md) requires verified migration and parity before replacement.
 
-**Current status: v0.12 development prototype, not production-ready.** An older private Apps Script pilot was opened by the owner; the latest code has not been installed or validated with real users or records.
+**Current status: Version 1 candidate (technical build v0.12), not production-ready.** The reserved domain `vahedchi.ir` is not yet available. An older private Apps Script pilot was opened by the owner; the latest code has not been installed or validated with real users or records.
 
 | Capability | Current evidence |
 | --- | --- |
 | Course/instructor intake, manual scheduling, bounded automatic proposals | Synthetic core and UI |
 | Quality assessments and change history | Synthetic core and UI; live security verification pending |
-| Terms, optional programs, archive and catalog reuse | In-memory demo only |
+| Terms, optional programs, archive and catalog reuse | Local durable synthetic workspace and offline demo |
 | Student HTML/XLSX/SVG and PNG conversion | Implemented; final application/visual QA pending |
 | Education-office 15-column print report | Draft HTML and editable 15-column XLSX; local per-class detail persistence implemented, final QA pending |
 | Backup/restore | Synthetic demo roundtrip, private pilot export source, local SQLite recovery and authenticated encrypted backup reference |
 | Local transactional persistence and schema upgrades | Connected to loopback synthetic UI; production integration pending |
-| Independent accounts, production persistence, automated encrypted backups | Planned; release blockers |
+| Independent accounts | Local generated credentials and revocable sessions; production identity/recovery gates open |
+| Protected backup of account and domain stores | Coordinated recovery still a release blocker |
 
 ## Try the demo
 

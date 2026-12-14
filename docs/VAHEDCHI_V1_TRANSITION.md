@@ -1,0 +1,28 @@
+# Vahedchi Version 1 and full successor contract
+
+Owner decision `OWN-VAHEDCHI-V1-TRANSITION-20261215`, 2026-12-15. Owner explicitly directs that this repository provide **Vahedchi Version 1 (واحدچی)** for the immediate department-scheduling need. The [DarsChin repository](https://github.com/mohammadrezamie/DarsChin) continues the full product; once complete and verified, it replaces or incorporates the initial service under the same product/domain. The domain `vahedchi.ir` is reserved but not delivered. No live release until owner announces readiness. This supersedes the older distinct-brand decision; technical repo/package name and existing storage/auth identifiers remain unchanged.
+
+## Roles and non-goals
+
+| Initial repository | Full-product successor |
+| --- | --- |
+| University Course Scheduler — Vahedchi Version 1 | DarsChin — full Vahedchi product |
+| Lightweight department workspace, current scheduling/report functionality | Full student and department product; development proceeds independently |
+| Independent host service/data/credentials and versioned backups | Independent source, candidate target schema and mapping |
+| Technical v0.12 development until real release gates | No automatic version bump or claim of current release |
+
+User authorization permits reuse of needed approved assets/skills/compatible code and reciprocal records in both repositories. Preserve licenses and provenance; do not merge unrelated work, copy private data/configuration/credentials, or introduce third-party runtime services requiring unavailable access from Iran. No other repository source edits unless specifically scoped; no server or domain mutation. See [brand direction](BRAND_DESIGN.md).
+
+## Shared identity
+
+Canonical SVG blob c6bea903427301feb456522339b3c73b4d87c014 at DarsChin #506 (pinned 6f0154d812e3b6154b366e5783fb25a9f186dd7e), selectable Persian name and VAHEDCHI lockup, approved palette. VACHI / واچی remains the same fox; defer unapproved renders. Keep six existing partner logos. This is a presentation-only migration: backups with existing `vahedchin-synthetic` and `vahedchin-private-pilot` format IDs remain readable; DB tables, session protocol and service name remain stable. New export filenames/labels use the brand. Do not treat a brand rename as data migration.
+
+## Replacement gate
+
+1. Preserve and document the versioned exchange schema of the v1 domain, archived terms, stable IDs, audit and account mapping. Target schema review at an exact successor SHA; do not assume the existing SQLite/JSON or authentication schemas match. Explicitly map all entities and credit/alias/quality/report fields; retain original actor IDs and unknown/zero semantics. No plaintext credentials or live session migration.
+2. Build target importer against fictional records; exercise count, relationship, field, checksum, conflict, archive, authorization and export equivalence, including nonmapped fields. Retain the old module if the full successor cannot preserve a required capability.
+3. Before any approved live cutover, stop writes, protect and verify coordinated account/domain backups plus configuration; restore independently, import into new storage, reconcile counts and semantic equality, confirm actual private user workflows and Iran network access. Keep old data unchanged.
+4. Switch only the product's authorized route after owner acceptance. Preserve previous release and data. A code rollback cannot undo post-cutover writes; keep writes frozen until validation or reconcile newer changes before rollback. Never overwrite the old DB or discard data.
+5. Link reciprocal decision, exact code/version, evidence, remaining blockers and owner approval in both repositories. Full successor development is not paused by this initial release.
+
+No real data, deployment, domain acquisition, secrets or completed migration are represented by this contract. The first release is not yet approved; current work remains synthetic.

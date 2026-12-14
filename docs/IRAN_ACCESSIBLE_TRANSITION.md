@@ -1,6 +1,6 @@
 # Iran-accessible initial release and future product transition
 
-Status: recommended direction, 2026-12-15; not a deployed or approved migration. The owner asks for ordinary access from Iran, an attractive usable initial release, and consideration of an existing authorized host and later unified product/domain. The product name remains unchanged in source until branding authority and rollout are settled. Do not copy private infrastructure configuration or change other repositories.
+Status: recommended direction, 2026-12-15; not a deployed or approved migration. The owner asks for ordinary access from Iran, an attractive usable initial release, and consideration of an existing authorized host and later unified product/domain. The owner has now confirmed the shared Vahedchi name and initial Version 1 role. No rollout or server operation authorized. Only reciprocal DarsChin decision documentation may be written outside this repo.
 
 ## Platform decision
 
@@ -27,4 +27,4 @@ Official references: [Google Cloud onboarding](https://cloud.google.com/startup/
 
 No private server details, deployment credentials, records, domain registration or production changes in this decision. Host preflight, exact target compatibility, independent account security/recovery, backup restore, UI and load evidence, and authorization remain open.
 
-Owner reserved `vahedchi.ir` and requested preparation of this repository while independently preparing the host. See [shared host runbook](SHARED_HOST_DEPLOYMENT.md). DNS is not yet available; no server changes authorized. The initial visible brand remains pending final rollout confirmation.
+Owner reserved `vahedchi.ir` and requested preparation of this repository while independently preparing the host. See [shared host runbook](SHARED_HOST_DEPLOYMENT.md). DNS is not yet available; no server changes authorized. The initial visible brand is Vahedchi; see the [superseding v1/successor contract](VAHEDCHI_V1_TRANSITION.md).

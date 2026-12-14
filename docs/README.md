@@ -24,3 +24,5 @@ These describe earlier versions and may contain superseded status or policies. U
 - [Changelog](../CHANGELOG.md) and Git history
 
 The existing Apps Script pilot is isolated and synthetic. No public private-source links, real instructor records, credentials or backup data.
+
+- [Vahedchi Version 1 and successor contract](VAHEDCHI_V1_TRANSITION.md) — current shared identity, scope and future migration.

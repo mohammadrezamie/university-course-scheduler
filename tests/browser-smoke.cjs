@@ -9,6 +9,9 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto(pathToFileURL(path.resolve(__dirname,"../examples/pilot-demo.html")).href);
  await page.getByRole("heading",{name:"بانک دروس",exact:true}).waitFor();
+ assert.ok((await page.title()).includes("واحدچی"));
+ assert.equal(await page.locator(".brand-mark svg").getAttribute("viewBox"),"0 0 160 160");
+ assert.equal(await page.locator(".identity-footer .brand-partner img").count(),6);
  const nav=page.locator("#nav");
  await nav.getByRole("button",{name:"ارزیابی",exact:true}).click();
  await page.getByRole("button",{name:"بازخوانی و ثبت ارزیابی"}).click();
@@ -36,7 +39,7 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  const educationDownload=page.waitForEvent("download");
  await page.getByRole("button",{name:"دریافت Excel آموزش (.xlsx)",exact:true}).click();
  const education=await educationDownload;
- assert.equal(education.suggestedFilename(),"vahedchin-education-report.xlsx");
+ assert.equal(education.suggestedFilename(),"vahedchi-education-report.xlsx");
  const educationBytes=require("node:fs").readFileSync(await education.path());
  assert.equal(educationBytes.readUInt32LE(0),0x04034b50);
  assert.ok(educationBytes.includes(Buffer.from("گزارش آموزش")));
@@ -54,7 +57,7 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  const backupPath=await download.path();
  const backup=JSON.parse(require("node:fs").readFileSync(backupPath,"utf8"));
  assert.equal(backup.payload.registry.terms.length,2);
- await page.getByLabel("انتخاب پشتیبان واحدچین").setInputFiles(backupPath);
+ await page.getByLabel("انتخاب پشتیبان واحدچی").setInputFiles(backupPath);
  page.once("dialog",d=>d.accept());
  await page.getByRole("button",{name:"بازیابی فایل انتخاب‌شده"}).click();
  await page.getByText("پشتیبان با موفقیت بازیابی شد.",{exact:true}).waitFor();
@@ -82,6 +85,8 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  const accountsFile=path.join(dir,"accounts.sqlite"),root=require("../src/local-accounts").initializeAccounts(accountsFile,"owner");
  local=await require("../src/local-server").startLocalServer(file,{accountsFile});
  const authPage=await browser.newPage();await authPage.goto(local.url);
+ assert.ok((await authPage.title()).includes("واحدچی"));
+ assert.equal(await authPage.locator(".lockup svg").getAttribute("viewBox"),"0 0 160 160");
  await authPage.getByLabel("نام کاربری").fill(root.username);
  await authPage.getByLabel("رمز اختصاصی").fill(root.secret);
  await authPage.getByRole("button",{name:"ورود",exact:true}).click();

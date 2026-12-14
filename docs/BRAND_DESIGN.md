@@ -1,11 +1,17 @@
-# Vahedchin visual direction
+# Vahedchi Version 1 visual direction
 
-Vahedchin is independent of Vahedchi/DarsChin. Read-only inspection of DarsChin's app icon, BrandMark, BrandWordmark and font notices informed the use of a scalable vector mark and selectable Persian wordmark, not the shape or source of the other product's logo. The new mark is a distinct rounded timetable with parallel colored blocks and a completed-class check; no graduation-cap/layered mark copied.
+Owner decision 2026-12-15: this is the initial release of Vahedchi (واحدچی / VAHEDCHI); the DarsChin repository develops the full successor. The old independent Vahedchin mark and identity remain in Git history, not the current presentation.
 
-Palette: deep navy #133F5C (structure), teal #087D79 (primary actions), blue #3972CF (secondary accent), mint #D9F4ED (success surface), amber #D59A3D (pending), background #EDF6F7, ink #173044. Semantic colors require text/shape labels in addition to hue. Keep official print output restrained, clear and legible in grayscale. Preserve the six supplied marks in the website footer without modifying their images.
+## Locked shared identity
 
-Use self-hosted Estedad variable WOFF2, original OFL license and provenance under assets/fonts/estedad. No external font CDN required; embedded font for standalone HTML and downloadable report. Fallback Tahoma/Arial. Verify glyph shaping, numerals, ZWNJ, small-screen focus, print legibility, contrast and long titles before final design sign-off. The current refresh is an initial implementation, not a fully browser-verified final visual system.
+- Exact approved calendar mark: [vahedchi-icon.svg](../assets/branding/vahedchi-icon.svg), copied byte-for-byte from [DarsChin's active rebrand candidate](https://github.com/mohammadrezamie/DarsChin/blob/6f0154d812e3b6154b366e5783fb25a9f186dd7e/public/vahedchi-icon.svg), blob `c6bea903427301feb456522339b3c73b4d87c014`. See [owner-approved identity](https://github.com/mohammadrezamie/DarsChin/blob/6f0154d812e3b6154b366e5783fb25a9f186dd7e/docs/design/APPROVED_IDENTITY.md); do not use the legacy main app icon, alter the mark or create a substitute.
+- Owner-approved palette family: navy #0F1F5C, turquoise #00B3A6, aqua #A7E9E1 and orange #FF8A00. Product light canvas #F3F8FA and accessible action accent #006963 from [theme-palette-values.mjs](https://github.com/mohammadrezamie/DarsChin/blob/6f0154d812e3b6154b366e5783fb25a9f186dd7e/src/brand/theme-palette-values.mjs). Preserve semantic distinction and contrast; no orange/teal-only status.
+- Selectable Persian wordmark and VAHEDCHI Latin lockup with turquoise underline; same name across landing, workspace, login and export labels. Keep official print output restrained and legible in grayscale. Preserve all six supplied footer logos and their rights separately.
+- VACHI / واچی, the approved fox companion, remains the shared character. The active source documents that its current render still needs visual acceptance. No substitute, unapproved 3D renderer, research imagery, extra runtime dependencies or new generated mascot in v1. Prefer light static identity until a publishable shared asset is approved.
+- Self-hosted Estedad variable WOFF2 with existing OFL notice; no new font binary or external CDN. Preserve readable RTL, mixed-script numbers/times, focus, reduced motion and responsive layouts.
 
-## Premium workspace refinement
+## Shared premium component principles
 
-The shared UI now uses a navy/teal gradient header, restrained depth, refined navigation and table/form surfaces, clear numeric stats, a progress hero, and responsive compact mobile navigation. Keep typography and logos self-hosted, avoid heavy frameworks, decorative animation or additional network assets; honor reduced motion. This is the first premium refinement, not final visual approval. Verify desktop/mobile, keyboard, contrast, loading/error/empty states, and actual report print with synthetic data before release.
+Adapt the referenced art direction, component contracts, data presentation, performance review and visual QA principles to the existing native HTML/CSS/JS application. No wholesale React/3D rewrite or imported runtime services. One clear next action per workflow, consistent semantic tokens, explicit empty/loading/unknown/zero, readable seven-day timetable and formal 15-column output. Test actual rendered desktop/mobile states, keyboard, contrast and long titles, report print and actual file download before approval. Brand regression and exact-head CI are not owner visual approval.
+
+See [transition contract](VAHEDCHI_V1_TRANSITION.md) and [provenance](REFERENCE_REUSE.md).
