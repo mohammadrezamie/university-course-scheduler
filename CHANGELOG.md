@@ -44,3 +44,5 @@ Actual Apps Script deployment, concurrent/atomic live writes, functional Persian
 - Private installation checkpoint: user reported saving the script, HTML and manifest. Created separate owner-only synthetic workbook copies and initialized the private assessment audit and synthetic thresholds. Original workbooks unchanged; deployment not yet enabled. Recorded the three mandatory user-supplied institutional logos as a pending UI/export requirement. No private IDs or credentials committed.
 
 - Installation progress: owner reports saving initial private properties. Provided local signing-key generation and restricted test-deployment instructions. No secrets committed or live deployment verified.
+
+- Owner reported successful first Apps Script web app deployment, Version 1. Runtime, access settings, signing key and data connection remain unverified; deployment identifiers are not committed.
