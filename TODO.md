@@ -15,7 +15,9 @@ Owner target: first usable release in one to two days; scope limit, not a guaran
 - [x] Add synthetic admin-only assessment entry/edit to Persian UI and offline demo, with private audit endpoint source.
 - [x] Prepare ready-to-copy Apps Script source and manifest plus installation instructions; add Node/Chromium workflow and smoke test source.
 - [x] Execute 183 repository checks in JS runtime.
-- [ ] Verify actual CI/browser result; owner creates restricted script project and synthetic copies, completes installation and access/concurrency tests.
+- [x] Verify Node CLI and both build commands via GitHub Actions run 49395222932 (183 checks passed).
+- [ ] Verify browser smoke result after runner/Playwright update; initial Chromium installation failed before the test.
+- [ ] Owner creates restricted script project and synthetic copies, completes installation and access/concurrency tests.
 - [ ] Enable authorized real single-term intake after isolation verification; safe term creation/archive and multi-term catalog edits remain open.
 - [x] Implement initial student-safe RTL HTML export with seven-day continuous axis, parallel lanes and provisional/confirmed labels.
 - [x] Add open per-credit timing settings, optional curriculum entry ranges and external source department flag to prototype.
