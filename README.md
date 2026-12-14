@@ -2,7 +2,7 @@
 
 An open-source intelligent and collaborative university course scheduling system with instructor evaluation and automated timetable optimization.
 
-**Status: specification phase. Not ready for operational use.**
+**Status: early prototype with standalone scheduling core. Not ready for operational use.**
 
 ## Goals
 - Combine course demand, instructor eligibility and availability, configurable academic rules and optional instructor evaluation.
@@ -13,6 +13,9 @@ An open-source intelligent and collaborative university course scheduling system
 
 ## Proposed first implementation
 Google Sheets + Google Apps Script for collaboration and validation; portable scheduling engine and optional solver integration. The technical design is not final.
+
+## Development
+Run `npm test` with Node.js 18+ (no dependencies). See [scheduling core API and limitations](docs/SCHEDULER_CORE.md). The core has not been deployed to Google Sheets.
 
 ## Project documentation
 - [Requirements](REQUIREMENTS.md)
