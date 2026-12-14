@@ -102,6 +102,7 @@ function createMultiTermDemoApi(deps){
   schedulerCommand:cmd=>store(cmd.term,true).schedulerCommand(cmd),
   schedulerAcceptProposal:ticket=>store(ticket.payload.term,true).schedulerAcceptProposal(ticket),
   schedulerHistory(t){const base=store(t).schedulerHistory(t);return {...base,events:[...base.events,...events.filter(e=>e.term===t).map(e=>({time:e.time,actor:e.actor,action:e.action,record:e.record,before:JSON.stringify(e.before),after:JSON.stringify(e.after),source:"ترم و رشته"}))].sort((a,b)=>b.time.localeCompare(a.time)).slice(0,100)}},
+  schedulerEducationReport(t,metadata={}){return deps.renderEducationReport(deps.buildEducationReport(read(t).workspace,metadata));},
   schedulerStudentExport(t,confirmedOnly=false,programs=null){return deps.renderStudentTimetable(model(t,programs,confirmedOnly))},
   schedulerStudentExportFile(t,format,confirmedOnly=false,programs=null){if(!["xlsx","svg"].includes(format))throw Error("نوع فایل نامعتبر است.");const files=deps.exportStudentFiles(model(t,programs,confirmedOnly));return format==="svg"?{mime:"image/svg+xml",text:files.svg()}:{mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes:Array.from(files.xlsx())}}
  };
