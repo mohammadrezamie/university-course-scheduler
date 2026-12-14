@@ -26,3 +26,6 @@ Canonical SVG blob c6bea903427301feb456522339b3c73b4d87c014 at DarsChin #506 (pi
 5. Link reciprocal decision, exact code/version, evidence, remaining blockers and owner approval in both repositories. Full successor development is not paused by this initial release.
 
 No real data, deployment, domain acquisition, secrets or completed migration are represented by this contract. The first release is not yet approved; current work remains synthetic.
+## Reciprocal decision record and evidence
+
+Initial scheduler [PR #21](https://github.com/mohammadrezamie/university-course-scheduler/pull/21) passed [CI run 49423410280](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49423410280) and merged at 31373e3bf4a6194115c6705b74b8e67a9d413c9e. The successor record is [DarsChin PR #533](https://github.com/mohammadrezamie/DarsChin/pull/533), draft pending review, also noted on DarsChin #506/#150. No change to its active rebrand source or main. These are repository records and synthetic verification, not a public release or verified data migration.

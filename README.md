@@ -72,9 +72,9 @@ Real instructor records, evaluations, administrative reference documents, backup
 
 Code: [MIT](LICENSE). Third-party notices and reference reuse are documented in [docs/REFERENCE_REUSE.md](docs/REFERENCE_REUSE.md). Institutional marks and fonts have separate rights and notices; see [branding](assets/branding/README.md) and [font license](assets/fonts/estedad/OFL.txt).
 
-## Apps Script-first premium release candidate
+## Apps Script fallback (synthetic only)
 
-The existing Apps Script adapter is the preferred initial platform subject to identity, multi-term data durability, quota, recovery and release checks. The shared UI is self-contained and Persian RTL. See [current direction](docs/APPS_SCRIPT_FIRST.md). The local reference remains available; no migration or live deployment has been performed.
+The existing Apps Script adapter remains an optional fallback subject to ordinary authorized access from Iran, identity, quota, durability and recovery checks. The current preferred candidate is an independent shared-host service, pending actual host and domain readiness. The shared UI is self-contained and Persian RTL. See [historical platform evaluation](docs/APPS_SCRIPT_FIRST.md) and [current transition contract](docs/VAHEDCHI_V1_TRANSITION.md). No migration or live deployment has been performed.
 
 ## Shared VPS preparation (synthetic only)
 
