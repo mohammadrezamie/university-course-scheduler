@@ -58,7 +58,34 @@ function renderSchedule(p){
  p.append(el("h3","کلاس‌های ثبت‌شده"));const sectionRows=w.sections.filter(s=>s.state!=="cancelled").map(s=>{const controls=el("div",null,"actions");if(s.state==="draft"){if(!s.locked)controls.append(button("ویرایش",()=>{editRow=s.id;render();p.querySelector("form")?.scrollIntoView({block:"start"})}),button("لغو",()=>action(async()=>{if(!confirm("این کلاس لغو شود؟"))return;showResult(await rpc("schedulerCommand",{term,action:"cancel",id:s.id,expectedRevision:s.revision}));await reload();msg("کلاس لغو شد.")}),"danger"));controls.append(button(s.locked?"رفع قفل":"قفل",()=>action(async()=>{showResult(await rpc("schedulerCommand",{term,action:s.locked?"unlock":"lock",id:s.id,expectedRevision:s.revision}));await reload();msg("وضعیت قفل تغییر کرد.")})))}
  const audit=state.audit.find(x=>x.id===s.id);return [courseName(s.course),instructorName(s.instructor),days[s.day],slotName(s.slot),labels[s.state]+(s.locked?" · قفل":"")+(audit&&!audit.ok?" · تداخل":""),controls]});p.append(sectionRows.length?table(["درس","استاد","روز","زمان","وضعیت","عملیات"],sectionRows):el("p","هنوز کلاسی ثبت نشده است.","muted"));
 }
-function renderQuality(p){p.append(el("h2","ارزیابی استادان"),el("p","امتیازهای واقعی، کلی و تخمینی فقط در محیط مجاز مدیر نمایش داده می‌شوند. ورود ارزیابی فعلاً از فایل محرمانه انجام می‌شود.","muted"));const out=el("div");p.append(button("مشاهده ارزیابی‌ها",()=>action(async()=>{const r=await rpc("schedulerQualityOverview",term);out.replaceChildren();if(!r.enabled)out.append(el("p","سیاست ارزیابی هنوز فعال نشده است؛ بدون امتیاز هم می‌توانید برنامه بچینید.","muted"));const rows=r.instructors.flatMap(i=>i.courses.map(c=>[i.name,courseName(c.course),c.directScore==null?"—":fa(c.directScore.toFixed(1)),i.overall.score==null?"—":fa(i.overall.score.toFixed(1)),c.score==null?"—":fa(c.score.toFixed(1)),labels[c.status]||c.status]));if(rows.length)out.append(table(["استاد","درس","واقعی","کلی","مؤثر","نوع"],rows))})),out)}
+function renderQuality(p){
+ p.append(el("h2","ارزیابی استادان"),el("p","امتیازهای واقعی، کلی و تخمینی محرمانه‌اند. امتیاز ناموجود را خالی بگذارید؛ تعداد پاسخ و منبع باید واقعی باشند.","muted"));
+ const entry=el("div"),overview=el("div");
+ async function showOverview(){const r=await rpc("schedulerQualityOverview",term);overview.replaceChildren(el("h3","خلاصه ارزیابی‌ها"));if(!r.enabled)overview.append(el("p","سیاست ارزیابی فعال نیست؛ برنامه‌ریزی همچنان ممکن است.","muted"));const rows=r.instructors.flatMap(i=>i.courses.map(c=>[i.name,courseName(c.course),c.directScore==null?"—":fa(c.directScore.toFixed(1)),i.overall.score==null?"—":fa(i.overall.score.toFixed(1)),c.score==null?"—":fa(c.score.toFixed(1)),labels[c.status]||c.status]));if(rows.length)overview.append(table(["استاد","درس","واقعی","کلی","مؤثر","نوع"],rows))}
+ function draw(q,selected=null){
+  entry.replaceChildren();if(!q.enabled){entry.append(el("p",q.message||"سیاست ارزیابی هنوز فعال نشده است.","muted"));return;}
+  const values=selected?.values||[],form=el("form",null,"formbox"),grid=el("div",null,"fields");
+  form.append(el("h3",selected?"اصلاح ارزیابی":"ثبت ارزیابی یک معیار"),grid);
+  const fields=[
+   ["استاد",select([["","انتخاب کنید"],...state.workspace.instructors.map(i=>[i.id,i.name||i.id])],values[0]||"")],
+   ["ترم ارزیابی",select(q.terms.map(t=>[t,t]),values[1])],
+   ["درس",select([["","انتخاب کنید"],...state.workspace.courses.map(c=>[c.id,c.name||c.id])],values[2]||"")],
+   ["معیار",select(q.criteria.map(c=>[c.id,c.name+" · "+fa(c.weight)+"٪"]),values[3])],
+   ["میانگین",el("input")],["تعداد پاسخ",el("input")],
+   ["منبع",select(q.sources.map(s=>[s,s]),values[6])],
+   ["وضعیت",select([["نامشخص","نامشخص"],["تأیید آزمایشی","تأیید آزمایشی"]],values[7]||"نامشخص")]
+  ];
+  const score=fields[4][1],count=fields[5][1],hint=el("p","","muted");
+  score.type="number";score.step="any";score.value=values[4]??"";count.type="number";count.min="0";count.step="1";count.value=values[5]??"";
+  function scale(){const c=q.criteria.find(c=>c.id===fields[3][1].value);if(c){score.min=c.min;score.max=c.max;hint.textContent="مقیاس: "+fa(c.min)+" تا "+fa(c.max)+" · حداقل پاسخ برای امتیاز قابل استفاده: "+fa(c.minSamples)}}
+  fields[3][1].onchange=scale;scale();fields.forEach(([l,x],i)=>{if(selected&&[0,1,2,3,6].includes(i))x.disabled=true;field(l,x,grid)});form.append(hint);
+  const bar=el("div",null,"actions"),save=el("button",selected?"ذخیره اصلاح":"ثبت ارزیابی","primary");save.type="submit";bar.append(save,button("فرم جدید",()=>draw(q)));form.append(bar);
+  form.onsubmit=e=>{e.preventDefault();action(async()=>{showResult(await rpc("schedulerQualityEntrySave",term,{row:selected?.row??null,revision:q.revision,values:fields.map(x=>x[1].value)}));draw(await rpc("schedulerQualityEntryRead",term));await showOverview();msg("ارزیابی ذخیره شد.")})};
+  entry.append(form);
+  if(q.records.length)entry.append(table(["استاد","ترم","درس","معیار","میانگین","پاسخ","منبع","وضعیت","عملیات"],q.records.map(r=>[instructorName(r.values[0]),r.values[1],courseName(r.values[2]),q.criteria.find(c=>c.id===r.values[3])?.name||r.values[3],r.values[4]||"—",r.values[5]||"—",r.values[6],r.values[7],button("ویرایش",()=>draw(q,r))])));else entry.append(el("p","هنوز ارزیابی ثبت نشده است.","muted"));
+ }
+ p.append(button("بازخوانی و ثبت ارزیابی",()=>action(async()=>{draw(await rpc("schedulerQualityEntryRead",term));await showOverview()}),"primary"),entry,overview);
+}
 function renderExport(p){p.append(el("h2","خروجی دانشجویی"),el("p","تقویم هفت‌روزه با زمان پیوسته و کلاس‌های هم‌زمان در کنار هم؛ بدون ارزیابی استادان.","muted"));const controls=el("div",null,"toolbar"),frame=el("iframe");frame.title="پیش‌نمایش برنامه هفتگی";frame.setAttribute("sandbox","");let html="";const download=button("دریافت HTML",()=>{if(!html)return;const u=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));const a=el("a");a.href=u;a.download="weekly-timetable.html";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});download.disabled=true;controls.append(button("ساخت پیش‌نمایش",()=>action(async()=>{html=await rpc("schedulerStudentExport",term,false);frame.srcdoc=html;download.disabled=false;download.dataset.wasDisabled="0"}),"primary"),download);p.append(controls,frame)}
 async function start(){ $("notice").textContent=window.pilotDemo?"نمایش مستقل با داده ساختگی؛ تغییرات فقط تا بازخوانی صفحه باقی می‌مانند. اطلاعات واقعی وارد نکنید.":"پایلوت خصوصی تک‌ترمی، فقط داده آزمایشی؛ دسترسی و استقرار هنوز باید آزموده شوند.";await action(async()=>{const terms=await rpc("schedulerPilotTerms");if(!terms.length)throw Error("ترم آزمایشی مجاز پیدا نشد.");$("term").replaceChildren(...select(terms.map(t=>[t,t]),terms[0]).children);term=terms[0];$("term").onchange=()=>action(async()=>{term=$("term").value;editRow=null;await reload()});await reload()})}
 start();
