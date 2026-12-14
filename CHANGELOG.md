@@ -27,4 +27,8 @@
 
 - Recorded the user's clarified first-release scope: practical catalog/instructor intake, four operational groups, fixed credit-specific theory slot sequences, separate overall and estimated quality scores, editable proposals, and student-safe weekly output. Advanced features are deferred; this is a requirements/roadmap change, not a feature implementation.
 
-Actual Apps Script deployment, real concurrent/atomic writes, overall/estimated quality, basic input/edit workflow, student export and policy approvals remain pending. Backend completion takes precedence over UI polish.
+- Implemented independent optional one/two-credit rule inputs and provisional slot generation; seven-day default; explicit external instructor source department and curriculum entry ranges.
+- Added overall and estimated quality scoring with user-delegated editable weights, admin overview endpoint, and student-safe continuous-time RTL HTML export with parallel lanes.
+- Migrated the synthetic workbook to 20 tabs and populated default weights; verified readback. All 140 regression checks passed in a JavaScript runtime. Added synthetic HTML example.
+
+Actual Apps Script deployment, concurrent/atomic live writes, functional Persian input/edit frontend, rule-change migration, browser/print verification and policy configuration remain pending. Backend completion takes precedence over UI polish.
