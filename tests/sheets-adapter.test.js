@@ -30,6 +30,12 @@ function runAdapterTests(parseWorkspace,engine){
  test("size mapping enforces capacity",()=>{const t=clone();t["اندازه کلاس"]=[["شناسه ترم","شناسه درس","تعداد دانشجویان هر کلاس"],["T","C",40]];t["کلاس‌ها و منابع"][1][3]=20;return engine(parseWorkspace(t,"T",opts)).audit()[0].errors.some(x=>x.code==="CAPACITY")});
  test("cohort rules mapped",()=>{const t=clone();t["ورودی‌ها"]=[["شناسه ورودی"],["G"]];t["دروس ورودی‌ها"]=[["شناسه درس","شناسه ورودی","سیاست تداخل"],["C","G","قطعی"]];return parseWorkspace(t,"T",opts).courseCohorts[0].policy==="hard"});
  test("unresolved cohort draft allowed only in demo",()=>{const t=clone();t["ورودی‌ها"]=[["شناسه ورودی"],["G"]];t["دروس ورودی‌ها"]=[["شناسه درس","شناسه ورودی","سیاست تداخل"],["C","G","نیازمند تعیین"]];return parseWorkspace(t,"T",opts).courseCohorts.length===0});
+ const aliasTab=(rows)=>[["شناسه درس","نام جایگزین","چارت","وضعیت تطبیق"],...rows];
+ test("approved alias uses canonical demand and eligibility",()=>{const t=clone();t["نام‌های جایگزین"]=aliasTab([["C","درس قدیمی","قدیم","تأیید آزمایشی"]]);t["نیازسنجی"][1][1]="درس قدیمی";t["دروس استادان"][1][1]="درس قدیمی";const w=parseWorkspace(t,"T",opts);return w.courses.length===1&&w.courses[0].demand===2&&w.instructors[0].eligible[0]==="C"&&engine(w).audit()[0].ok});
+ test("canonical and alias duplicate demand rejected",()=>{const t=clone();t["نام‌های جایگزین"]=aliasTab([["C","قدیمی","قدیم","تأیید آزمایشی"]]);t["نیازسنجی"].push(["T","قدیمی",2]);return throws(()=>parseWorkspace(t,"T",opts))});
+ test("unapproved alias rejected",()=>{const t=clone();t["نام‌های جایگزین"]=aliasTab([["C","قدیمی","قدیم","نیازمند تأیید"]]);t["نیازسنجی"][1][1]="قدیمی";return throws(()=>parseWorkspace(t,"T",opts))});
+ test("ambiguous alias requires curriculum",()=>{const t=clone();t["دروس"].push(["D","نمونه دوم",3,0,"نظری"]);t["نام‌های جایگزین"]=aliasTab([["C","مشترک","قدیم","تأیید آزمایشی"],["D","مشترک","جدید","تأیید آزمایشی"]]);t["نیازسنجی"][1][1]="مشترک";if(!throws(()=>parseWorkspace(t,"T",opts)))return false;t["نیازسنجی"][0].push("چارت");t["نیازسنجی"][1].push("جدید");const w=parseWorkspace(t,"T",opts);return w.courses.find(c=>c.id==="D").demand===2});
+ test("ambiguous same curriculum rejected",()=>{const t=clone();t["دروس"].push(["D","نمونه دوم",3,0,"نظری"]);t["نام‌های جایگزین"]=aliasTab([["C","مشترک","قدیم","تأیید آزمایشی"],["D","مشترک","قدیم","تأیید آزمایشی"]]);return throws(()=>parseWorkspace(t,"T",opts))});
  return n;
 }
 console.log(runAdapterTests(parseWorkspace,createScheduler)+" adapter tests passed");
