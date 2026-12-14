@@ -27,7 +27,7 @@ const navs=[["courses","بانک دروس"],["instructors","استادان"],["e
 let state=null,term="",tab="courses",busy=false,request=0,editRow=null,role=null,archived=false,academic=null;
 const roleNames={admin:"مدیر عضویت",member:"عضو تیم"};
 const navIcons={overview:"◈",courses:"▤",instructors:"♙",eligibility:"↔",availability:"◷",demand:"≡",aliases:"≋",timing:"⚙",quality:"☆",schedule:"▦",export:"↓",history:"↺",access:"⊙",academic:"▥"};
-function allowedNav(){return [["overview","نمای کلی"],...(window.pilotDemo?[["academic","ترم و رشته"],["backup","پشتیبان‌گیری"]]:[]),...navs,["history","تاریخچه تغییرات"],["access","اعضای تیم"]].filter(([id])=>["admin","member"].includes(role)&&(id!=="access"||role==="admin")&&(!archived||["overview","academic","backup","export","history"].includes(id)));}
+function allowedNav(){return [["overview","نمای کلی"],...(window.pilotDemo?[["academic","ترم و رشته"],["backup","پشتیبان‌گیری"]]:role==="admin"?[["backup","پشتیبان‌گیری"]]:[]),...navs,["history","تاریخچه تغییرات"],["access","اعضای تیم"]].filter(([id])=>["admin","member"].includes(role)&&(id!=="access"||role==="admin")&&(!archived||["overview","academic","backup","export","history"].includes(id)));}
 const el=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt!=null)x.textContent=txt;if(cls)x.className=cls;return x};
 const button=(txt,fn,cls)=>{const x=el("button",txt,cls);x.type="button";x.onclick=fn;return x};
 const msg=(text="",error=false)=>{$("message").textContent=text;$("message").className="msg"+(error?" error":"")};
@@ -160,6 +160,7 @@ function renderAcademic(p){
 }
 
 function renderBackup(p){
+ if(!window.pilotDemo){p.append(el("h2","پشتیبان خصوصی پایلوت"),el("p","فقط مدیر پایلوت مستقل می‌تواند اطلاعات هر دو فایل برنامه‌ریزی و ارزیابی، فرمول‌ها و تاریخچه را دریافت کند. این فایل محرمانه است. بازیابی روی فایل زنده در سامانه فعال نیست.","access-note"),button("دریافت پشتیبان خصوصی",()=>action(async()=>{const raw=await rpc("schedulerPrivateBackup",term),url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),a=el("a");a.href=url;a.download="vahedchin-private-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);msg("پشتیبان برای دریافت آماده شد.")}),"primary"));return;}
  p.append(el("h2","پشتیبان‌گیری و بازیابی"),el("p","فقط نسخه نمایشی با داده‌های ساختگی. این پشتیبان همه ترم‌ها، اطلاعات پایه، ارزیابی‌های نمونه، کلاس‌ها و تاریخچه را در یک فایل JSON نگه می‌دارد. این فایل جایگزین پشتیبان سرور واقعی نیست.","access-note"));
  const box=el("div",null,"formbox"),file=el("input");file.type="file";file.accept=".json,application/json";file.setAttribute("aria-label","انتخاب پشتیبان واحدچین");
  const save=button("دریافت پشتیبان همه ترم‌ها",()=>action(async()=>{const raw=window.pilotBackup.encode(window.pilotDemo),url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),a=el("a");a.href=url;a.download="vahedchin-demo-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);msg("فایل پشتیبان برای دریافت آماده شد.")}),"primary");
