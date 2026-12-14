@@ -38,3 +38,6 @@ No new production deployment, account creation, private data modification or mig
 ## Repository maintenance
 - README and active roadmap consolidated; 8 open prioritized issues, 3 scoped skills and AGENTS.md, contributor/security guides, issue/PR templates, editor conventions and private database/backup ignore patterns are registered. Verified 57 relative links in the central documentation; no missing targets.
 - CI commit a62d7a0d804528082650d9af46a802993674c3e5 adds pull-request checks and byte-for-byte generated artifact gates. [Run 49412557222](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49412557222) completed successfully, including generated-artifact consistency checks and Chromium smoke. No branch protection, live deployment, production storage or account changes.
+
+## P0 storage development branch
+- Local synthetic SQLite snapshot reference adapter (Node 22): explicit initialization, schema version gate, SHA-256 integrity check, revision compare-and-swap inside a transaction, restart and competing-process regression tests. This is a local test implementation, not a hosting selection or Apps Script migration. Exact-head test results pending. Versioned migrations, encrypted backups, production auth, integration and recovery remain open. No live data or deployment touched.

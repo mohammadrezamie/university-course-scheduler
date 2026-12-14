@@ -19,3 +19,11 @@ Deliver a usable MVP before complex curriculum versioning. Never discard histori
 
 ## Performance gates
 Cache derived snapshots only inside a single state revision, invalidate on every mutation. Current demo caches intake description, returns defensive copies, uses map-based scope filtering and 40-row intake pagination. No measured latency claims. Future production: indexed query by term/instructor/course, bounded API pagination, lazy load evaluation/report views, compact responses, avoid unnecessary reloads, measure cold/warm startup and large schedule/proposal/export cases. Preserve RTL, six logos, Estedad and current brand palette; test actual browser widths and loading/error states.
+
+## Local transactional reference adapter (unreleased)
+
+`src/transactional-store.js` is a Node 22.13+ local-only synthetic reference, using built-in SQLite with no added package or hosting charge. It is not included in the browser or Apps Script bundle and does not select a production provider. Use only a private access-controlled directory and fictional records; SQLite does not encrypt this file.
+
+Initialize a new file explicitly using `initializeSnapshotStore(path, codec, initialApi)`; open existing files with `openSnapshotStore(path, codec)`. The codec is the existing validated synthetic backup codec. Read returns a separate API and global revision. Mutate the candidate using the existing domain API and call `commit(revision, candidate)`. A stale revision must be reloaded and reviewed; never automatically overwrite. Successful commit acknowledges only after SQLite COMMIT. Close when finished. Database schema version is independent of the backup envelope and application release.
+
+The single snapshot row intentionally favors correctness over performance; each write validates and replaces the whole synthetic state. SHA-256 detects accidental corruption, not hostile tampering. No auto-initialization, auto-migration, encryption, production authorization, automatic backups or real-data restore. An interrupted initialization may leave an invalid file; preserve it for inspection. Run `npm run test:storage` on Node 22.13+. Exact-head CI, migration journal and isolated restore drill remain outstanding. Do not copy a live SQLite file as a backup while writers are active.

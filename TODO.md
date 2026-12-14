@@ -10,6 +10,10 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [ ] [#5 End-to-end checks and release readiness](https://github.com/mohammadrezamie/university-course-scheduler/issues/5)
 - [ ] [#7 Production backup and controlled release procedure](https://github.com/mohammadrezamie/university-course-scheduler/issues/7)
 
+### #1 implementation checkpoint
+- [x] Local transactional snapshot reference adapter and regression test source.
+- [ ] Verify exact-head CI; implement migration journal/dry run and production integration; exercise private backup and recovery. No provider change authorized.
+
 ## P1 — quality, alongside P0
 - [ ] [#6 Persian UX, branding and performance](https://github.com/mohammadrezamie/university-course-scheduler/issues/6). Basic accessible UX and performance verification remain release gates; further aesthetic refinement is iterative.
 
