@@ -29,5 +29,5 @@ const invalid=a.exportState();invalid.registry.links[0].section="MISSING";
 t("broken references refused even with valid checksum",fails(()=>codec.decode(codec.encode({exportState:()=>invalid}))));
 t("original unchanged after bad restore",codec.encode(a)===raw);
 t("restored archive write blocked",fails(()=>b.schedulerCommand(cmd)));
-t("new term after restore has unique ID",!b.schedulerPilotTerms().includes(b.schedulerAcademicSave(newTerm,{action:"createTerm",name:"ترم سوم"}).id+"-wrong")&&b.schedulerPilotTerms().length===3);
+const priorIds=b.schedulerPilotTerms(),created=b.schedulerAcademicSave(newTerm,{action:"createTerm",name:"ترم سوم"}).id;t("new term after restore has unique ID",!priorIds.includes(created)&&b.schedulerPilotTerms().length===3);
 console.log(n+" backup and cache checks passed");
