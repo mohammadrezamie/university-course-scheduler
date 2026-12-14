@@ -35,7 +35,9 @@ function activeActor_(){
 function roleAllows_(config,actor,term,action){
   const entry=Object.prototype.hasOwnProperty.call(config.roles,actor.id)?config.roles[actor.id]:null;
   if(!entry||!Array.isArray(entry.terms)||!entry.terms.includes(term))return false;
-  return entry.role==="admin"||(entry.role==="editor"&&["read","create","update","cancel","pilotRead","pilotIntake"].includes(action))||(entry.role==="viewer"&&["read","export"].includes(action))||(entry.role==="editor"&&action==="export");
+  if(!["admin","member","editor","viewer"].includes(entry.role))return false;
+  if(action==="manageAccess")return entry.role==="admin";
+  return ["read","export","create","update","cancel","lock","unlock","approve","pilotRead","pilotIntake","propose","acceptProposal","manageQuality","readHistory"].includes(action);
 }
 function readWorkspaceTabs_(ss){
   const tabs={};
@@ -190,7 +192,6 @@ function schedulerPilotTerms(){
 function schedulerIntakeSave(term,command){
  return pilotContext_(term,c=>{
   if(command?.revision!==c.revision)throw Error("اطلاعات تغییر کرده است؛ صفحه را تازه کنید.");
-  if(command.table==="timing"&&!roleAllows_(c.config,c.actor,term,"manageAccess"))throw Error("ویرایش قواعد فقط برای مدیر مجاز است.");
   const change=c.model.apply(c.tabs,term,c.opts,command),sheet=c.ss.getSheetByName(change.tab),audit=c.ss.getSheetByName("گزارش تغییرات");
   requireHeaders_(audit,AUDIT_HEADERS_);
   if(change.row>sheet.getMaxRows())throw Error("ظرفیت جدول آزمایشی تکمیل شده است.");
@@ -244,7 +245,7 @@ function changePilotRole_(config,actor,term,command){
  const email=String(command?.email??"").trim().toLowerCase();
  if(email.length>254||!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email))throw Error("ایمیل معتبر نیست.");
  if(email===actor.id)throw Error("تغییر دسترسی خودتان مجاز نیست.");
- if(!["editor","viewer","remove"].includes(command?.role))throw Error("نقش نامعتبر است.");
+ if(!["member","remove"].includes(command?.role))throw Error("نقش نامعتبر است.");
  const existing=Object.prototype.hasOwnProperty.call(config.roles,email)?config.roles[email]:null;
  if(existing&&(existing.role==="admin"||!Array.isArray(existing.terms)||existing.terms.some(t=>t!==term)))throw Error("نقش مدیر یا دسترسی چندترمی از این صفحه قابل تغییر نیست.");
  const next=JSON.parse(JSON.stringify(config.roles));
@@ -254,10 +255,10 @@ function changePilotRole_(config,actor,term,command){
 function schedulerSession(term){
  const actor=activeActor_(),config=backendConfig_();
  if(!config.profiles[term]?.demo||!roleAllows_(config,actor,term,"read"))throw Error("دسترسی ندارید.");
- return {role:config.roles[actor.id].role};
+ return {role:config.roles[actor.id].role==="admin"?"admin":"member"};
 }
 function roleList_(config,term){
- return Object.entries(config.roles).filter(([email,r])=>Array.isArray(r.terms)&&r.terms.includes(term)).map(([email,r])=>({email,role:r.role,editable:r.role!=="admin"&&r.terms.length===1}));
+ return Object.entries(config.roles).filter(([email,r])=>Array.isArray(r.terms)&&r.terms.includes(term)).map(([email,r])=>({email,role:r.role==="admin"?"admin":"member",editable:r.role!=="admin"&&r.terms.length===1}));
 }
 function schedulerAccessRead(term){
  const actor=activeActor_(),config=backendConfig_();
@@ -271,9 +272,38 @@ function schedulerAccessSave(term,command){
   if(command?.revision!==proposalCrypto_().digest(stableJson(config.roles)))throw Error("دسترسی‌ها تغییر کرده‌اند؛ بازخوانی کنید.");
   const roles=changePilotRole_(config,actor,term,command);
   const json=JSON.stringify(roles);if(Utilities.newBlob(json).getBytes().length>8000)throw Error("ظرفیت فهرست دسترسی پایلوت تکمیل شده است.");
+  const target=String(command.email).trim().toLowerCase(),before=config.roles[target]??null,after=roles[target]??null;
+  const book=SpreadsheetApp.openById(config.spreadsheetId),audit=book.getSheetByName("گزارش تغییرات");
+  requireHeaders_(audit,AUDIT_HEADERS_);
+  const event=action=>audit.appendRow([new Date().toISOString(),actor.id,action,"عضویت:"+target,"",term,JSON.stringify(before),JSON.stringify(after)]);
+  // Intent precedes the property change; completion follows. The two stores are not transactional.
+  event("درخواست تغییر عضویت");
   PropertiesService.getScriptProperties().setProperty("SCHEDULER_ROLES",json);
-  console.info("Pilot access policy updated", {actor:actor.id,term,role:command.role,target:String(command.email).trim().toLowerCase()});
+  event("تغییر عضویت");
   return {ok:true};
+ }finally{lock.releaseLock();}
+}
+
+
+function schedulerHistory(term){
+ const actor=activeActor_(),lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
+ try{
+  const c=backendConfig_();
+  if(!c.profiles[term]?.demo||!roleAllows_(c,actor,term,"readHistory"))throw Error("دسترسی ندارید.");
+  const book=SpreadsheetApp.openById(c.spreadsheetId);
+  // Only the isolated single-term pilot may expose the separate evaluation history.
+  const workspace=createIntakeModel({parse:parseWorkspace,engine:createScheduler}).describe(readWorkspaceTabs_(book),term,c.profiles[term]).workspace;
+  if(!workspace.synthetic)throw Error("فقط پایلوت آزمایشی");
+  const recent=(sheet,headers)=>{
+   requireHeaders_(sheet,headers);const last=sheet.getLastRow();if(last<2)return [];
+   const start=Math.max(2,last-99);return sheet.getRange(start,1,last-start+1,headers.length).getDisplayValues();
+  };
+  const main=recent(book.getSheetByName("گزارش تغییرات"),AUDIT_HEADERS_).filter(r=>r[5]===term).map(r=>({time:r[0],actor:r[1],action:r[2],record:r[3],before:r[6],after:r[7],source:"برنامه‌ریزی"}));
+  let quality=[];
+  if(c.evaluationId&&c.evaluationId!==c.spreadsheetId&&c.qualityPolicies[term]?.enabled===true&&c.qualityPolicies[term]?.demo===true){
+    quality=recent(SpreadsheetApp.openById(c.evaluationId).getSheetByName("تاریخچه ارزیابی"),["زمان","کاربر","عملیات","ردیف","قبل","بعد"]).map(r=>({time:r[0],actor:r[1],action:r[2],record:r[3],before:r[4],after:r[5],source:"ارزیابی"}));
+  }
+  return {events:[...main,...quality].sort((a,b)=>b.time.localeCompare(a.time)),limitPerSource:100};
  }finally{lock.releaseLock();}
 }
 
