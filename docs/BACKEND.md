@@ -25,5 +25,8 @@ See [MVP v0.6](MVP_V06.md) for independent optional timing rules, quality estima
 ## v0.7 pilot
 See [functional pilot](PILOT_V07.md). New intake endpoints use an explicit single-term synthetic-only guard, administrator access, whole-input digest and atomic audit/write request shape. `npm run build:apps-script` prepares local deployment files; no actual deployment was performed. Real/archived catalog edits and private assessment entry are still pending.
 
+## v0.8 private pilot
+See [installation and assessment guide](PILOT_V08.md). The new admin-only synthetic assessment form uses separate workbook revision and audit batch; source and manifest are ready to copy. No actual Google deployment or real data access has been enabled.
+
 ## Remaining backend
 See [v0.5 proposal acceptance](PROPOSAL_ACCEPTANCE.md) for the signed ticket, atomic batch source, alias mapping, migration and 107 runtime checks. Implement remaining schema/formulas and multi-session rules, provision private signing configuration, verify authorized policies, and run actual persistence/integration and concurrency tests. Design and styling come after these milestones.
