@@ -1,0 +1,39 @@
+# Product requirements
+
+Status: initial specification, not an implemented product.
+
+## Purpose
+An open-source collaborative university course scheduler. Administrators enter demand, instructor eligibility and availability, institutional rules, and optional quality assessments. The system supports both guided manual allocation and automatic timetable proposals. Rules must be configurable across institutions and terms.
+
+## Functional requirements
+- Maintain canonical courses with stable IDs, course codes, aliases, old/new curriculum equivalences, applicable cohorts, theory/practical credits, and required section counts per term. Equivalence is explicitly confirmed, never inferred from similar names.
+- Maintain instructors, appointment type (faculty, teaching assistant, visiting/adjunct, unknown), and home department separately. External-department instructors are supported without requiring knowledge of appointment type. Configure workload limits, preferences, and any assignment policy rather than assuming them.
+- Store eligible instructor-course pairs and multiple availability intervals per weekday. Preserve original messages privately and mark unknown or unconfirmed times. A single instructor may teach several courses and sections.
+- Configure teaching minutes per credit, permitted slot templates by course type, teaching segments and breaks, weekdays, operating hours and exceptions. Initial illustrative profile: theory 50 min/credit; practical 100 min/credit; 12:10–12:40 break. A three-credit theory class may use 08:00–10:30, 10:30–13:30 (break excluded from instruction), 13:30–16:00 or 16:00–18:30. Other templates need confirmation; do not infer official rules. Store occupied interval and teaching segments separately.
+- Allow multiple simultaneous sections with distinct instructors and suitable rooms/resources. A timetable cell must display a collection, not a single class. No arbitrary global concurrency cap; physical capacity and resource rules are configurable when known.
+- Manual allocation: select course, show eligible instructor/slot combinations, reasons for exclusion, demand remaining, and live conflicts. Validate again during commit to prevent concurrent editors from creating conflicts.
+- Automatic allocation: generate draft proposals using the same validation rules, allow locking existing assignments, compare proposals, and report unscheduled sections and reasons. Never silently violate hard constraints or publish automatically.
+- Provide course/instructor/day/cohort views, all concurrent sections, progress dashboard, conflict report, and draft versus approved status.
+- Collaborate with role-based access, change history, approval and locking. Google Sheets + Apps Script is the proposed first implementation, with a portable scheduling core. Actual platform deployment and access are not yet established.
+
+## Evaluation and quality balancing
+- Collect structured student feedback and other authorized assessment sources with configurable criteria (suggested: clarity, mastery, organization, fairness, responsiveness, learning experience). Criteria, weights, response thresholds, and survey process are not yet approved.
+- Keep quality separate from appointment category and department. Record term/course context, sample count, source, and uncertainty. Unknown or sparse evidence is not a low score.
+- Prefer aggregate scores, restrict raw responses and identifiable data, and provide review/correction. Do not equate satisfaction or grades alone with quality.
+- Optimize equitable access to effective teaching across courses/sections/cohorts; avoid concentrating stronger or weaker assessed instructors in one course when feasible. Prefer improving minimum course-level quality and reducing disparities, not deliberately assigning weak instructors to otherwise strong courses. Do not override eligibility or availability. Proposed scoring objective and acceptable thresholds require human approval.
+- Never expose named instructor assessments in public repositories or public dashboards.
+
+## Constraint classification
+Hard: eligible instructor, confirmed availability, valid slot, no instructor overlap, no double-booked assigned room/resource, explicit workload/authorization limits when configured, locked assignments. Section demand is a target with unmet demand reported; never fabricate a feasible schedule.
+Soft/configurable: cohort conflicts (may become hard where specified), spread of parallel sections, instructor preferences, quality equity, workload balance and appointment-type policies.
+Availability/room/quality unknowns must be surfaced, not silently treated as confirmed.
+
+## Acceptance criteria for MVP
+- Multiple editors can work safely; conflicting submissions cannot both succeed.
+- A 3-credit course with a break is recognized as 150 minutes of instruction and 180 minutes of occupancy.
+- A 15:00–18:30 instructor is offered the 16:00–18:30 slot in the illustrative template.
+- Eight distinct valid instructors may be scheduled concurrently if resources permit; the UI preserves all eight sections.
+- A course needing six sections reports two remaining after four valid assignments.
+- Aliases do not cause duplicate demand; locked sections remain unchanged by auto-scheduling.
+- A low-confidence or absent evaluation is visibly unknown, and quality balance is auditable.
+- No real personal data, credentials, or deployment identifiers in public source control.
