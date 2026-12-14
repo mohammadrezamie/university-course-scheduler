@@ -1,9 +1,9 @@
 {
   "name": "university-course-scheduler",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "scripts": {
-    "test": "node tests/scheduler.test.js && node tests/sheets-adapter.test.js && node tests/assignment-service.test.js && node tests/apps-script-backend.test.js"
+    "test": "node tests/scheduler.test.js && node tests/sheets-adapter.test.js && node tests/assignment-service.test.js && node tests/apps-script-backend.test.js && node tests/constraints.test.js && node tests/quality.test.js && node tests/quality-sheets-adapter.test.js && node tests/planner.test.js"
   },
   "engines": {
     "node": ">=18"
