@@ -1,0 +1,17 @@
+const {buildEducationReport,renderEducationReport}=require("../src/education-report");
+const w={term:"TEST",termLabel:"ترم فرضی",courses:[{id:"A",name:"درس نمونه",demand:3,theoryCredits:.5,practicalCredits:.5}],instructors:[{id:"I",name:"استاد نمونه",privateScore:"PRIVATE"}],profile:{slots:[{id:"S",start:"08:00",end:"09:40"}]},sections:[{id:"X",course:"A",instructor:"I",day:"Saturday",slot:"S",state:"draft"},{id:"Z",course:"A",instructor:"I",day:"Monday",slot:"S",state:"cancelled"}],aliases:[{course:"A",alias:"معادل نمونه",approved:true,curriculum:"چارت نمونه"}]};
+let count=0;const t=(l,x)=>{if(!x)throw Error(l);count++};
+const report=buildEducationReport(w,{major:"رشته فرضی"},{X:{givenName:"نام نمونه",familyName:"نام خانوادگی نمونه",mainCapacity:0,examDate:"1405/01/01",examTime:"10:20",equivalents:[{title:"درس معادل الف",capacity:5},{title:"درس معادل ب",capacity:0}]}});
+const h=renderEducationReport(report);
+t("remaining demand preserved",report.rows.length===3&&report.rows.filter(x=>x.id.startsWith("pending:")).length===2);
+t("cancelled omitted",!report.rows.some(x=>x.id==="Z"));
+t("zero versus unknown",report.rows[0].offerings[0].mainCapacity===0&&report.rows[1].offerings[0].mainCapacity===null);
+t("fractional theory/practice",h.includes("۰.۵ نظری")&&h.includes("۰.۵ عملی"));
+t("multiple equivalents",h.includes("درس معادل الف")&&h.includes("درس معادل ب")&&h.includes('rowspan="2"'));
+t("exam fields",h.includes("1405/01/01")&&h.includes("10:20"));
+t("15 logical columns",(h.match(/<col style=/g)||[]).length===15);
+t("draft watermark and print CSS",h.includes("پیش‌نویس")&&h.includes("A4 landscape")&&h.includes("table-header-group"));
+t("private quality excluded",!h.includes("PRIVATE"));
+t("escaping",renderEducationReport({...report,metadata:{term:"<script>alert(1)</script>"}}).includes("&lt;script&gt;"));
+t("name not guessed",report.rows[1].offerings[0].familyName==="");
+const group=JSON.parse(JSON.stringify(report));group.rows[0].offerings.push({...group.rows[0].offerings[0],givenName:"استاد دوم نمونه",equivalents:[]});t("multiple offerings in one logical row",renderEducationReport(group).includes("استاد دوم نمونه"));console.log(count+" education report checks passed");
