@@ -17,6 +17,8 @@ Google Sheets + Google Apps Script for collaboration and validation; portable sc
 ## Development
 Run `npm test` with Node.js 18+ (no dependencies). See [scheduling core API and limitations](docs/SCHEDULER_CORE.md). See [backend integration and deployment gates](docs/BACKEND.md). The Apps Script backend has not been deployed to Google Sheets.
 
+See [automatic planning and quality](docs/PLANNER.md) for the v0.4 bounded proposal generator, quality aggregation and capacity/cohort constraints.
+
 ## Project documentation
 - [Requirements](REQUIREMENTS.md)
 - [Proposed architecture](docs/ARCHITECTURE.md)
