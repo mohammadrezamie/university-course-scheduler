@@ -1,0 +1,36 @@
+{
+  "status": "editable-defaults",
+  "criteria": [
+    {
+      "id": "K01",
+      "name": "Clarity and teaching quality",
+      "weight": 30
+    },
+    {
+      "id": "K02",
+      "name": "Subject mastery",
+      "weight": 25
+    },
+    {
+      "id": "K03",
+      "name": "Organization and preparation",
+      "weight": 15
+    },
+    {
+      "id": "K04",
+      "name": "Fair assessment",
+      "weight": 15
+    },
+    {
+      "id": "K05",
+      "name": "Responsiveness",
+      "weight": 5
+    },
+    {
+      "id": "K06",
+      "name": "Learning experience",
+      "weight": 10
+    }
+  ],
+  "notes": "User delegated initial weights; no actual survey scores or thresholds. Scales and minimum response counts require configuration. Overall score equally weights usable directly assessed courses."
+}
