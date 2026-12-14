@@ -14,3 +14,16 @@ test("incomplete course quality separated",()=>{const r=summarizeQuality([{cours
 test("complete score and cancelled exclusion",()=>{const r=summarizeQuality([{course:"C",instructor:"I",state:"approved"},{course:"C",instructor:"X",state:"cancelled"}],model);return r.minimum===75&&r.spread===0});
 return n;}
 console.log(qualityTests(createQualityModel,summarizeQuality)+" quality tests passed");
+
+function estimateTests(createQualityModel,summarizeQuality){
+ const criteria=[{id:"K",weight:1,min:0,max:100,minSamples:5}];const row=(course,mean,count=10)=>({instructor:"I",course,criterion:"K",term:"T",source:"S",mean,sampleCount:count,verified:true});const aggregates=[row("A",90),row("B",70),row("C",10,2)];const args={criteria,aggregates,terms:["T"],sources:["S"],demo:true};const m=createQualityModel({...args,allowEstimates:true});let n=0;const t=(name,b)=>{if(!b)throw Error(name);n++};
+ t("overall direct only",m.overall("I").score===80&&m.overall("I").evaluatedCourses===2);
+ t("direct stays blank",m.score("I","C").score===null);
+ t("estimated marked",m.estimate("I","C").score===80&&m.estimate("I","C").status==="estimated"&&m.estimate("I","C").directScore===null);
+ t("measured preferred",m.effective("I","A").score===90&&m.effective("I","A").status==="measured");
+ t("no evidence unknown",m.estimate("X","C").score===null);
+ t("policy opt in",createQualityModel(args).effective("I","C").score===null);
+ t("estimated count",summarizeQuality([{course:"C",instructor:"I",state:"draft"}],{score:m.effective}).estimated===1);
+ return n;
+}
+console.log(estimateTests(createQualityModel,summarizeQuality)+" estimate tests passed");
