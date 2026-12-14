@@ -24,12 +24,16 @@ Vahedchin (واحدچین) helps academic departments turn course demand, instru
 | Student HTML/XLSX/SVG and PNG conversion | Implemented; final application/visual QA pending |
 | Education-office 15-column print report | Draft HTML and editable 15-column XLSX; persistent details and final QA pending |
 | Backup/restore | Synthetic demo roundtrip, private pilot export source, local SQLite recovery and authenticated encrypted backup reference |
-| Local transactional persistence and schema upgrades | Synthetic reference only; not connected to the UI or production |
+| Local transactional persistence and schema upgrades | Connected to loopback synthetic UI; production integration pending |
 | Independent accounts, production persistence, automated encrypted backups | Planned; release blockers |
 
 ## Try the demo
 
 Download the repository and open [web/Landing.html](web/Landing.html), [examples/pilot-demo.html](examples/pilot-demo.html) or the [fictional education report](examples/education-report-demo.html) locally. The demo uses fictional records only; changes are in memory unless explicitly exported and restored. No account is needed for the demo. **Do not enter real information.**
+
+## Local persistent synthetic workspace
+
+Run the existing Persian UI with local SQLite persistence (no hosting, no new package dependencies). Use fictional data only; this is not an authenticated shared service. See [setup and limitations](docs/LOCAL_WORKSPACE.md).
 
 ## Development
 

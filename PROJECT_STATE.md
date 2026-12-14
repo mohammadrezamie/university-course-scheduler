@@ -17,7 +17,7 @@ Read this document first, then [REQUIREMENTS.md](REQUIREMENTS.md), [TODO.md](TOD
 - Portable scheduling, validation, candidate search, bounded planner, signed proposal acceptance, quality model, Persian intake and audit source.
 - Private Google pilot: owner reported initial older UI opened. Latest bundle is not deployed; production identity, concurrent requests, access and atomic live writes are unverified. Keep real-data use disabled.
 - Synthetic multi-term demo: terms, optional program links, archival, catalog reuse, historical credit signature protection, versioned backup/restore. Memory-only; manual backup required. No independent account system or production database.
-- Student XLSX/SVG/HTML and browser PNG path; education-office draft 15-column print HTML. Report detail persistence, education XLSX, approval, final print/export branding and real Excel verification are outstanding.
+- Student XLSX/SVG/HTML and browser PNG path; education-office draft 15-column print HTML. Education draft XLSX added; report detail persistence, approval, final print/export branding and actual Excel verification are outstanding.
 - Original six marks are preserved in GitHub and private Drive; original administrative reference remains private in Drive only. No private file IDs in public docs.
 - UI uses Estedad, distinct mark, responsive footer, paginated intake, cached demo reads. No measured latency claim.
 
@@ -50,4 +50,8 @@ No new production deployment, account creation, private data modification or mig
 
 ## Usable-first release checkpoint
 - Owner reaffirmed zero mandatory cost and earliest usable release, followed by safe iterative upgrades. Freeze advanced backend work except required integration/release safety; reuse current UI and report/export engine. Existing Apps Script remains an isolated synthetic pilot; independent account requirement and real-data release gates remain in force. No new hosting selection, billing or deployment authorized.
-- Education-office editable draft XLSX added to both synthetic and private pilot source, preserving 15 columns, repeated offering/equivalent rows, blank versus zero, metadata and literal text cells. Browser download regression and eight Node checks added; exact-head CI pending. Per-offering detail persistence, approval, final report QA and authenticated durable integration remain outstanding.
+- Education-office editable draft XLSX added to both synthetic and private pilot source, preserving 15 columns, repeated offering/equivalent rows, blank versus zero, metadata and literal text cells. PR #12 passed 326 Node checks, builds, artifact consistency and Chromium education XLSX download ([run 49415447296](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49415447296)); merged at a926a7d3f41753b0951fe466112d2b0470d2bfea. Per-offering detail persistence, approval, final report QA and authenticated durable integration remain outstanding.
+
+## Local durable workspace integration
+- Added a runnable loopback-only synthetic Persian workspace using existing domain APIs and SQLite, explicit initialization and restart-safe storage, revision-pinned requests and commit-before-acknowledgement. Server-side method allowlist and ephemeral proposal-ticket references; no independent account login, TLS or real-data authorization. Existing offline demo and Apps Script pilot remain unchanged in behavior. Nine local integration check groups and browser restart test added; exact-head CI pending. No new npm dependencies, hosting or costs.
+- Next prioritize actual invite-only account integration and report detail persistence; do not extend synthetic infrastructure unnecessarily. See [local workspace guide](docs/LOCAL_WORKSPACE.md).

@@ -38,7 +38,7 @@ async function startLocalServer(file,{port=0}={}){
   }
   if(req.method!=="POST"||req.url!=="/rpc"){reply(404,{error:"مسیر نامعتبر است."});return;}
   const supplied=req.headers["x-vahedchin-local"];
-  if(req.headers.origin!==origin||typeof supplied!=="string"||supplied.length!==token.length||
+  if(req.headers.origin!==origin||typeof supplied!=="string"||!/^[a-f0-9]{64}$/.test(supplied)||
      !timingSafeEqual(Buffer.from(supplied),Buffer.from(token))||
      req.headers["content-type"]!=="application/json"){
    reply(403,{error:"دسترسی محلی نامعتبر است."});return;
