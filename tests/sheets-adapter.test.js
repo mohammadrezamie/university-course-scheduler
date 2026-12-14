@@ -26,6 +26,10 @@ function runAdapterTests(parseWorkspace,engine){
  test("missing header rejected",()=>{const t=clone();t["دروس"][0][2]="";return throws(()=>parseWorkspace(t,"T",opts))});
  test("unknown eligibility reference rejected",()=>{const t=clone();t["دروس استادان"][1][1]="bad";return throws(()=>parseWorkspace(t,"T",opts))});
  test("unconfirmed availability blocks",()=>{const t=clone();t["حضور استادان"][1][5]="نامشخص";return !engine(parseWorkspace(t,"T",opts)).audit()[0].ok});
+ test("room availability mapping",()=>{const t=clone();t["حضور منابع"]=[["شناسه ترم","شناسه منبع","روز","شروع","پایان","وضعیت"],["T","R","دوشنبه","08:00","18:30","تأیید آزمایشی"]];const w=parseWorkspace(t,"T",{...opts,requireConfirmedRoom:true});return engine(w).audit()[0].ok&&!engine(w).audit()[0].warnings.some(x=>x.code==="ROOM_UNCONFIRMED")});
+ test("size mapping enforces capacity",()=>{const t=clone();t["اندازه کلاس"]=[["شناسه ترم","شناسه درس","تعداد دانشجویان هر کلاس"],["T","C",40]];t["کلاس‌ها و منابع"][1][3]=20;return engine(parseWorkspace(t,"T",opts)).audit()[0].errors.some(x=>x.code==="CAPACITY")});
+ test("cohort rules mapped",()=>{const t=clone();t["ورودی‌ها"]=[["شناسه ورودی"],["G"]];t["دروس ورودی‌ها"]=[["شناسه درس","شناسه ورودی","سیاست تداخل"],["C","G","قطعی"]];return parseWorkspace(t,"T",opts).courseCohorts[0].policy==="hard"});
+ test("unresolved cohort draft allowed only in demo",()=>{const t=clone();t["ورودی‌ها"]=[["شناسه ورودی"],["G"]];t["دروس ورودی‌ها"]=[["شناسه درس","شناسه ورودی","سیاست تداخل"],["C","G","نیازمند تعیین"]];return parseWorkspace(t,"T",opts).courseCohorts.length===0});
  return n;
 }
 console.log(runAdapterTests(parseWorkspace,createScheduler)+" adapter tests passed");
