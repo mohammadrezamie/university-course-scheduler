@@ -25,4 +25,6 @@
 - Migrated the synthetic private workbook to 19 tabs and eight audit columns; verified preserved totals.
 - Re-executed all nine repository test scripts: 107 checks passed in a JavaScript runtime.
 
-Actual Apps Script deployment, real concurrent/atomic writes, full formula/schema work, multi-session rules and approved evaluation policies remain pending. Backend completion takes precedence over UI polish.
+- Recorded the user's clarified first-release scope: practical catalog/instructor intake, four operational groups, fixed credit-specific theory slot sequences, separate overall and estimated quality scores, editable proposals, and student-safe weekly output. Advanced features are deferred; this is a requirements/roadmap change, not a feature implementation.
+
+Actual Apps Script deployment, real concurrent/atomic writes, overall/estimated quality, basic input/edit workflow, student export and policy approvals remain pending. Backend completion takes precedence over UI polish.
