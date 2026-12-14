@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: draft spreadsheet prototype, validation core, sheet adapters, quality model, bounded automatic planner and undeployed backend; not an operational product. Complete and test backend before visual/UI polish.
+Status: draft spreadsheet prototype, validation core, sheet adapters, quality model, bounded automatic planner, signed proposal acceptance and undeployed backend; not an operational product. Complete and test backend before visual/UI polish.
 
 ## Purpose
 An open-source collaborative university course scheduler. Administrators enter demand, instructor eligibility and availability, institutional rules, and optional quality assessments. The system supports both guided manual allocation and automatic timetable proposals. Rules must be configurable across institutions and terms.
