@@ -24,7 +24,9 @@ function parseWorkspace(tabs,term,options){
   if(!t)fail("ترم");if(!options.demo&&str(t["وضعیت"])==="آزمایشی")fail("ترم آزمایشی");
   const profileId=required(t["شناسه قوانین"],"قوانین");
   const rules=unique(records("قوانین",["شناسه قوانین","عنوان قاعده","مقدار","وضعیت"]).filter(r=>str(r["شناسه قوانین"])===profileId),r=>str(r["عنوان قاعده"]),"قواعد");
-  const rule=k=>{const r=rules.get(k);if(!r||(!options.demo&&!confirmed(r["وضعیت"])))fail("قاعده تأییدنشده "+k);return r["مقدار"]};
+  const missingBaseRules=[];
+  const defaults={"شروع روز":"08:00","پایان روز":"18:30","تدریس نظری به ازای واحد":50,"تدریس عملی به ازای واحد":100};
+  const rule=k=>{const r=rules.get(k);if(!r||str(r["مقدار"])===""||(!options.demo&&!confirmed(r["وضعیت"]))){missingBaseRules.push(k);return defaults[k];}return r["مقدار"]};
   const profile={id:profileId,days:(options.days||["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"]).map(day),start:clock(rule("شروع روز")),end:clock(rule("پایان روز")),breaks:[],theoryMinutesPerCredit:num(rule("تدریس نظری به ازای واحد"),"دقیقه نظری"),practicalMinutesPerCredit:num(rule("تدریس عملی به ازای واحد"),"دقیقه عملی"),requireRoom:options.requireRoom===true,requireConfirmedRoom:options.requireConfirmedRoom===true,requireKnownCapacity:options.requireKnownCapacity===true};
   const optionalRule=k=>{const r=rules.get(k);return r&&str(r["مقدار"])!==""&&(options.demo||confirmed(r["وضعیت"]))?clock(r["مقدار"]):null};
   const legacyA=optionalRule("شروع وقفه"),legacyB=optionalRule("پایان وقفه");if(legacyA&&legacyB)profile.breaks=[[legacyA,legacyB]];
@@ -83,13 +85,15 @@ function parseWorkspace(tabs,term,options){
     }
     profile.end=profile.slots.reduce((end,s)=>s.end>end?s.end:end,profile.end);
   }
+  if(missingBaseRules.length||!legacyA||!legacyB){profile.slots=profile.slots.map(s=>({...s,provisional:s.provisional===true||missingBaseRules.length>0||(s.theoryCredits===3&&s.practicalCredits===0&&(!legacyA||!legacyB))}));}
+  profile.missingBaseRules=missingBaseRules;
   const rooms=[...unique(records("کلاس‌ها و منابع",["شناسه منبع","عنوان","نوع","ظرفیت","وضعیت"]),r=>str(r["شناسه منبع"]),"منبع").values()].map(r=>({id:str(r["شناسه منبع"]),name:str(r["عنوان"]),types:[kind(r["نوع"])],capacity:num(r["ظرفیت"],"ظرفیت",true),availability:null}));
   if(tabs["حضور منابع"]){const roomMap=new Map(rooms.map(r=>[r.id,r]));for(const r of rooms)r.availability=[];for(const r of records("حضور منابع",["شناسه ترم","شناسه منبع","روز","شروع","پایان","وضعیت"]).filter(r=>str(r["شناسه ترم"])===term)){const room=roomMap.get(str(r["شناسه منبع"]));if(!room)fail("منبع ناشناخته");room.availability.push({day:day(r["روز"]),start:clock(r["شروع"]),end:clock(r["پایان"]),confirmed:confirmed(r["وضعیت"])})}}
   const courseCohorts=[];
-  if(tabs["دروس ورودی‌ها"]){if(!tabs["ورودی‌ها"])fail("تب ورودی‌ها");const cohorts=unique(records("ورودی‌ها",["شناسه ورودی"]),r=>str(r["شناسه ورودی"]),"ورودی");const policyMap={"قطعی":"hard","ترجیحی":"soft","بدون محدودیت":"none"};for(const r of courseRecords("دروس ورودی‌ها",["شناسه درس","شناسه ورودی","سیاست تداخل"])){const course=str(r["شناسه درس"]),cohort=str(r["شناسه ورودی"]),label=str(r["سیاست تداخل"]);if(!courseIds.has(course)||!cohorts.has(cohort))fail("ارجاع ورودی");if(!policyMap[label]){if(options.demo&&label==="نیازمند تعیین")continue;fail("سیاست تداخل ورودی تأیید نشده است.")}courseCohorts.push({course,cohort,policy:policyMap[label]});}}
+  if(tabs["دروس ورودی‌ها"]){if(!tabs["ورودی‌ها"])fail("تب ورودی‌ها");const cohorts=unique(records("ورودی‌ها",["شناسه ورودی"]),r=>str(r["شناسه ورودی"]),"ورودی");const policyMap={"قطعی":"hard","ترجیحی":"soft","بدون محدودیت":"none"};for(const r of courseRecords("دروس ورودی‌ها",["شناسه درس","شناسه ورودی","سیاست تداخل"])){const course=str(r["شناسه درس"]),cohort=str(r["شناسه ورودی"]),label=str(r["سیاست تداخل"]);if(!courseIds.has(course)||!cohorts.has(cohort))fail("ارجاع ورودی");if(!policyMap[label]){if(label==="نیازمند تعیین"||label==="")continue;fail("سیاست تداخل ورودی تأیید نشده است.")}courseCohorts.push({course,cohort,policy:policyMap[label]});}}
   const sectionRows=records("تخصیص‌ها",["شناسه کلاس","شناسه ترم","شناسه درس","شناسه استاد","روز","شناسه بازه","شناسه منبع","وضعیت","قفل","نسخه"]);
   unique(sectionRows,r=>str(r["شناسه کلاس"]),"تخصیص");
-  const sections=sectionRows.filter(r=>str(r["شناسه ترم"])===term).map(r=>{const state=statusMap[str(r["وضعیت"])],lock=str(r["قفل"]),revision=num(r["نسخه"],"نسخه");if(!state||!["بله","خیر"].includes(lock)||revision<1)fail("وضعیت یا نسخه تخصیص");return {id:str(r["شناسه کلاس"]),course:str(r["شناسه درس"]),instructor:str(r["شناسه استاد"]),day:day(r["روز"]),slot:str(r["شناسه بازه"]),room:str(r["شناسه منبع"])||null,state,locked:lock==="بله",revision,row:r.row}});
+  const sections=sectionRows.filter(r=>str(r["شناسه ترم"])===term).map(r=>{const state=statusMap[str(r["وضعیت"])],lock=str(r["قفل"]),revision=num(r["نسخه"],"نسخه");if(!state||!["بله","خیر"].includes(lock)||revision<1)fail("وضعیت یا نسخه تخصیص");return {id:str(r["شناسه کلاس"]),course:str(r["شناسه درس"]),instructor:str(r["شناسه استاد"]),day:day(r["روز"]),slot:str(r["شناسه بازه"]),room:str(r["شناسه منبع"])||null,state,locked:lock==="بله",revision,row:r.row,group:tabs["تخصیص‌ها"][0].map(str).includes("شماره گروه")?str(tabs["تخصیص‌ها"][r.row-1][tabs["تخصیص‌ها"][0].map(str).indexOf("شماره گروه")]):""}});
   return {schemaVersion:"0.2.0",synthetic:options.demo,term,profile,courses,instructors,rooms,courseCohorts,aliases,sections};
 }
 if(typeof module!=="undefined"&&module.exports)module.exports={parseWorkspace};
