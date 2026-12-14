@@ -108,7 +108,7 @@ async function main() {
     });
     const damaged = new DatabaseSync(file);
     try {
-      damaged.exec("PRAGMA user_version = 1; UPDATE snapshot SET checksum = 'corrupt'");
+      damaged.exec("PRAGMA user_version = 2; UPDATE snapshot SET checksum = 'corrupt'");
     } finally { damaged.close(); }
     check("integrity mismatch fails closed", () => {
       assert.throws(() => openSnapshotStore(file, codec), { code: "CORRUPT_STORE" });
