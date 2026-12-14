@@ -7,10 +7,12 @@
     "build:demo": "node scripts/build-demo.js",
     "build:apps-script": "node scripts/build-apps-script.js",
     "test:browser": "node tests/browser-smoke.cjs",
-    "test:storage": "node tests/transactional-store.test.js && node tests/storage-migration.test.js && node tests/encrypted-backup.test.js && node tests/local-workspace.test.js && node tests/local-accounts.test.js && node tests/education-details.test.js",
+    "test:storage": "node tests/transactional-store.test.js && node tests/storage-migration.test.js && node tests/encrypted-backup.test.js && node tests/local-workspace.test.js && node tests/local-accounts.test.js && node tests/education-details.test.js && node tests/shared-pilot.test.js && node tests/deployment-kit.test.js",
     "local:init": "node scripts/local-workspace.js init",
     "local:start": "node scripts/local-workspace.js serve",
-    "local:accounts-init": "node scripts/local-workspace.js accounts-init"
+    "local:accounts-init": "node scripts/local-workspace.js accounts-init",
+    "shared:rehearse": "node scripts/shared-pilot.js",
+    "deploy:health": "node deploy/check-health.cjs"
   },
   "engines": {
     "node": ">=22.13.0"

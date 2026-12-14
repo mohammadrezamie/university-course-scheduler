@@ -23,7 +23,22 @@ function clientScript(token,identity=null){
  };}});
  </script>`;
 }
-async function startLocalServer(file,{port=0,accountsFile=null}={}){
+// Shared synthetic pilot trusts only an explicitly configured same-host TLS proxy.
+function sharedConfig(shared,accountsFile){
+ if(shared==null)return null;
+ if(!accountsFile||typeof shared.origin!=="string"||typeof shared.proxySecret!=="string"||!/^[a-f0-9]{64}$/.test(shared.proxySecret))throw Error("Shared mode requires an account database and a private 256-bit proxy secret.");
+ let u;
+ try{u=new URL(shared.origin);}catch{throw Error("Invalid shared HTTPS origin.");}
+ if(u.protocol!=="https:"||u.origin!==shared.origin||u.username||u.password||u.hostname==="localhost"||u.hostname==="127.0.0.1"||u.hostname==="[::1]")throw Error("Shared mode requires a canonical non-loopback HTTPS origin.");
+ return {origin:u.origin,host:u.host,proxySecret:shared.proxySecret};
+}
+function matchesSecret(value,secret){
+ return typeof value==="string"&&/^[a-f0-9]{64}$/.test(value)&&timingSafeEqual(Buffer.from(value),Buffer.from(secret));
+}
+async function startLocalServer(file,{port=0,accountsFile=null,shared=null}={}){
+ const trusted=sharedConfig(shared,accountsFile);
+ const cookieName=trusted?"__Host-vchsession":"vchsession";
+ const cookie=(value,maxAge)=>cookieName+"="+value+"; HttpOnly; SameSite=Strict; Path=/; Max-Age="+maxAge+(trusted?"; Secure":"");
  const workspace=openLocalWorkspace(file);
  let accounts;
  try{accounts=accountsFile?openAccounts(accountsFile):null;}catch(e){workspace.close();throw e;}
@@ -31,15 +46,19 @@ async function startLocalServer(file,{port=0,accountsFile=null}={}){
  const ui=readFileSync(join(__dirname,"../web/Index.html"),"utf8");
  const html=ui.replace("<!-- DEMO_RUNTIME -->",()=>clientScript(token));
  if(html===ui){accounts?.close();workspace.close();throw Error("Missing UI runtime marker.");}
- let origin;
+ let origin=trusted?.origin;
  const server=http.createServer(async(req,res)=>{
   res.setHeader("Cache-Control","no-store");
   res.setHeader("X-Content-Type-Options","nosniff");
   res.setHeader("Referrer-Policy","no-referrer");
   res.setHeader("X-Frame-Options","DENY");
+  if(trusted)res.setHeader("Strict-Transport-Security","max-age=86400");
   const reply=(status,value)=>{res.writeHead(status,{"Content-Type":"application/json; charset=utf-8"});res.end(JSON.stringify(value));};
+  // Never derive identity or public origin from untrusted forwarded headers.
+  if(trusted&&(!matchesSecret(req.headers["x-vahedchin-proxy"],trusted.proxySecret)||req.socket.remoteAddress!=="127.0.0.1")){reply(403,{error:"دسترسی درگاه نامعتبر است."});return;}
   if(req.headers.host!==new URL(origin).host){reply(403,{error:"دسترسی محلی نامعتبر است."});return;}
-  const session=(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("vchsession="))?.slice(11);
+  if(req.method==="GET"&&req.url==="/healthz"&&trusted){reply(200,{ok:true,mode:"synthetic-shared"});return;}
+  const session=(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(cookieName+"="))?.slice(cookieName.length+1);
   if(req.method==="GET"&&["/","/accounts"].includes(req.url)){
    if(req.headers["sec-fetch-site"]==="cross-site"){reply(403,{error:"دسترسی محلی نامعتبر است."});return;}
    const who=accounts?.identity(session);if(req.url==="/accounts"&&who?.role!=="root"){reply(403,{error:"دسترسی ندارید."});return;}
@@ -48,8 +67,7 @@ async function startLocalServer(file,{port=0,accountsFile=null}={}){
   }
   if(req.method!=="POST"||req.url!=="/rpc"){reply(404,{error:"مسیر نامعتبر است."});return;}
   const supplied=req.headers["x-vahedchin-local"];
-  if(req.headers.origin!==origin||typeof supplied!=="string"||!/^[a-f0-9]{64}$/.test(supplied)||
-     !timingSafeEqual(Buffer.from(supplied),Buffer.from(token))||
+  if(req.headers.origin!==origin||!matchesSecret(supplied,token)||
      req.headers["content-type"]!=="application/json"){
    reply(403,{error:"دسترسی محلی نامعتبر است."});return;
   }
@@ -63,10 +81,10 @@ async function startLocalServer(file,{port=0,accountsFile=null}={}){
    let request;
    try{request=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{reply(400,{error:"درخواست نامعتبر است."});return;}
    if(!request||typeof request.method!=="string"||!Array.isArray(request.args)||request.args.length>5){reply(400,{error:"درخواست نامعتبر است."});return;}
-   if(accounts&&request.method==="accountLogin"){const value=accounts.login(...request.args);accounts.logout(session);res.setHeader("Set-Cookie","vchsession="+value+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800");reply(200,{result:{ok:true}});return;}
+   if(accounts&&request.method==="accountLogin"){const value=accounts.login(...request.args);accounts.logout(session);res.setHeader("Set-Cookie",cookie(value,28800));reply(200,{result:{ok:true}});return;}
    const who=accounts?.identity(session);
    if(accounts&&!who){reply(401,{error:"ابتدا وارد حساب شوید."});return;}
-   if(accounts&&request.method==="accountLogout"){accounts.logout(session);res.setHeader("Set-Cookie","vchsession=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");reply(200,{result:{ok:true}});return;}
+   if(accounts&&request.method==="accountLogout"){accounts.logout(session);res.setHeader("Set-Cookie",cookie("",0));reply(200,{result:{ok:true}});return;}
    if(accounts&&request.method==="accountManage"){reply(200,{result:accounts.manage(session,...(request.args||[]))});return;}
    const result=workspace.call(request.method,request.args,request.revision,who||null);
    reply(200,result);
@@ -81,7 +99,8 @@ async function startLocalServer(file,{port=0,accountsFile=null}={}){
  try{
   await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(port,"127.0.0.1",resolve);});
  }catch(error){accounts?.close();workspace.close();throw error;}
- origin="http://127.0.0.1:"+server.address().port;
- return {url:origin,close:()=>new Promise((resolve,reject)=>server.close(error=>{accounts?.close();workspace.close();error?reject(error):resolve();}))};
+ const localUrl="http://127.0.0.1:"+server.address().port;
+ if(!trusted)origin=localUrl;
+ return {url:localUrl,origin,close:()=>new Promise((resolve,reject)=>server.close(error=>{accounts?.close();workspace.close();error?reject(error):resolve();}))};
 }
 module.exports={startLocalServer};
