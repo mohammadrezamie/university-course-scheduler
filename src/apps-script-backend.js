@@ -40,6 +40,7 @@ function readSnapshot_(ss,term,config){
   if(!opts)throw Error("قوانین ترم تنظیم نشده است.");
   const tabs={};
   SCHEDULER_TABS_.forEach(name=>{const sheet=ss.getSheetByName(name);if(!sheet)throw Error("تب پیدا نشد: "+name);tabs[name]=sheet.getDataRange().getDisplayValues();});
+  ["اندازه کلاس","حضور منابع","ورودی‌ها","دروس ورودی‌ها"].forEach(name=>{const sheet=ss.getSheetByName(name);if(sheet)tabs[name]=sheet.getDataRange().getDisplayValues();});
   return parseWorkspace(tabs,term,opts);
 }
 function requireHeaders_(sheet,headers){
