@@ -202,6 +202,41 @@ function schedulerIntakeSave(term,command){
   return {ok:true};
  });
 }
+
+function pilotQualityContext_(term,fn){
+ return pilotContext_(term,c=>{
+  const policy=Object.prototype.hasOwnProperty.call(c.config.qualityPolicies,term)?c.config.qualityPolicies[term]:null;
+  if(!policy||policy.enabled!==true)return {enabled:false,message:"سیاست ارزیابی هنوز فعال نشده است."};
+  if(policy.demo!==true||!c.config.evaluationId||c.config.evaluationId===c.config.spreadsheetId)throw Error("فایل خصوصی ارزیابی آزمایشی تنظیم نشده است.");
+  const book=SpreadsheetApp.openById(c.config.evaluationId),tabs={};
+  ["معیارهای پیشنهادی","ارزیابی تجمیعی"].forEach(name=>{const sheet=book.getSheetByName(name);if(!sheet)throw Error("ساختار ارزیابی ناقص است.");tabs[name]=sheet.getDataRange().getDisplayValues();});
+  const model=createQualityIntake({parse:parseQualitySheets,createModel:createQualityModel});
+  const data=model.describe(tabs,policy,c.data.workspace);
+  const revision=proposalCrypto_().digest(stableJson({policy,tabs,workspace:c.data.workspace}));
+  return fn({c,book,tabs,policy,model,data,revision});
+ });
+}
+function schedulerQualityEntryRead(term){
+ return pilotQualityContext_(term,x=>({enabled:true,revision:x.revision,criteria:x.data.criteria,terms:x.data.terms,sources:x.data.sources,records:x.data.records}));
+}
+function schedulerQualityEntrySave(term,command){
+ return pilotQualityContext_(term,x=>{
+  if(command?.revision!==x.revision)throw Error("ارزیابی یا اطلاعات پایه تغییر کرده است؛ بازخوانی کنید.");
+  const change=x.model.apply(x.tabs,x.policy,x.c.data.workspace,command);
+  const sheet=x.book.getSheetByName("ارزیابی تجمیعی"),audit=x.book.getSheetByName("تاریخچه ارزیابی");
+  const headers=["زمان","کاربر","عملیات","ردیف","قبل","بعد"];
+  requireHeaders_(audit,headers);
+  if(change.row>sheet.getMaxRows())throw Error("ظرفیت جدول تکمیل شده است.");
+  const val=v=>({userEnteredValue:{stringValue:String(v??"")}});
+  const requests=Object.entries(change.changes).map(([col,v])=>({updateCells:{start:{sheetId:sheet.getSheetId(),rowIndex:change.row-1,columnIndex:Number(col)},rows:[{values:[val(v)]}],fields:"userEnteredValue"}}));
+  const event=[new Date().toISOString(),x.c.actor.id,"ویرایش ارزیابی",change.row,JSON.stringify(change.before),JSON.stringify(change.after)];
+  requests.push({appendCells:{sheetId:audit.getSheetId(),rows:[{values:event.map(val)}],fields:"userEnteredValue"}});
+  if(!roleAllows_(backendConfig_(),x.c.actor,term,"pilotIntake"))throw Error("دسترسی ندارید.");
+  Sheets.Spreadsheets.batchUpdate({requests},x.c.config.evaluationId);
+  return {ok:true};
+ });
+}
+
 function doGet(){
  const actor=activeActor_(),config=backendConfig_();
  if(!Object.keys(config.profiles).some(t=>config.profiles[t]?.demo===true&&roleAllows_(config,actor,t,"pilotIntake")))throw Error("دسترسی به پایلوت ندارید.");
