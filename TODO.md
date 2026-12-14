@@ -30,7 +30,7 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Shared-host rehearsal fix, protected health probe, exact-SHA staging, restricted systemd/Nginx templates and operator runbook; PR #19 passed and merged.
 - [x] Read-only isolation/capacity preflight, stricter staging boundary and low runtime priority; PR #20 passed and merged.
 - [ ] Verify owner-prepared host and DNS/TLS when ready; isolated synthetic deployment only after explicit approval. Coordinated backup/root recovery and actual real-data initialization remain release gates. Apps Script remains optional fallback.
-- [x] Adopt approved Vahedchi v1 brand, preserve six marks and backup IDs, reciprocal successor contract; brand CI pending.
+- [x] Adopt approved Vahedchi v1 brand, preserve six marks and backup IDs; PR #21 passed and merged. Reciprocal DarsChin decision PR #533 recorded, review pending.
 - [ ] Verify owner-approved visuals (including actual browser screenshots), final print/Excel and release gate. Alternate hosting PR #16 failed CI and is deferred; no host migration.
 - [ ] Freeze nonessential optimization, advanced curriculum and backup orchestration; deliver safe incremental upgrades after first usable release.
 
