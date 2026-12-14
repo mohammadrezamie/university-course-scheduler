@@ -76,3 +76,10 @@ Do not collect real evaluations or publish operational data until access and sur
 
 - [x] Owner reports successful first web app deployment (Version 1).
 - [ ] Verify owner-only deployment settings, confirm signing key saved privately, and open the disabled web app as owner before isolated synthetic activation.
+
+## v0.9 team access and UI
+- [x] Simplify operational access to equal team members; keep membership administration protected.
+- [x] Implement searchable read-only change history, membership panel, sidebar/dashboard styling and regenerate deployment/demo files.
+- [x] Execute 15 role, 4 batch and 13 synthetic integration checks in JS runtime (including before/after history).
+- [ ] Verify full regression suite, browser/mobile visual layout and actual private Google deployment, history and concurrent writes. Test individually authenticated additional accounts before widening Google access. Keep real data disabled until checks pass.
+- [ ] Integrate all three mandatory logos into UI and student export; finish visual/print design.
