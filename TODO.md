@@ -2,6 +2,11 @@
 
 ## Immediate MVP priorities (2026-12-15)
 
+Owner target: first usable release in one to two days; scope limit, not a guaranteed delivery date. See docs/DARSCHIN_REFERENCE.md.
+
+- [x] Inventory DarsChin main read-only and review relevant source/docs/tests; adopt overlap-cluster layout and day navigation, rerun 15 export checks.
+- [ ] Prioritize functional entry/edit and private end-to-end pilot; no additional platform rewrite.
+
 - [x] Record clarified user workflow, theory slot rules, four operational instructor groups and overall/estimated assessment requirements in docs/MVP.md.
 - [x] Implement overall instructor score and separate estimated-course status; record user-delegated editable criterion weights.
 - [ ] Provide simple Persian catalog, instructor/group, eligibility, availability, demand and assessment entry/edit workflows; support manual adjustment of drafts.
