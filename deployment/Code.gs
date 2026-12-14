@@ -646,7 +646,7 @@ function activeActor_(){
 function roleAllows_(config,actor,term,action){
   const entry=Object.prototype.hasOwnProperty.call(config.roles,actor.id)?config.roles[actor.id]:null;
   if(!entry||!Array.isArray(entry.terms)||!entry.terms.includes(term))return false;
-  return entry.role==="admin"||(entry.role==="editor"&&["read","create","update","cancel"].includes(action))||(entry.role==="viewer"&&action==="read");
+  return entry.role==="admin"||(entry.role==="editor"&&["read","create","update","cancel","pilotRead","pilotIntake"].includes(action))||(entry.role==="viewer"&&["read","export"].includes(action))||(entry.role==="editor"&&action==="export");
 }
 function readWorkspaceTabs_(ss){
   const tabs={};
@@ -685,10 +685,10 @@ function schedulerCommand(command){
 }
 function schedulerRead(term,courseId){
   const actor=activeActor_(),config=backendConfig_();
-  if(!roleAllows_(config,actor,term,"read"))throw Error("دسترسی ندارید.");
+  if(!roleAllows_(config,actor,term,"read")||(courseId&&!roleAllows_(config,actor,term,"create")))throw Error("دسترسی ندارید.");
   const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
   try{
-    if(!roleAllows_(backendConfig_(),actor,term,"read"))throw Error("دسترسی ندارید.");
+    if(!roleAllows_(backendConfig_(),actor,term,"read")||(courseId&&!roleAllows_(backendConfig_(),actor,term,"create")))throw Error("دسترسی ندارید.");
     const w=readSnapshot_(SpreadsheetApp.openById(config.spreadsheetId),term,config),e=createScheduler(w);
     return {term,courses:w.courses.map(c=>({id:c.id,name:c.name,...e.demand(c.id)})),timetable:e.timetable(),audit:e.audit(),candidates:courseId?e.candidates(courseId):null};
   }finally{lock.releaseLock();}
@@ -780,11 +780,11 @@ function schedulerAcceptProposal(ticket){
   return proposalService_().accept(activeActor_(),ticket);
 }
 
-function pilotContext_(term,fn){
- const actor=activeActor_();if(!roleAllows_(backendConfig_(),actor,term,"pilotIntake"))throw Error("دسترسی ندارید.");
+function pilotContext_(term,fn,operation="pilotIntake"){
+ const actor=activeActor_();if(!roleAllows_(backendConfig_(),actor,term,operation))throw Error("دسترسی ندارید.");
  const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
  try{
-  const config=backendConfig_();if(!roleAllows_(config,actor,term,"pilotIntake"))throw Error("دسترسی ندارید.");
+  const config=backendConfig_();if(!roleAllows_(config,actor,term,operation))throw Error("دسترسی ندارید.");
   const opts=Object.prototype.hasOwnProperty.call(config.profiles,term)?config.profiles[term]:null;
   const ss=SpreadsheetApp.openById(config.spreadsheetId),tabs=readWorkspaceTabs_(ss);
   const model=createIntakeModel({parse:parseWorkspace,engine:createScheduler});
@@ -793,14 +793,15 @@ function pilotContext_(term,fn){
   return fn({actor,config,opts,ss,tabs,model,data,revision});
  }finally{lock.releaseLock();}
 }
-function schedulerIntakeRead(term){return pilotContext_(term,c=>({...c.data,revision:c.revision}));}
+function schedulerIntakeRead(term){return pilotContext_(term,c=>({...c.data,revision:c.revision}),"pilotRead");}
 function schedulerPilotTerms(){
  const actor=activeActor_(),config=backendConfig_();
- return Object.keys(config.profiles).filter(term=>config.profiles[term]?.demo===true&&roleAllows_(config,actor,term,"pilotIntake"));
+ return Object.keys(config.profiles).filter(term=>config.profiles[term]?.demo===true&&roleAllows_(config,actor,term,"read"));
 }
 function schedulerIntakeSave(term,command){
  return pilotContext_(term,c=>{
   if(command?.revision!==c.revision)throw Error("اطلاعات تغییر کرده است؛ صفحه را تازه کنید.");
+  if(command.table==="timing"&&!roleAllows_(c.config,c.actor,term,"manageAccess"))throw Error("ویرایش قواعد فقط برای مدیر مجاز است.");
   const change=c.model.apply(c.tabs,term,c.opts,command),sheet=c.ss.getSheetByName(change.tab),audit=c.ss.getSheetByName("گزارش تغییرات");
   requireHeaders_(audit,AUDIT_HEADERS_);
   if(change.row>sheet.getMaxRows())throw Error("ظرفیت جدول آزمایشی تکمیل شده است.");
@@ -825,7 +826,7 @@ function pilotQualityContext_(term,fn){
   const data=model.describe(tabs,policy,c.data.workspace);
   const revision=proposalCrypto_().digest(stableJson({policy,tabs,workspace:c.data.workspace}));
   return fn({c,book,tabs,policy,model,data,revision});
- });
+ },"manageQuality");
 }
 function schedulerQualityEntryRead(term){
  return pilotQualityContext_(term,x=>({enabled:true,revision:x.revision,criteria:x.data.criteria,terms:x.data.terms,sources:x.data.sources,records:x.data.records}));
@@ -842,16 +843,55 @@ function schedulerQualityEntrySave(term,command){
   const requests=Object.entries(change.changes).map(([col,v])=>({updateCells:{start:{sheetId:sheet.getSheetId(),rowIndex:change.row-1,columnIndex:Number(col)},rows:[{values:[val(v)]}],fields:"userEnteredValue"}}));
   const event=[new Date().toISOString(),x.c.actor.id,"ویرایش ارزیابی",change.row,JSON.stringify(change.before),JSON.stringify(change.after)];
   requests.push({appendCells:{sheetId:audit.getSheetId(),rows:[{values:event.map(val)}],fields:"userEnteredValue"}});
-  if(!roleAllows_(backendConfig_(),x.c.actor,term,"pilotIntake"))throw Error("دسترسی ندارید.");
+  if(!roleAllows_(backendConfig_(),x.c.actor,term,"manageQuality"))throw Error("دسترسی ندارید.");
   Sheets.Spreadsheets.batchUpdate({requests},x.c.config.evaluationId);
   return {ok:true};
  });
 }
 
+
+function changePilotRole_(config,actor,term,command){
+ if(!config?.profiles?.[term]?.demo||!roleAllows_(config,actor,term,"manageAccess"))throw Error("دسترسی ندارید.");
+ const email=String(command?.email??"").trim().toLowerCase();
+ if(email.length>254||!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email))throw Error("ایمیل معتبر نیست.");
+ if(email===actor.id)throw Error("تغییر دسترسی خودتان مجاز نیست.");
+ if(!["editor","viewer","remove"].includes(command?.role))throw Error("نقش نامعتبر است.");
+ const existing=Object.prototype.hasOwnProperty.call(config.roles,email)?config.roles[email]:null;
+ if(existing&&(existing.role==="admin"||!Array.isArray(existing.terms)||existing.terms.some(t=>t!==term)))throw Error("نقش مدیر یا دسترسی چندترمی از این صفحه قابل تغییر نیست.");
+ const next=JSON.parse(JSON.stringify(config.roles));
+ if(command.role==="remove"){if(!existing)throw Error("کاربر پیدا نشد.");delete next[email];}else next[email]={role:command.role,terms:[term]};
+ return next;
+}
+function schedulerSession(term){
+ const actor=activeActor_(),config=backendConfig_();
+ if(!config.profiles[term]?.demo||!roleAllows_(config,actor,term,"read"))throw Error("دسترسی ندارید.");
+ return {role:config.roles[actor.id].role};
+}
+function roleList_(config,term){
+ return Object.entries(config.roles).filter(([email,r])=>Array.isArray(r.terms)&&r.terms.includes(term)).map(([email,r])=>({email,role:r.role,editable:r.role!=="admin"&&r.terms.length===1}));
+}
+function schedulerAccessRead(term){
+ const actor=activeActor_(),config=backendConfig_();
+ if(!config.profiles[term]?.demo||!roleAllows_(config,actor,term,"manageAccess"))throw Error("دسترسی ندارید.");
+ return {users:roleList_(config,term),revision:proposalCrypto_().digest(stableJson(config.roles))};
+}
+function schedulerAccessSave(term,command){
+ const actor=activeActor_(),lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
+ try{
+  const config=backendConfig_();if(!roleAllows_(config,actor,term,"manageAccess"))throw Error("دسترسی ندارید.");
+  if(command?.revision!==proposalCrypto_().digest(stableJson(config.roles)))throw Error("دسترسی‌ها تغییر کرده‌اند؛ بازخوانی کنید.");
+  const roles=changePilotRole_(config,actor,term,command);
+  const json=JSON.stringify(roles);if(Utilities.newBlob(json).getBytes().length>8000)throw Error("ظرفیت فهرست دسترسی پایلوت تکمیل شده است.");
+  PropertiesService.getScriptProperties().setProperty("SCHEDULER_ROLES",json);
+  console.info("Pilot access policy updated", {actor:actor.id,term,role:command.role,target:String(command.email).trim().toLowerCase()});
+  return {ok:true};
+ }finally{lock.releaseLock();}
+}
+
 function doGet(){
  const actor=activeActor_(),config=backendConfig_();
- if(!Object.keys(config.profiles).some(t=>config.profiles[t]?.demo===true&&roleAllows_(config,actor,t,"pilotIntake")))throw Error("دسترسی به پایلوت ندارید.");
+ if(!Object.keys(config.profiles).some(t=>config.profiles[t]?.demo===true&&roleAllows_(config,actor,t,"read")))throw Error("دسترسی به پایلوت ندارید.");
  return HtmlService.createHtmlOutputFromFile("Index").setTitle("سامانه برنامه‌ریزی دروس – پایلوت");
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,buildProposalBatch,roleAllows_};
+if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,buildProposalBatch,roleAllows_,changePilotRole_};
