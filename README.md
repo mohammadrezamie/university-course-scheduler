@@ -22,7 +22,7 @@ Vahedchin (واحدچین) helps academic departments turn course demand, instru
 | Quality assessments and change history | Synthetic core and UI; live security verification pending |
 | Terms, optional programs, archive and catalog reuse | In-memory demo only |
 | Student HTML/XLSX/SVG and PNG conversion | Implemented; final application/visual QA pending |
-| Education-office 15-column print report | Draft HTML; persistent details and administrative XLSX pending |
+| Education-office 15-column print report | Draft HTML and editable 15-column XLSX; persistent details and final QA pending |
 | Backup/restore | Synthetic demo roundtrip, private pilot export source, local SQLite recovery and authenticated encrypted backup reference |
 | Local transactional persistence and schema upgrades | Synthetic reference only; not connected to the UI or production |
 | Independent accounts, production persistence, automated encrypted backups | Planned; release blockers |

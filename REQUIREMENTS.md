@@ -3,6 +3,8 @@
 Current product contract. See [PROJECT_STATE.md](PROJECT_STATE.md) for implementation and verification status; the current prototype is not production-ready. Backend durability and security take priority while basic UX and performance remain release gates.
 
 ## Release priority
+The owner reaffirmed zero mandatory operating cost and fastest practical first release, followed by safe updates. Reuse existing code and infrastructure where feasible; avoid unnecessary new dependencies or platform work. Do not waive confidentiality, authenticated access, durable writes, verified recovery or basic export correctness. No paid service or live deployment without approval.
+
 See [MVP scope](docs/MVP.md) for the latest user decisions. Prioritize a usable basic workflow over advanced scheduling features; secure deployment and basic Persian UI/export are required before the first practical release.
 
 See [v0.6 user decisions](docs/MVP_V06.md) for the latest optional-rule behavior, default weights, curriculum entry ranges, seven-day continuous timetable and long-term UX requirements.

@@ -16,7 +16,13 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Local schema journal, explicit migration rehearsal and isolated recovery test source.
 - [x] PR #10 exact-head CI passed and merged.
 - [x] Local encrypted logical backup and isolated restore test source (also advances #7).
-- [ ] Verify new exact-head CI; implement production integration, independent key custody/storage, scheduled backups, retention and recovery drills. No provider change authorized.
+- [x] PR #11 exact-head CI passed and merged.
+- [ ] Integrate durable storage and verify protected backup/restore before real-data release; operational scheduling and retention improvements may iterate after a safe minimum is verified. No provider change authorized.
+
+### Usable-first execution order (owner reaffirmed)
+- [x] Education XLSX draft implementation and download test source (#4); verify CI.
+- [ ] Complete basic report detail editing/persistence, shared private workflow, account access, durable acknowledgement, both outputs and end-to-end release gate.
+- [ ] Freeze nonessential optimization, advanced curriculum and backup orchestration; deliver safe incremental upgrades after first usable release.
 
 ## P1 — quality, alongside P0
 - [ ] [#6 Persian UX, branding and performance](https://github.com/mohammadrezamie/university-course-scheduler/issues/6). Basic accessible UX and performance verification remain release gates; further aesthetic refinement is iterative.
