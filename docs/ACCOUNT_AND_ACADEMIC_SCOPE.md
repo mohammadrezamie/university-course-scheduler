@@ -17,3 +17,5 @@ Read-only source-tree inventories: tnacompany (4,396 files), DarsChin (646 files
 
 ## Local account increment
 An optional synthetic loopback account mode now exercises the protected root, independent invited members, reset/disable revocation, server-side authorization and actor IDs. Generated random credentials are not human passwords. See [local workspace](LOCAL_WORKSPACE.md). Production identity/provider selection, HTTPS secure cookies, account recovery and backup custody, distributed/session limits and independent review remain release blockers. No deployment or billing change.
+
+The shared synthetic upstream rehearsal adds mandatory accounts, fixed HTTPS origin and Secure host-only cookies behind a trusted same-host proxy. Actual TLS/browser, production access review and root recovery remain unverified. See [deployment preflight](DEPLOYMENT_PREFLIGHT.md).

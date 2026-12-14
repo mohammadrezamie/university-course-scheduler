@@ -70,3 +70,7 @@ Real instructor records, evaluations, administrative reference documents, backup
 ## License
 
 Code: [MIT](LICENSE). Third-party notices and reference reuse are documented in [docs/REFERENCE_REUSE.md](docs/REFERENCE_REUSE.md). Institutional marks and fonts have separate rights and notices; see [branding](assets/branding/README.md) and [font license](assets/fonts/estedad/OFL.txt).
+
+## Shared deployment preflight (synthetic only)
+
+See [zero-cost feasibility and shared rehearsal](docs/DEPLOYMENT_PREFLIGHT.md). The optional trusted-HTTPS-proxy mode is not a deployed service; it requires an explicitly authorized host and private ingress, and does not permit real data before release gates.

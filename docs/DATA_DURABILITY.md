@@ -51,3 +51,5 @@ Supply a randomly generated 32-byte Buffer through a separately protected key-ma
 The local synthetic UI now calls the same transactional store through a loopback-only service. See [local workspace](LOCAL_WORKSPACE.md) for initialization, revision semantics and limitations. Production access and backup custody remain outstanding.
 
 Education report details are included in the domain snapshot and encrypted logical backup. The optional `education` payload field requires synthetic backup envelope v2; v1 without that field remains supported. Previous application versions refuse v2, so rolling back after recording details requires a compatible reader, not discarding writes. SQLite schema is unchanged. Before an actual upgrade preserve a verified backup and rehearse recovery.
+
+Shared rehearsal keeps both private databases on durable host storage outside release directories. The account DB remains outside the domain backup. Do not copy active SQLite files as backups. A coordinated protected account/domain recovery drill is still a release gate; no online backups have been configured.
