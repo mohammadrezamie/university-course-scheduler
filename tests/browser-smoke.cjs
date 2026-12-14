@@ -92,6 +92,20 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await authPage.getByText("انجام شد.",{exact:true}).waitFor();
  assert.match(await authPage.locator("#secret").textContent(),/^[a-f0-9]{64}$/);
  await authPage.close();
+ const gasPage=await browser.newPage({viewport:{width:1366,height:900}});
+ const api=require("../src/local-workspace").openLocalWorkspace(file);
+ const gasTerm=api.call("schedulerPilotTerms",[],null).result[0],gasRevision=api.call("schedulerPilotTerms",[],null).revision;
+ const gasData={terms:[gasTerm],term:gasTerm,session:{role:"member",archived:false},intake:api.call("schedulerIntakeRead",[gasTerm],gasRevision).result};
+ api.close();
+ await gasPage.addInitScript(data=>{window.gasCalls=[];window.google={script:{run:{withSuccessHandler(ok){return {withFailureHandler(no){return new Proxy({}, {get(_target,name){return (...args)=>{window.gasCalls.push(name);if(name==="schedulerBootstrap")ok(data);else no({message:"Unexpected "+name});}}});}};}}}};},gasData);
+ await gasPage.goto(pathToFileURL(path.resolve(__dirname,"../web/Index.html")).href);
+ await gasPage.getByRole("heading",{name:"بانک دروس",exact:true}).waitFor();
+ assert.deepEqual(await gasPage.evaluate(()=>window.gasCalls),["schedulerBootstrap"]);
+ await gasPage.locator("#nav").getByRole("button",{name:"نمای کلی",exact:true}).click();
+ assert.equal(await gasPage.locator(".overview-hero").count(),1);
+ await gasPage.setViewportSize({width:390,height:844});
+ assert.equal(await gasPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
+ await gasPage.close();
  console.log("Browser smoke passed: demo and durable local restart.");
  }finally{await browser.close();if(local)await local.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -23,8 +23,11 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Education XLSX draft implementation and download test (#4); PR #12 CI passed and merged.
 - [x] Local durable workspace integration and browser restart (#1/#3); PR #13 CI passed and merged.
 - [x] Local invited accounts, root management and authenticated actor (#2); PR #14 exact-head push CI passed and merged.
-- [x] Per-class report detail persistence, HTML/XLSX integration and browser test source (#4); verify CI.
-- [ ] Production authentication/security review, zero-cost shared private deployment feasibility, protected backup and end-to-end release gate; verify print and actual Excel, approval and remaining report scope.
+- [x] Per-class report detail persistence, HTML/XLSX integration and browser test (#4); PR #15 passed and merged (local/multi-term adapter).
+- [x] Apps Script-first conditional architecture and premium shared UI/single-call bootstrap test source (#2/#5/#6); verify CI.
+- [ ] Verify Google account identity and private data access; if independent credentials require managed identity, evaluate free tier and secure token verification before enabling it.
+- [ ] Bring multi-term data, report details, atomic write/audit/revision and protected recovery to the Apps Script adapter; measure live performance in an authorized synthetic pilot.
+- [ ] Final premium UX/print/Excel/approval QA and authorized release. Alternate hosting PR #16 failed CI and is deferred; no host migration.
 - [ ] Freeze nonessential optimization, advanced curriculum and backup orchestration; deliver safe incremental upgrades after first usable release.
 
 ## P1 — quality, alongside P0

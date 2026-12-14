@@ -17,3 +17,7 @@ Read-only source-tree inventories: tnacompany (4,396 files), DarsChin (646 files
 
 ## Local account increment
 An optional synthetic loopback account mode now exercises the protected root, independent invited members, reset/disable revocation, server-side authorization and actor IDs. Generated random credentials are not human passwords. See [local workspace](LOCAL_WORKSPACE.md). Production identity/provider selection, HTTPS secure cookies, account recovery and backup custody, distributed/session limits and independent review remain release blockers. No deployment or billing change.
+
+## Apps Script-first conditional direction
+
+Do not treat execute-as-owner active email as universally reliable. Test intended Google account combinations and private workbook access. If standalone credentials are essential, evaluate managed Firebase Authentication no-cost tier with verified project-bound ID tokens and server-side invitation/root enforcement; no Firebase project provisioned, no passwords stored in Sheets, no paid plan. See [current architecture](APPS_SCRIPT_FIRST.md).

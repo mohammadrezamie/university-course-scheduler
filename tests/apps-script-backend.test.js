@@ -52,3 +52,6 @@ function backupChecks(allowed,build){
  return n;
 }
 console.log(backupChecks(pilotBackupAllowed_,buildPilotBackup_)+" private backup checks passed");
+
+const {buildPilotBootstrap_,pilotTermList_}=require("../src/apps-script-backend");
+(function(){const assert=require("node:assert/strict");const actor={id:"member@example.invalid"};const config={profiles:{T:{demo:true},R:{demo:false},U:{demo:true}},roles:{[actor.id]:{role:"member",terms:["T","R"]}}};const context={actor,config,data:{demand:[]},revision:"synthetic-revision"};assert.deepEqual(pilotTermList_(config,actor),["T"]);const b=buildPilotBootstrap_(context,"T");assert.deepEqual(b,{terms:["T"],term:"T",session:{role:"member",archived:false},intake:{demand:[],revision:"synthetic-revision"}});assert.throws(()=>buildPilotBootstrap_(context,"R"));assert.throws(()=>buildPilotBootstrap_(context,"U"));assert.throws(()=>buildPilotBootstrap_({...context,actor:{id:"unlisted@example.invalid"}},"T"));assert.equal(buildPilotBootstrap_({...context,config:{...config,roles:{[actor.id]:{role:"admin",terms:["T"]}}}},"T").session.role,"admin");console.log("6 bootstrap authorization and response checks passed");})();
