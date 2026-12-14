@@ -23,8 +23,9 @@ Vahedchin (واحدچین) helps academic departments turn course demand, instru
 | Terms, optional programs, archive and catalog reuse | In-memory demo only |
 | Student HTML/XLSX/SVG and PNG conversion | Implemented; final application/visual QA pending |
 | Education-office 15-column print report | Draft HTML; persistent details and administrative XLSX pending |
-| Backup/restore | Synthetic demo roundtrip and private pilot data export source |
-| Independent accounts, durable multi-term database, automated backups | Planned; release blockers |
+| Backup/restore | Synthetic demo roundtrip, private pilot export source, local SQLite recovery reference |
+| Local transactional persistence and schema upgrades | Synthetic reference only; not connected to the UI or production |
+| Independent accounts, production persistence, automated encrypted backups | Planned; release blockers |
 
 ## Try the demo
 
@@ -32,7 +33,7 @@ Download the repository and open [web/Landing.html](web/Landing.html), [examples
 
 ## Development
 
-Use Node.js 22 for development and CI. The portable core currently has no npm runtime dependencies.
+Use Node.js 22.13 or later in the Node 22 series for development and CI. The portable core currently has no npm runtime dependencies.
 
 ```sh
 npm test

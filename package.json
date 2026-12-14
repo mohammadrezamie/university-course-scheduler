@@ -7,7 +7,7 @@
     "build:demo": "node scripts/build-demo.js",
     "build:apps-script": "node scripts/build-apps-script.js",
     "test:browser": "node tests/browser-smoke.cjs",
-    "test:storage": "node tests/transactional-store.test.js"
+    "test:storage": "node tests/transactional-store.test.js && node tests/storage-migration.test.js"
   },
   "engines": {
     "node": ">=22.13.0"
