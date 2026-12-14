@@ -6,7 +6,7 @@ Google Sheets as collaborative data store and review surface; Google Apps Script
 ## Prototype workspace
 Two native Persian Google Sheets workbooks were created with synthetic data, separating scheduling (17 tabs) from restricted evaluation (3 tabs). See [draft contract](../schema/workspace-v0.1.json) and [synthetic fixture](../examples/synthetic-workspace.json). No real deployment identifiers are stored in the repository. Dashboard counts were verified by readback. Formula expansion, full schema validation and access controls remain open. A standalone [scheduling core](SCHEDULER_CORE.md) implements first-pass validation and candidate enumeration; it uses a v0.2 engine input. The [v0.3 backend](BACKEND.md) provides a Persian Sheets adapter and transactional service contract plus an undeployed Apps Script integration. Actual deployment, complete schema mapping, access and concurrent-write guarantees remain pending. Persian UI labels are distinct from language-neutral internal IDs. Direct spreadsheet editing is not safe for operational assignments.
 
-The [v0.4 automatic planner](PLANNER.md) adds capacity and cohort constraints, assessment aggregation, and bounded draft proposal search. The server source includes an admin-only read-only proposal endpoint; atomic acceptance and deployment remain pending.
+The [v0.4 automatic planner](PLANNER.md) adds capacity and cohort constraints, assessment aggregation, and bounded draft proposal search. The server source includes an admin-only proposal endpoint and v0.5 signed atomic acceptance source; actual deployment remains pending. See [proposal acceptance and aliases](PROPOSAL_ACCEPTANCE.md).
 
 ## Logical entities
 | Entity | Key fields |
