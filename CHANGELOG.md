@@ -32,3 +32,5 @@
 - Migrated the synthetic workbook to 20 tabs and populated default weights; verified readback. All 140 regression checks passed in a JavaScript runtime. Added synthetic HTML example.
 
 Actual Apps Script deployment, concurrent/atomic live writes, functional Persian input/edit frontend, rule-change migration, browser/print verification and policy configuration remain pending. Backend completion takes precedence over UI polish.
+
+- Reviewed the DarsChin reference repository read-only and recorded selective reuse/first-release scope. Improved independent overlap clusters and day navigation in the existing HTML export, regenerated synthetic example, and ran all 15 export checks (five added) successfully. No change to DarsChin, no dependency migration, and no browser or deployment verification.
