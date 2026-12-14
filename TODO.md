@@ -7,7 +7,8 @@
 - [ ] Confirm workspace ownership, inherited permissions and editor roles before collecting real data.
 - [ ] Confirm full timetable templates, weekdays, breaks, combined theory/practical rules and room constraints.
 - [ ] Confirm instructor category policy, evaluation rubric, weights, sample thresholds and quality fairness objective.
-- [ ] Design versioned spreadsheet schema and synthetic fixture.
+- [x] Draft versioned workspace schema and synthetic fixture; create Persian native Sheets prototypes and verify dashboard totals.
+- [ ] Expand and validate the spreadsheet contract (types, required fields, mapping, formula expansion, full data validation and localization).
 - [ ] Build shared validation and availability candidate engine.
 - [ ] Build secure manual scheduling workflow and multi-section timetable.
 - [ ] Test simultaneous edits, invalid schedules, aliases, break handling and missing assessments.
