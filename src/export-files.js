@@ -1,11 +1,9 @@
 /* Student-safe XLSX export. ZIP STORE algorithm adapted from DarsChin (MIT); see docs/REFERENCE_REUSE.md. */
-function exportStudentFiles(model){
+const escapeExportXml=v=>[...String(v??"")].filter(ch=>{const n=ch.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff}).join("").slice(0,32000).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+function createScheduleWorkbook(metadataRows,rows,widths,sheetName){
  const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main",rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships",pkg="http://schemas.openxmlformats.org/package/2006/relationships";
- const escape=v=>[...String(v??"")].filter(ch=>{const n=ch.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff}).join("").slice(0,32000).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+ const escape=escapeExportXml;
  const str=v=>escape(String(v??"").replace(/_x([0-9a-f]{4})_/gi,"_x005F_x$1_"));
- if(!Array.isArray(model?.days)||model.days.length!==7||!Number.isInteger(model.start)||!Number.isInteger(model.end)||model.end<=model.start||model.end-model.start>1440)throw Error("مدل برنامه نامعتبر است.");
- const flat=model.days.flatMap(d=>d.classes.map(c=>({d:d.label,c})));if(flat.length>3000)throw Error("تعداد کلاس‌های خروجی بیش از حد مجاز است.");
- const rows=[["روز","درس","استاد","شماره گروه","وضعیت شماره گروه","شروع","پایان","واحد نظری","واحد عملی","محل","بخش‌های تدریس","نام و ورودی جایگزین","وضعیت"],...flat.map(({d,c})=>[d,c.course,c.instructor,c.group,c.groupProvisional?"پیشنهادی":"",c.start,c.end,c.theoryCredits,c.practicalCredits,c.room,c.segments.map(s=>s.join("–")).join(" / "),c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom&&"از "+a.entryFrom,a.entryThrough&&"تا "+a.entryThrough].filter(Boolean).join("، ")).join(" / "),c.provisional?"پیش‌نویس / موقت":"تأییدشده"])];
  function sheet(data,widths){
   const body=data.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{const a=String.fromCharCode(65+j)+(i+1),style=i===0?' s="1"':'';return typeof v==="number"&&Number.isFinite(v)?'<c r="'+a+'"'+style+'><v>'+v+'</v></c>':'<c r="'+a+'"'+style+' t="inlineStr"><is><t xml:space="preserve">'+str(v)+'</t></is></c>'}).join("")+'</row>').join("");
   return xml+'<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A1:'+String.fromCharCode(64+widths.length)+data.length+'"/></worksheet>';
@@ -13,11 +11,11 @@ function exportStudentFiles(model){
  function workbookParts(){return new Map([
  ["[Content_Types].xml",xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
  ["_rels/.rels",xml+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
- ["xl/workbook.xml",xml+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets><sheet name="مشخصات" sheetId="1" r:id="rId1"/><sheet name="کلاس‌ها" sheetId="2" r:id="rId2"/></sheets></workbook>'],
+ ["xl/workbook.xml",xml+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets><sheet name="مشخصات" sheetId="1" r:id="rId1"/><sheet name="'+escape(sheetName)+'" sheetId="2" r:id="rId2"/></sheets></workbook>'],
  ["xl/_rels/workbook.xml.rels",xml+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>'],
  ["xl/styles.xml",xml+'<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2458A6"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
- ["xl/worksheets/sheet1.xml",sheet([["واحدچین","برنامه هفتگی دروس"],["ترم",model.term],["وضعیت",model.status],["تعداد کلاس",flat.length],["توضیح","فقط اطلاعات قابل انتشار دانشجویی؛ بدون امتیاز ارزیابی"]],[25,70])],
- ["xl/worksheets/sheet2.xml",sheet(rows,[18,36,32,14,20,13,13,13,13,24,36,54,24])]
+ ["xl/worksheets/sheet1.xml",sheet(metadataRows,[25,70])],
+ ["xl/worksheets/sheet2.xml",sheet(rows,widths)]
  ]);}
  function utf8(s){const a=[];for(const ch of s){let c=ch.codePointAt(0);if(c>=0xd800&&c<=0xdfff)c=0xfffd;if(c<128)a.push(c);else if(c<2048)a.push(192|(c>>6),128|(c&63));else if(c<65536)a.push(224|(c>>12),128|((c>>6)&63),128|(c&63));else a.push(240|(c>>18),128|((c>>12)&63),128|((c>>6)&63),128|(c&63));}return Uint8Array.from(a);}
  function crc32(data){let crc=0xffffffff;for(const byte of data){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;}
@@ -34,6 +32,14 @@ function exportStudentFiles(model){
   }
   const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,parts.size,true);e.setUint16(10,parts.size,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);const out=new Uint8Array(offset+centralSize+22);let cursor=0;for(const chunk of [...chunks,...central,end]){out.set(chunk,cursor);cursor+=chunk.length;}return out;
  }
+ return {xlsx:()=>zip(workbookParts()),workbookParts};
+}
+function exportStudentFiles(model){
+ const escape=escapeExportXml;
+ if(!Array.isArray(model?.days)||model.days.length!==7||!Number.isInteger(model.start)||!Number.isInteger(model.end)||model.end<=model.start||model.end-model.start>1440)throw Error("مدل برنامه نامعتبر است.");
+ const flat=model.days.flatMap(d=>d.classes.map(c=>({d:d.label,c})));if(flat.length>3000)throw Error("تعداد کلاس‌های خروجی بیش از حد مجاز است.");
+ const rows=[["روز","درس","استاد","شماره گروه","وضعیت شماره گروه","شروع","پایان","واحد نظری","واحد عملی","محل","بخش‌های تدریس","نام و ورودی جایگزین","وضعیت"],...flat.map(({d,c})=>[d,c.course,c.instructor,c.group,c.groupProvisional?"پیشنهادی":"",c.start,c.end,c.theoryCredits,c.practicalCredits,c.room,c.segments.map(s=>s.join("–")).join(" / "),c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom&&"از "+a.entryFrom,a.entryThrough&&"تا "+a.entryThrough].filter(Boolean).join("، ")).join(" / "),c.provisional?"پیش‌نویس / موقت":"تأییدشده"])];
+ const workbook=createScheduleWorkbook([["واحدچین","برنامه هفتگی دروس"],["ترم",model.term],["وضعیت",model.status],["تعداد کلاس",flat.length],["توضیح","فقط اطلاعات قابل انتشار دانشجویی؛ بدون امتیاز ارزیابی"]],rows,[18,36,32,14,20,13,13,13,13,24,36,54,24],"کلاس‌ها");
  function svg(){
   const scale=3.2,laneWidth=230,axis=76,margin=24,top=128,span=model.end-model.start,days=model.days,widths=days.map(d=>Math.max(1,d.lanes)*laneWidth);
   const W=2*margin+axis+widths.reduce((a,b)=>a+b,0),H=top+span*scale+48;
@@ -55,6 +61,6 @@ function exportStudentFiles(model){
   }
   return s+"</g></svg>";
  }
- return {xlsx:()=>zip(workbookParts()),svg,workbookParts};
+ return {...workbook,svg};
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={exportStudentFiles};
+if(typeof module!=="undefined"&&module.exports)module.exports={exportStudentFiles,createScheduleWorkbook};

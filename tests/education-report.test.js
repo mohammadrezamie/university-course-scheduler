@@ -1,4 +1,4 @@
-const {buildEducationReport,renderEducationReport}=require("../src/education-report");
+const {buildEducationReport,renderEducationReport,exportEducationFiles}=require("../src/education-report");
 const w={term:"TEST",termLabel:"ترم فرضی",courses:[{id:"A",name:"درس نمونه",demand:3,theoryCredits:.5,practicalCredits:.5}],instructors:[{id:"I",name:"استاد نمونه",privateScore:"PRIVATE"}],profile:{slots:[{id:"S",start:"08:00",end:"09:40"}]},sections:[{id:"X",course:"A",instructor:"I",day:"Saturday",slot:"S",state:"draft"},{id:"Z",course:"A",instructor:"I",day:"Monday",slot:"S",state:"cancelled"}],aliases:[{course:"A",alias:"معادل نمونه",approved:true,curriculum:"چارت نمونه"}]};
 let count=0;const t=(l,x)=>{if(!x)throw Error(l);count++};
 const report=buildEducationReport(w,{major:"رشته فرضی"},{X:{givenName:"نام نمونه",familyName:"نام خانوادگی نمونه",mainCapacity:0,examDate:"1405/01/01",examTime:"10:20",equivalents:[{title:"درس معادل الف",capacity:5},{title:"درس معادل ب",capacity:0}]}});
@@ -14,4 +14,16 @@ t("draft watermark and print CSS",h.includes("پیش‌نویس")&&h.includes("A
 t("private quality excluded",!h.includes("PRIVATE"));
 t("escaping",renderEducationReport({...report,metadata:{term:"<script>alert(1)</script>"}}).includes("&lt;script&gt;"));
 t("name not guessed",report.rows[1].offerings[0].familyName==="");
-const group=JSON.parse(JSON.stringify(report));group.rows[0].offerings.push({...group.rows[0].offerings[0],givenName:"استاد دوم نمونه",equivalents:[]});t("multiple offerings in one logical row",renderEducationReport(group).includes("استاد دوم نمونه"));console.log(count+" education report checks passed");
+const group=JSON.parse(JSON.stringify(report));group.rows[0].offerings.push({...group.rows[0].offerings[0],givenName:"استاد دوم نمونه",equivalents:[]});t("multiple offerings in one logical row",renderEducationReport(group).includes("استاد دوم نمونه"));const workbook=exportEducationFiles(report),parts=workbook.workbookParts(),sheet=parts.get("xl/worksheets/sheet2.xml"),meta=parts.get("xl/worksheets/sheet1.xml");
+t("education XLSX uses 15 columns and RTL",sheet.includes('autoFilter ref="A1:O5"')&&sheet.includes('rightToLeft="1"'));
+t("zero numeric and blank distinct",sheet.includes('<c r="H2"><v>0</v></c>')&&sheet.includes('<c r="H4" t="inlineStr"><is><t xml:space="preserve"></t></is></c>'));
+t("multiple equivalents, pending demand and fractional credits",sheet.includes("درس معادل الف")&&sheet.includes("درس معادل ب")&&sheet.includes("تخصیص‌نیافته")&&sheet.includes("0.5 نظری / 0.5 عملی"));
+t("metadata and draft label",meta.includes("رشته فرضی")&&meta.includes("پیش‌نویس"));
+t("no private fields",![...parts.values()].some(x=>x.includes("PRIVATE")));
+const injection=JSON.parse(JSON.stringify(report));injection.rows[0].course="=SUM(1,2) <درس>";
+const injectionSheet=exportEducationFiles(injection).workbookParts().get("xl/worksheets/sheet2.xml");
+t("formula-like input remains text",injectionSheet.includes("=SUM(1,2) &lt;درس&gt;")&&!injectionSheet.includes("<f>"));
+t("multiple offerings remain distinct",exportEducationFiles(group).workbookParts().get("xl/worksheets/sheet2.xml").includes("استاد دوم نمونه"));
+const bytes=workbook.xlsx(),dv=new DataView(bytes.buffer);
+t("real ZIP package",dv.getUint32(0,true)===0x04034b50&&dv.getUint32(bytes.length-22,true)===0x06054b50);
+console.log(count+" education report checks passed");

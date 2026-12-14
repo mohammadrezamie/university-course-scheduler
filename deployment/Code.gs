@@ -612,13 +612,11 @@ function renderStudentTimetable(model){
 if(typeof module!=="undefined"&&module.exports)module.exports={buildStudentTimetable,renderStudentTimetable};
 
 /* Student-safe XLSX export. ZIP STORE algorithm adapted from DarsChin (MIT); see docs/REFERENCE_REUSE.md. */
-function exportStudentFiles(model){
+const escapeExportXml=v=>[...String(v??"")].filter(ch=>{const n=ch.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff}).join("").slice(0,32000).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+function createScheduleWorkbook(metadataRows,rows,widths,sheetName){
  const xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns="http://schemas.openxmlformats.org/spreadsheetml/2006/main",rel="http://schemas.openxmlformats.org/officeDocument/2006/relationships",pkg="http://schemas.openxmlformats.org/package/2006/relationships";
- const escape=v=>[...String(v??"")].filter(ch=>{const n=ch.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff}).join("").slice(0,32000).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+ const escape=escapeExportXml;
  const str=v=>escape(String(v??"").replace(/_x([0-9a-f]{4})_/gi,"_x005F_x$1_"));
- if(!Array.isArray(model?.days)||model.days.length!==7||!Number.isInteger(model.start)||!Number.isInteger(model.end)||model.end<=model.start||model.end-model.start>1440)throw Error("مدل برنامه نامعتبر است.");
- const flat=model.days.flatMap(d=>d.classes.map(c=>({d:d.label,c})));if(flat.length>3000)throw Error("تعداد کلاس‌های خروجی بیش از حد مجاز است.");
- const rows=[["روز","درس","استاد","شماره گروه","وضعیت شماره گروه","شروع","پایان","واحد نظری","واحد عملی","محل","بخش‌های تدریس","نام و ورودی جایگزین","وضعیت"],...flat.map(({d,c})=>[d,c.course,c.instructor,c.group,c.groupProvisional?"پیشنهادی":"",c.start,c.end,c.theoryCredits,c.practicalCredits,c.room,c.segments.map(s=>s.join("–")).join(" / "),c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom&&"از "+a.entryFrom,a.entryThrough&&"تا "+a.entryThrough].filter(Boolean).join("، ")).join(" / "),c.provisional?"پیش‌نویس / موقت":"تأییدشده"])];
  function sheet(data,widths){
   const body=data.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{const a=String.fromCharCode(65+j)+(i+1),style=i===0?' s="1"':'';return typeof v==="number"&&Number.isFinite(v)?'<c r="'+a+'"'+style+'><v>'+v+'</v></c>':'<c r="'+a+'"'+style+' t="inlineStr"><is><t xml:space="preserve">'+str(v)+'</t></is></c>'}).join("")+'</row>').join("");
   return xml+'<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A1:'+String.fromCharCode(64+widths.length)+data.length+'"/></worksheet>';
@@ -626,11 +624,11 @@ function exportStudentFiles(model){
  function workbookParts(){return new Map([
  ["[Content_Types].xml",xml+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
  ["_rels/.rels",xml+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
- ["xl/workbook.xml",xml+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets><sheet name="مشخصات" sheetId="1" r:id="rId1"/><sheet name="کلاس‌ها" sheetId="2" r:id="rId2"/></sheets></workbook>'],
+ ["xl/workbook.xml",xml+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets><sheet name="مشخصات" sheetId="1" r:id="rId1"/><sheet name="'+escape(sheetName)+'" sheetId="2" r:id="rId2"/></sheets></workbook>'],
  ["xl/_rels/workbook.xml.rels",xml+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>'],
  ["xl/styles.xml",xml+'<styleSheet xmlns="'+ns+'"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2458A6"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
- ["xl/worksheets/sheet1.xml",sheet([["واحدچین","برنامه هفتگی دروس"],["ترم",model.term],["وضعیت",model.status],["تعداد کلاس",flat.length],["توضیح","فقط اطلاعات قابل انتشار دانشجویی؛ بدون امتیاز ارزیابی"]],[25,70])],
- ["xl/worksheets/sheet2.xml",sheet(rows,[18,36,32,14,20,13,13,13,13,24,36,54,24])]
+ ["xl/worksheets/sheet1.xml",sheet(metadataRows,[25,70])],
+ ["xl/worksheets/sheet2.xml",sheet(rows,widths)]
  ]);}
  function utf8(s){const a=[];for(const ch of s){let c=ch.codePointAt(0);if(c>=0xd800&&c<=0xdfff)c=0xfffd;if(c<128)a.push(c);else if(c<2048)a.push(192|(c>>6),128|(c&63));else if(c<65536)a.push(224|(c>>12),128|((c>>6)&63),128|(c&63));else a.push(240|(c>>18),128|((c>>12)&63),128|((c>>6)&63),128|(c&63));}return Uint8Array.from(a);}
  function crc32(data){let crc=0xffffffff;for(const byte of data){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;}
@@ -647,6 +645,14 @@ function exportStudentFiles(model){
   }
   const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,parts.size,true);e.setUint16(10,parts.size,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);const out=new Uint8Array(offset+centralSize+22);let cursor=0;for(const chunk of [...chunks,...central,end]){out.set(chunk,cursor);cursor+=chunk.length;}return out;
  }
+ return {xlsx:()=>zip(workbookParts()),workbookParts};
+}
+function exportStudentFiles(model){
+ const escape=escapeExportXml;
+ if(!Array.isArray(model?.days)||model.days.length!==7||!Number.isInteger(model.start)||!Number.isInteger(model.end)||model.end<=model.start||model.end-model.start>1440)throw Error("مدل برنامه نامعتبر است.");
+ const flat=model.days.flatMap(d=>d.classes.map(c=>({d:d.label,c})));if(flat.length>3000)throw Error("تعداد کلاس‌های خروجی بیش از حد مجاز است.");
+ const rows=[["روز","درس","استاد","شماره گروه","وضعیت شماره گروه","شروع","پایان","واحد نظری","واحد عملی","محل","بخش‌های تدریس","نام و ورودی جایگزین","وضعیت"],...flat.map(({d,c})=>[d,c.course,c.instructor,c.group,c.groupProvisional?"پیشنهادی":"",c.start,c.end,c.theoryCredits,c.practicalCredits,c.room,c.segments.map(s=>s.join("–")).join(" / "),c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom&&"از "+a.entryFrom,a.entryThrough&&"تا "+a.entryThrough].filter(Boolean).join("، ")).join(" / "),c.provisional?"پیش‌نویس / موقت":"تأییدشده"])];
+ const workbook=createScheduleWorkbook([["واحدچین","برنامه هفتگی دروس"],["ترم",model.term],["وضعیت",model.status],["تعداد کلاس",flat.length],["توضیح","فقط اطلاعات قابل انتشار دانشجویی؛ بدون امتیاز ارزیابی"]],rows,[18,36,32,14,20,13,13,13,13,24,36,54,24],"کلاس‌ها");
  function svg(){
   const scale=3.2,laneWidth=230,axis=76,margin=24,top=128,span=model.end-model.start,days=model.days,widths=days.map(d=>Math.max(1,d.lanes)*laneWidth);
   const W=2*margin+axis+widths.reduce((a,b)=>a+b,0),H=top+span*scale+48;
@@ -668,9 +674,9 @@ function exportStudentFiles(model){
   }
   return s+"</g></svg>";
  }
- return {xlsx:()=>zip(workbookParts()),svg,workbookParts};
+ return {...workbook,svg};
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={exportStudentFiles};
+if(typeof module!=="undefined"&&module.exports)module.exports={exportStudentFiles,createScheduleWorkbook};
 
 /* Generic education-office report. Private reference content is never embedded. */
 function buildEducationReport(workspace,metadata={},details={}){
@@ -716,7 +722,28 @@ function renderEducationReport(report,{fontData=""}={}){
  const widths=[3,9,13,12,5,5,6,5,5,7,6,6,5,6,7];
  return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>واحدچین | گزارش آموزش</title><style>'+css+'</style></head><body><main class="paper"><div class="top"><div><div class="brand">واحدچین · گزارش آموزش</div><h1>برنامه درسی نیمسال</h1></div><span class="badge">'+mark+'</span></div><div class="meta">'+labels.map(([k,v])=>'<div><b>'+k+'</b>'+esc(v)+'</div>').join("")+'</div><div class="summary"><span>ردیف برنامه: '+fa(report.rows.length)+'</span><span>کلاس/زیرردیف: '+fa(total)+'</span><span>نیازمند تکمیل یا تأیید: '+fa(pending)+'</span></div><div class="tablewrap"><table><colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join("")+'</colgroup><thead><tr>'+["ردیف","توضیحات","عنوان درس<br>مطابق سرفصل","عنوان درس معادل<br>مطابق سرفصل","نوع درس معادل","کد رشته معادل","تعداد واحد"].map(t=>'<th rowspan="2">'+t+'</th>').join("")+'<th colspan="2">ظرفیت</th>'+["نام خانوادگی استاد","نام استاد","تاریخ امتحان","ساعت امتحان","روز تشکیل کلاس","ساعت تشکیل کلاس"].map(t=>'<th rowspan="2">'+t+'</th>').join("")+'</tr><tr><th>درس اصلی</th><th>درس معادل</th></tr></thead>'+bodies+'</table></div><p class="legend">خانه خالی یعنی اطلاعات ثبت نشده است؛ صفر ظرفیت با خانه خالی تفاوت دارد. ردیف‌های رنگ روشن نیازمند تکمیل یا تأیید هستند. این سند پیش‌نویس است و تأیید آموزش محسوب نمی‌شود.</p><div class="sign"><div>نام و امضای مدیر گروه</div><div>بررسی و تأیید آموزش</div></div><div class="foot">واحدچین | گزارش برنامه درسی · فاقد اطلاعات ارزیابی محرمانه</div></main></body></html>';
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={buildEducationReport,renderEducationReport};
+// Editable 15-column administrative draft.
+function exportEducationFiles(report,workbookFactory){
+ const make=workbookFactory||(typeof module!=="undefined"&&module.exports?require("./export-files").createScheduleWorkbook:createScheduleWorkbook);
+ if(!Array.isArray(report?.rows)||report.rows.length>3000)throw Error("گزارش نامعتبر است.");
+ const text=v=>String(v??"");
+ const capacity=v=>{if(v==null||v==="")return "";if(!Number.isSafeInteger(v)||v<0)throw Error("ظرفیت نامعتبر است.");return v;};
+ const credits=v=>{const a=v?.theory,b=v?.practical;if([a,b].some(x=>x!=null&&(typeof x!=="number"||!Number.isFinite(x)||x<0)))throw Error("واحد نامعتبر است.");if(a==null&&b==null)return "";return [a>0?a+" نظری":"",b>0?b+" عملی":""].filter(Boolean).join(" / ")||"0";};
+ const rows=[["ردیف","توضیحات","عنوان درس مطابق سرفصل","عنوان درس معادل مطابق سرفصل","نوع درس معادل","کد رشته معادل","تعداد واحد","ظرفیت درس اصلی","ظرفیت درس معادل","نام خانوادگی استاد","نام استاد","تاریخ امتحان","ساعت امتحان","روز تشکیل کلاس","ساعت تشکیل کلاس"]];
+ const m=report.metadata||{};
+ for(const [i,r] of report.rows.entries()){
+  if(!Array.isArray(r.offerings)||!r.offerings.length||r.offerings.length>100)throw Error("زیرردیف نامعتبر.");
+  for(const o of r.offerings){
+   if(!Array.isArray(o.equivalents)||o.equivalents.length>100)throw Error("تعداد معادل نامعتبر.");
+   for(const e of o.equivalents.length?o.equivalents:[{}]){
+    if(rows.length>3000)throw Error("تعداد ردیف‌های اکسل بیش از حد مجاز است.");
+    rows.push([r.number??i+1,[text(r.notes),o.pending?"نیازمند تکمیل یا تأیید":""].filter(Boolean).join("؛ "),text(r.course),text(e.title),text(e.type),text(e.programCode),credits(r.credits),capacity(o.mainCapacity),capacity(e.capacity),text(o.familyName),text(o.givenName),text(o.examDate),text(o.examTime),text(o.day),text(o.time)]);
+   }
+  }
+ }
+ return make([["واحدچین","گزارش برنامه درسی آموزش"],["وضعیت","پیش‌نویس؛ نیازمند تأیید"],["نیمسال",text(m.term)],["رشته",text(m.major)],["مقطع",text(m.degree)],["گرایش",text(m.track)],["کد رشته / گروه",text(m.programCode)],["مدیر گروه",text(m.headName)],["نسخه",text(m.version)],["ردیف‌های منطقی",report.rows.length],["ردیف‌های اکسل",rows.length-1],["راهنما","خانه خالی یعنی نامشخص؛ صفر ظرفیت معتبر است. ردیف‌های تکراری متعلق به معادل‌ها یا ارائه‌های یک درس هستند؛ ظرفیت اصلی را به ازای معادل جمع نکنید."],["تأیید مدیر گروه",""],["تأیید آموزش",""]],rows,[10,42,38,38,20,20,20,18,18,26,24,18,16,20,24],"گزارش آموزش");
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={buildEducationReport,renderEducationReport,exportEducationFiles};
 
 /* Server-side Apps Script adapter. Deployment intentionally disabled until access model is verified. */
 function buildAssignmentBatch(sectionSheetId,auditSheetId,term,before,next,audit){
@@ -895,13 +922,18 @@ function schedulerStudentExportFile(term,format,confirmedOnly=false){
  const bytes=Array.from(files.xlsx(),n=>n>127?n-256:n);
  return {mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",base64:Utilities.base64Encode(bytes)};
 }
-function schedulerEducationReport(term,metadata={}){
+function educationReportModel_(term,metadata={}){
  const actor=activeActor_(),lock=LockService.getScriptLock();
  if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
  try{const c=backendConfig_();if(!roleAllows_(c,actor,term,"read"))throw Error("دسترسی ندارید.");
  const w=readSnapshot_(SpreadsheetApp.openById(c.spreadsheetId),term,c);
- return renderEducationReport(buildEducationReport(w,metadata));
+ return buildEducationReport(w,metadata);
  }finally{lock.releaseLock();}
+}
+function schedulerEducationReport(term,metadata={}){return renderEducationReport(educationReportModel_(term,metadata));}
+function schedulerEducationReportFile(term,metadata={}){
+ const bytes=Array.from(exportEducationFiles(educationReportModel_(term,metadata)).xlsx(),n=>n>127?n-256:n);
+ return {mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",base64:Utilities.base64Encode(bytes)};
 }
 function schedulerAcceptProposal(ticket){
   return proposalService_().accept(activeActor_(),ticket);

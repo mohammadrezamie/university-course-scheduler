@@ -42,4 +42,25 @@ function renderEducationReport(report,{fontData=""}={}){
  const widths=[3,9,13,12,5,5,6,5,5,7,6,6,5,6,7];
  return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>واحدچین | گزارش آموزش</title><style>'+css+'</style></head><body><main class="paper"><div class="top"><div><div class="brand">واحدچین · گزارش آموزش</div><h1>برنامه درسی نیمسال</h1></div><span class="badge">'+mark+'</span></div><div class="meta">'+labels.map(([k,v])=>'<div><b>'+k+'</b>'+esc(v)+'</div>').join("")+'</div><div class="summary"><span>ردیف برنامه: '+fa(report.rows.length)+'</span><span>کلاس/زیرردیف: '+fa(total)+'</span><span>نیازمند تکمیل یا تأیید: '+fa(pending)+'</span></div><div class="tablewrap"><table><colgroup>'+widths.map(w=>'<col style="width:'+w+'%">').join("")+'</colgroup><thead><tr>'+["ردیف","توضیحات","عنوان درس<br>مطابق سرفصل","عنوان درس معادل<br>مطابق سرفصل","نوع درس معادل","کد رشته معادل","تعداد واحد"].map(t=>'<th rowspan="2">'+t+'</th>').join("")+'<th colspan="2">ظرفیت</th>'+["نام خانوادگی استاد","نام استاد","تاریخ امتحان","ساعت امتحان","روز تشکیل کلاس","ساعت تشکیل کلاس"].map(t=>'<th rowspan="2">'+t+'</th>').join("")+'</tr><tr><th>درس اصلی</th><th>درس معادل</th></tr></thead>'+bodies+'</table></div><p class="legend">خانه خالی یعنی اطلاعات ثبت نشده است؛ صفر ظرفیت با خانه خالی تفاوت دارد. ردیف‌های رنگ روشن نیازمند تکمیل یا تأیید هستند. این سند پیش‌نویس است و تأیید آموزش محسوب نمی‌شود.</p><div class="sign"><div>نام و امضای مدیر گروه</div><div>بررسی و تأیید آموزش</div></div><div class="foot">واحدچین | گزارش برنامه درسی · فاقد اطلاعات ارزیابی محرمانه</div></main></body></html>';
 }
-if(typeof module!=="undefined"&&module.exports)module.exports={buildEducationReport,renderEducationReport};
+// Editable 15-column administrative draft.
+function exportEducationFiles(report,workbookFactory){
+ const make=workbookFactory||(typeof module!=="undefined"&&module.exports?require("./export-files").createScheduleWorkbook:createScheduleWorkbook);
+ if(!Array.isArray(report?.rows)||report.rows.length>3000)throw Error("گزارش نامعتبر است.");
+ const text=v=>String(v??"");
+ const capacity=v=>{if(v==null||v==="")return "";if(!Number.isSafeInteger(v)||v<0)throw Error("ظرفیت نامعتبر است.");return v;};
+ const credits=v=>{const a=v?.theory,b=v?.practical;if([a,b].some(x=>x!=null&&(typeof x!=="number"||!Number.isFinite(x)||x<0)))throw Error("واحد نامعتبر است.");if(a==null&&b==null)return "";return [a>0?a+" نظری":"",b>0?b+" عملی":""].filter(Boolean).join(" / ")||"0";};
+ const rows=[["ردیف","توضیحات","عنوان درس مطابق سرفصل","عنوان درس معادل مطابق سرفصل","نوع درس معادل","کد رشته معادل","تعداد واحد","ظرفیت درس اصلی","ظرفیت درس معادل","نام خانوادگی استاد","نام استاد","تاریخ امتحان","ساعت امتحان","روز تشکیل کلاس","ساعت تشکیل کلاس"]];
+ const m=report.metadata||{};
+ for(const [i,r] of report.rows.entries()){
+  if(!Array.isArray(r.offerings)||!r.offerings.length||r.offerings.length>100)throw Error("زیرردیف نامعتبر.");
+  for(const o of r.offerings){
+   if(!Array.isArray(o.equivalents)||o.equivalents.length>100)throw Error("تعداد معادل نامعتبر.");
+   for(const e of o.equivalents.length?o.equivalents:[{}]){
+    if(rows.length>3000)throw Error("تعداد ردیف‌های اکسل بیش از حد مجاز است.");
+    rows.push([r.number??i+1,[text(r.notes),o.pending?"نیازمند تکمیل یا تأیید":""].filter(Boolean).join("؛ "),text(r.course),text(e.title),text(e.type),text(e.programCode),credits(r.credits),capacity(o.mainCapacity),capacity(e.capacity),text(o.familyName),text(o.givenName),text(o.examDate),text(o.examTime),text(o.day),text(o.time)]);
+   }
+  }
+ }
+ return make([["واحدچین","گزارش برنامه درسی آموزش"],["وضعیت","پیش‌نویس؛ نیازمند تأیید"],["نیمسال",text(m.term)],["رشته",text(m.major)],["مقطع",text(m.degree)],["گرایش",text(m.track)],["کد رشته / گروه",text(m.programCode)],["مدیر گروه",text(m.headName)],["نسخه",text(m.version)],["ردیف‌های منطقی",report.rows.length],["ردیف‌های اکسل",rows.length-1],["راهنما","خانه خالی یعنی نامشخص؛ صفر ظرفیت معتبر است. ردیف‌های تکراری متعلق به معادل‌ها یا ارائه‌های یک درس هستند؛ ظرفیت اصلی را به ازای معادل جمع نکنید."],["تأیید مدیر گروه",""],["تأیید آموزش",""]],rows,[10,42,38,38,20,20,20,18,18,26,24,18,16,20,24],"گزارش آموزش");
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={buildEducationReport,renderEducationReport,exportEducationFiles};
