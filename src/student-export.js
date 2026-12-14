@@ -1,0 +1,31 @@
+/* Student-safe seven-day continuous-time timetable model and HTML export. */
+function buildStudentTimetable(workspace,{confirmedOnly=false}={}){
+ const days=["Saturday","Sunday","Monday","Tuesday","Wednesday","Thursday","Friday"],labels=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
+ const m=t=>{if(typeof t!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))throw Error("ساعت نامعتبر");return +t.slice(0,2)*60 + +t.slice(3)};
+ const by=(list,id)=>new Map(list.map(x=>[x[id],x]));
+ const courses=by(workspace.courses,"id"),instructors=by(workspace.instructors,"id"),slots=by(workspace.profile.slots,"id"),rooms=by(workspace.rooms||[],"id");
+ const items=[];for(const s of workspace.sections||[]){
+  if(!["draft","approved"].includes(s.state)||(confirmedOnly&&s.state!=="approved"))continue;
+  const c=courses.get(s.course),i=instructors.get(s.instructor),slot=slots.get(s.slot);if(!c||!i||!slot||!days.includes(s.day))throw Error("ارجاع کلاس نامعتبر");
+  if(confirmedOnly&&slot.provisional)throw Error("زمان تأیید نشده است.");
+  const aliases=(workspace.aliases||[]).filter(a=>a.course===c.id&&a.approved).map(a=>({name:a.alias,curriculum:a.curriculum,entryFrom:a.entryFrom||"",entryThrough:a.entryThrough||""}));
+  items.push({id:s.id,course:c.name||c.id,instructor:i.name||i.id,day:s.day,start:slot.start,end:slot.end,segments:slot.segments.map(x=>[...x]),theoryCredits:c.theoryCredits,practicalCredits:c.practicalCredits,room:s.room?rooms.get(s.room)?.name||s.room:"",aliases,provisional:s.state!=="approved"||slot.provisional===true});
+ }
+ // Stable per-course section numbers, with actual group labels when present.
+ const counts=new Map();for(const x of items.slice().sort((a,b)=>a.id.localeCompare(b.id))){const original=workspace.sections.find(s=>s.id===x.id);const k=original.course,n=(counts.get(k)||0)+1;counts.set(k,n);x.group=original.group==null||original.group===""?String(n):String(original.group);}
+ const start=Math.min(m("08:00"),...items.map(x=>m(x.start))),end=Math.max(m("18:30"),...items.map(x=>m(x.end)));
+ const columns=days.map((day,d)=>{const rows=items.filter(x=>x.day===day).sort((a,b)=>m(a.start)-m(b.start)||m(b.end)-m(a.end)||a.id.localeCompare(b.id));const ends=[];for(const x of rows){let lane=ends.findIndex(t=>t<=m(x.start));if(lane<0)lane=ends.length;ends[lane]=m(x.end);x.lane=lane;x.offset=m(x.start)-start;x.duration=m(x.end)-m(x.start);}return {day,label:labels[d],lanes:Math.max(1,ends.length),classes:rows};});
+ return {term:String(workspace.termLabel||workspace.term),status:workspace.synthetic||!confirmedOnly||items.some(x=>x.provisional)?"پیش‌نویس":"تأییدشده",start,end,days:columns};
+}
+function renderStudentTimetable(model){
+ const escape=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const fmt=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");const fa=x=>String(x).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]);const time=x=>fa(x);
+ const px=2,span=model.end-model.start;
+ const alias=a=>escape(a.name)+" ("+escape([a.curriculum,a.entryFrom&&"از ورودی "+a.entryFrom,a.entryThrough&&"تا ورودی "+a.entryThrough].filter(Boolean).join("، "))+")";
+ const axis=Array.from({length:Math.floor(span/60)+1},(_,i)=>`<span style="top:${i*60*px}px">${time(fmt(model.start+i*60))}</span>`).join("");
+ const cols=model.days.map(d=>`<section class="day" style="--lanes:${d.lanes}"><h2>${escape(d.label)}</h2><div class="track" style="height:${span*px}px">${d.classes.map(c=>`<article class="class${c.provisional?" provisional":""}" style="top:${c.offset*px}px;height:${c.duration*px}px;right:calc(${c.lane} * var(--lane));width:var(--lane)"><div class="inner"><div class="clock">${time(c.start)}–${time(c.end)}</div><strong>${escape(c.course)}</strong><small>${escape(c.instructor)} · گروه ${fa(escape(c.group))}</small><small>${fa(c.theoryCredits)} نظری · ${fa(c.practicalCredits)} عملی${c.room?" · "+escape(c.room):""}</small>${c.aliases.map(a=>`<small>${alias(a)}</small>`).join("")}${c.segments.length>1?`<small>وقفه: ${time(c.segments[0][1])}–${time(c.segments[1][0])}</small>`:""}</div></article>`).join("")}</div></section>`).join("");
+ return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>برنامه هفتگی دروس</title><style>
+ *{box-sizing:border-box}body{margin:0;padding:24px;background:#f8fafc;color:#17233a;font-family:Tahoma,Arial,sans-serif}header{margin-bottom:20px}h1{font-size:24px;margin:0 0 8px}p{margin:4px 0;color:#526174}.scroll{overflow-x:auto;border:1px solid #d5dce7;border-radius:12px;background:white}.week{display:flex;width:max-content;min-width:100%;direction:rtl}.axis{width:64px;flex-shrink:0;padding-top:48px;position:sticky;right:0;background:white;z-index:2}.axis div{position:relative}.axis span{position:absolute;right:10px;font-size:12px;color:#526174;transform:translateY(-50%);white-space:nowrap}.day{--lane:174px;width:calc(var(--lane)*var(--lanes));flex-shrink:0;border-left:1px solid #e1e6ee}.day h2{height:48px;margin:0;text-align:center;padding:13px;font-size:17px;background:#f0f3f8}.track{position:relative;background:linear-gradient(to bottom,#fff,#f8fafc)}.class{position:absolute;padding:2px}.inner{height:100%;overflow:auto;border:1px solid #acc6dd;border-radius:8px;background:#e8f2f9;padding:7px;display:flex;flex-direction:column;gap:4px;line-height:1.35}.provisional .inner{border-style:dashed}.clock{font-size:11px;color:#425875;direction:ltr;text-align:right}strong{font-size:13px}small{font-size:11px;overflow-wrap:anywhere}@media print{body{padding:0;background:white}.scroll{overflow:visible;border:none}.week{min-width:0}.axis{position:static}.day{--lane:145px}.inner{overflow:visible}header{margin-bottom:10px}@page{size:A3 landscape;margin:8mm}}
+ </style><header><h1>برنامه هفتگی دروس</h1><p>${escape(model.term)} · ${escape(model.status)}</p><p>زمان پیوسته؛ کلاس‌های هم‌زمان در کنار یکدیگر نمایش داده می‌شوند.</p></header><main class="scroll"><div class="week"><div class="axis"><div style="height:${span*px}px">${axis}</div></div>${cols}</div></main></html>`;
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={buildStudentTimetable,renderStudentTimetable};
