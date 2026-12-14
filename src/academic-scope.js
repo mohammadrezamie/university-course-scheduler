@@ -30,7 +30,7 @@ function createAcademicRegistry(initial={terms:[],programs:[],links:[]}){
  function filterSections(workspace,programs=null){
   term(workspace.term);if(programs==null)return workspace.sections.slice();if(!Array.isArray(programs))throw Error("فیلتر نامعتبر است.");
   if(programs.some(p=>p!==""&&!state.programs.some(x=>x.id===p&&x.term===workspace.term)))throw Error("رشته در این ترم تعریف نشده است.");
-  const wanted=new Set(programs);return workspace.sections.filter(s=>{const assigned=state.links.find(l=>l.term===workspace.term&&l.section===s.id)?.programs||[];return assigned.length?assigned.some(p=>wanted.has(p)):wanted.has("");});
+  const wanted=new Set(programs),links=new Map(state.links.filter(l=>l.term===workspace.term).map(l=>[l.section,l.programs]));return workspace.sections.filter(s=>{const assigned=links.get(s.id)||[];return assigned.length?assigned.some(p=>wanted.has(p)):wanted.has("");});
  }
  return {apply,list,filterSections,term:t=>copy(term(t))};
 }
