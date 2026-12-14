@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: initial specification, not an implemented product.
+Status: initial specification with a draft spreadsheet prototype, not an operational product.
 
 ## Purpose
 An open-source collaborative university course scheduler. Administrators enter demand, instructor eligibility and availability, institutional rules, and optional quality assessments. The system supports both guided manual allocation and automatic timetable proposals. Rules must be configurable across institutions and terms.
@@ -14,6 +14,7 @@ An open-source collaborative university course scheduler. Administrators enter d
 - Manual allocation: select course, show eligible instructor/slot combinations, reasons for exclusion, demand remaining, and live conflicts. Validate again during commit to prevent concurrent editors from creating conflicts.
 - Automatic allocation: generate draft proposals using the same validation rules, allow locking existing assignments, compare proposals, and report unscheduled sections and reasons. Never silently violate hard constraints or publish automatically.
 - Provide course/instructor/day/cohort views, all concurrent sections, progress dashboard, conflict report, and draft versus approved status.
+- All end-user surfaces must support Persian (fa), right-to-left layout, and Persian labels, forms, messages and reports. Keep internal identifiers language-neutral and stable; retain an English public technical documentation baseline.
 - Collaborate with role-based access, change history, approval and locking. Google Sheets + Apps Script is the proposed first implementation, with a portable scheduling core. Google Drive connectivity and initial folder organization are verified; deployment, ownership and role configuration are not yet established.
 
 ## Evaluation and quality balancing
