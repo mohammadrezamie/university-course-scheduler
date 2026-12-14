@@ -3,11 +3,15 @@
 ## Immediate MVP priorities (2026-12-15)
 
 - [x] Record clarified user workflow, theory slot rules, four operational instructor groups and overall/estimated assessment requirements in docs/MVP.md.
-- [ ] Implement overall instructor score from direct course evaluations and separate estimated-course status; integrate configurable quality estimates without overwriting missing direct values.
+- [x] Implement overall instructor score and separate estimated-course status; record user-delegated editable criterion weights.
 - [ ] Provide simple Persian catalog, instructor/group, eligibility, availability, demand and assessment entry/edit workflows; support manual adjustment of drafts.
-- [ ] Implement student-safe weekly timetable export with provisional/confirmed label and all simultaneous sections.
+- [x] Implement initial student-safe RTL HTML export with seven-day continuous axis, parallel lanes and provisional/confirmed labels.
+- [x] Add open per-credit timing settings, optional curriculum entry ranges and external source department flag to prototype.
+- [x] Execute 140 regression checks in JS runtime and verify migrated synthetic workbook.
+- [ ] Build usable Persian frontend forms, schedule editing/preview and final responsive/printable output (browser visual verification, compact export); test with synthetic data.
+- [ ] Implement guided rule-change migration/re-audit for existing generated-slot assignments and stable official group labels.
 - [ ] Secure private backend deployment and run end-to-end synthetic pilot; verify permissions, atomic acceptance and multi-user behavior before real data.
-- [ ] Confirm latest allowed one/two-credit end times and remaining slot templates; use confirmed or explicitly provisional draft rules, without inventing official times.
+- [ ] Confirm latest allowed one/two-credit end and break times and remaining slot templates; use confirmed or explicitly provisional draft rules, without inventing official times.
 - [ ] Once basic workflow works, improve visual design and discuss new ideas with the user.
 
 ## Existing implementation and later enhancements
