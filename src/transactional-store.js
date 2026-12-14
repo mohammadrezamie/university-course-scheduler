@@ -279,5 +279,89 @@ function openSnapshotStore(file, codec) {
   };
 }
 
+// Logical recovery record: preserve the exact stored payload, revision, and schema journal.
+// This is sensitive plaintext in process memory; never log or publish it.
+function exportSnapshotRecord(file, codec) {
+  checkCodec(codec);
+  const db = openExisting(file, true);
+  try {
+    db.exec("BEGIN");
+    try {
+      const version = schemaVersion(db);
+      if (![1, 2].includes(version)) throw failure("UNSUPPORTED_SCHEMA", "Unsupported backup schema.");
+      const snapshot = readSnapshot(db, codec, version);
+      const { payload } = db.prepare("SELECT payload FROM snapshot WHERE id = 1").get();
+      const journal = version === 2 ? { ...verifyJournal(db) } : null;
+      const record = { version, revision: snapshot.revision, checksum: snapshot.checksum, payload, journal };
+      db.exec("COMMIT");
+      return record;
+    } catch (error) {
+      try { db.exec("ROLLBACK"); } catch { /* preserve original failure */ }
+      throw error;
+    }
+  } finally { db.close(); }
+}
+
+function validateSnapshotRecord(record, codec) {
+  checkCodec(codec);
+  if (!record || ![1, 2].includes(record.version) ||
+      !Number.isSafeInteger(record.revision) || record.revision < 0 ||
+      typeof record.payload !== "string" ||
+      Buffer.byteLength(record.payload, "utf8") > MAX_PAYLOAD_BYTES ||
+      record.checksum !== digest(record.payload)) {
+    throw failure("INVALID_BACKUP_RECORD", "Invalid recovery record.");
+  }
+  const j = record.journal;
+  if (record.version === 1 ? j !== null :
+      (!j || j.to_version !== 2 || ![0, 1].includes(j.from_version) ||
+      !Number.isSafeInteger(j.source_revision) || j.source_revision < 0 ||
+      j.source_revision > record.revision ||
+      (j.from_version === 0 && j.source_revision !== 0) ||
+      (j.source_revision === record.revision && j.source_checksum !== record.checksum) ||
+      !/^[a-f0-9]{64}$/.test(j.source_checksum) ||
+      typeof j.applied_at !== "string" || !Number.isFinite(Date.parse(j.applied_at)))) {
+    throw failure("INVALID_BACKUP_RECORD", "Invalid recovery journal.");
+  }
+  codec.decode(record.payload);
+}
+
+// Restore a logical record only into a new private file. Never replace an active database.
+function restoreSnapshotRecord(file, codec, record) {
+  checkPath(file);
+  validateSnapshotRecord(record, codec);
+  const fd = openSync(file, "wx", 0o600);
+  closeSync(fd);
+  const db = new DatabaseSync(file);
+  try {
+    configure(db);
+    transaction(db, () => {
+      db.exec(`
+        CREATE TABLE snapshot (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          revision INTEGER NOT NULL CHECK (revision >= 0),
+          payload TEXT NOT NULL,
+          checksum TEXT NOT NULL
+        ) STRICT;
+      `);
+      db.prepare("INSERT INTO snapshot VALUES (1, ?, ?, ?)")
+        .run(record.revision, record.payload, record.checksum);
+      if (record.version === 2) {
+        const j = record.journal;
+        createJournal(db, j.from_version, { revision: j.source_revision, checksum: j.source_checksum });
+        db.prepare("UPDATE schema_migrations SET applied_at = ? WHERE to_version = 2").run(j.applied_at);
+      } else db.exec("PRAGMA user_version = 1");
+      readSnapshot(db, codec, record.version);
+    });
+  } finally { db.close(); }
+  const recovered = exportSnapshotRecord(file, codec);
+  if (recovered.version !== record.version || !sameSnapshot(recovered, record) ||
+      recovered.payload !== record.payload ||
+      JSON.stringify(recovered.journal) !== JSON.stringify(record.journal)) {
+    throw failure("RESTORE_MISMATCH", "Recovered snapshot differs from backup.");
+  }
+  return { version: recovered.version, revision: recovered.revision, checksum: recovered.checksum };
+}
+
 module.exports = { initializeSnapshotStore, openSnapshotStore, prepareSnapshotMigration,
-  applySnapshotMigration, restoreSnapshotCopy, SCHEMA_VERSION };
+  applySnapshotMigration, restoreSnapshotCopy, exportSnapshotRecord, validateSnapshotRecord,
+  restoreSnapshotRecord, SCHEMA_VERSION };
