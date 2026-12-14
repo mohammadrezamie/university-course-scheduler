@@ -21,10 +21,10 @@ const fa=n=>String(n??"").replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]);
 const days={Saturday:"شنبه",Sunday:"یکشنبه",Monday:"دوشنبه",Tuesday:"سه‌شنبه",Wednesday:"چهارشنبه",Thursday:"پنجشنبه",Friday:"جمعه"};
 const labels={draft:"پیش‌نویس",approved:"تأییدشده",cancelled:"لغوشده",measured:"واقعی",estimated:"تخمینی",unknown:"نامشخص"};
 const navs=[["courses","بانک دروس"],["instructors","استادان"],["eligibility","دروس قابل تدریس"],["availability","زمان حضور"],["demand","نیازسنجی"],["aliases","چارت و نام درس"],["timing","قواعد زمانی"],["quality","ارزیابی"],["schedule","چیدن برنامه"],["export","خروجی دانشجویی"]];
-let state=null,term="",tab="courses",busy=false,request=0,editRow=null,role=null;
+let state=null,term="",tab="courses",busy=false,request=0,editRow=null,role=null,archived=false,academic=null;
 const roleNames={admin:"مدیر عضویت",member:"عضو تیم"};
-const navIcons={overview:"◈",courses:"▤",instructors:"♙",eligibility:"↔",availability:"◷",demand:"≡",aliases:"≋",timing:"⚙",quality:"☆",schedule:"▦",export:"↓",history:"↺",access:"⊙"};
-function allowedNav(){return [["overview","نمای کلی"],...navs,["history","تاریخچه تغییرات"],["access","اعضای تیم"]].filter(([id])=>["admin","member"].includes(role)&&(id!=="access"||role==="admin"));}
+const navIcons={overview:"◈",courses:"▤",instructors:"♙",eligibility:"↔",availability:"◷",demand:"≡",aliases:"≋",timing:"⚙",quality:"☆",schedule:"▦",export:"↓",history:"↺",access:"⊙",academic:"▥"};
+function allowedNav(){return [["overview","نمای کلی"],...(window.pilotDemo?[["academic","ترم و رشته"]]:[]),...navs,["history","تاریخچه تغییرات"],["access","اعضای تیم"]].filter(([id])=>["admin","member"].includes(role)&&(id!=="access"||role==="admin")&&(!archived||["overview","academic","export","history"].includes(id)));}
 const el=(tag,txt,cls)=>{const x=document.createElement(tag);if(txt!=null)x.textContent=txt;if(cls)x.className=cls;return x};
 const button=(txt,fn,cls)=>{const x=el("button",txt,cls);x.type="button";x.onclick=fn;return x};
 const msg=(text="",error=false)=>{$("message").textContent=text;$("message").className="msg"+(error?" error":"")};
@@ -38,9 +38,9 @@ function select(options,value){const s=el("select");for(const [v,t] of options){
 function field(name,input,parent){const l=el("label",name);l.append(input);parent.append(l);return input}
 function table(headers,rows){const wrap=el("div",null,"table-wrap"),t=el("table"),head=el("thead"),tr=el("tr");headers.forEach(h=>tr.append(el("th",h)));head.append(tr);t.append(head);const body=el("tbody");rows.forEach(row=>{const r=el("tr");row.forEach(v=>{const d=el("td");if(v instanceof Node)d.append(v);else d.textContent=String(v??"");r.append(d)});body.append(r)});t.append(body);wrap.append(t);return wrap}
 function refreshStats(){const required=state.demand.reduce((n,x)=>n+x.required,0),active=state.demand.reduce((n,x)=>n+x.active,0),left=state.demand.reduce((n,x)=>n+x.remaining,0);$("stats").replaceChildren(...[["کلاس موردنیاز",required],["تخصیص فعال",active],["باقی‌مانده",left]].map(([l,n])=>{const d=el("div",null,"stat");d.append(el("span",l,"muted"),el("strong",fa(n)));return d}))}
-async function reload(){const session=await rpc("schedulerSession",term);role=session.role;$("roleLabel").textContent=roleNames[role]||"نامشخص";if(!allowedNav().some(x=>x[0]===tab))tab="overview";if(role==="viewer"){const r=await rpc("schedulerRead",term);state={demand:r.courses,workspace:{courses:[],instructors:[],sections:[]},audit:[]};}else state=await rpc("schedulerIntakeRead",term);refreshStats();render()}
+async function reload(){const session=await rpc("schedulerSession",term);role=session.role;archived=session.archived===true;academic=window.pilotDemo?await rpc("schedulerAcademicRead",term):null;if(academic)refreshTermOptions();$("roleLabel").textContent=roleNames[role]||"نامشخص";if(!allowedNav().some(x=>x[0]===tab))tab="overview";if(role==="viewer"){const r=await rpc("schedulerRead",term);state={demand:r.courses,workspace:{courses:[],instructors:[],sections:[]},audit:[]};}else state=await rpc("schedulerIntakeRead",term);refreshStats();render()}
 function renderNav(){$("nav").replaceChildren(...allowedNav().map(([id,label])=>{const b=button("",()=>{if(busy)return;tab=id;editRow=null;msg();render()});const icon=el("span",navIcons[id],"nav-icon");icon.setAttribute("aria-hidden","true");b.append(icon,document.createTextNode(label));if(id===tab)b.setAttribute("aria-current","page");return b}))}
-function render(){renderNav();const p=$("panel");p.replaceChildren();if(tab==="overview")renderOverview(p);else if(tab==="access")renderAccess(p);else if(tab==="history")renderHistory(p);else if(tab==="schedule")renderSchedule(p);else if(tab==="export")renderExport(p);else if(tab==="quality")renderQuality(p);else renderIntake(p)}
+function render(){renderNav();const p=$("panel");p.replaceChildren();if(tab==="overview")renderOverview(p);else if(tab==="academic")renderAcademic(p);else if(tab==="access")renderAccess(p);else if(tab==="history")renderHistory(p);else if(tab==="schedule")renderSchedule(p);else if(tab==="export")renderExport(p);else if(tab==="quality")renderQuality(p);else renderIntake(p)}
 function fieldInput(spec,value,editing){const [label,type,choices]=spec;let x;if(type==="choice")x=select(choices.map(v=>[v,v||"نامشخص"]),value);else if(type==="course"||type==="instructor"){const list=type==="course"?state.workspace.courses:state.workspace.instructors;x=select([["","انتخاب کنید"],...list.map(i=>[i.id,i.name||i.id])],value)}else{x=el("input");x.type=type==="time"||type==="optionalTime"?"time":type==="number"||type==="optionalNumber"?"number":"text";if(x.type==="number"){x.min="0";x.step="1"}x.value=value??"";if(type==="id"&&editing)x.readOnly=true;if(type==="id"&&!editing)x.placeholder="شناسه لاتین یکتا (اختیاری)";if(["required","course","instructor","time","number"].includes(type))x.required=true}return x}
 function renderIntake(p){
  const data=state.tables[tab];p.append(el("h2",data.title));
@@ -134,13 +134,31 @@ function renderHistory(p){
  const bar=el("div",null,"toolbar");bar.append(search,button("بازخوانی تاریخچه",()=>action(async()=>{const r=await rpc("schedulerHistory",term);events=r.events;show()}),"primary"));search.oninput=show;p.append(bar,el("p","نمایش حداکثر ۱۰۰ رویداد اخیر از هر فایل؛ تاریخچه کامل در فایل‌های خصوصی باقی می‌ماند.","muted"),out);
 }
 
+
+function refreshTermOptions(){const t=$("term");t.replaceChildren(...select(academic.terms.map(x=>[x.id,x.name+(x.archived?" (بایگانی)":"")]),term).children)}
+function renderAcademic(p){
+ p.append(el("h2","ترم‌ها و رشته‌های تحصیلی"),el("p","محیط نمایشی مستقل؛ داده‌های ترم جدید خالی است. رشته، مقطع و گرایش اختیاری‌اند و منابع مشترک در کل ترم بررسی می‌شوند.","muted"));
+ const tf=el("form",null,"formbox"),tg=el("div",null,"fields"),name=el("input");name.required=true;name.placeholder="مثلاً نیمسال دوم ۱۴۰۵–۱۴۰۶";tf.append(el("h3","ترم جدید"),tg);field("عنوان ترم",name,tg);const tb=el("button","ایجاد ترم","primary");tb.type="submit";tf.append(tb);tf.onsubmit=e=>{e.preventDefault();action(async()=>{const r=await rpc("schedulerAcademicSave",term,{action:"createTerm",name:name.value});showResult(r);term=r.id;editRow=null;await reload();msg("ترم جدید ایجاد شد.")})};p.append(tf);
+ p.append(table(["عنوان ترم","وضعیت","عملیات"],academic.terms.map(t=>[t.name,t.archived?"بایگانی":"فعال",button("باز کردن",()=>action(async()=>{term=t.id;editRow=null;await reload()}))])));
+ if(archived){p.append(el("p","این ترم بایگانی شده و فقط خواندنی است.","access-note"));return;}
+ const pf=el("form",null,"formbox"),pg=el("div",null,"fields"),major=el("input"),degree=el("input"),track=el("input");major.required=degree.required=true;major.placeholder="مهندسی برق";degree.placeholder="کارشناسی / کارشناسی ارشد";track.placeholder="اختیاری";pf.append(el("h3","افزودن رشته به ترم جاری (اختیاری)"),pg);field("رشته",major,pg);field("مقطع",degree,pg);field("گرایش",track,pg);const pb=el("button","افزودن رشته","primary");pb.type="submit";pf.append(pb);pf.onsubmit=e=>{e.preventDefault();action(async()=>{showResult(await rpc("schedulerAcademicSave",term,{action:"createProgram",major:major.value,degree:degree.value,track:track.value}));await reload();msg("رشته ثبت شد.")})};p.append(pf);
+ const programs=academic.programs,label=x=>[x.major,x.degree,x.track].filter(Boolean).join(" – ");
+ if(programs.length)p.append(table(["رشته","مقطع","گرایش"],programs.map(x=>[x.major,x.degree,x.track||"—"])));
+ const active=state.workspace.sections.filter(s=>s.state!=="cancelled");
+ if(programs.length&&active.length){
+  p.append(el("h3","دسته‌بندی کلاس‌ها"),el("p","یک کلاس می‌تواند برای چند رشته مشترک باشد؛ یا بدون دسته‌بندی باقی بماند.","muted"));
+  for(const s of active){const d=el("div",null,"proposal"),head=el("strong",courseName(s.course)+" · "+instructorName(s.instructor)+" · "+days[s.day]+" · "+slotName(s.slot));d.append(head);const old=academic.links.find(x=>x.section===s.id)?.programs||[],checks=programs.map(pr=>{const box=el("input");box.type="checkbox";box.checked=old.includes(pr.id);const l=el("label",label(pr));l.style.cssText="display:flex;flex-direction:row;align-items:center;gap:8px";box.style.cssText="width:18px;min-height:18px";l.prepend(box);d.append(l);return [pr.id,box]});d.append(button("ذخیره دسته‌بندی",()=>action(async()=>{showResult(await rpc("schedulerAcademicSave",term,{action:"setSectionPrograms",section:s.id,programs:checks.filter(x=>x[1].checked).map(x=>x[0])}));await reload();msg("دسته‌بندی ذخیره شد.")})));p.append(d)}
+ }
+ p.append(button("بایگانی ترم جاری",()=>action(async()=>{if(!confirm("ترم فقط خواندنی شود؟"))return;showResult(await rpc("schedulerAcademicSave",term,{action:"archiveTerm"}));await reload();msg("ترم بایگانی شد.")}),"danger"));
+}
+
 function renderExport(p){
  p.append(el("h2","خروجی دانشجویی"),el("p","برنامه هفت‌روزه با زمان پیوسته، همه کلاس‌های هم‌زمان و بدون اطلاعات ارزیابی استادان.","muted"));
  const controls=el("div",null,"toolbar"),frame=el("iframe");frame.title="پیش‌نمایش برنامه هفتگی";frame.setAttribute("sandbox","");
  const downloadFile=(blob,name)=>{const u=URL.createObjectURL(blob),a=el("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)};
- let html="";
+ let html="";const scope=academic?select([["*","همه رشته‌ها"],["","بدون دسته‌بندی"],...academic.programs.map(pr=>[pr.id,[pr.major,pr.degree,pr.track].filter(Boolean).join(" – ")])],"*"):null;const scopeFilter=()=>scope&&scope.value!=="*"?[scope.value]:null;
  const download=button("دریافت HTML",()=>{if(html)downloadFile(new Blob([html],{type:"text/html;charset=utf-8"}),"vahedchin-timetable.html")});download.disabled=true;
- async function save(format){const r=await rpc("schedulerStudentExportFile",term,format==="png"?"svg":format,false);
+ async function save(format){const r=await rpc("schedulerStudentExportFile",term,format==="png"?"svg":format,false,...(scope?[scopeFilter()]:[]));
   if(format==="xlsx"){const bytes=r.bytes?Uint8Array.from(r.bytes):Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0));downloadFile(new Blob([bytes],{type:r.mime}),"vahedchin-timetable.xlsx");return;}
   const blob=new Blob([r.text],{type:"image/svg+xml;charset=utf-8"});
   if(format==="svg"){downloadFile(blob,"vahedchin-timetable.svg");return;}
@@ -151,9 +169,9 @@ function renderExport(p){
    ctx.drawImage(img,0,0);const png=await new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error("ذخیره PNG ناموفق بود.")),"image/png"));downloadFile(png,"vahedchin-timetable.png");
   }finally{URL.revokeObjectURL(u)}
  }
- controls.append(button("ساخت پیش‌نمایش",()=>action(async()=>{html=await rpc("schedulerStudentExport",term,false);frame.srcdoc=html;download.disabled=false;download.dataset.wasDisabled="0"}),"primary"),button("دریافت Excel (.xlsx)",()=>action(()=>save("xlsx"))),button("دریافت تصویر PNG",()=>action(()=>save("png"))),button("دریافت SVG",()=>action(()=>save("svg"))),download);
- p.append(controls,el("p","خروجی پیش‌نویس است. در برنامه‌های بسیار پرتراکم، SVG یا اکسل به جای PNG انتخاب شود.","muted"),frame);
+ controls.append(button("ساخت پیش‌نمایش",()=>action(async()=>{html=await rpc("schedulerStudentExport",term,false,...(scope?[scopeFilter()]:[]));frame.srcdoc=html;download.disabled=false;download.dataset.wasDisabled="0"}),"primary"),button("دریافت Excel (.xlsx)",()=>action(()=>save("xlsx"))),button("دریافت تصویر PNG",()=>action(()=>save("png"))),button("دریافت SVG",()=>action(()=>save("svg"))),download);
+ if(scope){field("دامنه خروجی",scope,p);scope.onchange=()=>{html="";download.disabled=true;frame.srcdoc=""}}p.append(controls,el("p","خروجی پیش‌نویس است. در برنامه‌های بسیار پرتراکم، SVG یا اکسل به جای PNG انتخاب شود.","muted"),frame);
 }
-async function start(){ $("notice").textContent=window.pilotDemo?"نمایش مستقل با داده ساختگی؛ تغییرات فقط تا بازخوانی صفحه باقی می‌مانند. اطلاعات واقعی وارد نکنید.":"پایلوت خصوصی تک‌ترمی، فقط داده آزمایشی؛ دسترسی و استقرار هنوز باید آزموده شوند.";await action(async()=>{const terms=await rpc("schedulerPilotTerms");if(!terms.length)throw Error("ترم آزمایشی مجاز پیدا نشد.");$("term").replaceChildren(...select(terms.map(t=>[t,t]),terms[0]).children);term=terms[0];$("term").onchange=()=>action(async()=>{term=$("term").value;editRow=null;await reload()});await reload()})}
+async function start(){ $("notice").textContent=window.pilotDemo?"نمایش چندترمی با داده ساختگی؛ تغییرات فقط تا بازخوانی صفحه باقی می‌مانند. اطلاعات واقعی وارد نکنید.":"پایلوت خصوصی تک‌ترمی، فقط داده آزمایشی؛ دسترسی و استقرار هنوز باید آزموده شوند.";await action(async()=>{const terms=await rpc("schedulerPilotTerms");if(!terms.length)throw Error("ترم آزمایشی مجاز پیدا نشد.");$("term").replaceChildren(...select(terms.map(t=>[t,t]),terms[0]).children);term=terms[0];$("term").onchange=()=>action(async()=>{term=$("term").value;editRow=null;await reload()});await reload()})}
 start();
 </script></body></html>
