@@ -42,3 +42,5 @@ Actual Apps Script deployment, concurrent/atomic live writes, functional Persian
 - Verified all 183 Node checks and both build commands in GitHub Actions run 49395222932. Browser installation failed on Ubuntu 26.04 with the old Playwright version; browser checks were skipped. Pinned Ubuntu 24.04 and Playwright 1.66.0 for a repeat run; result not yet verified.
 
 - Private installation checkpoint: user reported saving the script, HTML and manifest. Created separate owner-only synthetic workbook copies and initialized the private assessment audit and synthetic thresholds. Original workbooks unchanged; deployment not yet enabled. Recorded the three mandatory user-supplied institutional logos as a pending UI/export requirement. No private IDs or credentials committed.
+
+- Installation progress: owner reports saving initial private properties. Provided local signing-key generation and restricted test-deployment instructions. No secrets committed or live deployment verified.
