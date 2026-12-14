@@ -26,6 +26,14 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await page.getByRole("button",{name:"ساخت پیش‌نمایش"}).click();
  await page.frameLocator("iframe").first().getByText("استاد فرضی الف",{exact:false}).first().waitFor();
  assert.equal(await page.frameLocator("iframe").first().locator(".day").count(),7);
+ const educationDownload=page.waitForEvent("download");
+ await page.getByRole("button",{name:"دریافت Excel آموزش (.xlsx)",exact:true}).click();
+ const education=await educationDownload;
+ assert.equal(education.suggestedFilename(),"vahedchin-education-report.xlsx");
+ const educationBytes=require("node:fs").readFileSync(await education.path());
+ assert.equal(educationBytes.readUInt32LE(0),0x04034b50);
+ assert.ok(educationBytes.includes(Buffer.from("گزارش آموزش")));
+ assert.ok(educationBytes.includes(Buffer.from("ظرفیت درس اصلی")));
  await nav.getByRole("button",{name:"ترم و رشته"}).click();
  await page.getByLabel("عنوان ترم",{exact:true}).fill("ترم جدید آزمایشی");
  await page.getByText("استفاده از بانک دروس، استادان و نام‌های جایگزین ترم جاری (اختیاری)",{exact:true}).click();
