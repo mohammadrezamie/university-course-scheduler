@@ -99,7 +99,7 @@ function createMultiTermDemoApi(deps,backup=null){
   for(const p of programs){if(!/^P-\d+$/.test(p.id)||Number(p.id.slice(2))>backup.seq)throw Error("شناسه رشته نامعتبر است.");apply({action:"createProgram",term:p.term,id:p.id,major:p.major,degree:p.degree,track:p.track});}
   const keys=new Set();for(const l of links){const k=JSON.stringify([l.term,l.section]);if(keys.has(k)||!stores.get(l.term)?.schedulerIntakeRead(l.term).workspace.sections.some(s=>s.id===l.section))throw Error("پیوند کلاس نامعتبر است.");keys.add(k);apply({action:"setSectionPrograms",term:l.term,section:l.section,programs:l.programs});}
   for(const t of terms)if(t.archived)apply({action:"archiveTerm",term:t.id});
-  seq=backup.seq;events.splice(0,events.length,...clone(backup.events));
+  seq=backup.seq;events.length=0;for(const e of clone(backup.events))events.push(e);
  }
  function store(t,write=false){const info=registry.term(t);if(write&&info.archived)throw Error("ترم بایگانی شده و فقط خواندنی است.");return stores.get(t)}
  const read=(t)=>store(t).schedulerIntakeRead(t);
@@ -122,7 +122,7 @@ function createMultiTermDemoApi(deps,backup=null){
   schedulerAcademicSave(t,cmd){
    if(cmd.action==="createTerm"){
     if(stores.size>=20)throw Error("سقف ترم‌های نمونه تکمیل شده است.");
-    const id="T-"+(++seq),name=String(cmd.name??"");
+    const id="T-"+(++seq),name=String(cmd.name??"").normalize("NFC").replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/\s+/g," ").trim();
     const fresh=createSyntheticPilotApi(deps,{termId:id,termName:name,seed:false});
     apply({action:"createTerm",id,name});stores.set(id,fresh);return {ok:true,id};
    }
