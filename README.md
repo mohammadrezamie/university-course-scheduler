@@ -1,8 +1,10 @@
-# University Course Scheduler
+# Vahedchin | واحدچین
+
+Former technical project name: University Course Scheduler. Vahedchin is a distinct product from Vahedchi (واحدچی).
 
 An open-source intelligent and collaborative university course scheduling system with instructor evaluation and automated timetable optimization.
 
-**Status: early prototype with standalone scheduling core and undeployed backend integration. Not ready for operational use.**
+**Status: private synthetic pilot; the owner reported that the initial deployed UI opened. The latest source is not deployed or verified for real data.**
 
 ## Goals
 - Combine course demand, instructor eligibility and availability, configurable academic rules and optional instructor evaluation.
