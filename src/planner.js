@@ -19,7 +19,7 @@ function generateProposals(workspace,{engine,quality=null,summarize,beamWidth=20
   // Use quality only if all potentially relevant instructor/course pairs have evidence.
   // This avoids quietly favoring a rated instructor over an unrated one.
   const scoreCache=new Map();
-  const rated=s=>{const key=JSON.stringify([s.instructor,s.course]);if(!scoreCache.has(key))scoreCache.set(key,quality?quality.score(s.instructor,s.course):{score:null});return scoreCache.get(key)};
+  const rated=s=>{const key=JSON.stringify([s.instructor,s.course]);if(!scoreCache.has(key))scoreCache.set(key,quality?(quality.effective||quality.score)(s.instructor,s.course):{score:null});return scoreCache.get(key)};
   const relevant=[...active,...[...pool.values()].flatMap(x=>x.valid)];
   const qualityApplied=!!quality&&relevant.length>0&&relevant.every(s=>rated(s).score!==null);
   const scoreModel=quality?{score:(instructor,course)=>rated({instructor,course})}:null;
