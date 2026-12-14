@@ -59,3 +59,8 @@
 - روزهای کاری، ساعات دقیق دو/یک واحد نظری، عملی و دروس ترکیبی، ظرفیت اتاق/آزمایشگاه و وقفه‌ها.
 - قواعد تداخل دروس برای ورودی‌ها، شیوه تأیید مدیر و سطح دسترسی نمایندگان.
 - نحوه اجرای حل‌گر، تأمین امنیت ثبت هم‌زمان و ابزارهای نهایی پیاده‌سازی.
+
+## Private pilot installation checkpoint (2026-12-15)
+- The user created a private standalone Apps Script project and reported saving Code.gs, Index.html and appsscript.json. Source installation is user-reported, not independently read back. Two isolated synthetic workbook copies were created in their respective existing private folders; metadata showed owner-only access. The evaluation copy received its six-column private audit tab and synthetic minimum sample counts of 5 for each of six criteria. Original workbooks were not edited. Private IDs and configuration values are deliberately omitted.
+- Next: set private Script Properties, provision the signing secret locally, verify identity and restricted deployment, then enable the synthetic pilot only. No live deployment or access/concurrency verification yet.
+- Mandatory branding requirement from the user: the three supplied logos (Artificial Intelligence & Data Analysis Research Center, Islamic Azad University, and Science and Research Branch) must appear in the final UI and student timetable exports; preserve original marks and keep institutional assets separate from generic installation configuration. Actual asset integration remains pending; no claim that these logos are already in the current HTML.
