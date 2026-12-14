@@ -13,4 +13,7 @@
 - Implemented portable JavaScript scheduling core v0.2.0 with Persian diagnostics, instructor and room conflicts, availability, slot timing, workload, lock checks and demand tracking.
 - Passed 24 synthetic regression checks in a JavaScript runtime; added Node test entry point and v0.2 fixture. Node CLI/CI not yet run.
 
-The core is not connected to the spreadsheet or a secure persistence layer. Solver and quality evaluation remain unimplemented.
+- Added Persian sheet parsing, validated readback against the synthetic live workbook, a revision-aware role-based assignment service, and disabled-by-default Apps Script atomic batch adapter.
+- Executed 24 additional synthetic checks (9 adapter, 13 service, 2 batch builder); 48 total including earlier core tests.
+
+Actual Apps Script deployment, room availability mapping, concurrent writes, solver and quality evaluation remain unimplemented or unverified. Backend completion takes precedence over UI polish.
