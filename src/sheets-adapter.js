@@ -1,0 +1,45 @@
+/* Convert Persian spreadsheet rows into an explicit, single-term engine snapshot. */
+function parseWorkspace(tabs,term,options){
+  const fail=m=>{throw new Error("داده شیت نامعتبر: "+m)};
+  const str=v=>String(v??"").trim().replace(/[۰-۹]/g,x=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(x))).replace(/[٠-٩]/g,x=>String("٠١٢٣٤٥٦٧٨٩".indexOf(x)));
+  const num=(v,label,optional=false)=>{if(str(v)===""&&optional)return null;if(!/^\d+$/.test(str(v)))fail(label);const n=Number(str(v));if(!Number.isSafeInteger(n))fail(label);return n};
+  const clock=v=>{if(typeof v==="number"&&v>=0&&v<1){const n=Math.round(v*1440);if(n>=1440||Math.abs(v*1440-n)>0.001)fail("ساعت");return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0")}const s=str(v);if(!/^\d{1,2}:\d{2}$/.test(s))fail("ساعت "+s);const [h,m]=s.split(":").map(Number);if(h>23||m>59)fail("ساعت "+s);return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")};
+  const dayMap={"شنبه":"Saturday","یکشنبه":"Sunday","دوشنبه":"Monday","سه‌شنبه":"Tuesday","سه شنبه":"Tuesday","چهارشنبه":"Wednesday","پنجشنبه":"Thursday","جمعه":"Friday"};
+  const day=v=>{const s=str(v);if(!dayMap[s])fail("روز "+s);return dayMap[s]};
+  const kindMap={"نظری":"theory","عملی":"practical","ترکیبی":"mixed"};
+  const kind=v=>{if(!kindMap[str(v)])fail("نوع درس یا منبع");return kindMap[str(v)]};
+  const statusMap={"پیش‌نویس":"draft","تأییدشده":"approved","لغوشده":"cancelled"};
+  const confirmed=v=>str(v)==="تأییدشده"||(options.demo===true&&str(v)==="تأیید آزمایشی");
+  const required=(v,label)=>{const s=str(v);if(!s)fail(label);return s};
+  const records=(name,headers)=>{
+    const rows=tabs[name];if(!Array.isArray(rows)||!Array.isArray(rows[0]))fail("تب "+name);
+    const h=rows[0].map(str);if(new Set(h.filter(Boolean)).size!==h.filter(Boolean).length)fail("عنوان تکراری "+name);
+    const idx=headers.map(k=>{const j=h.indexOf(k);if(j<0)fail(name+" / "+k);return j});
+    return rows.slice(1).map((r,i)=>({r,i:i+2})).filter(({r})=>r.some(v=>str(v)!=="")).map(({r,i})=>Object.assign(Object.fromEntries(headers.map((k,j)=>[k,r[idx[j]]??""])),{row:i}));
+  };
+  const unique=(rows,key,label)=>{const m=new Map();for(const r of rows){const k=key(r);if(!k||m.has(k))fail("شناسه تکراری یا خالی "+label);m.set(k,r);}return m};
+  if(!options||typeof options.demo!=="boolean"||!Array.isArray(options.days)||!options.days.length)fail("روزهای کاری و حالت آزمایشی باید مشخص شوند");
+  const t=unique(records("ترم‌ها",["شناسه ترم","شناسه قوانین","وضعیت"]),r=>str(r["شناسه ترم"]),"ترم").get(term);
+  if(!t)fail("ترم");if(!options.demo&&str(t["وضعیت"])==="آزمایشی")fail("ترم آزمایشی");
+  const profileId=required(t["شناسه قوانین"],"قوانین");
+  const rules=unique(records("قوانین",["شناسه قوانین","عنوان قاعده","مقدار","وضعیت"]).filter(r=>str(r["شناسه قوانین"])===profileId),r=>str(r["عنوان قاعده"]),"قواعد");
+  const rule=k=>{const r=rules.get(k);if(!r||(!options.demo&&!confirmed(r["وضعیت"])))fail("قاعده تأییدنشده "+k);return r["مقدار"]};
+  const profile={id:profileId,days:options.days.map(day),start:clock(rule("شروع روز")),end:clock(rule("پایان روز")),breaks:[[clock(rule("شروع وقفه")),clock(rule("پایان وقفه"))]],theoryMinutesPerCredit:num(rule("تدریس نظری به ازای واحد"),"دقیقه نظری"),practicalMinutesPerCredit:num(rule("تدریس عملی به ازای واحد"),"دقیقه عملی"),requireRoom:options.requireRoom===true,requireConfirmedRoom:options.requireConfirmedRoom===true};
+  const demand=unique(records("نیازسنجی",["شناسه ترم","شناسه درس","کلاس موردنیاز"]).filter(r=>str(r["شناسه ترم"])===term),r=>str(r["شناسه درس"]),"نیازسنجی");
+  const courses=[...unique(records("دروس",["شناسه درس","نام درس","واحد نظری","واحد عملی","نوع درس"]),r=>str(r["شناسه درس"]),"درس").values()].map(r=>{const id=str(r["شناسه درس"]),theoryCredits=num(r["واحد نظری"],"واحد نظری"),practicalCredits=num(r["واحد عملی"],"واحد عملی");if(kind(r["نوع درس"])!==(theoryCredits&&practicalCredits?"mixed":theoryCredits?"theory":"practical"))fail("نوع درس "+id);return {id,name:str(r["نام درس"]),theoryCredits,practicalCredits,demand:demand.has(id)?num(demand.get(id)["کلاس موردنیاز"],"نیازسنجی"):0}});
+  const courseIds=new Set(courses.map(c=>c.id));for(const k of demand.keys())if(!courseIds.has(k))fail("درس ناشناخته در نیازسنجی");
+  const instructors=[...unique(records("استادان",["شناسه استاد","نام نمایشی","نوع همکاری","گروه آموزشی","سقف واحد"]),r=>str(r["شناسه استاد"]),"استاد").values()].map(r=>({id:str(r["شناسه استاد"]),name:str(r["نام نمایشی"]),appointment:str(r["نوع همکاری"]),department:str(r["گروه آموزشی"]),maxCredits:num(r["سقف واحد"],"سقف واحد",true),eligible:[],availability:[]}));
+  const inst=new Map(instructors.map(i=>[i.id,i]));
+  for(const r of records("دروس استادان",["شناسه استاد","شناسه درس","وضعیت صلاحیت"])){const i=inst.get(str(r["شناسه استاد"])),c=str(r["شناسه درس"]);if(!i||!courseIds.has(c))fail("ارجاع صلاحیت");if(confirmed(r["وضعیت صلاحیت"])&&!i.eligible.includes(c))i.eligible.push(c)}
+  for(const r of records("حضور استادان",["شناسه ترم","شناسه استاد","روز","شروع","پایان","وضعیت"]).filter(r=>str(r["شناسه ترم"])===term)){const i=inst.get(str(r["شناسه استاد"]));if(!i)fail("ارجاع حضور");i.availability.push({day:day(r["روز"]),start:clock(r["شروع"]),end:clock(r["پایان"]),confirmed:confirmed(r["وضعیت"])})}
+  const seg=records("بخش‌های تدریس",["شناسه قوانین","شناسه بازه","شماره بخش","شروع","پایان"]).filter(r=>str(r["شناسه قوانین"])===profileId);
+  const slotRows=unique(records("بازه‌های کلاس",["شناسه قوانین","شناسه بازه","نوع درس","واحد نظری","واحد عملی","شروع اشغال","پایان اشغال","دقیقه تدریس","وضعیت"]).filter(r=>str(r["شناسه قوانین"])===profileId),r=>str(r["شناسه بازه"]),"بازه");
+  for(const r of seg)if(!slotRows.has(str(r["شناسه بازه"])))fail("بخش بدون بازه");
+  profile.slots=[...slotRows.values()].filter(r=>options.demo||confirmed(r["وضعیت"])).map(r=>{const id=str(r["شناسه بازه"]),theoryCredits=num(r["واحد نظری"],"واحد بازه"),practicalCredits=num(r["واحد عملی"],"واحد بازه");if(kind(r["نوع درس"])!==(theoryCredits&&practicalCredits?"mixed":theoryCredits?"theory":"practical"))fail("نوع بازه");if(num(r["دقیقه تدریس"],"دقیقه تدریس")!==theoryCredits*profile.theoryMinutesPerCredit+practicalCredits*profile.practicalMinutesPerCredit)fail("دقیقه تدریس");const parts=unique(seg.filter(x=>str(x["شناسه بازه"])===id),x=>String(num(x["شماره بخش"],"شماره بخش")),"بخش تدریس");return {id,theoryCredits,practicalCredits,start:clock(r["شروع اشغال"]),end:clock(r["پایان اشغال"]),segments:[...parts.values()].sort((a,b)=>num(a["شماره بخش"],"بخش")-num(b["شماره بخش"],"بخش")).map(x=>[clock(x["شروع"]),clock(x["پایان"])])}});
+  const rooms=[...unique(records("کلاس‌ها و منابع",["شناسه منبع","عنوان","نوع","ظرفیت","وضعیت"]),r=>str(r["شناسه منبع"]),"منبع").values()].map(r=>({id:str(r["شناسه منبع"]),name:str(r["عنوان"]),types:[kind(r["نوع"])],capacity:num(r["ظرفیت"],"ظرفیت",true),availability:null}));
+  const sectionRows=records("تخصیص‌ها",["شناسه کلاس","شناسه ترم","شناسه درس","شناسه استاد","روز","شناسه بازه","شناسه منبع","وضعیت","قفل","نسخه"]);
+  unique(sectionRows,r=>str(r["شناسه کلاس"]),"تخصیص");
+  const sections=sectionRows.filter(r=>str(r["شناسه ترم"])===term).map(r=>{const state=statusMap[str(r["وضعیت"])],lock=str(r["قفل"]),revision=num(r["نسخه"],"نسخه");if(!state||!["بله","خیر"].includes(lock)||revision<1)fail("وضعیت یا نسخه تخصیص");return {id:str(r["شناسه کلاس"]),course:str(r["شناسه درس"]),instructor:str(r["شناسه استاد"]),day:day(r["روز"]),slot:str(r["شناسه بازه"]),room:str(r["شناسه منبع"])||null,state,locked:lock==="بله",revision,row:r.row}});
+  return {schemaVersion:"0.2.0",synthetic:options.demo,term,profile,courses,instructors,rooms,sections};
+}
+if(typeof module!=="undefined"&&module.exports)module.exports={parseWorkspace};
