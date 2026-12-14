@@ -22,6 +22,7 @@ See [automatic planning and quality](docs/PLANNER.md) for the v0.4 bounded propo
 See [proposal acceptance and curriculum aliases](docs/PROPOSAL_ACCEPTANCE.md) for v0.5 signed batch acceptance, confirmed aliases and prototype migration.
 
 ## Project documentation
+- [Initial usable release (MVP)](docs/MVP.md): latest product priorities, time-slot rules, instructor classification and quality policy.
 - [Requirements](REQUIREMENTS.md)
 - [Proposed architecture](docs/ARCHITECTURE.md)
 - [Roadmap](TODO.md)
