@@ -142,6 +142,15 @@ function schedulerPropose(term){
   return {...result,term,proposals:result.proposals.map(p=>({...p,ticket:p.additions.length?service.issue(actor,w,qualityStamp,p.additions):null})),message:"پیشنهاد ذخیره نشده است؛ اعتبار پیشنهاد ده دقیقه است."};
 }
 // Authorized export only; the rendered document has no evaluation data.
+function schedulerQualityOverview(term){
+  const actor=activeActor_();if(!roleAllows_(backendConfig_(),actor,term,"propose"))throw Error("دسترسی ندارید.");
+  const lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
+  try{
+    const config=backendConfig_();if(!roleAllows_(config,actor,term,"propose"))throw Error("دسترسی ندارید.");
+    const {workspace:w,quality}=readPlanningInput_(config,term);
+    return {enabled:!!quality,instructors:w.instructors.map(i=>({id:i.id,name:i.name,appointment:i.appointment,department:i.department,external:i.external===true,overall:quality?quality.overall(i.id):{score:null,evaluatedCourses:0},courses:i.eligible.map(course=>({course,...(quality?quality.estimate(i.id,course):{status:"unknown",score:null,directScore:null,evaluatedCourses:0})}))}))};
+  }finally{lock.releaseLock();}
+}
 function schedulerStudentExport(term,confirmedOnly=false){
   const actor=activeActor_(),config=backendConfig_();
   if(!roleAllows_(config,actor,term,"read"))throw Error("دسترسی ندارید.");
