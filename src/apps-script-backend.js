@@ -323,10 +323,39 @@ function schedulerHistory(term){
  }finally{lock.releaseLock();}
 }
 
+/* Read-only data export for the isolated private pilot; never a restore endpoint. */
+function pilotBackupAllowed_(config,actor,term){
+ const terms=Object.keys(config.profiles||{});
+ return terms.length===1&&terms[0]===term&&config.profiles[term]?.demo===true&&roleAllows_(config,actor,term,"manageAccess")&&(!config.evaluationId||(config.evaluationId!==config.spreadsheetId&&config.qualityPolicies[term]?.demo===true));
+}
+function buildPilotBackup_(books,term,profile,qualityPolicy,now){
+ let cells=0;
+ const readBook=({kind,book})=>({kind,timezone:book.getSpreadsheetTimeZone(),locale:book.getSpreadsheetLocale(),sheets:book.getSheets().map(sheet=>{
+  const range=sheet.getDataRange();cells+=range.getNumRows()*range.getNumColumns();if(cells>300000)throw Error("حجم پشتیبان زیاد است؛ از فایل‌های خصوصی Drive کپی بگیرید.");
+  const values=range.getValues().map(row=>row.map(v=>v instanceof Date?{date:v.toISOString()}:v));
+  return {name:sheet.getName(),values,formulas:range.getFormulas(),formats:range.getNumberFormats()};
+ })});
+ const result={format:"vahedchin-private-pilot",schemaVersion:1,term,createdAt:now,profile,qualityPolicy:qualityPolicy??null,books:books.map(readBook)};
+ const raw=JSON.stringify(result);if(raw.length>12000000)throw Error("حجم پشتیبان زیاد است.");
+ return raw;
+}
+function schedulerPrivateBackup(term){
+ const actor=activeActor_(),lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error("سامانه مشغول است.");
+ try{
+  const c=backendConfig_();if(!pilotBackupAllowed_(c,actor,term))throw Error("پشتیبان کامل فقط برای مدیر پایلوت مستقل مجاز است.");
+  const book=SpreadsheetApp.openById(c.spreadsheetId);
+  const w=createIntakeModel({parse:parseWorkspace,engine:createScheduler}).describe(readWorkspaceTabs_(book),term,c.profiles[term]).workspace;
+  if(!w.synthetic)throw Error("فقط پایلوت آزمایشی");
+  const books=[{kind:"schedule",book}];if(c.evaluationId)books.push({kind:"quality",book:SpreadsheetApp.openById(c.evaluationId)});
+  // Exclude credentials, role allowlist, script properties and workbook identifiers.
+  return buildPilotBackup_(books,term,c.profiles[term],c.qualityPolicies[term],new Date().toISOString());
+ }finally{lock.releaseLock();}
+}
+
 function doGet(){
  const actor=activeActor_(),config=backendConfig_();
  if(!Object.keys(config.profiles).some(t=>config.profiles[t]?.demo===true&&roleAllows_(config,actor,t,"read")))throw Error("دسترسی به پایلوت ندارید.");
  return HtmlService.createHtmlOutputFromFile("Index").setTitle("واحدچین – پایلوت خصوصی");
 }
 
-if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,buildProposalBatch,roleAllows_,changePilotRole_};
+if(typeof module!=="undefined"&&module.exports)module.exports={buildAssignmentBatch,buildProposalBatch,roleAllows_,changePilotRole_,pilotBackupAllowed_,buildPilotBackup_};
