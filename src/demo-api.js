@@ -41,6 +41,8 @@ function createSyntheticPilotApi(deps){
  const proposal=createProposalService({repository:{transaction(t,fn){assertTerm(t);return fn({read:()=>({workspace:read().workspace,qualityStamp:qualityStamp()}),commitAll({sections,events}){data["تخصیص‌ها"].push(...sections.map(row));audit.push(...copy(events))}})}},engine:createScheduler,authorize:authorization,sign:x=>"demo:"+x,verify:(x,s)=>s==="demo:"+x,digest:x=>x,makeId:()=>`SEC${++seq}`,now:clock});
  return {
  schedulerPilotTerms:()=>[term],
+ schedulerSession(t){assertTerm(t);return {role:"admin"}},
+ schedulerAccessRead(t){assertTerm(t);return {demoOnly:true,users:[{email:"manager@example.invalid",role:"admin",editable:false},{email:"representative@example.invalid",role:"editor",editable:false},{email:"viewer@example.invalid",role:"viewer",editable:false}]}},
  schedulerIntakeRead(t){assertTerm(t);return {...read(),revision:revise()}},
  schedulerIntakeSave(t,cmd){assertTerm(t);if(cmd.revision!==revise())throw Error("اطلاعات تغییر کرده است.");data=intake.apply(data,term,opts,cmd).tabs;return {ok:true}},
  schedulerCommand(cmd){assertTerm(cmd.term);return assignment.execute(actor,cmd)},
