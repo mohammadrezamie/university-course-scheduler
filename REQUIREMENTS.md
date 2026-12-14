@@ -56,3 +56,6 @@ The user requires all three supplied logos (Artificial Intelligence & Data Analy
 
 ## Simplified team access (latest user decision)
 All individually authenticated and allowlisted team members have equal operational access within the assigned term, including assessment data. Do not introduce representative/viewer restrictions. Keep a separate protected membership administrator as an implementation safeguard, and keep Google deployment access separate from application membership. Provide searchable read-only change history with authenticated actor, time, operation, record, before and after; retain full logs in private workbooks. Do not expose logs in student exports. App-mediated writes are audited; direct spreadsheet or property edits are outside this guarantee.
+
+## Vahedchin brand (superseding earlier branding count)
+The product name is واحدچین (Vahedchin), distinct from Vahedchi (واحدچی). All six user-supplied logos must appear in the website footer: AIDARC, Islamic Azad University, Science and Research Branch, Takin, TakinPro, TakinTech. Preserve original imagery and create a distinct platform logo. Keep the existing repository name stable. Institutional and partner logo rights remain separate from MIT code; do not imply unverified endorsement. The owner wants substantial bundled changes, not repeated manual Apps Script edits.
