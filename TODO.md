@@ -96,3 +96,11 @@ Do not collect real evaluations or publish operational data until access and sur
 - [ ] Implement secure independent account backend, protected root provisioning/reset/revocation, authenticated audit, login UI and public/private route separation on transactional persistent storage. Do not store passwords in Google Sheets.
 - [ ] Implement persistent terms/programs with migration, program-specific demand/assignment UX and whole-term conflicts; preserve history and optional classification.
 - [ ] Verify actual browser/downloads/PNG/Persian layout and independent Excel compatibility, complete full regression/CI and live multi-user security verification. Final institutional export branding pending. Consolidate before owner-side deployment updates.
+
+## v0.11 education-office reporting and visual identity
+- [x] Inspect private reference and store it privately; document all logical fields without exposing real records.
+- [x] Implement 15-column draft report, multiple equivalents/offerings, pending rows and print HTML; connect authorized snapshot preview/download; add synthetic sample and 12 report checks.
+- [x] Adopt licensed self-hosted Estedad, distinct revised mark, cohesive palette and retain six footer logos.
+- [ ] Persist and audit report-specific section details, separate given/family names, official equivalent codes/types and capacities, exam dates/times, intersession and cross-department notes; validate fractional credits in scheduler.
+- [ ] Add program-specific administrative report, actual approval, native education XLSX, page numbers, repeat-header multi-page PDF/browser QA and final report branding. Confirm actual output with education before operational use.
+- [ ] Complete account and persistent multi-term backend and consolidate deployment. Do not expose private reference or real records.
