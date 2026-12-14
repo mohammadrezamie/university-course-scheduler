@@ -185,7 +185,7 @@ function pilotContext_(term,fn,operation="pilotIntake"){
 function schedulerIntakeRead(term){return pilotContext_(term,c=>({...c.data,revision:c.revision}),"pilotRead");}
 function schedulerPilotTerms(){
  const actor=activeActor_(),config=backendConfig_();
- return Object.keys(config.profiles).filter(term=>config.profiles[term]?.demo===true&&roleAllows_(config,actor,term,"pilotIntake"));
+ return Object.keys(config.profiles).filter(term=>config.profiles[term]?.demo===true&&roleAllows_(config,actor,term,"read"));
 }
 function schedulerIntakeSave(term,command){
  return pilotContext_(term,c=>{
@@ -232,7 +232,7 @@ function schedulerQualityEntrySave(term,command){
   const requests=Object.entries(change.changes).map(([col,v])=>({updateCells:{start:{sheetId:sheet.getSheetId(),rowIndex:change.row-1,columnIndex:Number(col)},rows:[{values:[val(v)]}],fields:"userEnteredValue"}}));
   const event=[new Date().toISOString(),x.c.actor.id,"ویرایش ارزیابی",change.row,JSON.stringify(change.before),JSON.stringify(change.after)];
   requests.push({appendCells:{sheetId:audit.getSheetId(),rows:[{values:event.map(val)}],fields:"userEnteredValue"}});
-  if(!roleAllows_(backendConfig_(),x.c.actor,term,"pilotIntake"))throw Error("دسترسی ندارید.");
+  if(!roleAllows_(backendConfig_(),x.c.actor,term,"manageQuality"))throw Error("دسترسی ندارید.");
   Sheets.Spreadsheets.batchUpdate({requests},x.c.config.evaluationId);
   return {ok:true};
  });
