@@ -1,7 +1,7 @@
 /* Portable scheduling core. Pure in-memory snapshot; not a persistence or authorization layer. */
 function createScheduler(workspace) {
   "use strict";
-  const fa={UNKNOWN_COURSE:"درس شناخته نشده است.",UNKNOWN_INSTRUCTOR:"استاد شناخته نشده است.",UNKNOWN_SLOT:"بازه شناخته نشده است.",INVALID_DAY:"روز برای این الگو مجاز نیست.",SLOT_MISMATCH:"نوع یا واحد درس با بازه سازگار نیست.",NOT_ELIGIBLE:"صلاحیت تدریس این درس تأیید نشده است.",NOT_AVAILABLE:"تمام بازه اشغال در زمان حضور تأییدشده استاد نیست.",INSTRUCTOR_OVERLAP:"استاد در این بازه کلاس دیگری دارد.",ROOM_OVERLAP:"این منبع در بازه موردنظر اشغال است.",UNKNOWN_ROOM:"منبع شناخته نشده است.",ROOM_MISMATCH:"نوع منبع با درس سازگار نیست.",ROOM_UNCONFIRMED:"دسترسی منبع تأیید نشده است.",ROOM_MISSING:"منبع هنوز تعیین نشده است.",WORKLOAD:"سقف واحد استاد رعایت نشده است.",DEMAND_FILLED:"تعداد کلاس‌های موردنیاز تکمیل شده است.",LOCKED:"تخصیص قفل یا تأیید شده است.",INVALID_STATE:"وضعیت تخصیص معتبر نیست.",DUPLICATE_ID:"شناسه تخصیص تکراری است.",NO_SLOT:"هیچ بازه سازگار برای درس تعریف نشده است.",QUALITY_UNKNOWN:"اطلاعات کیفیت هنوز در این موتور بررسی نمی‌شود.",CAPACITY:"ظرفیت منبع از تعداد دانشجویان کمتر است.",CAPACITY_UNKNOWN:"ظرفیت منبع یا تعداد دانشجویان مشخص نیست.",COHORT_OVERLAP:"دو درس با سیاست عدم تداخل برای یک ورودی هم‌زمان هستند.",COHORT_WARNING:"دو درس یک ورودی هم‌زمان هستند."};
+  const fa={UNKNOWN_COURSE:"درس شناخته نشده است.",UNKNOWN_INSTRUCTOR:"استاد شناخته نشده است.",UNKNOWN_SLOT:"بازه شناخته نشده است.",INVALID_DAY:"روز برای این الگو مجاز نیست.",SLOT_MISMATCH:"نوع یا واحد درس با بازه سازگار نیست.",NOT_ELIGIBLE:"صلاحیت تدریس این درس تأیید نشده است.",NOT_AVAILABLE:"تمام بازه اشغال در زمان حضور تأییدشده استاد نیست.",INSTRUCTOR_OVERLAP:"استاد در این بازه کلاس دیگری دارد.",ROOM_OVERLAP:"این منبع در بازه موردنظر اشغال است.",UNKNOWN_ROOM:"منبع شناخته نشده است.",ROOM_MISMATCH:"نوع منبع با درس سازگار نیست.",ROOM_UNCONFIRMED:"دسترسی منبع تأیید نشده است.",ROOM_MISSING:"منبع هنوز تعیین نشده است.",WORKLOAD:"سقف واحد استاد رعایت نشده است.",DEMAND_FILLED:"تعداد کلاس‌های موردنیاز تکمیل شده است.",LOCKED:"تخصیص قفل یا تأیید شده است.",INVALID_STATE:"وضعیت تخصیص معتبر نیست.",DUPLICATE_ID:"شناسه تخصیص تکراری است.",NO_SLOT:"هیچ بازه سازگار برای درس تعریف نشده است.",QUALITY_UNKNOWN:"اطلاعات کیفیت هنوز در این موتور بررسی نمی‌شود.",CAPACITY:"ظرفیت منبع از تعداد دانشجویان کمتر است.",CAPACITY_UNKNOWN:"ظرفیت منبع یا تعداد دانشجویان مشخص نیست.",COHORT_OVERLAP:"دو درس با سیاست عدم تداخل برای یک ورودی هم‌زمان هستند.",COHORT_WARNING:"دو درس یک ورودی هم‌زمان هستند.",TIMING_PROVISIONAL:"قواعد ساعت‌بندی این کلاس هنوز کامل نیست؛ زمان پیشنهادی موقت است."};
   const fail=(m)=>{throw new Error("داده نامعتبر: "+m)};
   const minute=(t)=>{if(typeof t!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))fail("ساعت "+t);return Number(t.slice(0,2))*60+Number(t.slice(3));};
   const interval=(a,b)=>{const s=minute(a),e=minute(b);if(e<=s)fail("بازه زمانی");return [s,e];};
@@ -34,7 +34,8 @@ function createScheduler(workspace) {
     if(!Array.isArray(s.segments)||!s.segments.length)fail("بخش تدریس");
     const seg=s.segments.map(x=>interval(...x)).sort((a,b)=>a[0]-b[0]);
     if(seg[0][0]!==occupied[0]||seg[seg.length-1][1]!==occupied[1])fail("مرز بخش‌های تدریس");
-    let total=0;for(let i=0;i<seg.length;i++){const a=seg[i];if(a[0]<occupied[0]||a[1]>occupied[1]||breaks.some(b=>overlap(a,b))||(i&&overlap(seg[i-1],a)))fail("تداخل بخش تدریس یا وقفه");total+=a[1]-a[0];}
+    const slotBreaks=s.breaks!==undefined?s.breaks.map(b=>interval(...b)):breaks;
+    let total=0;for(let i=0;i<seg.length;i++){const a=seg[i];if(a[0]<occupied[0]||a[1]>occupied[1]||slotBreaks.some(b=>overlap(a,b))||(i&&overlap(seg[i-1],a)))fail("تداخل بخش تدریس یا وقفه");total+=a[1]-a[0];}
     if(total!==s.theoryCredits*p.theoryMinutesPerCredit+s.practicalCredits*p.practicalMinutesPerCredit)fail("مدت تدریس بازه");
     timing.set(s.id,{occupied,teachingMinutes:total,occupiedMinutes:occupied[1]-occupied[0]});
   }
@@ -60,6 +61,7 @@ function createScheduler(workspace) {
     if(!audit&&existing&&(existing.locked||existing.state==="approved"))add("LOCKED");
     if(candidate.id!=null&&sections.has(candidate.id)&&candidate.id!==editId)add("DUPLICATE_ID");
     if(c&&s&&!matches(c,s))add("SLOT_MISMATCH");
+    if(s&&s.provisional===true){if(candidate.state==="approved")add("TIMING_PROVISIONAL");else warn("TIMING_PROVISIONAL");}
     if(c&&i&&!i.eligible.includes(c.id))add("NOT_ELIGIBLE");
     if(i&&s&&!covered(i.availability,candidate.day,timing.get(s.id).occupied))add("NOT_AVAILABLE");
     if(candidate.room==null||candidate.room===""){if(p.requireRoom===true)add("ROOM_MISSING");else warn("ROOM_MISSING");}
