@@ -1,11 +1,25 @@
 # Roadmap
 
+## Immediate MVP priorities (2026-12-15)
+
+- [x] Record clarified user workflow, theory slot rules, four operational instructor groups and overall/estimated assessment requirements in docs/MVP.md.
+- [ ] Implement overall instructor score from direct course evaluations and separate estimated-course status; integrate configurable quality estimates without overwriting missing direct values.
+- [ ] Provide simple Persian catalog, instructor/group, eligibility, availability, demand and assessment entry/edit workflows; support manual adjustment of drafts.
+- [ ] Implement student-safe weekly timetable export with provisional/confirmed label and all simultaneous sections.
+- [ ] Secure private backend deployment and run end-to-end synthetic pilot; verify permissions, atomic acceptance and multi-user behavior before real data.
+- [ ] Confirm latest allowed one/two-credit end times and remaining slot templates; use confirmed or explicitly provisional draft rules, without inventing official times.
+- [ ] Once basic workflow works, improve visual design and discuss new ideas with the user.
+
+## Existing implementation and later enhancements
+
+Advanced multi-session rules, complex optimization, optional draft re-optimization and comprehensive timing templates are deferred rather than blocking the initial release. Previously implemented optional constraints remain available.
+
 - [x] Agree on open-source, hybrid manual/automatic product direction.
 - [x] Create public GitHub repository.
 - [x] Record initial requirements and proposed architecture.
 - [x] Verify Google Drive connectivity and create separate scheduling, restricted evaluation, and template/export folders.
 - [ ] Confirm workspace ownership, inherited permissions and editor roles before collecting real data.
-- [ ] Confirm full timetable templates, weekdays, breaks, combined theory/practical rules and room constraints.
+- [ ] Confirm full timetable templates, weekdays, one/two-credit end limits, combined theory/practical rules and room constraints (advanced details after MVP).
 - [ ] Confirm instructor category policy, evaluation rubric, weights, sample thresholds and quality fairness objective.
 - [x] Draft versioned workspace schema and synthetic fixture; create Persian native Sheets prototypes and verify dashboard totals.
 - [ ] Expand and validate the spreadsheet contract (types, required fields, mapping, formula expansion, full data validation and localization).
@@ -17,7 +31,7 @@
 - [x] Implement role-aware assignment service and draft Apps Script adapter; 24 additional regression checks.
 - [ ] Verify production identity, permissions and standalone deployment; exercise real concurrent requests and atomic write failures.
 - [ ] Finish secure manual scheduling backend and test all authoritative writes.
-- [ ] Defer visual/UI polish until backend, automatic proposals, and integration tests are complete.
+- [ ] Defer visual polish until essential backend, basic functional UI and integration tests are complete.
 - [ ] Test simultaneous edits, invalid schedules, aliases, break handling and missing assessments.
 - [x] Implement first bounded automatic proposal generator, preserve existing sections, explain unmet demand, and add quality aggregation and private Sheets mapping.
 - [x] Run all 87 repository regression checks in a JavaScript runtime.
