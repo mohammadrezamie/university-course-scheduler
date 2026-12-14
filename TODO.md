@@ -104,3 +104,11 @@ Do not collect real evaluations or publish operational data until access and sur
 - [ ] Persist and audit report-specific section details, separate given/family names, official equivalent codes/types and capacities, exam dates/times, intersession and cross-department notes; validate fractional credits in scheduler.
 - [ ] Add program-specific administrative report, actual approval, native education XLSX, page numbers, repeat-header multi-page PDF/browser QA and final report branding. Confirm actual output with education before operational use.
 - [ ] Complete account and persistent multi-term backend and consolidate deployment. Do not expose private reference or real records.
+
+## v0.12 usable-first and durability
+- [x] Record simplified curriculum policy and defer advanced chart versioning; prevent historical course load edits.
+- [x] Add explicit catalog reuse, versioned demo backup/import with roundtrip validation, private admin pilot data export, cache invalidation and paginated intake; rebuild bundles and run targeted 111 JS checks.
+- [ ] Verify actual browser/download flow and full exact-head CI, measure performance with realistic synthetic volumes. No browser/Google deployment tests claimed for this stage.
+- [ ] Implement production transactional persistent datastore and account system; migration journal, verified encrypted snapshots, scheduled backups, restore drill and rollback gate; decide RPO/RTO and retention. Keep real data private. Never silently initialize over existing data.
+- [ ] Later: immutable curriculum version records and historical name/credit/evaluation links, explicit equivalence mappings, additions/removals, optional curriculum import; not MVP blockers except historical integrity.
+- [ ] Continue report detail persistence, education XLSX, print verification, account and multi-term deployment in consolidated release.
