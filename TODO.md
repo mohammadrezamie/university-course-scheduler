@@ -88,3 +88,11 @@ Do not collect real evaluations or publish operational data until access and sur
 - [x] Preserve all six original WebP images in GitHub and a private project Drive folder; verify original blob hashes.
 - [x] Rename visible product to Vahedchin (واحدچین), add responsive six-logo footer in source and synthetic demo; update server title and deployment source.
 - [ ] Create distinct platform logo and integrate into header and student exports; finish visual verification and consolidate a substantial release before requesting owner-side deployment updates.
+
+## v0.10 accounts and academic expansion
+- [x] Record new owner requirements and read-only reference authorization; add adapted quality skill and source/permission documentation.
+- [x] Implement and exercise in-memory multi-term demo with optional program links, scope filtering and archival; create Persian landing and preliminary platform mark.
+- [x] Add XLSX/SVG export generation, UI PNG conversion, student-safe endpoints and regenerated demo/deployment source; run targeted 52 tests (14+14+11+13).
+- [ ] Implement secure independent account backend, protected root provisioning/reset/revocation, authenticated audit, login UI and public/private route separation on transactional persistent storage. Do not store passwords in Google Sheets.
+- [ ] Implement persistent terms/programs with migration, program-specific demand/assignment UX and whole-term conflicts; preserve history and optional classification.
+- [ ] Verify actual browser/downloads/PNG/Persian layout and independent Excel compatibility, complete full regression/CI and live multi-user security verification. Final institutional export branding pending. Consolidate before owner-side deployment updates.
