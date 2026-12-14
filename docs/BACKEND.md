@@ -22,5 +22,8 @@ See [automatic planning and quality](PLANNER.md) for capacity/cohort/room mappin
 ## v0.6 extensions
 See [MVP v0.6](MVP_V06.md) for independent optional timing rules, quality estimates, student HTML export and new Apps Script endpoint source. Copy slot-rules.js and student-export.js along with existing modules when preparing a private deployment; endpoints are not deployed. The synthetic workbook has 20 tabs. Do not treat unknown rules as confirmed or share assessment information.
 
+## v0.7 pilot
+See [functional pilot](PILOT_V07.md). New intake endpoints use an explicit single-term synthetic-only guard, administrator access, whole-input digest and atomic audit/write request shape. `npm run build:apps-script` prepares local deployment files; no actual deployment was performed. Real/archived catalog edits and private assessment entry are still pending.
+
 ## Remaining backend
 See [v0.5 proposal acceptance](PROPOSAL_ACCEPTANCE.md) for the signed ticket, atomic batch source, alias mapping, migration and 107 runtime checks. Implement remaining schema/formulas and multi-session rules, provision private signing configuration, verify authorized policies, and run actual persistence/integration and concurrency tests. Design and styling come after these milestones.
