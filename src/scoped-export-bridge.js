@@ -29,23 +29,23 @@ function educationModel(s){
   const mains=o.participants.filter(p=>p.kind==="main");if(mains.length!==1)throw Error("Missing main participation");const main=mains[0];
   const eq=o.participants.filter(p=>p.kind==="equivalent");if(eq.length+1!==o.participants.length||eq.length>100)throw Error("Invalid equivalents");
   for(const p of o.participants)if(p.file===s.file)counts.set(p.course,(counts.get(p.course)||0)+1);
-  const notes=["پیش‌نویس؛ شناسه گروه "+o.id.slice(0,12),"ظرفیت‌ها را به ازای جلسات یا معادل‌ها جمع نکنید.",...eq.map(p=>"واحد معادل "+text(p.name)+": "+creditLabel(p))];
+  const notes=["پیش‌نویس؛ شناسه گروه "+o.id.slice(0,12),"ظرفیت‌ها را به ازای جلسات یا معادل‌ها جمع نکنید.",...eq.map(p=>"واحد معادل "+text(p.name)+": "+creditLabel(p)),text(o.details?.notes)].filter(Boolean);
   if(!Array.isArray(o.components))throw Error("Invalid components");
   const missing=o.components.filter(c=>c.activeDraftSessions===0).length;if(missing)notes.push("اجزای بدون جلسه: "+missing);if(!o.components.length)notes.push("پوشش اجزای آموزشی نامشخص");
   const entries=o.sessions.length?o.sessions:[null];if(entries.length>100)throw Error("Too many sessions per group");
   push({id:o.id,notes:notes.join("؛ "),course:text(main.name),credits:credits(main),offerings:entries.map(x=>{
    const linked=x?o.participants.filter(p=>x.courses.some(c=>key(c)===key(p))).map(p=>text(p.name)).join(" / "):"";
    // Do not infer surname, program code, exam dates, teaching minutes or official group numbering.
-   return {givenName:x?text(x.instructor):"",familyName:"",mainCapacity:main.seats??null,examDate:"",examTime:"",day:x?LABELS[x.day]:"",time:x?clock(x.startMinute)+" – "+clock(x.endMinute)+(linked?" | "+linked:"")+(x.coverageUnknown?" (پوشش نامشخص)":""):"",equivalents:eq.map(p=>({title:text(p.name),type:"",programCode:"",capacity:p.seats??null})),pending:true};
+   return {givenName:x?(x.details?.givenName??(!x.details?.familyName?text(x.instructor):"")):"",familyName:text(x?.details?.familyName),mainCapacity:main.seats??null,examDate:text(o.details?.examDate),examTime:text(o.details?.examTime),day:x?LABELS[x.day]:"",time:x?clock(x.startMinute)+" – "+clock(x.endMinute)+(linked?" | "+linked:"")+(x.coverageUnknown?" (پوشش نامشخص)":""):"",equivalents:eq.map(p=>{const d=o.details?.equivalents?.find(e=>key(e)===key(p));return {title:text(p.name),type:text(d?.type),programCode:text(d?.programCode),capacity:p.seats??null};}),pending:true};
   })});
  }
  const demandIds=new Set();for(const d of s.demand){
   if(typeof d.course!=="string"||demandIds.has(d.course)||d.requested!==null&&!validInt(d.requested,0,1000000))throw Error("Invalid demand");demandIds.add(d.course);credits(d);
   const assigned=counts.get(d.course)||0,n=d.requested===null?1:Math.max(0,d.requested-assigned);
   if(n>3000-physical)throw Error("Report exceeds row limit");
-  for(let i=0;i<n;i++)push({id:"pending:"+d.course+":"+i,notes:d.requested===null?"تقاضا نامشخص؛ این ردیف نشانگر است، نه یک گروه درخواستی":"گروه درخواستی تخصیص‌نیافته",course:text(d.name),credits:credits(d),offerings:[{givenName:"",familyName:"",mainCapacity:null,examDate:"",examTime:"",day:"",time:"",equivalents:[],pending:true}]});
+  for(let i=0;i<n;i++)push({id:"pending:"+d.course+":"+i,notes:[d.requested===null?"تقاضا نامشخص؛ این ردیف نشانگر است، نه یک گروه درخواستی":"گروه درخواستی تخصیص‌نیافته",text(d.details?.notes)].filter(Boolean).join("؛ "),course:text(d.name),credits:credits(d),offerings:[{givenName:"",familyName:"",mainCapacity:d.requested===null?null:(d.details?.capacity??null),examDate:"",examTime:"",day:"",time:"",equivalents:[],pending:true}]});
  }
- return {metadata:{term:stamp(s),major:"",degree:"",track:"",programCode:"",headName:"",version:String(s.revision),status:"پیش‌نویس"},rows};
+ return {metadata:{term:stamp(s),major:text(s.header?.major),degree:text(s.header?.degree),track:text(s.header?.track),programCode:text(s.header?.programCode),headName:text(s.header?.headName),version:String(s.revision),status:"پیش‌نویس"},rows};
 }
 function studentModel(s){
  validate(s,"student");const items=[];
@@ -54,13 +54,13 @@ function studentModel(s){
   const linked=o.participants.filter(p=>x.courses.some(c=>key(c)===key(p)));
   const title=linked.map(p=>text(p.name)+" ("+creditLabel(p)+")").join(" / ")+(x.coverageUnknown?" — پوشش نامشخص":"");
   const c=linked.length===1?credits(linked[0]):{theory:null,practical:null};
-  items.push({id:x.id,course:title,instructor:text(x.instructor),group:String(index+1),groupProvisional:true,day:x.day,start:clock(x.startMinute),end:clock(x.endMinute),startMinute:x.startMinute,endMinute:x.endMinute,theoryCredits:c.theory,practicalCredits:c.practical,room:text(x.room),segments:[],aliases:linked.filter(p=>p.cohortLabel).map(p=>({name:text(p.name),curriculum:text(p.cohortLabel),entryFrom:"",entryThrough:""})),provisional:true});
+  items.push({id:x.id,course:title,instructor:text(x.instructor),group:text(o.groupNumber)||String(index+1),groupProvisional:!text(o.groupNumber),day:x.day,start:clock(x.startMinute),end:clock(x.endMinute),startMinute:x.startMinute,endMinute:x.endMinute,theoryCredits:c.theory,practicalCredits:c.practical,room:text(x.room),segments:[],aliases:linked.filter(p=>p.cohortLabel).map(p=>({name:text(p.name),curriculum:text(p.cohortLabel),entryFrom:"",entryThrough:""})),provisional:true});
  }
  const start=Math.min(480,...items.map(x=>x.startMinute)),end=Math.max(1110,...items.map(x=>x.endMinute));
  const days=DAYS.map((day,d)=>{const classes=items.filter(x=>x.day===d).sort((a,b)=>a.startMinute-b.startMinute||b.endMinute-a.endMinute||a.id.localeCompare(b.id));let cluster=[],ends=[],max=-1,lanes=1;
   const flush=()=>{for(const x of cluster)x.clusterLanes=ends.length;lanes=Math.max(lanes,ends.length);cluster=[];ends=[];max=-1;};
   for(const x of classes){if(cluster.length&&x.startMinute>=max)flush();let lane=ends.findIndex(t=>t<=x.startMinute);if(lane<0)lane=ends.length;ends[lane]=x.endMinute;max=Math.max(max,x.endMinute);x.lane=lane;x.offset=x.startMinute-start;x.duration=x.endMinute-x.startMinute;cluster.push(x);}flush();return {day,label:LABELS[d],lanes,classes};
  });
- return {term:stamp(s),status:"پیش‌نویس",start,end,days};
+ return {term:stamp(s),scope:[text(s.header?.major),text(s.header?.degree),text(s.header?.track)].filter(Boolean).join(" · "),status:"پیش‌نویس",start,end,days};
 }
 module.exports={educationModel,studentModel,educationFiles:s=>exportEducationFiles(educationModel(s)),studentFiles:s=>exportStudentFiles(studentModel(s))};

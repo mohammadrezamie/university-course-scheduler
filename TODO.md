@@ -75,5 +75,7 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 
 - [x] #107 scoped stopped-writer encrypted recovery and root rotation passed and merged; operator approval remains separate.
 - [x] #106 synthetic historical migration on copy: exact source/target readback, scoped archive, stable crosswalk, rollback and encrypted recovery passed; merged and issue closed. See current handoff.
-- [ ] #108 versioned scoped catalog/teacher/alias/metadata and explicit source-to-target copy: isolated exact CI passed, combined main qualification pending.
+- [x] #108 merged and verified; #120: 13/25 deliveries closed. [CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49622659627).
 - [ ] #105 secure invitation/acceptance: independent review remains outstanding; reconcile after current main.
+
+- [ ] #112/#113 scoped report metadata, print-ready XLSX and PNG; exact CI and private visual review required.

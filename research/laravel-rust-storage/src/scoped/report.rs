@@ -13,6 +13,7 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
   let term=tx.query("SELECT name,revision,archived FROM scope_terms WHERE id=?").bind(&input.term).select_one().await?.expect("file term");
   let tr:i64=term.try_get("revision")?;let fr=file["revision"].as_i64().expect("file revision");
   laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision&&fr==input.expected_file_revision,409)?;
+  let header=domain::report_meta::projected(tx,&input.space,&input.term,&input.file,"header","",json!({"file":input.file})).await?;
   let rows=tx.query("SELECT o.id FROM scoped_offerings o WHERE o.space=? AND o.term=? AND o.cancelled=0 AND EXISTS(SELECT 1 FROM scoped_participations p WHERE p.space=o.space AND p.term=o.term AND p.offering=o.id AND p.file=?) ORDER BY o.id LIMIT 1001").bind(&input.space).bind(&input.term).bind(&input.file).select().await?;
   laravel::abort_unless(rows.len()<=1000,422)?;
   let mut offerings=Vec::new();let mut total_sessions=0usize;let mut total_parts=0usize;
@@ -20,6 +21,7 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
    let id:String=row.try_get("id")?;
    // Never forward the full offering response: its private evidence/approver fields are excluded.
    let o=offerings::value(tx,&input.space,&input.term,&id).await?;
+   let details=domain::report_meta::projected(tx,&input.space,&input.term,&input.file,"offering",&id,json!({"offeringRevision":o["revision"]})).await?;
    let parts=o["participants"].as_array().expect("parts");
    let components=o["components"].as_array().expect("components");
    let mut public_parts=Vec::new();
@@ -30,7 +32,7 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
     public_parts.push(v);
    }
    total_parts+=public_parts.len();laravel::abort_unless(total_parts<=3000,422)?;
-   let rows=tx.query("SELECT s.id,s.day,s.start_minute,s.end_minute,i.name AS instructor,r.name AS room,l.component FROM scoped_draft_sessions s JOIN scoped_instructors i ON i.space=s.space AND i.term=s.term AND i.file=s.instructor_file AND i.id=s.instructor JOIN scoped_context_rooms r ON r.space=s.space AND r.term=s.term AND r.context=s.context AND r.id=s.room LEFT JOIN scoped_session_components l ON l.space=s.space AND l.term=s.term AND l.context=s.context AND l.session=s.id WHERE s.space=? AND s.term=? AND s.offering=? AND s.cancelled=0 ORDER BY s.day,s.start_minute,s.id LIMIT 3001").bind(&input.space).bind(&input.term).bind(&id).select().await?;
+   let rows=tx.query("SELECT s.id,s.revision,s.instructor AS instructor_id,s.instructor_file,s.day,s.start_minute,s.end_minute,i.name AS instructor,r.name AS room,l.component FROM scoped_draft_sessions s JOIN scoped_instructors i ON i.space=s.space AND i.term=s.term AND i.file=s.instructor_file AND i.id=s.instructor JOIN scoped_context_rooms r ON r.space=s.space AND r.term=s.term AND r.context=s.context AND r.id=s.room LEFT JOIN scoped_session_components l ON l.space=s.space AND l.term=s.term AND l.context=s.context AND l.session=s.id WHERE s.space=? AND s.term=? AND s.offering=? AND s.cancelled=0 ORDER BY s.day,s.start_minute,s.id LIMIT 3001").bind(&input.space).bind(&input.term).bind(&id).select().await?;
    total_sessions+=rows.len();laravel::abort_unless(total_sessions<=3000,422)?;
    let mut sessions=Vec::new();
    for s in rows{
@@ -41,10 +43,15 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
      public_parts.iter().map(|l|json!({"file":l["file"],"course":l["course"]})).collect()
     };
     if links.is_empty(){continue}
-    sessions.push(json!({"id":s.try_get::<String>("id")?,"day":s.try_get::<i64>("day")?,"startMinute":s.try_get::<i64>("start_minute")?,"endMinute":s.try_get::<i64>("end_minute")?,"instructor":s.try_get::<String>("instructor")?,"room":s.try_get::<String>("room")?,"component":component,"courses":links,"coverageUnknown":component.is_none()}));
+    let sid:String=s.try_get("id")?;
+    let mut session=json!({"id":sid,"day":s.try_get::<i64>("day")?,"startMinute":s.try_get::<i64>("start_minute")?,"endMinute":s.try_get::<i64>("end_minute")?,"instructor":s.try_get::<String>("instructor")?,"room":s.try_get::<String>("room")?,"component":component,"courses":links,"coverageUnknown":component.is_none()});
+    if education{session["details"]=domain::report_meta::projected(tx,&input.space,&input.term,&input.file,"session",&sid,json!({"sessionRevision":s.try_get::<i64>("revision")?,"offeringRevision":o["revision"],"instructor":s.try_get::<String>("instructor_id")?,"instructorFile":s.try_get::<String>("instructor_file")?})).await?;}
+    sessions.push(session);
    }
    let mut group=json!({"id":id,"participants":public_parts,"sessions":sessions});
+   group["groupNumber"]=details["groupNumber"].clone();
    if education{
+    group["details"]=details;
     group["components"]=json!(components.iter().map(|c|json!({"id":c["id"],"theory100":c["theory100"],"practical100":c["practical100"],"participants":c["participants"],"activeDraftSessions":c["activeDraftSessions"]})).collect::<Vec<_>>());
    }
    offerings.push(group);
@@ -53,9 +60,10 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
   if education{
    let rows=tx.query("SELECT c.id,c.name,c.theory100,c.practical100,d.requested FROM scoped_courses c LEFT JOIN scoped_course_demand d ON d.space=c.space AND d.term=c.term AND d.file=c.file AND d.course=c.id WHERE c.space=? AND c.term=? AND c.file=? ORDER BY c.id LIMIT 3001").bind(&input.space).bind(&input.term).bind(&input.file).select().await?;
    laravel::abort_unless(rows.len()<=3000,422)?;
-   for row in rows{demand.push(json!({"course":row.try_get::<String>("id")?,"name":row.try_get::<String>("name")?,"theory100":row.try_get::<i64>("theory100")?,"practical100":row.try_get::<i64>("practical100")?,"requested":row.try_get::<Option<i64>>("requested")?}));}
+   for row in rows{let id:String=row.try_get("id")?;let t:i64=row.try_get("theory100")?;let p:i64=row.try_get("practical100")?;let details=domain::report_meta::projected(tx,&input.space,&input.term,&input.file,"pending",&id,json!({"theory100":t,"practical100":p})).await?;demand.push(json!({"course":id,"name":row.try_get::<String>("name")?,"theory100":t,"practical100":p,"requested":row.try_get::<Option<i64>>("requested")?,"details":details}));}
   }
-  let v=json!({"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":term.try_get::<String>("name")?,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
+  let safe_header=if education{header}else{json!({"major":header["major"],"degree":header["degree"],"track":header["track"]})};
+  let v=json!({"header":safe_header,"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":term.try_get::<String>("name")?,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
   laravel::abort_unless(serde_json::to_vec(&v)?.len()<=4*1024*1024,422)?;
   Ok(v)
  }).await?;Ok(reply(value))
