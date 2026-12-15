@@ -182,6 +182,8 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
   await printPage.evaluate(()=>document.fonts.ready);
   assert.equal(await printPage.locator("colgroup col").count(),15);
   assert.equal(await printPage.locator("tbody tr").count(),120);
+  assert.equal(await printPage.getByRole("heading",{name:"بررسی تکمیل اطلاعات"}).count(),1);
+  assert.ok((await printPage.locator(".review").textContent()).includes("۱۲۰"));
   assert.equal(await printPage.locator("html").getAttribute("dir"),"rtl");
   assert.equal(await printPage.locator("thead").evaluate(x=>getComputedStyle(x).display),"table-header-group");
   const pdf=await printPage.pdf({preferCSSPageSize:true,printBackground:true});

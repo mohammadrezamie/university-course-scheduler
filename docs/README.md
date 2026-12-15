@@ -38,3 +38,5 @@ The existing Apps Script pilot is isolated and synthetic. No public private-sour
 - [Shared engineering skill library](SHARED_SKILL_LIBRARY.md): Rust dependency, resource, data, QA, RTL and export guidance with provenance.
 
 - Education print and recovery acceptance: [Education report](EDUCATION_REPORT.md), [Coordinated recovery](COORDINATED_RECOVERY.md).
+
+- [Rust dependency review](RUST_DEPENDENCY_REVIEW.md): independent research dependency advisory and license evidence.

@@ -1,4 +1,4 @@
-const {buildEducationReport,renderEducationReport,exportEducationFiles}=require("../src/education-report");
+const {buildEducationReport,renderEducationReport,exportEducationFiles,summarizeEducationReport}=require("../src/education-report");
 const w={term:"TEST",termLabel:"ترم فرضی",courses:[{id:"A",name:"درس نمونه",demand:3,theoryCredits:.5,practicalCredits:.5}],instructors:[{id:"I",name:"استاد نمونه",privateScore:"PRIVATE"}],profile:{slots:[{id:"S",start:"08:00",end:"09:40"}]},sections:[{id:"X",course:"A",instructor:"I",day:"Saturday",slot:"S",state:"draft"},{id:"Z",course:"A",instructor:"I",day:"Monday",slot:"S",state:"cancelled"}],aliases:[{course:"A",alias:"معادل نمونه",approved:true,curriculum:"چارت نمونه"}]};
 let count=0;const t=(l,x)=>{if(!x)throw Error(l);count++};
 const report=buildEducationReport(w,{major:"رشته فرضی"},{X:{givenName:"نام نمونه",familyName:"نام خانوادگی نمونه",mainCapacity:0,examDate:"1405/01/01",examTime:"10:20",equivalents:[{title:"درس معادل الف",capacity:5},{title:"درس معادل ب",capacity:0}]}});
@@ -26,4 +26,15 @@ t("formula-like input remains text",injectionSheet.includes("=SUM(1,2) &lt;در�
 t("multiple offerings remain distinct",exportEducationFiles(group).workbookParts().get("xl/worksheets/sheet2.xml").includes("استاد دوم نمونه"));
 const bytes=workbook.xlsx(),dv=new DataView(bytes.buffer);
 t("real ZIP package",dv.getUint32(0,true)===0x04034b50&&dv.getUint32(bytes.length-22,true)===0x06054b50);
+const summary=summarizeEducationReport(report);
+t("review distinguishes unassigned and draft, zero from unknown",summary.offerings===3&&summary.unassigned===2&&summary.draftOrProvisional===1&&summary.unknownCapacity===2&&summary.physicalRows===4);
+t("review counts only assigned name/exam gaps",summary.incompleteName===0&&summary.unspecifiedExam===0&&summary.incompleteEquivalents===4);
+t("review visible in HTML and XLSX metadata, not extra data columns",h.includes("بررسی تکمیل اطلاعات")&&meta.includes("ظرفیت اصلی نامشخص")&&meta.includes("شمارش موارد خالی"));
+const incomplete=JSON.parse(JSON.stringify(report));incomplete.rows[0].offerings[0].familyName="";incomplete.rows[0].offerings[0].examTime="";const gaps=summarizeEducationReport(incomplete);
+t("observed gaps are not approval or mandatory exam policy",gaps.incompleteName===1&&gaps.unspecifiedExam===1&&renderEducationReport(incomplete).includes("ممکن است اختیاری باشند"));
+const large={...w,courses:Array.from({length:31},(_,i)=>({id:"L"+i,name:"Synthetic "+i,demand:100,theoryCredits:3,practicalCredits:0})),sections:[],aliases:[]};
+let rejected=false;try{buildEducationReport(large)}catch(e){rejected=/بیش از حد/.test(e.message)}t("report bounds aggregate rows before rendering",rejected);
+const max=buildEducationReport({...large,courses:large.courses.slice(0,30)});t("exact limit supported",summarizeEducationReport(max).physicalRows===3000);
+const multi={...w,courses:[{id:"A",name:"Synthetic",demand:31,theoryCredits:3,practicalCredits:0}],sections:[],aliases:Array.from({length:100},(_,i)=>({course:"A",alias:"Alias "+i,approved:true}))};
+rejected=false;try{buildEducationReport(multi)}catch(e){rejected=/بیش از حد/.test(e.message)}t("expanded equivalent rows bounded",rejected);
 console.log(count+" education report checks passed");

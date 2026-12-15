@@ -76,8 +76,12 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Corrected Laravel Rust in-process HTTP corpus passed; captured exact successful Cargo.lock source and recorded digest; locked rerun passed.
 - [ ] Complete dependency/license/advisory review and full feature/operational qualification; committed-lock SHA verified.
 
-- [x] Reconcile tested #31 main with #30 candidate, preserve both histories; integrated CI pending.
-- [ ] Verify paired v4 recovery and multi-page Chromium PDF smoke on integrated exact head; physical print/Excel, approved academic policy and host/release gates remain.
+- [x] Reconcile tested #31 main with #30 candidate, preserve both histories; integrated CI passed; PR #30 merged.
+- [x] Paired v4 recovery and five-page Chromium PDF smoke passed in PR #30.
+- [ ] Physical print/Excel, approved academic policy and host/release gates remain.
 
-- [x] Provisional custom higher-credit theory slot authoring and timing coverage by exact signature; CI pending.
-- [ ] Verify new slot compatibility and browser coverage; reviewed official time/quality policy still required.
+- [x] Report completeness indicators and bounded indexed export builder; PR #32 passed and merged.
+- [x] Separate pinned RustSec advisory and license-inventory workflow passed for candidate lock; manual review and scanner maintenance remain.
+
+- [x] Higher-credit theory slot and timing coverage candidate passed PR #33 CI; integration with #32 and new exact-head tests pending.
+- [ ] Review license expressions/notices, scanner tool-lock yanked warnings and complete Rust runtime qualification; no adoption from audit alone.
