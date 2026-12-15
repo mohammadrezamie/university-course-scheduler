@@ -1806,6 +1806,29 @@
       "limitations": "Migration did not apply; no component runtime behavior qualified.",
       "next": "Move table CHECK after all column declarations and rerun complete migration/HTTP suite.",
       "rollback": "Branch-only additive migration; main unchanged."
+    },
+    {
+      "id": "scoped-exact-delivery-components-shared-link-retry",
+      "decision": "VC-010",
+      "pr": 89,
+      "head": "7f5330d3936098ce09c9709e0d55d002516cc758",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49573357629",
+          "outcome": "failed",
+          "scope": "Exact head 7f5330d3936098ce09c9709e0d55d002516cc758: 39 tests passed; the new component test selected the first random-ID mixed component, which was the single-participant half-credit component, instead of filtering by the shared 200/100 signature"
+        },
+        {
+          "id": "49573358065",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Migration now applies and all other Rust tests, including optimizer component cloning, pass",
+      "limitations": "One assertion in the new synthetic component test used a nondeterministic category-only selector; no component runtime failure observed.",
+      "next": "Select the shared component by its exact theory/practical signature and rerun.",
+      "rollback": "Branch-only additive schema and endpoint; main unchanged."
     }
   ]
 }

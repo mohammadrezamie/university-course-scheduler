@@ -121,7 +121,7 @@ async fn scoped_delivery_components_reconcile_shared_and_fractional_credit_exact
  let configured=post!(&manager,"/scoped/v1/offering/components",body.clone());configured.assert_ok();let configured=configured.json();rev=configured["revision"].as_i64().unwrap();
  assert_eq!(configured["offering"]["componentCoverageStatus"],"pending");assert_eq!(configured["offering"]["institutionApproved"],false);
  let rows=configured["offering"]["components"].as_array().unwrap();assert_eq!(rows.len(),3);
- assert_eq!(rows.iter().find(|x|x["kind"]=="mixed").unwrap()["participants"].as_array().unwrap().len(),2);
+ assert_eq!(rows.iter().find(|x|x["theory100"]==200&&x["practical100"]==100).unwrap()["participants"].as_array().unwrap().len(),2);
  assert!(rows.iter().all(|x|x["reviewState"]=="pending"&&x["institutionApproved"]==false));
  let links=db.query("SELECT count(*) FROM scoped_component_participations").scalar::<i64>().await?;assert_eq!(links,Some(4));
  let read=post!(&manager,"/scoped/v1/offering/read",json!({"space":a,"term":term,"id":oid,"expectedRevision":rev,"expectedTermRevision":1}));read.assert_ok();assert_eq!(read.json()["offering"]["components"],configured["offering"]["components"]);
