@@ -214,6 +214,79 @@ pub(super) async fn revalidate(request:Request)->laravel::Result<Response>{
     Ok(Json(result).with_header("cache-control","no-store"))
 }
 
+
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Candidates {
+    expected_revision:i64,term:String,course:String,day:Option<String>,offset:i64,limit:i64,include_rejected:bool,
+}
+// Bounded mixed-radix enumeration of one-course candidates. Never materialize the Cartesian
+// product and never write. Order is stable identity order, NOT academic or quality ranking.
+pub(super) async fn candidates(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:Candidates=request.parse()?;
+    laravel::abort_unless(term_valid(&input.term)&&term_valid(&input.course)&&(0..MAX_REV).contains(&input.expected_revision)
+        &&(0..MAX_REV).contains(&input.offset)&&(1..=25).contains(&input.limit)
+        &&input.day.as_deref().is_none_or(valid_day),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        academic::actor(tx,&token).await?;
+        academic::named_active(tx,&input.term).await?;
+        let revision=tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?.expect("migration");
+        laravel::abort_unless(revision==input.expected_revision,409)?;
+        let p=timing::load_profile(tx,&input.term).await?;
+        laravel::abort_unless(p.is_some(),409)?;
+        let p=p.expect("profile");
+        laravel::abort_unless(input.day.as_ref().is_none_or(|day|p.days.contains(day)),422)?;
+        let days=if let Some(day)=input.day.as_ref(){vec![day.clone()]}else{p.days.clone()};
+        let course=tx.query("SELECT theory,practical FROM catalog_courses WHERE term=? AND id=?").bind(&input.term).bind(&input.course).select_one().await?;
+        laravel::abort_unless(course.is_some(),404)?;
+        let course=course.expect("course");
+        let theory=course.try_get::<i64>("theory")?;let practical=course.try_get::<i64>("practical")?;
+        let kind=if theory>0&&practical>0{"mixed"}else if theory>0{"theory"}else{"practical"};
+        let mut instructors=Vec::<String>::new();let mut slots=Vec::<String>::new();let mut rooms=Vec::<Option<String>>::new();
+        // Pre-screen only explicit eligible instructors and exact slot/room types. Report the scope.
+        for row in tx.query("SELECT instructor FROM planning_eligibility WHERE term=? AND course=? AND status IN ('تأییدشده','تأیید آزمایشی') ORDER BY instructor LIMIT 10001").bind(&input.term).bind(&input.course).select().await?{
+            instructors.push(row.try_get("instructor")?);
+        }
+        for row in tx.query("SELECT id FROM timing_slots WHERE term=? AND theory=? AND practical=? ORDER BY id LIMIT 105").bind(&input.term).bind(theory).bind(practical).select().await?{
+            slots.push(row.try_get("id")?);
+        }
+        for row in tx.query("SELECT id FROM resource_rooms WHERE term=? AND kind=? ORDER BY id LIMIT 2001").bind(&input.term).bind(kind).select().await?{
+            rooms.push(Some(row.try_get("id")?));
+        }
+        laravel::abort_unless(instructors.len()<=10000&&slots.len()<=104&&rooms.len()<=2000,409)?;
+        if !p.require_room{rooms.push(None);}
+        let mut reasons=Vec::new();
+        if instructors.is_empty(){reasons.push("NO_ELIGIBLE_INSTRUCTOR");}
+        if slots.is_empty(){reasons.push("NO_SLOT");}
+        if rooms.is_empty(){reasons.push("NO_COMPATIBLE_ROOM");}
+        // Product is at most 10,000 * 7 * 104 * 2,001, fits i64 and JS safe integer.
+        let ni=instructors.len() as i64;let nd=days.len() as i64;let ns=slots.len() as i64;let nr=rooms.len() as i64;
+        let total=ni*nd*ns*nr;
+        laravel::abort_unless(input.offset<=total,422)?;
+        let until=(input.offset+input.limit).min(total);
+        let mut results=Vec::new();let mut rejected=BTreeMap::<&'static str,i64>::new();let mut accepted=0_i64;
+        for ordinal in input.offset..until{
+            // The range is empty when any dimension is zero, so division is safe.
+            let room=rooms[(ordinal%nr) as usize].clone();let slot=slots[((ordinal/nr)%ns) as usize].clone();
+            let day=days[((ordinal/(nr*ns))%nd) as usize].clone();
+            let instructor=instructors[(ordinal/(nr*ns*nd)) as usize].clone();
+            let c=Command{expected_revision:revision,term:input.term.clone(),course:input.course.clone(),instructor,day,slot,room};
+            let (errors,warnings)=validate(tx,&c,None).await?;
+            let ok=errors.is_empty();
+            if ok{accepted+=1;}else{for code in &errors{*rejected.entry(*code).or_default()+=1;}}
+            if ok||input.include_rejected{
+                results.push(json!({"ordinal":ordinal,"course":c.course,"instructor":c.instructor,"day":c.day,"slot":c.slot,"room":c.room,
+                    "checksPassed":ok,"errors":errors,"warnings":warnings}));
+            }
+        }
+        Ok(json!({"scope":"single-course-candidates","revision":revision,"term":input.term,"course":input.course,"day":input.day,
+            "ranked":false,"optimal":false,"persisted":false,"offset":input.offset,"evaluated":until-input.offset,
+            "totalCandidates":total,"acceptedOnPage":accepted,"results":results,"rejectedByCode":rejected,"reasons":reasons,
+            "complete":until==total,"nextOffset":if until<total{Some(until)}else{None}}))
+    }).await?;Ok(Json(result).with_header("cache-control","no-store"))
+}
+
 pub(super) async fn read(request:Request)->laravel::Result<Response>{
     let token=session(&request)?;let input:Read=request.parse()?;
     laravel::abort_unless(term_valid(&input.term),422)?;
@@ -430,5 +503,41 @@ async fn draft_edit_lock_dual_revision_conflict_and_atomic_history()->laravel::R
     assert_eq!(db.query("SELECT actor FROM section_audit WHERE operation='update'").scalar::<String>().await?.as_deref(),Some("synthetic-member"));
     browser(&app,"/research/v1/academic/term/archive").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1"})).await.assert_ok();rev+=1;
     browser(&app,l).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"expectedSectionRevision":1,"term":"T-R-1","id":two,"locked":true})).await.assert_status(403);
+    db.close().await;Ok(())
+}
+
+#[tokio::test]
+async fn bounded_candidate_pages_reuse_validator_and_remain_read_only()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;let app=app(dir.path(),true);
+    app.command("migrate").await.assert_successful();let db=connection(&app).await?;
+    let secret=accounts::seed(&db,"synthetic-root","root","root").await?;let token=accounts::login_token(&app,"root",&secret).await;
+    let mut rev=seed_world(&app,&token).await;
+    let first="M_R_1_1_660_840_730_760";let next="M_R_1_1_840_990_-1_-1";
+    let c=|rev:i64,inst:&str,slot:&str|json!({"expectedRevision":rev,"term":"T-R-1","course":"C","instructor":inst,"day":"Saturday","slot":slot,"room":"R"});
+    browser(&app,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(c(rev,"I",first)).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
+    let route="/research/v1/sections/candidates";
+    let page=|rev:i64,course:&str,offset:i64,limit:i64,all:bool,day:Option<&str>|json!({"expectedRevision":rev,"term":"T-R-1","course":course,"offset":offset,"limit":limit,"includeRejected":all,"day":day});
+    browser(&app,route).json(page(rev,"C",0,5,false,None)).await.assert_status(401);
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev-1,"C",0,5,false,None)).await.assert_status(409);
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev,"C",0,26,false,None)).await.assert_status(422);
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev,"C",25,5,false,None)).await.assert_status(422);
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev,"C",0,5,false,Some("Friday"))).await.assert_status(422);
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev,"Missing",0,5,false,None)).await.assert_status(404);
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev,"C",0,5,false,None)).await.assert_ok().assert_json(json!({"revision":rev,"totalCandidates":24,"evaluated":5,"acceptedOnPage":0,"results":[],"complete":false,"nextOffset":5}));
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev,"C",5,5,true,None)).await.assert_ok().assert_json(json!({"offset":5,"evaluated":5,"nextOffset":10,"acceptedOnPage":0}));
+    // The full bounded page finds only J on the adjacent slot with known compatible room R.
+    // Unknown or zero capacity and uncovered Sunday remain rejected.
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev,"C",0,25,false,None)).await.assert_ok().assert_json(json!({
+        "scope":"single-course-candidates","ranked":false,"optimal":false,"persisted":false,"totalCandidates":24,"evaluated":24,
+        "acceptedOnPage":1,"complete":true,"nextOffset":null,
+        "results":[{"ordinal":16,"course":"C","instructor":"J","day":"Saturday","slot":next,"room":"R","checksPassed":true,"errors":[]}]
+    }));
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev,"C",24,5,false,None)).await.assert_ok().assert_json(json!({"evaluated":0,"results":[],"complete":true,"nextOffset":null}));
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev,"C",0,25,false,Some("Saturday"))).await.assert_ok().assert_json(json!({"totalCandidates":12,"acceptedOnPage":1,"results":[{"ordinal":10,"instructor":"J","slot":next,"room":"R"}]}));
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev,"D",0,5,false,None)).await.assert_ok().assert_json(json!({"totalCandidates":0,"evaluated":0,"complete":true,"reasons":["NO_ELIGIBLE_INSTRUCTOR","NO_COMPATIBLE_ROOM"]}));
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
+    assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(1));
+    browser(&app,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(c(rev,"J",next)).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(page(rev-1,"C",5,5,false,None)).await.assert_status(409);
     db.close().await;Ok(())
 }

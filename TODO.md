@@ -194,3 +194,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Add explicit program/cohort rules and whole-term hard/soft conflict checks, schema-14 recovery and 16 shared cases.
 - [ ] Verify parent #59 and exact cohort CI; bounded proposals, coverage workflow, output and runtime parity remain open.
+
+- [x] Add bounded revision-pinned single-course candidate exploration; exact CI pending.
+- [ ] Verify parent and candidate CI; build bounded multi-course proposals with virtual occupancy/load/cohort constraints, parity and stress measurement.
