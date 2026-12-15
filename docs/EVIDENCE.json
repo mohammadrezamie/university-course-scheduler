@@ -425,6 +425,49 @@
       "limitations": "Small samples; capacity different runners, cumulative peak 538312 KiB still over proposed cap.",
       "next": "Index scheduler and correct profile memory measurement.",
       "rollback": "Keep same ranking, actor scope and revision semantics."
+    },
+    {
+      "id": "indexed-37",
+      "decision": "VC-004",
+      "pr": 37,
+      "head": "157e726358da6d5a18188a5d12cf4c44744984bb",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49435512075",
+          "outcome": "passed",
+          "scope": "Product regression"
+        },
+        {
+          "id": "49435512144",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49435512197",
+          "outcome": "passed",
+          "scope": "4864 scheduler comparisons; seven full planner result cases"
+        },
+        {
+          "id": "49435512222",
+          "outcome": "passed",
+          "scope": "Three separate benchmark process profiles"
+        },
+        {
+          "id": "49435512175",
+          "outcome": "passed",
+          "scope": "Native time-rule conformance"
+        },
+        {
+          "id": "49435512244",
+          "outcome": "passed",
+          "scope": "Locked Laravel HTTP"
+        }
+      ],
+      "scope": "Indexed immutable core and independent synthetic profiles, merged",
+      "limitations": "Benchmark includes client/fixture, changed methodology; no host approval, small samples.",
+      "next": "Separate actual service and load process memory/CPU.",
+      "rollback": "Keep same ordered diagnostics, detached snapshot and durable semantics."
     }
   ]
 }

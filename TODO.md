@@ -99,5 +99,8 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Bounded beam node retention and removal of redundant actor reconstruction for read-only methods; baseline parity and capacity rerun passed; #36 merged.
 - [ ] Review exact-head planner parity/profile and authenticated capacity evidence, measure per-process memory and host-specific limits before release.
 
-- [x] Add indexed active-section validation and per-profile capacity child isolation, exact prior-core parity source; CI pending.
+- [x] Add indexed active-section validation and per-profile capacity child isolation, exact prior-core parity passed; #37 merged.
 - [ ] Review independent peaks and actual service-only memory, browser and release gates; no host acceptance from harness results.
+
+- [x] Record independent #37 benchmark peaks and 4864 parity comparisons; isolate actual service process and measure service-only peak/CPU; CI pending.
+- [ ] Review service-only evidence, sustained capacity and real shared-host headroom before release. Continue full runtime and academic/operational acceptance separately.

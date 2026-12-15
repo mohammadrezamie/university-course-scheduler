@@ -94,3 +94,14 @@ PR #36 exact head 416cc4728cfe3d82824a2ae30257cd11e015735e passed product 494349
 
 ### Next measurement design
 Index private active sections by day/instructor and count by course, preserve encounter order, edit exclusions, cancelled behavior and full warning/error order. Return detached timetable snapshots to prevent invalidating indexes. Add direct exact previous-scheduler parity on 64 deterministic fixtures and compare baseline planner with its actual original scheduler. Capacity harness now stores only timing/byte observations and uses fresh child per profile; peak RSS includes fixture and loopback client/server, not isolated production service. New exact-head CI pending; do not compare fresh-child RSS directly to previous cumulative values. No live load or claim of improved HTTP timing.
+
+## Independent profile evidence (#37)
+| Courses | Five-editor bootstrap p95 ms | Durable header write p95 ms | Education XLSX p95 ms | Benchmark process peak KiB |
+| --- | ---: | ---: | ---: | ---: |
+| 30 | 32.44 | 40.89 | 17.69 | 222640 |
+| 150 | 79.42 | 93.05 | 90.33 | 313976 |
+| 500 | 246.22 | 288.06 | 198.14 | 437960 |
+PR #37 exact head 157e726358da6d5a18188a5d12cf4c44744984bb passed product 49435512075, docs 49435512144, planner and 4864 direct prior-core comparisons across 64 generated fixtures 49435512197, capacity 49435512222, native time conformance 49435512175 and Laravel locked HTTP 49435512244; merged 6324057feeff511441709f1074aafbc056b0c711. Independent profile benchmark process peaks 222640/313976/437960 KiB (30/150/500 courses); five-editor bootstrap p95 32.44/79.42/246.22 ms, header write 40.89/93.05/288.06 ms, education XLSX 17.69/90.33/198.14 ms. All correctness assertions passed. Method changed versus earlier cumulative tests; different runners and client/fixture overhead prevent causal speed or service-memory claims. Same-runner combined planner/core baseline RSS 149368 -> 97920 KiB, CPU 559 -> 276 ms; seven full outputs/expansions matched, only three samples per case.
+
+## Service-only profile (next exact-head gate)
+Isolate the actual loopback service in a dedicated fresh Node process for every synthetic profile, using private IPC lifecycle only, temporary harness-owned databases and no external target. Keep authenticated concurrency, 15 commits, 30 stale rejections, actor, complete exports and restart checks. Collect service-only peak RSS, shutdown RSS/heap and CPU separately from fixture/client peak and elapsed observations, report whether observed service peak is within proposed 512 MiB (informational, not enforced cgroup or host approval). Exact CI pending; no change to application runtime, protocol, schema or resource limits. Linux maxRSS KiB is per process; no sums of non-simultaneous peaks. Client CPU interval excludes setup, service CPU includes startup/shutdown. No assertion that arbitrary user workloads stay below budget. No actual service configuration changes or paid infrastructure.
