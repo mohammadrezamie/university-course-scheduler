@@ -920,6 +920,57 @@
       "limitations": "No production runtime or full feature/migration parity.",
       "next": "Qualify coherent planning inputs and scheduling projection.",
       "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "planning-51",
+      "decision": "VC-006",
+      "pr": 51,
+      "head": "42442dcc55afced9638ede1aee7a5af709623bcf",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49443673887",
+          "outcome": "passed",
+          "scope": "12 locked planning and recovery groups; docs"
+        },
+        {
+          "id": "49443673892",
+          "outcome": "passed",
+          "scope": "12 locked planning and recovery groups; docs"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "Partial faculty checks, no full assignment or production runtime.",
+      "next": "Qualify explicit timing, resources, sections and full validation.",
+      "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "faculty-52",
+      "decision": "VC-006",
+      "pr": 52,
+      "head": "861a1dea5224e108f1a41f4f294a48196916ec6e",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49443992790",
+          "outcome": "passed",
+          "scope": "112 shared faculty-only scenarios both runtimes and revision-pinned HTTP; docs"
+        },
+        {
+          "id": "49443992869",
+          "outcome": "passed",
+          "scope": "112 shared faculty-only scenarios both runtimes and revision-pinned HTTP; docs"
+        },
+        {
+          "id": "49443992892",
+          "outcome": "passed",
+          "scope": "112 shared faculty-only scenarios both runtimes and revision-pinned HTTP; docs"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "Partial faculty checks, no full assignment or production runtime.",
+      "next": "Qualify explicit timing, resources, sections and full validation.",
+      "rollback": "Keep Node reference and original paired recovery."
     }
   ]
 }
