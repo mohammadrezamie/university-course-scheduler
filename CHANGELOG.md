@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — global terms and delegated representatives
+- VC-013 (owner, 2026-12-15): root publishes a global academic term automatically available to all authorized managers and their representatives; within each active term each team may create as many independent planning files as needed, without a fixed product quota. Root and workspace managers may create/invite named representatives; manager delegation is confined to representative membership in their own authorized workspace, never global administration. Operational permissions remain equal; representatives do not inherit grant administration. Backend-first VC-012 remains authoritative.
+- Refined authorization, audit, lifecycle, migration and negative test acceptance; requirements only, no Rust runtime change or new deployment.
+
 ## Unreleased — verified ownership plan preflight
 - [PR #75](https://github.com/mohammadrezamie/university-course-scheduler/pull/75), exact head `c5ea88f33d0f098b62a05813d5beba3c997de20c`, merge `a24b6e0f810465ad537dff246d7fffd8adcd819d`: [Node 22/26 inventory and scope plan](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49547849462) and [docs](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49547849352) passed. Two complete synthetic term stores, explicit multi-scope grants, stale/ambiguous/disabled refusal, original histories untouched, import blocked. Read-only preflight, not full row mapping, importer, durable scoped runtime or recovery qualification.
 
