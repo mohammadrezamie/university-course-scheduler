@@ -2,7 +2,7 @@
 // Local HTTPS gateway for synthetic functional UI only. Never serve on a public host.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),https=require("node:https"),{spawnSync}=require("node:child_process"),{once}=require("node:events"),{chromium}=require("playwright");
 const {createScopedExportHandler}=require("../../../src/scoped-export-http.cjs"),{pngSize}=require("../../../src/scoped-student-png.cjs");
-const {credits100,nullableInt,splitComponents,planDeltas}=require("../browser/client");
+const {credits100,nullableInt,splitComponents,planDeltas,parseRuleWindows,shiftTemplate}=require("../browser/client");
 module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixture,getPort}){
  assert.equal(credits100("۱٫۵۰"),150);assert.equal(credits100("۰.۵"),50);assert.equal(nullableInt("۰"),0);assert.equal(nullableInt(""),null);assert.throws(()=>credits100("1.234"));assert.throws(()=>nullableInt("-1"));
  const dir=path.join(temp,"scoped-browser"),env={VAHEDCHI_DATA_DIR:dir};
@@ -145,6 +145,13 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#shared-rule [name=confirm]").check();await submit(a,"shared-rule",{instructor:ti,day:"0",day2:"1",start:"08:00",end:"16:00",cap:"240"},"شرایط مشترک ثبت شد");
   await pickSplit();await a.locator("#shared-policy [name=confirm]").check();
   await submit(a,"shared-policy",{reference:"Synthetic split timing",theory:"60",practical:"120",gap:"0",day:"0",start:"08:00",day2:"1",start2:"08:00",day3:"0",start3:"10:00",minimum:""},"الگوی مشترک ثبت شد");
+  // Append a policy slot before active sessions, preserving every existing template and cohort link.
+  const beforePolicyFile=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),beforePolicyCtx=await call("teaching/context/read",{stamp:{space:space.id,term:term.id,file:aa.id,expectedRevision:beforePolicyFile.revision,expectedTermRevision:beforePolicyFile.termRevision,expectedFileRevision:beforePolicyFile.file.revision}},mgr);
+  const policyAt={space:space.id,term:term.id,context:beforePolicyCtx.context.id,expectedRevision:beforePolicyFile.revision,expectedTermRevision:beforePolicyFile.termRevision};
+  const oldPolicy=(await call("teaching/policy/read",policyAt,mgr)).record;
+  await a.locator("#append-policy [name=confirm]").check();await submit(a,"append-policy",{source:"0",day:"1",start:"12:00"},"بازه جدید ثبت شد");
+  const afterPolicyFile=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),newPolicy=(await call("teaching/policy/read",{...policyAt,expectedRevision:afterPolicyFile.revision},mgr)).record;
+  assert.equal(newPolicy.revision,oldPolicy.revision+1);assert.deepEqual(newPolicy.policy.templates.slice(0,-1),oldPolicy.policy.templates);assert.deepEqual(newPolicy.policy.cohorts,oldPolicy.policy.cohorts);
   // Add a local offering in the same context. It increments only A, whereas shared sessions increment A and B.
   await submit(a,"demand",{course:ca2,requested:"2"},"تقاضا ثبت شد");
   await submit(a,"new-offering",{course:ca2,capacity:"30",seats:"30",program:"A",cohort:"A"},"گروه ثبت شد");
@@ -159,6 +166,15 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   assert.equal(la.file.revision,preA.file.revision+3);assert.equal(lb.file.revision,preB.file.revision+2);
   const localRead=await call("offering/read",{...p2,id:localId},mgr);assert.equal(localRead.offering.components[0].activeDraftSessions,1);
   for(const [f,n] of [[la.file,1],[lb.file,2]]){const v=await call("report/snapshot",{...p2,file:f.id,expectedFileRevision:f.revision,audience:"student"},mgr);assert.equal(v.offerings.find(x=>x.id===splitId).sessions.length,n);assert.equal(v.offerings.length,f.id===aa.id?2:1);assert.equal(v.publicationAllowed,false);}
+  // Correct the previously checked rule after planning without losing eligible links.
+  assert.equal(await a.locator("#append-policy button").isDisabled(),true);
+  const ruleAt={...p2,context:beforePolicyCtx.context.id,instructorFile:aa.id,instructor:ti};
+  const oldRule=(await call("teaching/rules/read",ruleAt,mgr)).rules;
+  await a.locator("#edit-rule [name=instructor]").selectOption(ti);await a.locator("#edit-rule-read").click();await wait(a,"شرایط فعلی خوانده شد");
+  assert.equal(await a.locator("#edit-rule [name=remove] option").count(),2);
+  await a.locator("#edit-rule [name=confirm]").check();await submit(a,"edit-rule",{cap:"300"},"اصلاح شرایط ثبت شد");
+  const corrected=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),newRule=(await call("teaching/rules/read",{...ruleAt,expectedRevision:corrected.revision},mgr)).rules;
+  assert.deepEqual(newRule.eligible,oldRule.eligible);assert.deepEqual(newRule.availability,oldRule.availability);assert.equal(newRule.maxOccupiedMinutes,300);
   await a.locator("#logout").click();await wait(a,"خروج انجام شد");assert.ok(!(await managerContext.cookies()).some(c=>c.name==="__Host-vahedchi-research"));
   await managerContext.close();await repContext.close();
   console.log("Actual scoped functional browser: manager/representative discovery, file/catalog/demand, stale and revoked denial, student PNG/education XLSX downloads and logout passed.");

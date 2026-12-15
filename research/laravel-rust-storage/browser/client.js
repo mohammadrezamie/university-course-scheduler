@@ -36,6 +36,17 @@
   for(const t of targets){const count=[...byTarget.values()].filter(id=>id===t.offering).length;received(count<=Math.max(1,t.newGroups));}
   return {delta,groups:[...groups]};
  }
+ function parseRuleWindows(value){
+  const lines=digits(value).split(/\r?\n/).map(x=>x.trim()).filter(Boolean);need(lines.length>=1&&lines.length<=200,"Enter 1–200 explicit availability windows");
+  const result=lines.map(line=>{const m=/^([0-6])\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})$/.exec(line);need(m,"Use day start end");const startMinute=minute(m[2]),endMinute=minute(m[3]);need(startMinute<endMinute);return {day:Number(m[1]),startMinute,endMinute};});
+  need(new Set(result.map(x=>JSON.stringify(x))).size===result.length,"Duplicate window");return result;
+ }
+ function shiftTemplate(source,day,startMinute){
+  need(source&&Number.isSafeInteger(day)&&day>=0&&day<=6&&Number.isSafeInteger(startMinute)&&startMinute>=0&&startMinute<1440);const delta=startMinute-source.startMinute,endMinute=source.endMinute+delta;
+  need(endMinute<=1440&&endMinute>startMinute,"Slot exceeds day");
+  const shift=x=>({...x,startMinute:x.startMinute+delta,endMinute:x.endMinute+delta});
+  return {...copy(source),day,startMinute,endMinute,segments:source.segments.map(shift),breaks:source.breaks.map(shift)};
+ }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
   let session=false,busy=false,stale=false,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null;
   const clearTransient=()=>{selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;};
@@ -166,6 +177,22 @@
    createSharedContext:(name,rooms)=>run(async()=>{need(details&&!details.context&&coord?.peer&&coord.peer.context===null);const pins=peerPins();return adoptMany(await api("teaching/context/create",{...base(),name,files:pins,rooms}),pins);}),
    configureSplitComponent:(id,theory100,practical100)=>run(async()=>{activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.components.length===0);const components=splitComponents(o.participants,theory100,practical100),pins=sharedPins(o);return adoptMany(await api("offering/components",{...base(),offering:id,expectedOfferingRevision:o.revision,files:pins,components}),pins);}),
    readSharedRule:instructor=>run(async()=>{need(details?.instructors.some(i=>i.id===instructor));const p=fullContext();rule=null;rule={instructor,record:pinned(await api("teaching/rules/read",{...p,instructorFile:file.id,instructor}),p).rules};return copy(rule);}),
+   editContextRule:(instructor,remove,includeOffering,availability,maxOccupiedMinutes)=>run(async()=>{
+    const p=fullContext(),pins=fullPins();need(rule?.instructor===instructor&&rule.record&&rule.record.instructorFile===file.id&&rule.record.context===p.context&&details.instructors.some(i=>i.id===instructor),"Read the exact existing rule");
+    const prior=rule.record.eligible.map(([file,course])=>({file,course})),key=x=>JSON.stringify([x.file,x.course]);
+    need(Array.isArray(remove)&&new Set(remove).size===remove.length&&remove.every(k=>prior.some(x=>key(x)===k)),"Remove only displayed existing links");
+    const eligible=new Map(prior.filter(x=>!remove.includes(key(x))).map(x=>[key(x),x]));
+    if(includeOffering){activeOffering(includeOffering);need(selectedOffering?.id===includeOffering);for(const x of selectedOffering.participants){need(pins.some(p=>p.file===x.file));eligible.set(key(x),{file:x.file,course:x.course});}}
+    need(eligible.size<=1000&&Array.isArray(availability)&&availability.length>=1&&availability.length<=200&& (maxOccupiedMinutes===null||Number.isSafeInteger(maxOccupiedMinutes)&&maxOccupiedMinutes>=0&&maxOccupiedMinutes<=10080));
+    return adoptMany(await api("teaching/rules/change",{...p,files:pins,instructorFile:file.id,instructor,eligible:[...eligible.values()],availability,maxOccupiedMinutes}),pins);
+   }),
+   appendPolicySlot:(expectedPolicyRevision,sourceIndex,day,startMinute)=>run(async()=>{
+    const p=fullContext(),pins=fullPins(),record=details.policy;need(record&&record.revision===expectedPolicyRevision&&Number.isSafeInteger(sourceIndex)&&sourceIndex>=0&&sourceIndex<record.policy.templates.length,"Read the exact policy first");
+    const policy=copy(record.policy),extra=shiftTemplate(policy.templates[sourceIndex],day,startMinute);
+    need(policy.templates.length<200&&!policy.templates.some(t=>t.day===extra.day&&t.startMinute===extra.startMinute&&t.endMinute===extra.endMinute&&t.theory100===extra.theory100&&t.practical100===extra.practical100),"Duplicate or excessive templates");
+    policy.templates.push(extra);
+    return adoptMany(await api("teaching/policy/save",{...p,files:pins,expectedPolicyRevision,policy}),pins);
+   }),
    createSharedRule:(id,instructor,availability,maxOccupiedMinutes)=>run(async()=>{const {o,pins}=selectedShared(id);need(rule?.instructor===instructor&&rule.record===null,"Existing rules require complete editor");return adoptMany(await api("teaching/rules/create",{...fullContext(),files:pins,instructorFile:file.id,instructor,eligible:o.participants.map(x=>({file:x.file,course:x.course})),availability,maxOccupiedMinutes}),pins);}),
    createSharedPolicy:(id,reference,theoryMinutes,practicalMinutes,gap,slots,minimumDirectQuality,requireKnownCreditCap)=>run(async()=>{const {o,pins}=selectedShared(id);need(!details.policy&&o.components.length>0&&Number.isSafeInteger(theoryMinutes)&&theoryMinutes>0&&Number.isSafeInteger(practicalMinutes)&&practicalMinutes>0&&Number.isSafeInteger(gap)&&gap>=0);
     const signatures=[...new Map(o.components.map(x=>[x.theory100+":"+x.practical100,x])).values()],templates=[];
@@ -198,6 +225,6 @@
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&type==="image/png"?"png":kind==="student"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);
