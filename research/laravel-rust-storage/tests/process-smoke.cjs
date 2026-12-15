@@ -166,6 +166,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   await require("./external-review-smoke.cjs")({temp,cli,start,stop,post,login,acceptFixture});
   await require("./auth-race-smoke.cjs")({temp,cli,start,stop,post,login,request,acceptFixture});
   await require("./report-recovery-smoke.cjs")({temp,cli,start,stop,post,login,acceptFixture,getPort:()=>port});
+  await require("./student-download-smoke.cjs")({temp,cli,start,stop,post,login});
   await require("./teaching-policy-smoke.cjs")({temp,cli,start,stop,post,login,acceptFixture});
   await require("./planner-workload-smoke.cjs")({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture});
   console.log("Actual scoped process: initialization/migration/bootstrap, health, writer exclusion, HTTP scope/stale denial, graceful restart/session retirement, schema and corruption refusal passed.");
