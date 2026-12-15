@@ -137,6 +137,7 @@ pub(super) fn root_recover(dir:&Path)->io::Result<()>{
 #[cfg(test)]
 #[test]
 fn authenticated_staging_never_publishes_invalid_or_overwrites_existing()->io::Result<()>{
+ use std::os::unix::fs::PermissionsExt;
  let tmp=tempfile::tempdir()?;fs::set_permissions(tmp.path(),fs::Permissions::from_mode(0o700))?;
  let source=tmp.path().join("source");fs::create_dir(&source)?;
  let bytes=b"SQLite format 3\0synthetic staging test";fs::write(source.join("scope.sqlite"),bytes)?;
