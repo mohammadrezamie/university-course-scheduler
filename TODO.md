@@ -180,3 +180,7 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [ ] Verify parent #55 and exact revalidation CI; complete lower-credit slot generation, program/cohort constraints, edit/lock and bounded proposals.
 
 - [x] Record initial #55 recovery fixture failure and target actual changed history record; corrected exact CI pending.
+
+- [x] Corrected #55 and #56 passed and merged.
+- [x] Add authenticated revision-pinned lower-credit theory preview and 54 shared cases; CI pending.
+- [ ] Persist generated lower-credit slots with a forward-compatible migration and integrate allocation; draft edit/lock and cohort/program constraints; bounded proposals and executable runtime.

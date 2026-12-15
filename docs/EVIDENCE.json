@@ -1040,6 +1040,57 @@
       "limitations": "Combined restore denial assertions incomplete; no claim of successful recovery.",
       "next": "Target actual demand update and rerun locked CI.",
       "rollback": "Keep merged resources and Node reference."
+    },
+    {
+      "id": "sections-55-corrected",
+      "decision": "VC-006",
+      "pr": 55,
+      "head": "c824dfc6e9622c90cf56fe297ac1dec48112d516",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49446155844",
+          "outcome": "passed",
+          "scope": "17 locked draft lifecycle/recovery groups and docs"
+        },
+        {
+          "id": "49446155853",
+          "outcome": "passed",
+          "scope": "17 locked draft lifecycle/recovery groups and docs"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "Provisional draft create/cancel and revalidation only; no approval or full parity.",
+      "next": "Lower-credit generation, edit/lock, cohort and proposals.",
+      "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "revalidation-56",
+      "decision": "VC-006",
+      "pr": 56,
+      "head": "223e75d1d0fa096f95ae6fa91b3cf80514f93fd5",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49446179883",
+          "outcome": "passed",
+          "scope": "18 locked integration groups, 32 shared conflict cases both Node versions, docs"
+        },
+        {
+          "id": "49446179967",
+          "outcome": "passed",
+          "scope": "18 locked integration groups, 32 shared conflict cases both Node versions, docs"
+        },
+        {
+          "id": "49446179891",
+          "outcome": "passed",
+          "scope": "18 locked integration groups, 32 shared conflict cases both Node versions, docs"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "Provisional draft create/cancel and revalidation only; no approval or full parity.",
+      "next": "Lower-credit generation, edit/lock, cohort and proposals.",
+      "rollback": "Keep Node reference and original paired recovery."
     }
   ]
 }
