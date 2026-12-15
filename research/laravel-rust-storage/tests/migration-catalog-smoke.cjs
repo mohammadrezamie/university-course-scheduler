@@ -8,6 +8,8 @@ const {exportSnapshotRecord}=require("../../../src/transactional-store");
 const {binding}=require("../../migration-preflight/scope-plan.cjs");
 const {catalogPlan}=require("../../migration-preflight/catalog-plan.cjs");
 const {createStage,verifyStage}=require("../../migration-preflight/staging.cjs");
+const {historyPlan}=require("../../migration-preflight/history-plan.cjs");
+const {createCoordinatedBackup,restoreCoordinatedBackup}=require("../../../src/encrypted-backup");
 module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
  const sourceDir=path.join(temp,"migration-source");fs.mkdirSync(sourceDir,{mode:0o700});
  const source=path.join(sourceDir,"legacy.sqlite"),account=path.join(sourceDir,"account.sqlite");
@@ -25,8 +27,19 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
  const snapshot=exportSnapshotRecord(source,codec),terms=JSON.parse(snapshot.payload).payload.registry.terms;
  const req={source:binding(snapshot,accounts),workspaces:[{id:"MIG-A",name:"Migration A"},{id:"MIG-B",name:"Migration B"}],terms:terms.map((t,i)=>({sourceTerm:t.id,workspaceId:i?"MIG-B":"MIG-A",fileId:"MIG-F"+i})),grants:[]};
  const stage=path.join(sourceDir,"stage"),opts={syntheticOnly:true};
- createStage(stage,snapshot,accounts,req,opts);
- const plan=catalogPlan(snapshot,accounts,req);
+ const key=require("node:crypto").randomBytes(32),backup=path.join(sourceDir,"source.vch"),copy=path.join(sourceDir,"source-copy");
+ let restoredSnapshot,restoredAccounts;
+ try{
+  createCoordinatedBackup(source,account,backup,key,codec);
+  restoreCoordinatedBackup(backup,copy,key,codec);
+  restoredSnapshot=exportSnapshotRecord(path.join(copy,"workspace.sqlite"),codec);
+  restoredAccounts=exportAccountRecord(path.join(copy,"accounts.sqlite"));
+  assert.deepEqual(restoredSnapshot,snapshot);assert.deepEqual(restoredAccounts,accounts);
+ }finally{key.fill(0);}
+ // All migration inputs now come from the restored copy, never the original database.
+ createStage(stage,restoredSnapshot,restoredAccounts,req,opts);
+ const plan=catalogPlan(restoredSnapshot,restoredAccounts,req);
+ assert.deepEqual(historyPlan(restoredSnapshot,restoredAccounts,req),historyPlan(snapshot,accounts,req));
  assert.equal(plan.courses.length,6);assert.equal(new Set(plan.courses.map(x=>x.id)).size,6);
  assert.ok(plan.courses.every(x=>x.id!==x.sourceId));
  assert.equal(plan.courses.reduce((n,x)=>n+x.theory100+x.practical100,0),1600);
@@ -68,7 +81,9 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
   assert.equal(db.prepare("SELECT count(*) n FROM auth_accounts").get().n,1);
   assert.equal(db.prepare("SELECT count(*) n FROM scope_memberships").get().n,0);
  }finally{db.close();}
- await start(env);
+ async function compareTarget(targetEnv,retiredToken){
+ await start(targetEnv);
+ if(retiredToken)await post("/scoped/v1/terms",{space:plan.workspaces[0].id},retiredToken,401);
  const token=await login("root",secret);
  for(const f of plan.files){
   const stamp={space:f.space,term:f.term,file:f.file,expectedRevision:revision.get(f.space),expectedTermRevision:1,expectedFileRevision:1};
@@ -81,6 +96,18 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
   if(f.archived)await post("/scoped/v1/catalog/course/create",{stamp,code:"",name:"Denied",theory100:100,practical100:0},token,403);
  }
  await stop();
+ return token;
+ }
+ const previousSession=await compareTarget(env);
+ // The actual scoped backup/restore CLI must preserve the migrated target and retire sessions.
+ const keyDir=path.join(temp,"migration-keys"),backupDir=path.join(temp,"migration-backups");
+ fs.mkdirSync(keyDir,{mode:0o700});fs.mkdirSync(backupDir,{mode:0o700});
+ const targetBackup={...env,VAHEDCHI_KEY_PATH:path.join(keyDir,"target.key"),VAHEDCHI_BACKUP_PATH:path.join(backupDir,"target.vch")};
+ cli(["keygen"],true,targetBackup);cli(["backup"],true,targetBackup);cli(["verify-backup"],true,targetBackup);
+ const restoredTarget={...targetBackup,VAHEDCHI_DATA_DIR:path.join(temp,"migration-target-restored")};
+ cli(["restore"],true,restoredTarget);cli(["restore"],false,restoredTarget);
+ await compareTarget(restoredTarget,previousSession);
+ // The original source and independent staging history must still reconcile after target recovery.
  verifyStage(stage,snapshot,accounts,req,opts);
  assert.deepEqual(exportSnapshotRecord(source,codec),snapshot);assert.deepEqual(exportAccountRecord(account),accounts);
  console.log("Actual migration catalog rehearsal: copied identities, exact credits, zero/unknown demand, atomic rollback, archived denial, restart and HTTP readback passed.");

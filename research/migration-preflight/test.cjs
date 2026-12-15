@@ -94,6 +94,18 @@ try{
  assert.ok(catalog.courses.every(x=>x.id===x.sourceId));
  assert.deepEqual(catalog,catalogPlan(before,enabled,enabledPlan));
  assert.throws(()=>catalogPlan(before,enabled,plan));
+ const {historyPlan}=require("./history-plan.cjs");
+ const history=historyPlan(before,enabled,enabledPlan);
+ assert.equal(history.events.length,report.counts.registryEvents+report.counts.termAudit+enabled.audit.length);
+ assert.equal(new Set(history.events.map(x=>x.id)).size,history.events.length);
+ assert.ok(history.events.some(x=>x.actorKind==="unresolved")); // original synthetic bootstrap actor
+ assert.ok(history.events.filter(x=>x.kind==="account").every(x=>x.sourceTargetId===memberId));
+ const mappedMember=history.accountCrosswalk.find(x=>x.sourceId===memberId);
+ assert.equal(mappedMember.targetAccountId,null);assert.equal(mappedMember.activationAllowed,false);
+ assert.equal(mappedMember.disposition,"requires-explicit-reinvitation");assert.equal(mappedMember.requestedGrants.length,2);
+ assert.equal(history.accountCrosswalk.find(x=>x.sourceId===actor.id).disposition,"separate-root-bootstrap");
+ assert.equal(historyPlan(before,accountRecord,plan).accountCrosswalk.find(x=>x.sourceId===memberId).disposition,"retain-disabled-history");
+ assert.deepEqual(history,historyPlan(before,enabled,enabledPlan));
  const privatePlan=JSON.stringify(granted);
  for(const value of [root.secret,member.secret,session,...enabled.accounts.flatMap(a=>[a.salt,a.digest])])assert.ok(!privatePlan.includes(value));
  assert.ok(!privatePlan.includes("Synthetic next term")&&!privatePlan.includes("001"));
@@ -122,6 +134,27 @@ try{
  for(const value of [root.secret,member.secret,session,...enabled.accounts.flatMap(a=>[a.salt,a.digest])])assert.ok(!payload.includes(value));
  for(const m of granted.terms){const termRows=rows.filter(x=>x.term===m.sourceTerm);assert.ok(termRows.length>0&&termRows.every(x=>x.workspace===m.workspaceId&&x.file===m.fileId));}
  assert.ok(rows.some(x=>x.key===JSON.stringify(["registry","terms",0])));
+ const mappedRows=rows.filter(x=>JSON.parse(x.key)[0]==="mapped"&&JSON.parse(x.key)[1]==="events"&&Number.isInteger(JSON.parse(x.key)[2]));
+ assert.deepEqual(mappedRows.map(x=>JSON.parse(x.body)),history.events);
+ const {randomBytes}=require("node:crypto");
+ const {createCoordinatedBackup,verifyCoordinatedBackup,restoreCoordinatedBackup}=require("../../src/encrypted-backup");
+ // Stop both source handles before creating the authenticated recovery pair.
+ w.close();w=null;accounts.close();accounts=null;
+ const key=randomBytes(32),backup=join(dir,"pre-migration.vch"),copy=join(dir,"restored-source");
+ try{
+  const manifest=createCoordinatedBackup(file,accountFile,backup,key,codec);
+  assert.deepEqual(verifyCoordinatedBackup(backup,key,codec),manifest);
+  assert.throws(()=>restoreCoordinatedBackup(backup,copy,randomBytes(32),codec));
+  assert.ok(!fs.existsSync(copy));
+  assert.deepEqual(restoreCoordinatedBackup(backup,copy,key,codec),manifest);
+  assert.throws(()=>restoreCoordinatedBackup(backup,copy,key,codec));
+  const recovered=exportSnapshotRecord(join(copy,"workspace.sqlite"),codec),recoveredAccounts=exportAccountRecord(join(copy,"accounts.sqlite"));
+  assert.deepEqual(recovered,before);assert.deepEqual(recoveredAccounts,enabled);
+  assert.deepEqual(catalogPlan(recovered,recoveredAccounts,enabledPlan),catalog);
+  assert.deepEqual(historyPlan(recovered,recoveredAccounts,enabledPlan),history);
+  assert.deepEqual(verifyStage(stage,recovered,recoveredAccounts,enabledPlan,options),staged);
+ }finally{key.fill(0);}
+ console.log("Migration source recovery: encrypted paired backup, wrong-key/no-overwrite refusal, exact restored domain/account/catalog/history reconciliation passed.");
  assert.equal(rows.filter(x=>JSON.parse(x.key)[0]==="accounts"&&JSON.parse(x.key)[1]==="audit"&&Number.isInteger(JSON.parse(x.key)[2])).length,enabled.audit.length);
  // A valid SQLite file with an altered row is not a valid reconciled staging copy.
  raw.exec("UPDATE migration_records SET body='null' WHERE ordinal=0");raw.close();

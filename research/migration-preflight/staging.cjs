@@ -4,6 +4,8 @@
 const fs=require("node:fs"),path=require("node:path"),{DatabaseSync}=require("node:sqlite");
 const {isDeepStrictEqual}=require("node:util");
 const {scopePlan}=require("./scope-plan.cjs");
+const {historyPlan}=require("./history-plan.cjs");
+const {catalogPlan}=require("./catalog-plan.cjs");
 const fail=()=>{throw Error("Migration staging refused.");};
 const check=v=>{if(!v)fail();};
 const MAX_ROWS=250000,MAX_BYTES=64*1024*1024;
@@ -68,6 +70,13 @@ function expected(workspace,accounts,request){
  // Legacy account audit does not contain enough information to synthesize target generations.
  array(["accounts","identities"],accounts.accounts.map(({id,username,role,active,generation})=>({id,username,role,active,generation})),()=>null);
  array(["accounts","audit"],accounts.audit,()=>null);
+ // Persist the typed ID crosswalk and scoped provenance beside the exact raw source rows.
+ const catalog=catalogPlan(workspace,accounts,request),history=historyPlan(workspace,accounts,request);
+ array(["mapped","courses"],catalog.courses,x=>x.term);
+ array(["mapped","instructors"],catalog.instructors,x=>x.term);
+ array(["mapped","demand"],catalog.demand,x=>x.term);
+ array(["mapped","accounts"],history.accountCrosswalk,()=>null);
+ array(["mapped","events"],history.events,x=>x.term);
  return rows;
 }
 function verifyRows(db,rows){
