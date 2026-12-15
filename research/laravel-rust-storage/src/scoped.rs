@@ -165,7 +165,7 @@ async fn revoke(request:Request)->laravel::Result<Response>{
         let before=json!({"actor":input.target,"role":target_role,"name":name,"active":true});
         let after=json!({"actor":input.target,"role":target_role,"name":name,"active":false});
         tx.query("UPDATE scope_memberships SET active=0 WHERE space=? AND actor=?").bind(&input.space).bind(&input.target).update().await?;
-        tx.query("UPDATE scoped_invitations SET cancelled_at=unixepoch() WHERE space=? AND account=? AND accepted_at IS NULL AND cancelled_at IS NULL").bind(&input.space).bind(&input.target).update().await?;
+        tx.query("UPDATE scoped_invitations SET cancelled_at=unixepoch() WHERE space=? AND (account=? OR issuer=?) AND accepted_at IS NULL AND cancelled_at IS NULL").bind(&input.space).bind(&input.target).bind(&input.target).update().await?;
         event(tx,Some(&input.space),None,next,&actor,&role,"revokeMembership",&input.target,before,after.clone()).await?;
         Ok(json!({"revision":next,"membership":after}))
     }).await?;Ok(reply(v))

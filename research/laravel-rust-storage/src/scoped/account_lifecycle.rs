@@ -68,6 +68,7 @@ pub(super) async fn change(request:Request)->laravel::Result<Response>{
         laravel::abort_unless(changed==1,409)?;
         tx.query("UPDATE members SET active=? WHERE id=?").bind(if new_active{1_i64}else{0_i64}).bind(&input.target).update().await?;
         tx.query("DELETE FROM auth_sessions WHERE account_id=?").bind(&input.target).delete().await?;
+        tx.query("UPDATE scoped_invitations SET cancelled_at=unixepoch() WHERE issuer=? AND accepted_at IS NULL AND cancelled_at IS NULL").bind(&input.target).update().await?;
         tx.query("INSERT INTO auth_audit(actor,target,operation,at,before_active,after_active,before_generation,after_generation) VALUES(?,?,?,unixepoch(),?,?,?,?)")
             .bind(&root).bind(&input.target).bind(&input.operation).bind(if active{1_i64}else{0_i64}).bind(if new_active{1_i64}else{0_i64}).bind(generation).bind(generation+1).insert().await?;
         let mut response=json!({"account":account(tx,&input.target).await?});

@@ -21,7 +21,8 @@ pub(super) async fn create_pending(tx:&mut db::Transaction<'_>,id:&str,username:
 }
 pub(super) async fn issue(tx:&mut db::Transaction<'_>,id:&str,space:&str,issuer:&str,role:&str)->laravel::Result<String>{
  let token=accounts::random();
- tx.query("INSERT INTO scoped_invitations(account,space,issuer,role,digest,issued_at,expires_at) VALUES(?,?,?,?,?,unixepoch(),unixepoch()+3600)").bind(id).bind(space).bind(issuer).bind(role).bind(invitation_digest(&token)).insert().await?;
+ let generation=tx.query("SELECT generation FROM auth_accounts WHERE id=?").bind(issuer).scalar::<i64>().await?.expect("authorized issuer");
+ tx.query("INSERT INTO scoped_invitations(account,space,issuer,issuer_generation,role,digest,issued_at,expires_at) VALUES(?,?,?,?,?,?,unixepoch(),unixepoch()+3600)").bind(id).bind(space).bind(issuer).bind(generation).bind(role).bind(invitation_digest(&token)).insert().await?;
  Ok(token)
 }
 // Fixed bounded bucket count, including unknown usernames; no unbounded attacker-keyed table.
@@ -40,7 +41,7 @@ async fn reserve(conn:&db::Connection,username:&str)->laravel::Result<()>{
  laravel::abort_unless(allowed,429)?;Ok(())
 }
 async fn invitation_row(tx:&mut db::Transaction<'_>,username:&str)->laravel::Result<Option<(String,String)>>{
- let row=tx.query("SELECT a.id,i.digest FROM scoped_invitations i JOIN auth_accounts a ON a.id=i.account JOIN members m ON m.id=a.id JOIN scope_memberships g ON g.space=i.space AND g.actor=i.account JOIN auth_accounts issuer ON issuer.id=i.issuer JOIN members im ON im.id=issuer.id LEFT JOIN scope_memberships ig ON ig.space=i.space AND ig.actor=i.issuer WHERE a.username=? AND a.role='member' AND a.generation=1 AND m.active=0 AND g.active=1 AND g.role=i.role AND i.accepted_at IS NULL AND i.cancelled_at IS NULL AND i.expires_at>unixepoch() AND im.active=1 AND (issuer.role='root' OR (ig.active=1 AND ig.role='manager' AND i.role='representative'))").bind(username).select_one().await?;
+ let row=tx.query("SELECT a.id,i.digest FROM scoped_invitations i JOIN auth_accounts a ON a.id=i.account JOIN members m ON m.id=a.id JOIN scope_memberships g ON g.space=i.space AND g.actor=i.account JOIN auth_accounts issuer ON issuer.id=i.issuer JOIN members im ON im.id=issuer.id LEFT JOIN scope_memberships ig ON ig.space=i.space AND ig.actor=i.issuer WHERE a.username=? AND a.role='member' AND a.generation=1 AND m.active=0 AND g.active=1 AND g.role=i.role AND i.accepted_at IS NULL AND i.cancelled_at IS NULL AND i.expires_at>unixepoch() AND im.active=1 AND issuer.generation=i.issuer_generation AND (issuer.role='root' OR (ig.active=1 AND ig.role='manager' AND i.role='representative'))").bind(username).select_one().await?;
  if let Some(row)=row{Ok(Some((row.try_get("id")?,row.try_get("digest")?)))}else{Ok(None)}
 }
 pub(super) async fn accept(request:Request)->laravel::Result<Response>{
@@ -114,3 +115,62 @@ pub(super) async fn fixture_accept(app:&Application,invite:&Value){
 pub(super) async fn fixture_login(app:&Application,invite:&Value)->String{accounts::login_token(app,invite["username"].as_str().unwrap(),&fixture_password(invite)).await}
 #[cfg(test)]
 pub(super) async fn fixture_accept_login(app:&Application,invite:&Value)->String{fixture_accept(app,invite).await;fixture_login(app,invite).await}
+
+#[cfg(test)]
+#[tokio::test]
+async fn scoped_invitation_acceptance_revocation_and_bounded_authentication()->laravel::Result<()>{
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
+ let db=connection(&app).await?;let root_secret=accounts::seed(&db,"root-id","root","root").await?;
+ let root=accounts::login_token(&app,"root",&root_secret).await;
+ macro_rules! post {($who:expr,$path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,$who).json($body).await};}
+ let a=post!(&root,"/scoped/v1/workspace/create",json!({"name":"A"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
+ let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
+ let invite=|space:&str,rev:i64,role:&str|json!({"space":space,"expectedRevision":rev,"role":role,"name":"Fictional invite"});
+ let accept_body=|v:&Value|json!({"username":v["username"],"invitation":v["invitation"],"password":fixture_password(v)});
+ let res=post!(&root,"/scoped/v1/invite",invite(&a,1,"manager"));res.assert_ok();let ma=res.json();
+ let username=ma["username"].as_str().unwrap();let token=ma["invitation"].as_str().unwrap();
+ let id=ma["membership"]["actor"].as_str().unwrap();
+ assert!(ma.get("secret").is_none());assert_eq!(ma["expiresInSeconds"],3600);
+ assert_eq!(db.query("SELECT active FROM members WHERE id=?").bind(id).scalar::<i64>().await?,Some(0));
+ browser(&app,"/research/v1/auth/login").json(json!({"username":username,"secret":token})).await.assert_status(401);
+ app.post("/scoped/v1/auth/accept-invitation").json(accept_body(&ma)).await.assert_status(403);
+ browser(&app,"/scoped/v1/auth/accept-invitation").json(json!({"username":username,"invitation":token,"password":token})).await.assert_status(422);
+ browser(&app,"/scoped/v1/auth/accept-invitation").json(json!({"username":username,"invitation":accounts::random(),"password":fixture_password(&ma)})).await.assert_status(401);
+ post!(&root,"/scoped/v1/account/change",json!({"target":id,"expectedGeneration":1,"operation":"enable"})).assert_status(409);
+ db.query("CREATE TRIGGER reject_invitation_activation BEFORE UPDATE OF active ON members WHEN NEW.active=1 AND OLD.active=0 BEGIN SELECT RAISE(ABORT,'synthetic activation failure'); END").statement().await?;
+ browser(&app,"/scoped/v1/auth/accept-invitation").json(accept_body(&ma)).await.assert_status(500);
+ db.query("DROP TRIGGER reject_invitation_activation").statement().await?;
+ assert_eq!(db.query("SELECT count(*) FROM scoped_invitations WHERE account=? AND accepted_at IS NULL").bind(id).scalar::<i64>().await?,Some(1));
+ fixture_accept(&app,&ma).await;
+ browser(&app,"/scoped/v1/auth/accept-invitation").json(accept_body(&ma)).await.assert_status(401);
+ let manager=fixture_login(&app,&ma).await;
+ let stored=db.query("SELECT token_digest FROM members WHERE id=?").bind(id).scalar::<String>().await?.expect("accepted hash");
+ assert!(stored.starts_with("$2y$"));assert!(!stored.contains(token));assert!(!stored.contains(&fixture_password(&ma)));
+ post!(&manager,"/scoped/v1/invite",invite(&b,1,"representative")).assert_status(404);
+ post!(&manager,"/scoped/v1/invite",invite(&a,2,"manager")).assert_status(403);
+ let rep=post!(&manager,"/scoped/v1/invite",invite(&a,2,"representative"));rep.assert_ok();let rep=rep.json();
+ let rep_id=rep["membership"]["actor"].as_str().unwrap();
+ post!(&manager,"/scoped/v1/revoke",json!({"space":a,"target":rep_id,"expectedRevision":3})).assert_ok();
+ browser(&app,"/scoped/v1/auth/accept-invitation").json(accept_body(&rep)).await.assert_status(401);
+ let pending=post!(&manager,"/scoped/v1/invite",invite(&a,4,"representative"));pending.assert_ok();let pending=pending.json();
+ post!(&root,"/scoped/v1/revoke",json!({"space":a,"target":id,"expectedRevision":5})).assert_ok();
+ browser(&app,"/scoped/v1/auth/accept-invitation").json(accept_body(&pending)).await.assert_status(401);
+ // Insert an already-expired synthetic invitation without mutating its immutable expiry.
+ let old_id=accounts::random();let old_username=format!("u-{}",&old_id[..32]);let expired=accounts::random();
+ db.transaction(async |tx|{
+  create_pending(tx,&old_id,&old_username).await?;
+  tx.query("INSERT INTO scope_memberships VALUES(?,?, 'representative',1,'Expired fixture')").bind(&b).bind(&old_id).insert().await?;
+  tx.query("INSERT INTO scoped_invitations(account,space,issuer,issuer_generation,role,digest,issued_at,expires_at) VALUES(?,?,'root-id',1,'representative',?,unixepoch()-3601,unixepoch()-1)").bind(&old_id).bind(&b).bind(invitation_digest(&expired)).insert().await?;
+  Ok(())
+ }).await?;
+ browser(&app,"/scoped/v1/auth/accept-invitation").json(json!({"username":old_username,"invitation":expired,"password":"A distinct synthetic password"})).await.assert_status(401);
+ assert!(db.query("DELETE FROM scoped_invitations").delete().await.is_err());
+ // Same bucket must throttle both acceptance and login, including unknown names.
+ // Use a dedicated fresh minute fixture rather than sleep or relying on wall-clock boundaries.
+ db.query("DELETE FROM scoped_auth_limits").delete().await?;
+ let unknown="synthetic-unknown";
+ for _ in 0..10{browser(&app,"/research/v1/auth/login").json(json!({"username":unknown,"secret":"Synthetic wrong password"})).await.assert_status(401);}
+ browser(&app,"/research/v1/auth/login").json(json!({"username":unknown,"secret":"Synthetic wrong password"})).await.assert_status(429);
+ assert!(db.query("SELECT count(*) FROM scoped_auth_limits").scalar::<i64>().await?.unwrap_or(1000)<=257);
+ db.close().await;Ok(())
+}
