@@ -1967,6 +1967,29 @@
       "limitations": "No multi-component auto optimization or approved teaching minutes, workload or publication.",
       "next": "Complete bounded multi-component draft planning and executable service.",
       "rollback": "Keep prior verified schema and Node reference; no live changes."
+    },
+    {
+      "id": "scoped-multi-component-bundles-93",
+      "decision": "VC-010",
+      "pr": 93,
+      "head": "9b531affa7835ec3fad1a32ddbff36d369ed6d2b",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49577950544",
+          "outcome": "passed",
+          "scope": "42 locked Rust groups including atomic multi-component bundles, missing-component replan and clone-once"
+        },
+        {
+          "id": "49577950588",
+          "outcome": "passed",
+          "scope": "Docs consistency"
+        }
+      ],
+      "scope": "Merged 95c35da195818a3a1ab09c847a58f94f18560504",
+      "limitations": "Bounded one occupied interval per component, no official workload or production.",
+      "next": "Scoped export integration and executable runtime/security.",
+      "rollback": "Keep previous verified reference and schema."
     }
   ]
 }

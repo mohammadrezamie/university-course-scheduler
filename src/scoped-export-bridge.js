@@ -1,0 +1,66 @@
+/* Pure adapter for the authenticated scoped-report-v1 projection. No session or network handling. */
+"use strict";
+const {exportEducationFiles}=require("./education-report");
+const {exportStudentFiles}=require("./export-files");
+const DAYS=["Saturday","Sunday","Monday","Tuesday","Wednesday","Thursday","Friday"],LABELS=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
+const text=v=>typeof v==="string"?v:"";
+const validInt=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+const clock=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+const credits=p=>{if(!validInt(p.theory100,0,1000000)||!validInt(p.practical100,0,1000000))throw Error("Invalid exact credits");return {theory:p.theory100/100,practical:p.practical100/100};};
+const creditLabel=p=>{const c=credits(p);return [c.theory?c.theory+" نظری":"",c.practical?c.practical+" عملی":""].filter(Boolean).join(" / ")||"۰";};
+const key=p=>JSON.stringify([p.file,p.course]);
+function validate(s,audience){
+ if(s?.schema!=="scoped-report-v1"||s.audience!==audience||s.publicationAllowed!==false||!validInt(s.revision,1,Number.MAX_SAFE_INTEGER)||!validInt(s.termRevision,1,Number.MAX_SAFE_INTEGER)||!validInt(s.fileRevision,1,Number.MAX_SAFE_INTEGER)||!Array.isArray(s.offerings)||s.offerings.length>1000||!Array.isArray(s.demand)||s.demand.length>3000)throw Error("Invalid scoped report");
+ let ids=new Set(),sessionIds=new Set(),parts=0,sessions=0;
+ for(const o of s.offerings){
+  if(typeof o.id!=="string"||ids.has(o.id)||!Array.isArray(o.participants)||!o.participants.length||!Array.isArray(o.sessions))throw Error("Invalid offering");
+  ids.add(o.id);parts+=o.participants.length;sessions+=o.sessions.length;
+  const keys=new Set();for(const p of o.participants){if(typeof p.file!=="string"||typeof p.course!=="string"||keys.has(key(p))||(audience==="student"&&p.file!==s.file))throw Error("Invalid participation");keys.add(key(p));credits(p);}
+  for(const x of o.sessions){if(typeof x.id!=="string"||sessionIds.has(x.id)||!validInt(x.day,0,6)||!validInt(x.startMinute,0,1439)||!validInt(x.endMinute,x.startMinute+1,1440)||!Array.isArray(x.courses)||!x.courses.length||!x.courses.every(p=>keys.has(key(p)))||new Set(x.courses.map(key)).size!==x.courses.length)throw Error("Invalid session");sessionIds.add(x.id);}
+ }
+ if(parts>3000||sessions>3000||(audience==="student"&&s.demand.length))throw Error("Scoped report exceeds limits");
+}
+function stamp(s){return text(s.termLabel)+" · "+text(s.fileLabel)+" · نسخه "+s.revision+"/"+s.termRevision+"/"+s.fileRevision+(s.archived?" · بایگانی":"");}
+function educationModel(s){
+ validate(s,"education");
+ const rows=[],counts=new Map();let physical=0;
+ const push=r=>{physical+=r.offerings.reduce((n,x)=>n+Math.max(1,x.equivalents.length),0);if(physical>3000)throw Error("Report exceeds row limit");rows.push({...r,number:rows.length+1});};
+ for(const o of s.offerings){
+  const mains=o.participants.filter(p=>p.kind==="main");if(mains.length!==1)throw Error("Missing main participation");const main=mains[0];
+  const eq=o.participants.filter(p=>p.kind==="equivalent");if(eq.length+1!==o.participants.length||eq.length>100)throw Error("Invalid equivalents");
+  for(const p of o.participants)if(p.file===s.file)counts.set(p.course,(counts.get(p.course)||0)+1);
+  const notes=["پیش‌نویس؛ شناسه گروه "+o.id.slice(0,12),"ظرفیت‌ها را به ازای جلسات یا معادل‌ها جمع نکنید.",...eq.map(p=>"واحد معادل "+text(p.name)+": "+creditLabel(p))];
+  if(!Array.isArray(o.components))throw Error("Invalid components");
+  const missing=o.components.filter(c=>c.activeDraftSessions===0).length;if(missing)notes.push("اجزای بدون جلسه: "+missing);if(!o.components.length)notes.push("پوشش اجزای آموزشی نامشخص");
+  const entries=o.sessions.length?o.sessions:[null];if(entries.length>100)throw Error("Too many sessions per group");
+  push({id:o.id,notes:notes.join("؛ "),course:text(main.name),credits:credits(main),offerings:entries.map(x=>{
+   const linked=x?o.participants.filter(p=>x.courses.some(c=>key(c)===key(p))).map(p=>text(p.name)).join(" / "):"";
+   // Do not infer surname, program code, exam dates, teaching minutes or official group numbering.
+   return {givenName:x?text(x.instructor):"",familyName:"",mainCapacity:main.seats??null,examDate:"",examTime:"",day:x?LABELS[x.day]:"",time:x?clock(x.startMinute)+" – "+clock(x.endMinute)+(linked?" | "+linked:"")+(x.coverageUnknown?" (پوشش نامشخص)":""):"",equivalents:eq.map(p=>({title:text(p.name),type:"",programCode:"",capacity:p.seats??null})),pending:true};
+  })});
+ }
+ const demandIds=new Set();for(const d of s.demand){
+  if(typeof d.course!=="string"||demandIds.has(d.course)||d.requested!==null&&!validInt(d.requested,0,1000000))throw Error("Invalid demand");demandIds.add(d.course);credits(d);
+  const assigned=counts.get(d.course)||0,n=d.requested===null?1:Math.max(0,d.requested-assigned);
+  if(n>3000-physical)throw Error("Report exceeds row limit");
+  for(let i=0;i<n;i++)push({id:"pending:"+d.course+":"+i,notes:d.requested===null?"تقاضا نامشخص؛ این ردیف نشانگر است، نه یک گروه درخواستی":"گروه درخواستی تخصیص‌نیافته",course:text(d.name),credits:credits(d),offerings:[{givenName:"",familyName:"",mainCapacity:null,examDate:"",examTime:"",day:"",time:"",equivalents:[],pending:true}]});
+ }
+ return {metadata:{term:stamp(s),major:"",degree:"",track:"",programCode:"",headName:"",version:String(s.revision),status:"پیش‌نویس"},rows};
+}
+function studentModel(s){
+ validate(s,"student");const items=[];
+ const groups=s.offerings.slice().sort((a,b)=>a.id.localeCompare(b.id));
+ for(const [index,o] of groups.entries())for(const x of o.sessions){
+  const linked=o.participants.filter(p=>x.courses.some(c=>key(c)===key(p)));
+  const title=linked.map(p=>text(p.name)+" ("+creditLabel(p)+")").join(" / ")+(x.coverageUnknown?" — پوشش نامشخص":"");
+  const c=linked.length===1?credits(linked[0]):{theory:null,practical:null};
+  items.push({id:x.id,course:title,instructor:text(x.instructor),group:String(index+1),groupProvisional:true,day:x.day,start:clock(x.startMinute),end:clock(x.endMinute),startMinute:x.startMinute,endMinute:x.endMinute,theoryCredits:c.theory,practicalCredits:c.practical,room:text(x.room),segments:[],aliases:linked.filter(p=>p.cohortLabel).map(p=>({name:text(p.name),curriculum:text(p.cohortLabel),entryFrom:"",entryThrough:""})),provisional:true});
+ }
+ const start=Math.min(480,...items.map(x=>x.startMinute)),end=Math.max(1110,...items.map(x=>x.endMinute));
+ const days=DAYS.map((day,d)=>{const classes=items.filter(x=>x.day===d).sort((a,b)=>a.startMinute-b.startMinute||b.endMinute-a.endMinute||a.id.localeCompare(b.id));let cluster=[],ends=[],max=-1,lanes=1;
+  const flush=()=>{for(const x of cluster)x.clusterLanes=ends.length;lanes=Math.max(lanes,ends.length);cluster=[];ends=[];max=-1;};
+  for(const x of classes){if(cluster.length&&x.startMinute>=max)flush();let lane=ends.findIndex(t=>t<=x.startMinute);if(lane<0)lane=ends.length;ends[lane]=x.endMinute;max=Math.max(max,x.endMinute);x.lane=lane;x.offset=x.startMinute-start;x.duration=x.endMinute-x.startMinute;cluster.push(x);}flush();return {day,label:LABELS[d],lanes,classes};
+ });
+ return {term:stamp(s),status:"پیش‌نویس",start,end,days};
+}
+module.exports={educationModel,studentModel,educationFiles:s=>exportEducationFiles(educationModel(s)),studentFiles:s=>exportStudentFiles(studentModel(s))};
