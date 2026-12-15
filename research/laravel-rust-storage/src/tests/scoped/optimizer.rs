@@ -279,7 +279,7 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
   let res=post!(&manager,"/scoped/v1/offering/create",json!({"space":a,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"capacity":30,"participants":[{"file":file,"course":course,"expectedFileRevision":fr,"kind":"main","seats":30,"coverage":"common","approvalRef":"Synthetic template","approver":"Synthetic reviewer","programLabel":"Program","cohortLabel":"Cohort"}]}));res.assert_ok();rev+=1;fr+=1;
   let template=res.json()["offering"]["id"].as_str().unwrap().to_owned();
   templates.push(template.clone());
-  let component=post!(&manager,"/scoped/v1/offering/components",json!({"space":a,"term":term,"offering":template,"expectedRevision":rev,"expectedTermRevision":1,"expectedOfferingRevision":1,"files":files(fr),"components":[{"theory100":100,"practical100":0,"participants":[{"file":file,"course":course}],"evidenceRef":"synthetic-template-component"}]}));
+  let component=post!(&manager,"/scoped/v1/offering/components",json!({"space":a,"term":term,"offering":template,"expectedRevision":rev,"expectedTermRevision":1,"expectedOfferingRevision":1,"files":file(fr),"components":[{"theory100":100,"practical100":0,"participants":[{"file":file,"course":course}],"evidenceRef":"synthetic-template-component"}]}));
   component.assert_ok();assert_eq!(component.json()["offering"]["componentCoverageStatus"],"pending");rev+=1;fr+=1;
  }
  let ratings=|score:i64|(1..=6).map(|i|json!({"criterion":format!("K{i:02}"),"score":score})).collect::<Vec<_>>();

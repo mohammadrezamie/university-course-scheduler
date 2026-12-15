@@ -1765,18 +1765,18 @@
       "id": "scoped-exact-delivery-components-candidate",
       "decision": "VC-010",
       "pr": 89,
-      "head": "ef8ad2bd13c612c8a357e183d14718acf0465f87",
+      "head": "f345111b104d019ff6d85c0a3371c866b79a67d0",
       "status": "pending",
       "runs": [
         {
-          "id": "49570551554",
-          "outcome": "pending",
-          "scope": "Laravel Rust SQLite migration and authenticated HTTP qualification in progress"
+          "id": "49571035061",
+          "outcome": "failed",
+          "scope": "First Rust qualification failed at compile: optimizer test used nonexistent plural file-revision helper; corrected to existing singular helper and removed unused revision increments"
         },
         {
-          "id": "49570551544",
-          "outcome": "failed",
-          "scope": "First docs:check rejected this candidate evidence record because its PR number was null; corrected in this commit and rerun required"
+          "id": "49571035191",
+          "outcome": "passed",
+          "scope": "Documentation consistency after positive PR number and exact run ledger were added"
         }
       ],
       "scope": "Isolated scoped component migration, exact per-participant theory/practical hundredth-credit reconciliation, authenticated one-time setup, private audit, pending evidence, optimizer diagnostics and clone preservation",

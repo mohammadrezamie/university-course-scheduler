@@ -118,7 +118,7 @@ async fn scoped_delivery_components_reconcile_shared_and_fractional_credit_exact
  assert_eq!(db.query("SELECT count(*) FROM scoped_offering_components").scalar::<i64>().await?,Some(0));
  assert_eq!(db.query("SELECT revision FROM scope_spaces WHERE id=?").bind(&a).scalar::<i64>().await?,Some(rev));
  assert_eq!(db.query("SELECT revision FROM scoped_offerings WHERE id=?").bind(&oid).scalar::<i64>().await?,Some(1));
- let configured=post!(&manager,"/scoped/v1/offering/components",body.clone());configured.assert_ok();let configured=configured.json();rev=configured["revision"].as_i64().unwrap();fr1+=1;fr2+=1;
+ let configured=post!(&manager,"/scoped/v1/offering/components",body.clone());configured.assert_ok();let configured=configured.json();rev=configured["revision"].as_i64().unwrap();
  assert_eq!(configured["offering"]["componentCoverageStatus"],"pending");assert_eq!(configured["offering"]["institutionApproved"],false);
  let rows=configured["offering"]["components"].as_array().unwrap();assert_eq!(rows.len(),3);
  assert_eq!(rows.iter().find(|x|x["kind"]=="mixed").unwrap()["participants"].as_array().unwrap().len(),2);

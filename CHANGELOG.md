@@ -305,3 +305,6 @@ Actual Apps Script deployment, concurrent/atomic live writes, functional Persian
 
 ## CI correction — PR #89 evidence ledger
 - The first docs consistency run rejected the new candidate row because `pr` was null; the schema requires a positive PR number and at least one run reference. Corrected the row to PR 89 and recorded both exact run IDs/outcomes. Re-run docs consistency before merge. No claim that the initial docs check passed.
+
+## PR #89 CI repair
+- First Rust qualification run `49571035061` reached compilation and found one test-only name error: the integrated optimizer test used `files(fr)` while its existing helper is `file(fr)`. Corrected the call and removed two unused post-configuration revision increments. The earlier docs run `49571035191` passed. New exact-head Rust/docs checks required; no passing Rust claim from the failed run.
