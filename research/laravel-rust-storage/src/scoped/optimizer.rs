@@ -548,8 +548,6 @@ fn manual_quality_score_uses_immutable_weighted_contract(){
 
 #[cfg(test)]
 #[test]
-fn quality_metrics_match_section_weighted_node_reference(){#[cfg(test)]
-#[test]
 fn quality_metrics_match_section_weighted_node_reference(){
  let a:Course=("file-a".to_owned(),"course-a".to_owned());
  let b:Course=("file-b".to_owned(),"course-b".to_owned());
