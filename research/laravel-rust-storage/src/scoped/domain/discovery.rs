@@ -17,7 +17,7 @@ fn bounds(limit:i64,after:&Option<String>,maximum:i64)->laravel::Result<()>{
  laravel::abort_unless((1..=maximum).contains(&limit)&&after.as_ref().is_none_or(|a|!a.is_empty()&&a.len()<=128),422)?;Ok(())
 }
 fn next(items:&[Value],more:bool,key:&str)->Value{if more{items.last().expect("nonempty page")[key].clone()}else{Value::Null}}
-pub(super) async fn workspaces(request:Request)->laravel::Result<Response>{
+pub(in crate::scoped) async fn workspaces(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:WorkspacePage=request.parse()?;bounds(input.limit,&input.after,100)?;
  let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
@@ -32,7 +32,7 @@ pub(super) async fn workspaces(request:Request)->laravel::Result<Response>{
   Ok(json!({"globalRole":global,"snapshotPinned":false,"items":items,"nextAfter":after}))
  }).await?;Ok(reply(v))
 }
-pub(super) async fn terms(request:Request)->laravel::Result<Response>{
+pub(in crate::scoped) async fn terms(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:ScopePage=request.parse()?;bounds(input.limit,&input.after,100)?;
  let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
@@ -44,14 +44,14 @@ pub(super) async fn terms(request:Request)->laravel::Result<Response>{
   let after=next(&items,more,"id");Ok(json!({"revision":rev,"role":role,"snapshotPinned":false,"items":items,"nextAfter":after}))
  }).await?;Ok(reply(v))
 }
-pub(super) async fn members(request:Request)->laravel::Result<Response>{
+pub(in crate::scoped) async fn members(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:ScopePage=request.parse()?;bounds(input.limit,&input.after,100)?;
  let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
   let (id,role,rev)=access(tx,&token,&input.space).await?;
   laravel::abort_unless(matches!(role.as_str(),"root"|"manager"),403)?;laravel::abort_unless(rev==input.expected_revision,409)?;
   if let Some(after)=&input.after{laravel::abort_unless(tx.query("SELECT actor FROM scope_memberships WHERE space=? AND actor=? AND (?='root' OR role='representative' OR actor=?)").bind(&input.space).bind(after).bind(&role).bind(&id).select_one().await?.is_some(),422)?;}
-  let rows=tx.query("SELECT g.actor,g.label,g.role,g.active,m.active AS account_active,CASE WHEN i.account IS NULL THEN 'none' WHEN i.accepted_at IS NOT NULL THEN 'accepted' WHEN i.cancelled_at IS NOT NULL THEN 'cancelled' WHEN i.expires_at<=unixepoch() THEN 'expired' WHEN im.active<>1 OR a.generation<>i.issuer_generation OR g.active<>1 THEN 'invalid' ELSE 'pending' END AS acceptance FROM scope_memberships g JOIN members m ON m.id=g.actor LEFT JOIN scoped_invitations i ON i.account=g.actor AND i.space=g.space LEFT JOIN auth_accounts a ON a.id=i.issuer LEFT JOIN members im ON im.id=i.issuer WHERE g.space=? AND (?='root' OR g.role='representative' OR g.actor=?) AND g.actor>? ORDER BY g.actor LIMIT ?").bind(&input.space).bind(&role).bind(&id).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
+  let rows=tx.query("SELECT g.actor,g.label,g.role,g.active,m.active AS account_active,CASE WHEN i.account IS NULL THEN 'none' WHEN i.accepted_at IS NOT NULL THEN 'accepted' WHEN i.cancelled_at IS NOT NULL THEN 'cancelled' WHEN i.expires_at<=unixepoch() THEN 'expired' WHEN im.active<>1 OR a.generation<>i.issuer_generation OR g.active<>1 OR g.role<>i.role OR (a.role<>'root' AND (ig.actor IS NULL OR ig.active<>1 OR ig.role<>'manager' OR i.role<>'representative')) THEN 'invalid' ELSE 'pending' END AS acceptance FROM scope_memberships g JOIN members m ON m.id=g.actor LEFT JOIN scoped_invitations i ON i.account=g.actor AND i.space=g.space LEFT JOIN auth_accounts a ON a.id=i.issuer LEFT JOIN members im ON im.id=i.issuer LEFT JOIN scope_memberships ig ON ig.space=i.space AND ig.actor=i.issuer WHERE g.space=? AND (?='root' OR g.role='representative' OR g.actor=?) AND g.actor>? ORDER BY g.actor LIMIT ?").bind(&input.space).bind(&role).bind(&id).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
   let more=rows.len()>input.limit as usize;let mut items=Vec::new();
   for r in rows.iter().take(input.limit as usize){items.push(json!({"actor":r.try_get::<String>("actor")?,"name":r.try_get::<String>("label")?,"role":r.try_get::<String>("role")?,"membershipActive":r.try_get::<i64>("active")?==1,"accountActive":r.try_get::<i64>("account_active")?==1,"acceptanceState":r.try_get::<String>("acceptance")?}));}
   let after=next(&items,more,"actor");
@@ -60,7 +60,7 @@ pub(super) async fn members(request:Request)->laravel::Result<Response>{
   Ok(json!({"revision":rev,"snapshotPinned":false,"items":items,"nextAfter":after}))
  }).await?;Ok(reply(v))
 }
-pub(super) async fn teaching_context(request:Request)->laravel::Result<Response>{
+pub(in crate::scoped) async fn teaching_context(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:ContextRead=request.parse()?;let s=&input.stamp;let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
   let (_,_,rev,fr,archived)=context(tx,&token,s,false).await?;
@@ -78,7 +78,7 @@ pub(super) async fn teaching_context(request:Request)->laravel::Result<Response>
   Ok(json!({"revision":rev,"termRevision":s.expected_term_revision,"fileRevision":fr,"archived":archived,"context":value,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
 }
-pub(super) async fn offerings(request:Request)->laravel::Result<Response>{
+pub(in crate::scoped) async fn offerings(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:FilePage=request.parse()?;let s=&input.stamp;bounds(input.limit,&input.after,50)?;
  let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{

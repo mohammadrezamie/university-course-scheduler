@@ -88,6 +88,11 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acc
  assert.ok(c.slot.startMinute<785);assert.equal(c.policyTiming.softCohortConflicts,1);
  const result=adopt(await call("plan/apply",{plan,proposal:proposal.proposal}));assert.equal(result.sessions.length,2);
  assert.equal(result.sessions.reduce((n,s)=>n+s.policyTiming.softCohortConflicts,0),proposal.softCohortConflicts);
+ const bSession=result.sessions.find(s=>s.offering===groups[1].id);
+ const cSession=result.sessions.find(s=>s.offering===groups[2].id);
+ const beforeConflict=await reportNow();
+ await call("teaching/session/edit",{id:bSession.id,expectedSessionRevision:1,session:timing(1,1,1,0,cSession.startMinute,cSession.endMinute)},409);
+ assert.deepEqual(await reportNow(),beforeConflict);
  assert.ok(result.sessions.every(s=>s.policyTiming.teachingMinutes===50));assert.ok(result.sessions.some(s=>s.policyTiming.softCohortConflicts===1));await call("plan/apply",{plan,proposal:proposal.proposal},409);
  const details=(kind,entity,fields)=>({stamp:stamp(),kind,entity,fields,expectedRecordRevision:0});
  adopt(await call("report/details/save",details("header",null,{major:"Engineering",degree:"Bachelor",track:"Systems",programCode:"0017",headName:"PRIVATE_SYNTHETIC_HEAD"})));

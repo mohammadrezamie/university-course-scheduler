@@ -117,3 +117,6 @@ Exact candidate `9cbfa24ee0ef3034f593a1105f1be4a961a13f0b`: [actual locked Rust 
 - [ ] #111/#116: stage and authenticate backup before no-replace publication; exact scaled restore and negative regression CI required.
 
 - [ ] #114/#109: stable-ID scoped draft assignment edit and immutable evidence revision history; actual policy regression and exact CI required.
+
+
+Exact preceding `27ea32b5d32b2571e60e765e32cbb3ee4971803f` [CI 49637544895](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49637544895) failed Rust compilation: five discovery handlers were visible only to their immediate parent (E0603). Widen visibility only to the scoped module; correct pending invitation display to check issuer's current local manager grant as acceptance does, and remove redundant fixture request. No proof of runtime failure or recovery success from that failed build. Integrated stable edit candidate retains original policy evidence and adds conflict denial after actual auto-apply. Exact successor CI required.
