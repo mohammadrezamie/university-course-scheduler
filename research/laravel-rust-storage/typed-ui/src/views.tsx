@@ -1,6 +1,6 @@
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
-import type { Agenda, AgendaFilter, Day, Overview, Session, ViewBridge } from "./contracts";
+import type { Agenda, AgendaFilter, Day, Overview, Proposal, Session, ViewBridge } from "./contracts";
 import "./theme.css";
 const weekdays=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"] as const;
 const fa=(n:number)=>n.toLocaleString("fa-IR");
@@ -25,11 +25,15 @@ function SessionDetails({x}:{x:Session}){
 function AgendaList({model,filter}:{model:Agenda;filter:AgendaFilter}){
  return <>{visibleDays(model,filter).map(d=><section key={d.day} className="border-0 p-0 mb-4"><h4>{label(d.day)} · {fa(d.sessions.length)} جلسه</h4><ul className="agenda-items">{d.sessions.length?d.sessions.map(x=><SessionDetails key={x.id} x={x}/>):<li>جلسه‌ای ثبت نشده است.</li>}</ul></section>)}</>;
 }
+function ProposalReview({model}:{model:Proposal}){
+ return <><p>جلسات پیشنهادی: {fa(model.rows.length)} · اهداف بدون تخصیص: {model.unassigned===null?"نامشخص":fa(model.unassigned)}</p><ul className="proposal-rows">{model.rows.map(([course,teacher,room,day,time],i)=><li key={i}><strong dir="auto">{course}</strong><span>{day} · <bdi dir="ltr">{time}</bdi> · {teacher} · {room}</span></li>)}</ul></>;
+}
 // Each host has one rendering owner. Clear synchronously before scope/revision transitions.
 const roots=new WeakMap<HTMLElement,Root>();
 function root(host:HTMLElement){let r=roots.get(host);if(!r){r=createRoot(host);roots.set(host,r);}return r;}
 function clear(host:HTMLElement){const r=roots.get(host);if(r){flushSync(()=>r.unmount());roots.delete(host);}host.replaceChildren();delete host.dataset.renderer;}
 const bridge:ViewBridge=Object.freeze({
+ proposal(host:HTMLElement,model:Proposal){flushSync(()=>root(host).render(<ProposalReview model={model}/>));host.dataset.renderer="react";},
  overview(host:HTMLElement,model:Overview|null){if(!model){clear(host);return;}flushSync(()=>root(host).render(<OverviewCards model={model}/>));host.dataset.renderer="react";},
  agenda(grid:HTMLElement,list:HTMLElement,model:Agenda,filter:AgendaFilter){flushSync(()=>{root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});grid.dataset.renderer="react";list.dataset.renderer="react";},
  table(host:HTMLElement,rows:readonly (readonly (string|number)[])[]){if(!rows.length){clear(host);return;}flushSync(()=>root(host).render(<>{rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</>));host.dataset.renderer="react";},

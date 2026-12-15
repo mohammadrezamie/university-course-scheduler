@@ -14,7 +14,20 @@
  const setEnabled=(id,yes)=>{for(const e of form(id))e.disabled=!yes;};
  const sessionChoice=()=>c.state().details?.sessions.find(x=>x.id===form("edit-session").id.value);
  function sessionButtons(){const x=sessionChoice(),s=c.state(),ok=x&&x.state==="draft"&&x.instructorFile===s.file?.id&&!s.file.archived&&!s.term.archived&&s.details?.context&&s.details.offerings.some(o=>o.id===x.offering&&o.state==="draft");$("session-edit").disabled=!ok||x.locked;$("session-lock").disabled=!ok||x.locked;$("session-unlock").disabled=!ok||!x.locked;$("session-cancel").disabled=!ok||x.locked;}
- function showProposal(){const s=c.state(),p=s.preview?.proposals.find(x=>x.proposal===$("proposals").value);$("proposal-detail").textContent=p?JSON.stringify({rank:p.rank,unassigned:p.unassignedTargets,assignments:p.assignments.map(a=>({course:s.details.offerings.find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / "),teacher:s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name||("استاد پرونده "+a.assignment.instructorFile.slice(0,8)+" · "+a.assignment.instructor.slice(0,8)),room:s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name,day:days[a.assignment.slot.day],start:clock(a.assignment.slot.startMinute),end:clock(a.assignment.slot.endMinute)}))},null,2):"";$("apply-plan").disabled=!p||!p.assignments.length||s.file.archived||s.term.archived;}
+ function showProposal(){
+  const s=c.state(),p=s.preview?.proposals.find(x=>x.proposal===$("proposals").value),host=$("proposal-detail"),diag=$("proposal-technical");
+  clearView(host);diag.textContent="";$("proposal-technical-box").hidden=!p;if(!p)$("proposal-technical-box").open=false;
+  if(p){
+   const rows=p.assignments.map(a=>[s.details.offerings.find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / ")||"گروه انتخاب‌شده",s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name||("استاد پرونده "+a.assignment.instructorFile.slice(0,8)+" · "+a.assignment.instructor.slice(0,8)),s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name||"اتاق نامشخص",days[a.assignment.slot.day]||"روز نامشخص",clock(a.assignment.slot.startMinute)+" – "+clock(a.assignment.slot.endMinute)]);
+   const model={rows,unassigned:Array.isArray(p.unassignedTargets)?p.unassignedTargets.length:null};
+   if(window.VahedchiTypedViews)window.VahedchiTypedViews.proposal(host,model);else{
+    const summary=document.createElement("p");summary.textContent="جلسات پیشنهادی: "+rows.length+" · اهداف بدون تخصیص: "+(model.unassigned??"نامشخص");host.append(summary);
+    const list=document.createElement("ul");list.className="proposal-rows";for(const [course,teacher,room,day,time] of rows){const li=document.createElement("li"),title=document.createElement("strong"),detail=document.createElement("span"),clockLabel=document.createElement("bdi");title.textContent=course;title.dir="auto";clockLabel.dir="ltr";clockLabel.textContent=time;detail.append(day+" · ",clockLabel," · "+teacher+" · "+room);li.append(title,detail);list.append(li);}host.append(list);
+   }
+   diag.textContent=JSON.stringify({rank:p.rank,unassigned:p.unassignedTargets,outcomes:s.preview.bestProposalOutcomes},null,2);
+  }
+  $("apply-plan").disabled=!p||!p.assignments.length||s.file.archived||s.term.archived;
+ }
  function renderPlanning(s){const d=s.details,ok=!!d&&!s.file.archived&&!s.term.archived,local=ok&&d.context?.files.length===1&&d.context.files[0].file===s.file.id,o=s.selectedOffering;
   for(const id of ["evaluation","new-offering","teacher-rule","teaching-policy"])opts(form(id).course,d?.courses||[]);
   for(const id of ["evaluation","teacher-rule","manual-session","edit-session"])opts(form(id).instructor,d?.instructors||[]);
@@ -64,9 +77,9 @@
   $("rule-save").disabled=!local||s.rule?.instructor!==form("teacher-rule").instructor.value||ruleKey!==form("teacher-rule").instructor.value;
   $("rule-result").textContent=s.rule&&s.rule.instructor===ruleKey?(s.rule.record?"شرایط ثبت‌شده":"شرایط ثبت نشده"):"";
   $("policy-result").textContent=d?.policy?"نسخه الگو "+d.policy.revision+"؛ بدون تأیید رسمی":"الگوی صریح ثبت نشده";
-  $("sessions").replaceChildren();for(const x of d?.sessions||[]){const tr=document.createElement("tr");for(const v of [days[x.day],clock(x.startMinute)+" – "+clock(x.endMinute),d.instructors.find(t=>t.id===x.instructor)?.name||"استاد پرونده دیگر",d.context.rooms.find(r=>r.id===x.room)?.name||"—",x.state==="cancelled"?"لغوشده":x.locked?"قفل":"پیش‌نویس"]){const td=document.createElement("td");td.textContent=v;tr.append(td);}$("sessions").append(tr);}
+  tableRows("sessions",(d?.sessions||[]).map(x=>[days[x.day],clock(x.startMinute)+" – "+clock(x.endMinute),d.instructors.find(t=>t.id===x.instructor)?.name||"استاد پرونده دیگر",d.context.rooms.find(r=>r.id===x.room)?.name||"—",x.state==="cancelled"?"لغوشده":x.locked?"قفل":"پیش‌نویس"]));
   opts(form("edit-session").id,(d?.sessions||[]).filter(x=>x.state==="draft").map(x=>({id:x.id,name:days[x.day]+" "+clock(x.startMinute)+" · "+x.id.slice(0,8)})));sessionButtons();
-  opts($("proposals"),(s.preview?.proposals||[]).map((x,i)=>({id:x.proposal,name:"پیشنهاد "+(i+1)+" · "+x.assignments.length+" جلسه"})));$("plan-diagnostics").textContent=s.preview?(s.preview.searchPruned?"جست‌وجوی محدود؛ ":"")+JSON.stringify(s.preview.bestProposalOutcomes):"";showProposal();
+  opts($("proposals"),(s.preview?.proposals||[]).map((x,i)=>({id:x.proposal,name:"پیشنهاد "+(i+1)+" · "+x.assignments.length+" جلسه"})));$("plan-diagnostics").textContent=s.preview?(s.preview.searchPruned?"جست‌وجو محدود شده است؛ ":"")+"پیشنهادها پیش‌نویس هستند؛ نتیجه بررسی و تخصیص‌های انجام‌نشده را قبل از ثبت بخوانید.":"";showProposal();
   if(historyRevision!==s.workspace?.revision||!s.session||s.stale){$("history-list").replaceChildren();historyCursor=null;historyRevision=null;}$("history-next").hidden=!historyCursor;$("archive").disabled=!ok;
  }
  const reportKeys={header:[["major","رشته"],["degree","مقطع"],["track","گرایش"],["programCode","کد رشته / گروه"],["headName","نام کامل مدیر گروه"]],offering:[["notes","توضیحات"],["examDate","تاریخ امتحان"],["examTime","زمان امتحان (HH:MM)"],["groupNumber","شماره گروه"]],session:[["givenName","نام استاد"],["familyName","نام خانوادگی استاد"]],pending:[["notes","توضیحات"],["capacity","ظرفیت (خالی = نامشخص)"]]};
