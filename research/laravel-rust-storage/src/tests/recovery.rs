@@ -339,7 +339,13 @@ async fn academic_snapshot_round_trip()->laravel::Result<()>{
     let target_dir=tempfile::tempdir()?;let target=app(target_dir.path(),true);
     target.command("migrate").await.assert_successful();let target_db=connection(&target).await?;
     let mut broken:Snapshot=serde_json::from_str(&serde_json::to_string(&snapshot)?)?;
-    broken.tables.get_mut("planning_audit").expect("audit").last_mut().expect("event")[5]=json!("null");
+    // Target the demand update by stable revision and operation, not the last event.
+    // Later availability inserts have null before-values, so that mutation would be a no-op.
+    let changed=broken.tables.get_mut("planning_audit").expect("audit").iter_mut()
+        .find(|row|row[0]==10&&row[3]=="demand").expect("demand update");
+    assert_ne!(changed[5],json!("null"));
+    changed[5]=json!("null");
+    assert!(broken!=snapshot,"tamper fixture must actually differ");
     assert!(restore(&target_db,&key,&seal(&key,&broken)?).await.is_err());
     assert_eq!(target_db.query("SELECT count(*) FROM members").scalar::<i64>().await?,Some(0));
     let mut broken_timing:Snapshot=serde_json::from_str(&serde_json::to_string(&snapshot)?)?;
