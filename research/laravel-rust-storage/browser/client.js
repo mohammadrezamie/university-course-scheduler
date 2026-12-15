@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -130,8 +130,8 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null;
-  const clearTransient=()=>{membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;};
+  let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null,catalogDetail=null;
+  const clearTransient=()=>{membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -241,7 +241,7 @@
   function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
    workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
   }
-  const state=()=>copy({session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,preview:preview?.value??null});
+  const state=()=>copy({session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -276,6 +276,24 @@
    firstFiles:()=>run(()=>loadFiles(null)),
    firstTerms:()=>run(()=>loadTerms(null)),
    firstWorkspaces:()=>run(()=>loadWorkspaces(null)),
+   readCatalog:(kind,id)=>run(async()=>{
+    need(["course","instructor"].includes(kind)&&details?.[kind==="course"?"courses":"instructors"].some(x=>x.id===id));catalogDetail=null;
+    const p=stamp(),v=pinned(await api("catalog/detail",{stamp:p,kind,id}),p,true),x=v.record;
+    received(v.publicationAllowed===false&&v.archived===(file.archived||term.archived)&&x?.id===id&&rev(x.recordRevision)&&typeof x.name==="string"&&Object.hasOwn(x,"origin"));
+    if(kind==="course")received(typeof x.code==="string"&&[x.theory100,x.practical100].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)&&x.metadata&&["major","degree","track","cohort","curriculum"].every(k=>x.metadata[k]===null||typeof x.metadata[k]==="string")&&Array.isArray(x.aliases)&&x.aliases.length<=20);
+    else received(["faculty","visiting","assistant","unknown"].includes(x.appointment)&&typeof x.department==="string"&&typeof x.external==="boolean"&&(x.max100===null||Number.isSafeInteger(x.max100)&&x.max100>=0&&x.max100<=1000000));
+    catalogDetail={kind,id,record:copy(x)};return copy(catalogDetail);
+   }),
+   changeCatalog:(kind,id,fields)=>run(async()=>{
+    const p=writable(),d=catalogDetail;need(d?.kind===kind&&d.id===id&&details?.[kind==="course"?"courses":"instructors"].some(x=>x.id===id),"Read exact record first");
+    let payload;
+    if(kind==="course"){need(Object.keys(fields).sort().join(",")==="code,metadata,name,practical100,theory100");payload={...fields,aliases:copy(d.record.aliases)};}
+    else {need(kind==="instructor"&&Object.keys(fields).sort().join(",")==="appointment,department,external,max100,name");payload=fields;}
+    const v=await api("catalog/"+kind+"/change",{stamp:p,id,expectedRecordRevision:d.record.recordRevision,...payload});
+    received(v.publicationAllowed===false&&v.record?.id===id&&v.record.recordRevision===d.record.recordRevision+1&&JSON.stringify(v.record.origin)===JSON.stringify(d.record.origin)&&(kind!=="course"||JSON.stringify(v.record.aliases)===JSON.stringify(d.record.aliases)));
+    return adopt(v);
+   }),
+   renameFile:name=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"rename",name});received(v.file?.id===p.file&&v.file.archived===false&&v.file.revision===p.expectedFileRevision+1&&typeof v.file.name==="string"&&v.file.name!==file.name);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
    createCourse:(code,name,theory100,practical100)=>run(async()=>adopt(await api("catalog/course/create",{stamp:writable(),code,name,theory100,practical100}))),
    createInstructor:(name,appointment,max100)=>run(async()=>adopt(await api("catalog/instructor/create",{stamp:writable(),name,appointment,max100,external:false,department:null}))),
    saveDemand:(course,requested)=>run(async()=>{const row=details?.demand.find(x=>x.id===course);need(row);return adopt(await api("demand/save",{stamp:writable(),course,expectedDemandRevision:row.demandRevision??0,requested}));}),
