@@ -109,10 +109,14 @@
   function pinned(v,p,hasFile=false){if(v.revision!==p.expectedRevision||(Object.hasOwn(v,"termRevision")&&v.termRevision!==p.expectedTermRevision)||(hasFile&&v.fileRevision!==p.expectedFileRevision))throw new ApiError(409);return v;}
   async function loadWorkspaces(after=null){const v=await api("workspace/page",{limit:LIMIT,after});received(["root","member"].includes(v.globalRole));globalRole=v.globalRole;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=page(v.items);received(workspaces.every(x=>rev(x.revision)&&(globalRole==="root"?x.role==="root":["manager","representative"].includes(x.role))));workspaceAfter=checkedCursor(v.nextAfter,after);workspace=null;terms=[];termAfter=null;clearTerm();stale=false;return copy(workspaces);}
   async function loadTerms(after=null){need(workspace);const v=await api("term/page",{space:workspace.id,expectedRevision:workspace.revision,limit:LIMIT,after});if(v.revision!==workspace.revision)throw new ApiError(409);terms=page(v.items);received(terms.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));termAfter=checkedCursor(v.nextAfter,after);clearTerm();return copy(terms);}
+  function checkedFileCursor(v,p,rows,stack){
+   if(v==null)return null;
+   received(typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).sort().join(",")==="after,revision,space,term,termRevision"&&v.space===p.space&&v.term===p.term&&v.revision===p.expectedRevision&&v.termRevision===p.expectedTermRevision&&typeof v.after==="string"&&v.after===rows.at(-1)?.id&&rows.length===LIMIT&&!stack.some(x=>x?.after===v.after));return copy(v);
+  }
   async function loadFiles(cursor=null,stack=[null]){
    const p=base(),v=pinned(await api("files",{...p,limit:LIMIT,cursor}),p),rows=page(v.files);
    received(rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));
-   const next=checkedCursor(v.cursor,cursor);received(next===null||!stack.includes(next));
+   received(v.termRevision===p.expectedTermRevision);const next=checkedFileCursor(v.cursor,p,rows,stack);
    files=rows;fileCursor=next;filePages=stack;clearFile();return copy(files);
   }
   async function loadDetails(){clearTransient();const p=stamp();const [courses,instructors,demand,context,offerings]=await Promise.all([api("catalog/page",{stamp:p,kind:"course",limit:LIMIT,after:null}),api("catalog/page",{stamp:p,kind:"instructor",limit:LIMIT,after:null}),api("demand/page",{stamp:p,limit:LIMIT,after:null}),api("teaching/context/read",{stamp:p}),api("offering/page",{stamp:p,limit:LIMIT,after:null})]);for(const x of [courses,instructors,demand,context,offerings])pinned(x,p,true);const ctx=context.context;received(ctx===null||typeof ctx.id==="string"&&Array.isArray(ctx.files)&&ctx.files.some(x=>x.file===p.file&&x.revision===p.expectedFileRevision)&&Array.isArray(ctx.rooms));
@@ -142,7 +146,7 @@
    return copy(details);
   }
   // A second file is explicitly discovered and read at the same authorized scope revision.
-  async function peerFiles(cursor=null){const p=writable(),v=pinned(await api("files",{...base(),limit:LIMIT,cursor}),p);const rows=page(v.files);received(rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));coord={files:rows.filter(x=>x.id!==file.id&&!x.archived),cursor:v.cursor??null,peer:null};return copy(coord);}
+  async function peerFiles(cursor=null){const p=writable(),v=pinned(await api("files",{...base(),limit:LIMIT,cursor}),p);const rows=page(v.files);received(rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));received(v.termRevision===p.expectedTermRevision);coord={files:rows.filter(x=>x.id!==file.id&&!x.archived),cursor:checkedFileCursor(v.cursor,p,rows,[cursor]),peer:null};return copy(coord);}
   async function peerRead(id,after=null){need(coord?.files.some(x=>x.id===id));const p=base(),row=coord.files.find(x=>x.id===id);if(after!==null)need(coord.peer?.file.id===id&&coord.peer.next===after);
    const v=pinned(await api("file/read",{space:p.space,term:p.term,id}),p);if(v.file?.id!==id||v.file.revision!==row.revision||v.file.archived||v.termArchived)throw new ApiError(409);
    const stamp={...p,file:id,expectedFileRevision:row.revision};const [cat,ctx]=await Promise.all([api("catalog/page",{stamp,kind:"course",limit:LIMIT,after}),api("teaching/context/read",{stamp})]);pinned(cat,stamp,true);pinned(ctx,stamp,true);

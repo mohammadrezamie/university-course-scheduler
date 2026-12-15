@@ -480,3 +480,6 @@ Keep the live status outside busy/inert panels so loading and acknowledgements r
 
 ## Staged large-workspace file navigation — #115 / #66
 Revision-pinned previous/first/next traversal of authorized 50-file pages, cursor cycle denial, page-local Persian/Arabic letter and numeral matching (not identity normalization), archived labels and explicit partial-page state. Clear filter, cursors and rendered data on revision or permission loss; no persistent private cache or client-side global search claim. Add deterministic 205-file transport regression (stale/cycle/revocation) and actual browser fixture creating 205 additional files, checking unique complete traversal, previous, filtering and concurrent revision refusal. Existing backend access and write contracts unchanged. Separate staging protects predecessor CI; exact integrated browser verification and full visual acceptance remain required.
+
+
+File cursor protocol correction: source inspection of `scoped.rs` confirms the actual cursor is a structured object, not the discovery string cursor. Validate exact space/term/workspace revision/term revision, last returned ID, full page and non-repeated position; preserve the structured token unchanged for both main and peer navigation. Regression now mocks the actual protocol rather than an invented string token. No change to server authorization.
