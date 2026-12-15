@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/review","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -51,6 +51,19 @@
  function filterFilePage(rows,query){
   const norm=x=>digits(x).normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u064b-\u065f\u0670\u0640\u200c\u200d]/g,'').replace(/\s+/g,' ').toLowerCase();
   const q=norm(query);return rows.filter(x=>norm(x.name).includes(q));
+ }
+ // Exact physical capacity and participant projection: a single offering, never summed twice.
+ const seatValue=n=>n===null||Number.isSafeInteger(n)&&n>=0&&n<=1000000;
+ const participantKey=x=>JSON.stringify([x.file,x.course]);
+ function offeringCapacityView(o){
+  if(!o)return null;
+  need(o.publicationAllowed===false&&o.institutionApproved===false&&o.physicalOfferings===1&&rev(o.revision)&&Array.isArray(o.participants)&&o.participants.length>=1&&o.participants.length<=20&&Array.isArray(o.components));
+  const parts=o.participants;need(new Set(parts.map(participantKey)).size===parts.length&&parts.every(x=>typeof x.file==="string"&&typeof x.course==="string"&&typeof x.name==="string"&&typeof x.code==="string"&&typeof x.programLabel==="string"&&typeof x.cohortLabel==="string"&&seatValue(x.seats)&&Number.isSafeInteger(x.theory100)&&x.theory100>=0&&Number.isSafeInteger(x.practical100)&&x.practical100>=0&&["pending","common","additional-required"].includes(x.coverage)));
+  const cap=o.capacity;need(cap&&seatValue(cap.physicalCapacity));const known=parts.reduce((n,x)=>n+(x.seats??0),0),unknown=parts.filter(x=>x.seats===null).length;
+  need(cap.knownAllocated===known&&cap.unknownAllocations===unknown&&(cap.physicalCapacity===null||known<=cap.physicalCapacity)&&cap.unallocated===(unknown===0&&cap.physicalCapacity!==null?cap.physicalCapacity-known:null));
+  need(Number.isSafeInteger(o.unboundDraftSessions)&&o.unboundDraftSessions>=0&&o.components.every(x=>Number.isSafeInteger(x.activeDraftSessions)&&x.activeDraftSessions>=0));
+  const sessions=o.unboundDraftSessions+o.components.reduce((n,x)=>n+x.activeDraftSessions,0);
+  return {capacity:cap.physicalCapacity,known,unknown,unallocated:cap.unallocated,sessions,revision:o.revision,editable:o.state==="draft"&&sessions===0,participants:parts.map(x=>({key:participantKey(x),name:x.name,code:x.code,program:x.programLabel,cohort:x.cohortLabel,theory100:x.theory100,practical100:x.practical100,seats:x.seats,coverage:x.coverage}))};
  }
  // Read-only, page-local summary. Never turn a partial page or unknown demand into a whole-file total.
  function scopeOverview(s){
@@ -248,6 +261,21 @@
     const part=(pin,course,kind,seats,programLabel,cohortLabel)=>({...pin,course,kind,seats,coverage:"pending",approvalRef:null,approver:null,programLabel,cohortLabel});
     const v=await api("offering/create",{...base(),capacity,participants:[part(pins[0],main,"main",seats,program,cohort),part(pins[1],other,"equivalent",otherSeats,otherProgram,otherCohort)]});return adoptMany(v,pins);
    }),
+   reviseOfferingCapacity:(id,expectedOfferingRevision,capacity,allocations)=>run(async()=>{
+    activeOffering(id);const o=selectedOffering,model=offeringCapacityView(o);need(o?.id===id&&model?.editable&&model.revision===expectedOfferingRevision&&seatValue(capacity),"Read the exact unscheduled offering");
+    need(Array.isArray(allocations)&&allocations.length===o.participants.length&&new Set(allocations.map(participantKey)).size===allocations.length&&allocations.every(x=>seatValue(x.seats)&&o.participants.some(p=>participantKey(p)===participantKey(x))),"Exact participant allocations required");
+    const pins=sharedPins(o),review=o.review,known=allocations.reduce((n,x)=>n+(x.seats??0),0);
+    need(capacity===null||known<=capacity,"Known allocation exceeds physical capacity");
+    need(capacity!==model.capacity||allocations.some(x=>x.seats!==o.participants.find(p=>participantKey(p)===participantKey(x)).seats),"No change");
+    if(review!==null)received(review&&Array.isArray(review.participants)&&review.participants.length===o.participants.length&&new Set(review.participants.map(participantKey)).size===review.participants.length&&o.participants.every(x=>review.participants.some(p=>participantKey(p)===participantKey(x)))&&review.institutionApproved===false);
+    const participants=o.participants.map(x=>({file:x.file,course:x.course,seats:allocations.find(a=>participantKey(a)===participantKey(x)).seats,coverage:x.coverage,approvalRef:x.approvalRef,approver:x.approver,sourceDepartment:review?.participants.find(p=>participantKey(p)===participantKey(x))?.sourceDepartment??null}));
+    received(participants.every(x=>["pending","common","additional-required"].includes(x.coverage)&&(x.coverage==="pending"?x.approvalRef===null&&x.approver===null:typeof x.approvalRef==="string"&&typeof x.approver==="string")));
+    const responsibleDepartment=review?.responsibleDepartment??null;
+    const v=await api("offering/review",{...base(),offering:id,expectedOfferingRevision,files:pins,capacity,responsibleDepartment,participants});
+    const after=v.offering;let next;try{next=offeringCapacityView(after);}catch{received(false);}
+    received(v.institutionApproved===false&&v.publicationAllowed===false&&after?.id===id&&next?.revision===expectedOfferingRevision+1&&next.capacity===capacity&&next.editable&&after.participants.length===participants.length&&after.review?.institutionApproved===false&&after.review.responsibleDepartment===responsibleDepartment&&Array.isArray(after.review.participants)&&after.review.participants.length===participants.length&&participants.every(x=>after.participants.some(p=>participantKey(p)===participantKey(x)&&p.seats===x.seats&&p.coverage===x.coverage&&p.approvalRef===x.approvalRef&&p.approver===x.approver)&&after.review.participants.some(p=>participantKey(p)===participantKey(x)&&p.sourceDepartment===x.sourceDepartment)));
+    return adoptMany(v,pins);
+   }),
    createSharedContext:(name,rooms)=>run(async()=>{need(details&&!details.context&&coord?.peer&&coord.peer.context===null);const pins=peerPins();return adoptMany(await api("teaching/context/create",{...base(),name,files:pins,rooms}),pins);}),
    configureSplitComponent:(id,theory100,practical100)=>run(async()=>{activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.components.length===0);const components=splitComponents(o.participants,theory100,practical100),pins=sharedPins(o);return adoptMany(await api("offering/components",{...base(),offering:id,expectedOfferingRevision:o.revision,files:pins,components}),pins);}),
    readSharedRule:instructor=>run(async()=>{need(details?.instructors.some(i=>i.id===instructor));const p=fullContext();rule=null;rule={instructor,record:pinned(await api("teaching/rules/read",{...p,instructorFile:file.id,instructor}),p).rules};return copy(rule);}),
@@ -319,6 +347,6 @@
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&type==="image/png"?"png":kind==="student"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,filterFilePage};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,filterFilePage,offeringCapacityView};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);

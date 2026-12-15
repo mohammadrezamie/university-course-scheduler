@@ -1,6 +1,6 @@
 "use strict";
 (()=>{
- const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows,scopeOverview,studentAgenda,filterFilePage}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
+ const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows,scopeOverview,studentAgenda,filterFilePage,offeringCapacityView}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
  const status=(text,code="ok")=>{$("status").textContent=text;$("status").dataset.state=code;};
  const navLinks=[...document.querySelectorAll(".section-nav a")];
  const clearNav=()=>navLinks.forEach(link=>link.removeAttribute("aria-current"));
@@ -8,7 +8,7 @@
  const values=(select,items,label="انتخاب کنید",chosen="")=>{select.replaceChildren(new Option(label,""));for(const i of items)select.add(new Option(i.name,i.id));select.value=chosen;};
  let running=false,previousScope=null,historyCursor=null,historyRevision=null,evalKey=null,ruleKey=null,editKey=null,sharedRuleKey=null;
  const days=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"],form=id=>$(id).elements,scoreIds=["K01","K02","K03","K04","K05","K06"];
- const planForms=["report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
+ const planForms=["capacity-review","report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
  const fillDays=(id,name,optional=false)=>{const s=form(id)[name];s.replaceChildren();if(optional)s.add(new Option("بدون روز دوم",""));days.forEach((v,i)=>s.add(new Option(v,String(i))));};
  for(const id of ["append-policy","shared-rule","shared-policy","teacher-rule","teaching-policy","manual-session","edit-session"]){fillDays(id,"day");if(form(id).day2)fillDays(id,"day2",true);if(form(id).day3)fillDays(id,"day3",true);}
  const opts=(s,items)=>values(s,items,"انتخاب کنید",s.value);
@@ -30,6 +30,23 @@
    diag.textContent=JSON.stringify({rank:p.rank,unassigned:p.unassignedTargets,outcomes:s.preview.bestProposalOutcomes},null,2);
   }
   $("apply-plan").disabled=!p||!p.assignments.length||s.file.archived||s.term.archived;
+ }
+ let capacityKey=null;
+ const seatLabel=x=>x===null?"نامشخص":x.toLocaleString("fa-IR");
+ function renderCapacity(s){
+  const host=$("offering-summary"),editor=$("capacity-review"),fields=$("capacity-seats"),o=s.selectedOffering;let m=null;try{m=offeringCapacityView(o);}catch{}
+  clearView(host);
+  if(!m){capacityKey=null;fields.replaceChildren();editor.reset();editor.hidden=true;$("capacity-review-note").textContent="";return;}
+  if(window.VahedchiTypedViews)window.VahedchiTypedViews.capacity(host,m);else{
+   const summary=document.createElement("p");summary.textContent="ظرفیت فیزیکی: "+seatLabel(m.capacity)+" · سهم مشخص: "+seatLabel(m.known)+" · سهم نامشخص: "+seatLabel(m.unknown)+" مورد · باقی‌مانده: "+seatLabel(m.unallocated)+" · جلسات فعال: "+seatLabel(m.sessions);host.append(summary);
+   const ul=document.createElement("ul");ul.className="capacity-participants";for(const x of m.participants){const li=document.createElement("li"),name=document.createElement("strong"),detail=document.createElement("span");name.textContent=x.name;detail.textContent=x.code+" · "+x.program+" / "+x.cohort+" · "+x.theory100/100+" نظری / "+x.practical100/100+" عملی · سهم "+seatLabel(x.seats)+" · "+({pending:"در انتظار بررسی",common:"پوشش مشترک ثبت‌شده","additional-required":"پوشش تکمیلی لازم"}[x.coverage]);li.append(name,detail);ul.append(li);}host.append(ul);
+  }
+  const ids=[...new Set(o.participants.map(x=>x.file))],ctx=s.details?.context,peer=s.coord?.peer,all=ids.includes(s.file.id)&&(ids.length===1||ctx&&ids.every(id=>ctx.files.some(x=>x.file===id&&!x.archived))||ids.length===2&&peer&&!peer.file.archived&&ids.includes(peer.file.id));
+  const editable=!!(s.session&&!s.stale&&!s.file.archived&&!s.term.archived&&m.editable&&all),key=JSON.stringify([s.workspace.revision,s.file.id,o.id,o.revision,editable]);
+  editor.hidden=!editable;
+  if(capacityKey!==key){capacityKey=key;fields.replaceChildren();editor.reset();if(editable){form("capacity-review").capacity.value=m.capacity??"";for(const [i,x] of m.participants.entries()){const label=document.createElement("label"),input=document.createElement("input");label.textContent="سهم "+x.name+" · "+x.program+" / "+x.cohort;input.name="seat"+i;input.inputMode="numeric";input.value=x.seats??"";label.append(input);fields.append(label);}}}
+  if(!editable){fields.replaceChildren();editor.reset();}
+  $("capacity-review-note").textContent=m.editable?(all?"اصلاح ظرفیت فقط پیش از ثبت جلسات فعال ممکن است؛ خالی = نامشخص، صفر = بدون سهم.":"برای اصلاح، ابتدا تمام پرونده‌های مشارکت‌کننده را در محدوده مجاز بازخوانی کنید."):"گروه لغوشده یا دارای جلسه فعال؛ اصلاح ظرفیت در این رابط مجاز نیست.";
  }
  function renderPlanning(s){const d=s.details,ok=!!d&&!s.file.archived&&!s.term.archived,local=ok&&d.context?.files.length===1&&d.context.files[0].file===s.file.id,o=s.selectedOffering;
   for(const id of ["evaluation","new-offering","teacher-rule","teaching-policy"])opts(form(id).course,d?.courses||[]);
@@ -56,7 +73,7 @@
   $("shared-rule-save").disabled=!whole||!sharedRuleKey||sharedRuleKey!==sr||s.rule?.instructor!==sr||s.rule?.record!==null;
   $("shared-rule-result").textContent=whole&&s.rule&&sharedRuleKey===sr?(s.rule.record?"شرایط قبلی موجود است؛ ویرایش کامل لازم است":"شرایط قبلی ثبت نشده"):"";
   const localGroup=ok&&o?.state==="draft"&&o.participants.length===1&&o.participants[0].file===s.file.id;
-  $("offering-summary").textContent=o?o.participants.map(x=>x.name+" · سهم "+(x.seats??"نامشخص")).join(" / ")+" · "+o.components.length+" جزء":"";
+  renderCapacity(s);
   $("configure-component").disabled=!localGroup||o.components.length>0;
   opts(form("manual-session").component,(o?.components||[]).map(x=>({id:x.id,name:x.theory100/100+" نظری / "+x.practical100/100+" عملی"})));
   $("new-context").hidden=!!d?.context;$("local-teaching").hidden=!d?.context;
@@ -193,6 +210,7 @@
  submit("evaluation",v=>act(()=>c.saveEvaluation(v.instructor,v.course,c.state().evaluation?.evaluation?.revision??0,scoreIds.map(criterion=>({criterion,score:bound(v[criterion],100)}))),"ارزیابی ثبت شد",true));
  submit("new-offering",(v,f)=>act(async()=>{await c.createOffering(v.course,nullableInt(v.capacity),nullableInt(v.seats),v.program,v.cohort);f.reset();},"گروه ثبت شد",true));
  $("offering").onchange=e=>{if(e.target.value)act(()=>c.readOffering(e.target.value),"گروه خوانده شد");else act(()=>c.readOffering(null));};
+ submit("capacity-review",(v,f)=>act(()=>{const o=c.state().selectedOffering;return c.reviseOfferingCapacity(o.id,o.revision,nullableInt(v.capacity),o.participants.map((x,i)=>({file:x.file,course:x.course,seats:nullableInt(v["seat"+i])})));},"ظرفیت و سهم‌ها اصلاح شد",true));
  $("peer-files").onclick=()=>act(()=>c.peerFiles());$("peer-next-files").onclick=()=>act(()=>c.peerNextFiles());
  $("peer-file").onchange=e=>{if(e.target.value)act(()=>c.peerRead(e.target.value),"پرونده دوم خوانده شد");else act(()=>c.peerFiles());};
  $("peer-next-courses").onclick=()=>act(()=>c.peerNextCourses(),"پرونده دوم خوانده شد");

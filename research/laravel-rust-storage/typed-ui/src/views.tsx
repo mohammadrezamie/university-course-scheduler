@@ -1,6 +1,6 @@
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
-import type { Agenda, AgendaFilter, Day, Overview, Proposal, Session, ViewBridge } from "./contracts";
+import type { Agenda, AgendaFilter, Capacity, Day, Overview, Proposal, Session, ViewBridge } from "./contracts";
 import "./theme.css";
 const weekdays=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"] as const;
 const fa=(n:number)=>n.toLocaleString("fa-IR");
@@ -28,11 +28,17 @@ function AgendaList({model,filter}:{model:Agenda;filter:AgendaFilter}){
 function ProposalReview({model}:{model:Proposal}){
  return <><p>جلسات پیشنهادی: {fa(model.rows.length)} · اهداف بدون تخصیص: {model.unassigned===null?"نامشخص":fa(model.unassigned)}</p><ul className="proposal-rows">{model.rows.map(([course,teacher,room,day,time],i)=><li key={i}><strong dir="auto">{course}</strong><span>{day} · <bdi dir="ltr">{time}</bdi> · {teacher} · {room}</span></li>)}</ul></>;
 }
+function CapacityReview({model:m}:{model:Capacity}){
+ const val=(x:number|null)=>x===null?"نامشخص":fa(x);
+ const coverage={pending:"در انتظار بررسی",common:"پوشش مشترک ثبت‌شده","additional-required":"پوشش تکمیلی لازم"} as const;
+ return <><p className="text-vc-ink">ظرفیت فیزیکی: {val(m.capacity)} · سهم مشخص: {val(m.known)} · سهم نامشخص: {fa(m.unknown)} مورد · باقی‌مانده: {val(m.unallocated)} · جلسات فعال: {fa(m.sessions)}</p><ul className="capacity-participants">{m.participants.map(x=><li key={x.key}><strong dir="auto">{x.name}</strong><span><bdi>{x.code}</bdi> · <bdi>{x.program}</bdi> / <bdi>{x.cohort}</bdi> · {fa(x.theory100/100)} نظری / {fa(x.practical100/100)} عملی · سهم {val(x.seats)} · {coverage[x.coverage]}</span></li>)}</ul></>;
+}
 // Each host has one rendering owner. Clear synchronously before scope/revision transitions.
 const roots=new WeakMap<HTMLElement,Root>();
 function root(host:HTMLElement){let r=roots.get(host);if(!r){r=createRoot(host);roots.set(host,r);}return r;}
 function clear(host:HTMLElement){const r=roots.get(host);if(r){flushSync(()=>r.unmount());roots.delete(host);}host.replaceChildren();delete host.dataset.renderer;}
 const bridge:ViewBridge=Object.freeze({
+ capacity(host:HTMLElement,model:Capacity){flushSync(()=>root(host).render(<CapacityReview model={model}/>));host.dataset.renderer="react";},
  proposal(host:HTMLElement,model:Proposal){flushSync(()=>root(host).render(<ProposalReview model={model}/>));host.dataset.renderer="react";},
  overview(host:HTMLElement,model:Overview|null){if(!model){clear(host);return;}flushSync(()=>root(host).render(<OverviewCards model={model}/>));host.dataset.renderer="react";},
  agenda(grid:HTMLElement,list:HTMLElement,model:Agenda,filter:AgendaFilter){flushSync(()=>{root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});grid.dataset.renderer="react";list.dataset.renderer="react";},
