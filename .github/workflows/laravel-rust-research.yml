@@ -25,16 +25,10 @@ jobs:
         with:
           node-version: '26.15.0'
       - run: rustup toolchain install 1.100.1 --profile minimal
-      - name: Generate oracle corpus and resolve initial lock
+      - name: Generate oracle corpus and verify committed lock
         run: |
           node scripts/compiled-time-conformance.cjs --json > research/laravel-rust/time-cases.generated.json
-          if [ ! -f research/laravel-rust/Cargo.lock ]; then
-            cargo +1.100.1 generate-lockfile --manifest-path research/laravel-rust/Cargo.toml
-          fi
-          sha256sum research/laravel-rust/Cargo.lock
-          echo VCH_CARGO_LOCK_BEGIN
-          cat research/laravel-rust/Cargo.lock
-          echo VCH_CARGO_LOCK_END
+          echo '379e77b431e8a488313280edd788ff505e53a2bcf1c4adc4762d266bff8922cc  research/laravel-rust/Cargo.lock' | sha256sum --check
       - name: Exercise actual framework in process
         run: cargo +1.100.1 test --locked --manifest-path research/laravel-rust/Cargo.toml
       - name: Preserve candidate dependency resolution for review

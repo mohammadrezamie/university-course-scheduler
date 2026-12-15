@@ -122,3 +122,6 @@ No new production deployment, account creation, private data modification or mig
 - Added canonical decision register and machine-checked evidence ledger. Shared transformation and skill reuse follow separate scoped review; no unrelated rewrite of active DarsChin rebrand.
 
 - Reviewed 12 Tekin skills after 54-entrypoint inventory, added six identical adapted shared skills and source library in scheduler and reciprocal DarsChin candidate. Explicit full-product transformation plan recorded in DarsChin #533; code migration must be a reviewed rebrand-aligned workstream, not a direct rewrite on main. No Tekin edits or tool installation.
+
+## Corrected Laravel Rust qualification checkpoint
+- PR #30 corrected head 9247f6881df9db66218e09df94b2412a7476aa2a: Laravel Rust run 49430047417 passed two test groups (518 HTTP oracle cases and malformed-input/unregistered-route rejection), and three other exact-head runs 49430043711, 49430043509, 49430043606 passed. Lock resolved to 356 packages, log SHA-256 379e77b431e8a488313280edd788ff505e53a2bcf1c4adc4762d266bff8922cc. Captured exact Cargo.lock from successful logs, pinned CI to existing lock and recorded evidence. New exact-head locked CI pending; license/advisory assessment and full product parity remain open. No server, runtime integration or actual records.

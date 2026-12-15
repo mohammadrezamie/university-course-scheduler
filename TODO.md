@@ -71,3 +71,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [ ] Verify corrected HTTP corpus/rejections; capture and commit exact Cargo.lock, review license/advisories, rerun locked CI before integration.
 
 - [x] Record shared technology transformation plan in DarsChin #533 and add six adapted shared skills to both candidate branches; integration/review pending.
+
+- [x] Corrected Laravel Rust in-process HTTP corpus passed; captured exact successful Cargo.lock source and recorded digest; locked rerun pending.
+- [ ] Complete committed-lock SHA verification, dependency/license/advisory review and full feature/operational qualification.

@@ -79,6 +79,39 @@
       "limitations": "Lock artifact 16828735627 expires 2026-12-22; no advisory/HTTP evidence.",
       "next": "Corrected vectors, exact new CI, lock capture.",
       "rollback": "No application/DB change."
+    },
+    {
+      "id": "laravel-30-corrected",
+      "decision": "VC-006",
+      "pr": 30,
+      "head": "9247f6881df9db66218e09df94b2412a7476aa2a",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49430047417",
+          "outcome": "passed",
+          "scope": "Laravel Rust 0.3 actual in-process HTTP, two test groups"
+        },
+        {
+          "id": "49430043711",
+          "outcome": "passed",
+          "scope": "Existing applicable gate"
+        },
+        {
+          "id": "49430043509",
+          "outcome": "passed",
+          "scope": "Existing applicable gate"
+        },
+        {
+          "id": "49430043606",
+          "outcome": "passed",
+          "scope": "Existing applicable gate"
+        }
+      ],
+      "scope": "Research-only bounded time predicates",
+      "limitations": "Initial resolved lock; no full scheduler/auth/storage or advisory acceptance.",
+      "next": "Commit exact lock and rerun locked CI; review license and RustSec advisories.",
+      "rollback": "Research only; Node authority unchanged."
     }
   ]
 }

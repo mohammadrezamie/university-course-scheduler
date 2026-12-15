@@ -15,4 +15,4 @@ Current index, 2026-12-15. GitHub source and actual exact-head evidence are auth
 
 Each material change records decision/reason, source and exact tested head, actual outcomes including failed/skipped/pending, scope, limitations, compatibility, dependency/license, rollback, resource impact and next gate. Update handoff/requirements/roadmap/history and reciprocal record. Keep historical SHA evidence; never embed circular current SHA. No private records in Git. Run npm run docs:check (local consistency, not remote verification).
 
-Node remains synthetic reference. Laravel Rust test-only; initial compile failed, correction pending. No actual deployment or data migration.
+Node remains synthetic reference. Laravel Rust test-only; initial compile failed, corrected HTTP corpus passed; exact committed lock rerun and advisory review pending. No actual deployment or data migration.
