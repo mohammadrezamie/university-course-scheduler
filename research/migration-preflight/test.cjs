@@ -114,7 +114,7 @@ try{
  assert.ok(teaching.rules.every(x=>x.maxOccupiedMinutes===null));
  assert.equal(teaching.quality.length,report.counts.evaluationRows["ارزیابی تجمیعی"]);
  assert.ok(teaching.quality.every(x=>x.manualAssessment===false&&x.sourceTerm==="PAST-DEMO"));
- assert.equal(teaching.offerings.length,0);
+ assert.equal(teaching.offerings.length,0);assert.equal(teaching.sessions.length,0);
  assert.equal(teaching.publicationAllowed,false);
  assert.deepEqual(teaching,teachingPlan(before,enabled,enabledPlan));
  const privatePlan=JSON.stringify(granted);
@@ -168,6 +168,10 @@ try{
  console.log("Migration source recovery: encrypted paired backup, wrong-key/no-overwrite refusal, exact restored domain/account/catalog/history reconciliation passed.");
  assert.equal(rows.filter(x=>JSON.parse(x.key)[0]==="accounts"&&JSON.parse(x.key)[1]==="audit"&&Number.isInteger(JSON.parse(x.key)[2])).length,enabled.audit.length);
  // A valid SQLite file with an altered row is not a valid reconciled staging copy.
+ raw.exec("CREATE VIEW unrecognized_stage_view AS SELECT ordinal FROM migration_records");
+ assert.throws(()=>verifyStage(stage,before,enabled,enabledPlan,options));
+ raw.exec("DROP VIEW unrecognized_stage_view");
+ assert.deepEqual(verifyStage(stage,before,enabled,enabledPlan,options),staged);
  raw.exec("UPDATE migration_records SET body='null' WHERE ordinal=0");raw.close();
  assert.throws(()=>verifyStage(stage,before,enabled,enabledPlan,options));
  // An independent second copy is possible; the original source remains byte/revision identical.

@@ -11,6 +11,7 @@ const fail=()=>{throw Error("Migration staging refused.");};
 const check=v=>{if(!v)fail();};
 const MAX_ROWS=250000,MAX_BYTES=64*1024*1024;
 const FILE="migration-stage.sqlite";
+const SCHEMA=["CREATE TABLE migration_manifest(version INTEGER PRIMARY KEY CHECK(version=1),complete INTEGER NOT NULL CHECK(complete=1),record_count INTEGER NOT NULL) STRICT","CREATE TABLE migration_records(ordinal INTEGER PRIMARY KEY,key TEXT NOT NULL UNIQUE,workspace TEXT,term TEXT,file TEXT,body TEXT NOT NULL CHECK(json_valid(body)),CHECK((term IS NULL AND workspace IS NULL AND file IS NULL) OR (term IS NOT NULL AND workspace IS NOT NULL AND file IS NOT NULL))) STRICT"];
 function privateDir(dir){
  check(path.isAbsolute(dir)&&fs.realpathSync(dir)===dir);
  const s=fs.lstatSync(dir);
@@ -79,14 +80,14 @@ function expected(workspace,accounts,request){
  array(["mapped","accounts"],history.accountCrosswalk,()=>null);
  array(["mapped","events"],history.events,x=>x.term);
  const teaching=teachingPlan(workspace,accounts,request);
- for(const key of ["contexts","rules","rooms","offerings","sections","quality"])array(["mapped",key],teaching[key],x=>x.term);
+ for(const key of ["contexts","rules","rooms","offerings","sections","sessions","quality"])array(["mapped",key],teaching[key],x=>x.term);
  return rows;
 }
 function verifyRows(db,rows){
  const checkResult=db.prepare("PRAGMA quick_check").get();
  check(Object.values(checkResult)[0]==="ok");
- const schema=db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(x=>x.name);
- check(isDeepStrictEqual(schema,["migration_manifest","migration_records"]));
+ const schema=db.prepare("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all().map(x=>({...x}));
+ check(isDeepStrictEqual(schema,[{type:"table",name:"migration_manifest",sql:SCHEMA[0]},{type:"table",name:"migration_records",sql:SCHEMA[1]}]));
  const manifest=db.prepare("SELECT version,complete,record_count FROM migration_manifest").all().map(x=>({...x}));
  check(isDeepStrictEqual(manifest,[{version:1,complete:1,record_count:rows.length}]));
  const actual=db.prepare("SELECT ordinal,key,workspace,term,file,body FROM migration_records ORDER BY ordinal").iterate();
@@ -114,7 +115,7 @@ function createStage(dir,workspace,accounts,request,{syntheticOnly=false}={}){
   db=new DatabaseSync(file);
   db.exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;");
   try{
-   db.exec("CREATE TABLE migration_manifest(version INTEGER PRIMARY KEY CHECK(version=1),complete INTEGER NOT NULL CHECK(complete=1),record_count INTEGER NOT NULL) STRICT; CREATE TABLE migration_records(ordinal INTEGER PRIMARY KEY,key TEXT NOT NULL UNIQUE,workspace TEXT,term TEXT,file TEXT,body TEXT NOT NULL CHECK(json_valid(body)),CHECK((term IS NULL AND workspace IS NULL AND file IS NULL) OR (term IS NOT NULL AND workspace IS NOT NULL AND file IS NOT NULL))) STRICT;");
+   db.exec(SCHEMA.join(";"));
    const insert=db.prepare("INSERT INTO migration_records VALUES(?,?,?,?,?,?)");
    for(const x of rows)insert.run(x.ordinal,x.key,x.workspace,x.term,x.file,x.body);
    db.prepare("INSERT INTO migration_manifest VALUES(1,1,?)").run(rows.length);
