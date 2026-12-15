@@ -75,14 +75,20 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 
 - [x] #107 scoped stopped-writer encrypted recovery and root rotation passed and merged; operator approval remains separate.
 - [x] #106 synthetic historical migration on copy: exact source/target readback, scoped archive, stable crosswalk, rollback and encrypted recovery passed; merged and issue closed. See current handoff.
-- [x] #108 merged and verified; #120: 13/25 deliveries closed. [CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49622659627).
+- [x] #108 merged and verified; #120: 13/25 deliveries closed at that merge. [CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49622659627).
 - [ ] #105 secure invitation/acceptance: independent review remains outstanding; reconcile after current main.
 
-- [ ] #110 shared review and external coordination; exact process and report parity required.
+- [ ] #112/#113 scoped report metadata, print-ready XLSX and PNG; exact CI and private visual review required.
 
-- [ ] #110 exact actual external review/aggregate-reservation, report, rollback and restart regression pending.
+- [ ] #112/#113 printable OOXML, actual offline PNG and dense daily fallback with scoped metadata regressions; inspect exact CI artifacts and private acceptance before merge.
 
-- [x] #110 merged and closed (14/25); [exact CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49625911204).
-- [ ] #109 combined actual manual/auto policy, projection and recovery qualification; exact CI and institution gate required.
+- [ ] #112/#113 integrated actual report recovery, capacity/explicit group parity, exact new CI and protected visual acceptance.
 
-- [ ] #109 active baseline revalidation and soft cohort ranking: exact CI, combined policy/report/security integration and institutional acceptance pending.
+- [ ] #112/#113 first artifact inspected: XLSX structural checks passed, weekly PNG clipping found and repaired; exact new pixel CI and private visual review remain required.
+
+- [x] #110 merged and verified; #120: 14/25 deliveries closed. [CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49625911204).
+- [ ] #112/#113 combined with #110; exact combined checks and protected acceptance outstanding. Corrected seven-day PNG inspected; 390px channel view requires zoom or daily detail.
+
+- [ ] #112/#113: exact prior report artifact inspected; aggregate PNG budget, actual overlapping image and card pixel checks added. New-head CI, private Excel/print and device acceptance and combined teaching-policy integration remain required.
+
+- [ ] #109/#112/#113 combined candidate: both process journeys, report metadata and explicit teaching intervals, actual combined workbook/PNG and backup; exact combined CI and private acceptance required.

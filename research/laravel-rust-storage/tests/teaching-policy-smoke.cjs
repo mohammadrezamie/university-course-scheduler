@@ -73,6 +73,10 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login}){
  const result=adopt(await call("plan/apply",{plan,proposal:proposal.proposal}));assert.equal(result.sessions.length,2);
  assert.equal(result.sessions.reduce((n,s)=>n+s.policyTiming.softCohortConflicts,0),proposal.softCohortConflicts);
  assert.ok(result.sessions.every(s=>s.policyTiming.teachingMinutes===50));assert.ok(result.sessions.some(s=>s.policyTiming.softCohortConflicts===1));await call("plan/apply",{plan,proposal:proposal.proposal},409);
+ const details=(kind,entity,fields)=>({stamp:stamp(),kind,entity,fields,expectedRecordRevision:0});
+ adopt(await call("report/details/save",details("header",null,{major:"Engineering",degree:"Bachelor",track:"Systems",programCode:"0017",headName:"PRIVATE_SYNTHETIC_HEAD"})));
+ adopt(await call("report/details/save",details("offering",groups[0].id,{notes:"PRIVATE_SYNTHETIC_REPORT",examDate:null,examTime:"09:30",groupNumber:"007",equivalents:[]})));
+ adopt(await call("report/details/save",details("session",first.id,{givenName:"Synthetic Given",familyName:"Synthetic Family"})));
  const page=()=>call("teaching/sessions",{...at(),limit:100,after:null});
  const report=audience=>call("report/snapshot",{...stamp(),audience});
  const read=async()=>{const p=await page(),e=await report("education"),s=await report("student");
@@ -80,12 +84,28 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login}){
   const local=s.offerings.find(x=>x.id===groups[0].id).sessions[0];assert.equal(local.teachingMinutes,125);assert.equal(local.teachingSegments.length,2);
   assert.ok(!JSON.stringify(s).includes("PRIVATE_SYNTHETIC_POLICY")&&!JSON.stringify(s).includes("minimumDirectQuality")&&!JSON.stringify(s).includes("creditCapKnown"));
   assert.deepEqual(bridge.studentModel(s).days[0].classes.find(x=>x.id===first.id).segments,[["10:30","11:45"],["12:15","13:05"]]);
-  assert.ok(bridge.educationFiles(e).xlsx().length>0);return {p,e,s,policy:await call("teaching/policy/read",at()),review:await review()};
+  const group=bridge.studentModel(s).days[0].classes.find(x=>x.id===first.id);
+  assert.equal(group.group,"007");assert.equal(group.groupProvisional,false);assert.equal(s.header.major,"Engineering");
+  assert.ok(!JSON.stringify(s).includes("PRIVATE_SYNTHETIC_HEAD")&&!JSON.stringify(s).includes("PRIVATE_SYNTHETIC_REPORT")&&!JSON.stringify(s).includes("Synthetic Family"));
+  const workbook=bridge.educationFiles(e),sheet=workbook.workbookParts().get("xl/worksheets/sheet2.xml");
+  assert.ok(sheet.includes("PRIVATE_SYNTHETIC_REPORT")&&sheet.includes("Synthetic Family")&&sheet.includes("09:30")&&sheet.includes("10:30–11:45")&&sheet.includes("12:15–13:05")&&sheet.includes('paperSize="9"')&&sheet.includes('mergeCell ref="H6:I6"'));
+  assert.ok(workbook.xlsx().length>0);return {p,e,s,policy:await call("teaching/policy/read",at()),review:await review()};
  };
  const editCap=(max100,expectedRecordRevision)=>call("catalog/instructor/change",{stamp:stamp(),id:teachers[0].id,expectedRecordRevision,name:"Teacher A",appointment:"faculty",department:null,external:false,max100});
  adopt(await editCap(100,1));const overloaded=await review();assert.equal(overloaded.valid,false);assert.deepEqual(overloaded.issues,[{session:first.id,codes:["credit-cap-exceeded"]}]);
  adopt(await editCap(200,2));assert.equal((await review()).valid,true);
- const before=await read();await stop();
+ const before=await read();
+ if(process.env.VAHEDCHI_TEST_REPORT_RENDER==="1"){
+  const {chromium}=require("playwright"),{studentPng}=require("../../../src/scoped-student-png.cjs");
+  const browser=await chromium.launch({headless:true});
+  try{
+   const rendered=await studentPng(browser,before.s),out=process.env.VAHEDCHI_REPORT_ARTIFACTS||"/tmp/vch-scoped-report";
+   fs.mkdirSync(out,{recursive:true});assert.ok(rendered.files.length>0);
+   for(const image of rendered.files)fs.writeFileSync(path.join(out,"policy-"+image.name),image.bytes);
+   fs.writeFileSync(path.join(out,"policy-education.xlsx"),bridge.educationFiles(before.e).xlsx());
+  }finally{await browser.close();}
+ }
+ await stop();
  const check=new DatabaseSync(path.join(dir,"scope.sqlite"),{readOnly:true});
  try{assert.equal(check.prepare("SELECT count(*) n FROM scoped_teaching_policies").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scoped_session_policy").get().n,3);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveDraftTeachingPolicy'").get().n,1);}finally{check.close();}
  await start(env);root=await login("root",secret);assert.deepEqual(await read(),before);await stop();

@@ -1,0 +1,52 @@
+"use strict";
+// Scoped-only printable workbook. Reuse the established safe workbook's package/metadata;
+// replace its printable sheet, styles and defined names, then write a bounded STORE ZIP.
+const {createScheduleWorkbook}=require("./export-files");
+const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',NS="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const x=v=>[...String(v??"")].filter(c=>{const n=c.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff}).join("").replace(/_x([0-9a-f]{4})_/gi,"_x005F_x$1_").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
+function zip(parts){
+ const local=[],central=[];let offset=0,size=0;
+ for(const [name,value] of parts){
+  if(!/^[A-Za-z0-9_./\[\]-]+$/.test(name)||name.startsWith("/")||name.split("/").includes(".."))throw Error("Invalid workbook part");
+  const file=Buffer.from(name),data=Buffer.from(value);if(data.length>4_000_000||offset+data.length>16_000_000)throw Error("Workbook exceeds size bound");
+  let crc=0xffffffff;for(const b of data)crc=crcTable[(crc^b)&255]^(crc>>>8);crc=(crc^0xffffffff)>>>0;
+  const h=Buffer.alloc(30+file.length);h.writeUInt32LE(0x04034b50);h.writeUInt16LE(20,4);h.writeUInt16LE(33,12);h.writeUInt32LE(crc,14);h.writeUInt32LE(data.length,18);h.writeUInt32LE(data.length,22);h.writeUInt16LE(file.length,26);file.copy(h,30);local.push(h,data);
+  const c=Buffer.alloc(46+file.length);c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(33,14);c.writeUInt32LE(crc,16);c.writeUInt32LE(data.length,20);c.writeUInt32LE(data.length,24);c.writeUInt16LE(file.length,28);c.writeUInt32LE(offset,42);file.copy(c,46);central.push(c);size+=c.length;offset+=h.length+data.length;
+ }
+ const end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(parts.size,8);end.writeUInt16LE(parts.size,10);end.writeUInt32LE(size,12);end.writeUInt32LE(offset,16);return Buffer.concat([...local,...central,end]);
+}
+const W=[5,24,21,21,9,10,11,8,8,12,12,12,10,11,20];
+const cell=(v,r,c,style)=>{const a=String.fromCharCode(65+c)+r;if(String(v??"").length>32000)throw Error("Cell exceeds editable text limit");return typeof v==="number"&&Number.isFinite(v)?'<c r="'+a+'" s="'+style+'"><v>'+v+'</v></c>':'<c r="'+a+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+x(v)+'</t></is></c>';};
+const row=(values,n,style,height)=>'<row r="'+n+'" ht="'+height+'" customHeight="1">'+values.map((v,i)=>cell(v,n,i,style)).join("")+'</row>';
+const full=(v,n,style,height)=>row([v,...Array(14).fill("")],n,style,height);
+function height(values,widths=W){
+ let lines=1;for(let i=0;i<values.length;i++){const perLine=Math.max(3,Math.floor(widths[i]*.80));const n=String(values[i]??"").split(/\r?\n/).reduce((a,b)=>a+Math.max(1,Math.ceil([...b].length/perLine)),0);lines=Math.max(lines,n);}
+ const h=lines*15+10;if(h>400)throw Error("Text requires an alternate detailed report; no clipped print row");return Math.max(30,h);
+}
+function styles(){
+ const font=(size,bold,color)=>'<font>'+(bold?'<b/>':'')+'<sz val="'+size+'"/><color rgb="'+color+'"/><name val="Tahoma"/></font>';
+ const fill=c=>'<fill><patternFill patternType="solid"><fgColor rgb="'+c+'"/><bgColor indexed="64"/></patternFill></fill>';
+ const edge=n=>'<'+n+' style="thin"><color rgb="FFD0D8DE"/></'+n+'>';
+ const xf=(font,fill,border,align)=>'<xf numFmtId="0" fontId="'+font+'" fillId="'+fill+'" borderId="'+border+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+align+'" vertical="center" wrapText="1" readingOrder="2"/></xf>';
+ return XML+'<styleSheet xmlns="'+NS+'"><fonts count="3">'+font(11,false,"FF172E42")+font(11,true,"FFFFFFFF")+font(18,true,"FF0F1F5C")+'</fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fill("FF0F1F5C")+fill("FFEAF4F4")+fill("FFFFF8E8")+'</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>'+["left","right","top","bottom"].map(edge).join("")+'<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6">'+xf(0,0,0,"right")+xf(1,2,1,"center")+xf(2,0,0,"center")+xf(0,3,1,"right")+xf(0,0,1,"right")+xf(0,4,1,"right")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+}
+function scopedPrintWorkbook(meta,rows,widths,name){
+ if(!Array.isArray(rows)||rows.length<1||rows.length>3001||rows.some(r=>r.length!==15))throw Error("Invalid education rows");
+ const parts=createScheduleWorkbook(meta,rows,widths,name).workbookParts(),m=new Map(meta);
+ const info=[["نیمسال",m.get("نیمسال")],["رشته",m.get("رشته")],["مقطع",m.get("مقطع")],["گرایش",m.get("گرایش")],["کد رشته / گروه",m.get("کد رشته / گروه")],["مدیر گروه",m.get("مدیر گروه")]];
+ const label=(a)=>a.map(([k,v])=>k+": "+(v||"—")).join("    |    ");
+ const header=[rows[0].slice(),Array(15).fill("")];header[0][7]="ظرفیت";header[0][8]="";header[1][7]="درس اصلی";header[1][8]="درس معادل";
+ const data=[];let previous=null;
+ for(const source of rows.slice(1)){const r=source.slice();if(r[0]===previous)r[7]="";previous=r[0];data.push(r);}
+ const last=8+data.length;let body=full("واحدچی | گزارش برنامه درسی آموزش",1,2,38)+full(label(info.slice(0,1)),2,3,height([label(info.slice(0,1))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(1,4)),3,3,height([label(info.slice(1,4))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(4)),4,3,height([label(info.slice(4))],[W.reduce((a,b)=>a+b,0)]))+full("پیش‌نویس؛ نیازمند تأیید | نسخه "+(m.get("نسخه")||"—")+" | ظرفیت هر گروه فقط یک بار درج شده است؛ خانه خالی نامشخص یا تکراری است.",5,5,34)+row(header[0],6,1,44)+row(header[1],7,1,28);
+ data.forEach((r,i)=>body+=row(r,i+8,4,height(r)));
+ body+=full("نام و امضای مدیر گروه:  ....................................      بررسی و تأیید آموزش:  ....................................",last,3,38);
+ const merges=["A1:O1","A2:O2","A3:O3","A4:O4","A5:O5","H6:I6","A"+last+":O"+last,...Array.from({length:15},(_,i)=>i).filter(i=>i!==7&&i!==8).map(i=>String.fromCharCode(65+i)+"6:"+String.fromCharCode(65+i)+"7")];
+ parts.set("xl/worksheets/sheet2.xml",XML+'<worksheet xmlns="'+NS+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:O'+last+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="1" showGridLines="0"><pane ySplit="7" topLeftCell="A8" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="30"/><cols>'+W.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData><mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join("")+'</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.22" right="0.22" top="0.35" bottom="0.35" header="0.12" footer="0.12"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;Rواحدچی — پیش‌نویس&amp;Lصفحه &amp;P از &amp;N</oddFooter></headerFooter></worksheet>');
+ parts.set("xl/styles.xml",styles());
+ const quoted="'"+String(name).replace(/'/g,"''")+"'";
+ parts.set("xl/workbook.xml",parts.get("xl/workbook.xml").replace("</sheets>","</sheets><definedNames><definedName name=\"_xlnm.Print_Area\" localSheetId=\"1\">"+x(quoted+"!$A$1:$O$"+last)+"</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"1\">"+x(quoted+"!$1:$7")+"</definedName></definedNames>"));
+ return {workbookParts:()=>new Map(parts),xlsx:()=>zip(parts)};
+}
+module.exports={scopedPrintWorkbook};
