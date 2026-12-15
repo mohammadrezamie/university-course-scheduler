@@ -68,6 +68,25 @@ jobs:
         run: |
           cargo +1.100.1 build --locked --manifest-path research/laravel-rust-storage/Cargo.toml
           node research/laravel-rust-storage/tests/process-smoke.cjs research/laravel-rust-storage/target/debug/vahedchi-laravel-storage-research
+      - name: Assemble and independently exercise exact synthetic candidate package
+        run: |
+          node scripts/scoped-candidate-artifact.cjs create "$RUNNER_TEMP/vahedchi-scoped-candidate"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz" vahedchi-scoped-candidate
+          mkdir "$RUNNER_TEMP/candidate-extracted"
+          tar -C "$RUNNER_TEMP/candidate-extracted" -xzf "$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz"
+          extracted="$RUNNER_TEMP/candidate-extracted/vahedchi-scoped-candidate"
+          node "$extracted/scripts/scoped-candidate-artifact.cjs" verify "$extracted"
+          NODE_PATH="$GITHUB_WORKSPACE/node_modules" node "$extracted/research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs"
+          cd "$RUNNER_TEMP"
+          sha256sum vahedchi-scoped-candidate.tar.gz > vahedchi-scoped-candidate.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scoped-synthetic-executable-candidate
+          path: |
+            ${{ runner.temp }}/vahedchi-scoped-candidate.tar.gz
+            ${{ runner.temp }}/vahedchi-scoped-candidate.tar.gz.sha256
+          retention-days: 7
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
