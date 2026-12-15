@@ -496,6 +496,29 @@
       "limitations": "Short loopback test; no actual cgroup or host approval, no full Rust parity.",
       "next": "Freeze nonessential optimization; verify release UX and actual operational gates.",
       "rollback": "Benchmark only; no service limits or storage change."
+    },
+    {
+      "id": "ux-39",
+      "decision": "VC-008",
+      "pr": 39,
+      "head": "e32477294354c8e4bab11a1557cf230598ebd50a",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49436699087",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49436699121",
+          "outcome": "passed",
+          "scope": "Product, 20 screenshot artifact, keyboard/reflow"
+        }
+      ],
+      "scope": "Synthetic UX, merged",
+      "limitations": "Screenshots not visually reviewed; physical devices, assistive tech, contrast and formal approval open.",
+      "next": "Quality-first Rust storage qualification and visual review.",
+      "rollback": "Keep same identity and current Node authority."
     }
   ]
 }

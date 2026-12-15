@@ -1,0 +1,40 @@
+name: Laravel Rust SQLite qualification (research only)
+on:
+  pull_request:
+    paths:
+      - 'research/laravel-rust-storage/**'
+      - '.github/workflows/laravel-storage-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: laravel-storage-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Resolve research lock only for initial qualification
+        working-directory: research/laravel-rust-storage
+        run: |
+          if [ ! -f Cargo.lock ]; then
+            cargo +1.100.1 generate-lockfile
+          fi
+          sha256sum Cargo.lock
+          echo VCH_STORAGE_LOCK_BEGIN
+          cat Cargo.lock
+          echo VCH_STORAGE_LOCK_END
+      - name: Run actual Laravel migration and HTTP transaction tests
+        run: cargo +1.100.1 test --locked --manifest-path research/laravel-rust-storage/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laravel-storage-research-lock
+          path: research/laravel-rust-storage/Cargo.lock
+          retention-days: 7
+          if-no-files-found: warn
