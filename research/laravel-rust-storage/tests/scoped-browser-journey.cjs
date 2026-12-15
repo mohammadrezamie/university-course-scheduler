@@ -142,6 +142,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#split-component [name=confirm]").check();await submit(a,"split-component",{theory:"۱",practical:"۰"},"اجزای متفاوت ثبت شد");
   await pickSplit();const ti=await a.locator("#shared-rule [name=instructor] option").nth(1).getAttribute("value");
   await a.locator("#shared-rule [name=instructor]").selectOption(ti);await a.locator("#shared-rule-read").click();await wait(a,"شرایط مشترک خوانده شد");
+  assert.equal(await a.locator("#shared-rule-save").isEnabled(),true);await a.locator("#shared-rule [name=instructor]").selectOption(ti);assert.equal(await a.locator("#shared-rule-save").isEnabled(),true);
   await a.locator("#shared-rule [name=confirm]").check();await submit(a,"shared-rule",{instructor:ti,day:"0",day2:"1",start:"08:00",end:"16:00",cap:"240"},"شرایط مشترک ثبت شد");
   await pickSplit();await a.locator("#shared-policy [name=confirm]").check();
   await submit(a,"shared-policy",{reference:"Synthetic split timing",theory:"60",practical:"120",gap:"0",day:"0",start:"08:00",day2:"1",start2:"08:00",day3:"0",start3:"10:00",minimum:""},"الگوی مشترک ثبت شد");
