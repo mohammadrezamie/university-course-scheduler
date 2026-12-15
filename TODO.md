@@ -144,3 +144,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Add academic registry research and schema-4 recovery with explicit schema-3 compatibility; CI pending.
 - [ ] Verify academic and recovery regressions, complete NFC/identity mapping, catalog/section links and full domain parity.
+
+- [x] #46 reconciled preflight passed and merged; implement immutable course creation/read and schema-5 recovery candidate.
+- [ ] Verify parent #47 and catalog CI; add explicit compatible edits/aliases/instructors and full domain parity.

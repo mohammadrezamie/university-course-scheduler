@@ -782,6 +782,29 @@
       "limitations": "Synthetic research only; no full migration or runtime adoption.",
       "next": "Reconcile branches and extend academic scope.",
       "rollback": "Keep Node reference and no live writes."
+    },
+    {
+      "id": "migration-46-reconciled",
+      "decision": "VC-006",
+      "pr": 46,
+      "head": "28e0860d4153343a873c3b44100181e1f0c2e93f",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49441401754",
+          "outcome": "passed",
+          "scope": "Both Node inventory lanes"
+        },
+        {
+          "id": "49441401724",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Read-only research merged",
+      "limitations": "Import remains blocked; no target data writes.",
+      "next": "Complete academic/catalog mapping and isolated reconciliation.",
+      "rollback": "Keep Node source and paired backup unchanged."
     }
   ]
 }

@@ -3,11 +3,11 @@ use super::*;
 use std::collections::BTreeMap;
 
 const FORMAT:&str="vahedchi-rust-research-backup";
-const SCHEMA:u32=4;
+const SCHEMA:u32=5;
 const MAX_PLAIN:usize=4*1024*1024;
 const MAX_ENVELOPE:usize=8*1024*1024;
 struct Table { name:&'static str, columns:&'static str, limit:usize, count:&'static str, size:&'static str, capture:&'static str, insert:&'static str }
-const TABLES:[Table;10]=[
+const TABLES:[Table;12]=[
     Table { name:"members", columns:"id,token_digest,active", limit:100, count:"SELECT count(*) FROM members", size:"SELECT COALESCE(sum(length(CAST(json_array(id,token_digest,active) AS BLOB))),0) FROM members", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(id,token_digest,active) AS row_json FROM members ORDER BY id)", insert:"INSERT INTO members(id,token_digest,active) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]') FROM json_each(?)" },
     Table { name:"terms", columns:"id,archived,header", limit:1000, count:"SELECT count(*) FROM terms", size:"SELECT COALESCE(sum(length(CAST(json_array(id,archived,header) AS BLOB))),0) FROM terms", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(id,archived,header) AS row_json FROM terms ORDER BY id)", insert:"INSERT INTO terms(id,archived,header) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]') FROM json_each(?)" },
     Table { name:"workspace_revision", columns:"id,revision", limit:1, count:"SELECT count(*) FROM workspace_revision", size:"SELECT COALESCE(sum(length(CAST(json_array(id,revision) AS BLOB))),0) FROM workspace_revision", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(id,revision) AS row_json FROM workspace_revision ORDER BY id)", insert:"INSERT INTO workspace_revision(id,revision) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?)" },
@@ -18,6 +18,8 @@ const TABLES:[Table;10]=[
     Table { name:"academic_term_names", columns:"term,name", limit:20, count:"SELECT count(*) FROM academic_term_names", size:"SELECT COALESCE(sum(length(CAST(json_array(term,name) AS BLOB))),0) FROM academic_term_names", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(term,name) AS row_json FROM academic_term_names ORDER BY term)", insert:"INSERT INTO academic_term_names(term,name) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?)" },
     Table { name:"academic_programs", columns:"id,term,major,degree,track", limit:2000, count:"SELECT count(*) FROM academic_programs", size:"SELECT COALESCE(sum(length(CAST(json_array(id,term,major,degree,track) AS BLOB))),0) FROM academic_programs", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(id,term,major,degree,track) AS row_json FROM academic_programs ORDER BY id)", insert:"INSERT INTO academic_programs(id,term,major,degree,track) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]') FROM json_each(?)" },
     Table { name:"academic_audit", columns:"revision,term,actor,operation,record,before_value,after_value,at", limit:100000, count:"SELECT count(*) FROM academic_audit", size:"SELECT COALESCE(sum(length(CAST(json_array(revision,term,actor,operation,record,before_value,after_value,at) AS BLOB))),0) FROM academic_audit", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(revision,term,actor,operation,record,before_value,after_value,at) AS row_json FROM academic_audit ORDER BY revision)", insert:"INSERT INTO academic_audit(revision,term,actor,operation,record,before_value,after_value,at) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]'),json_extract(value,'$[7]') FROM json_each(?)" },
+    Table { name:"catalog_courses", columns:"term,id,code,name,theory,practical", limit:200000, count:"SELECT count(*) FROM catalog_courses", size:"SELECT COALESCE(sum(length(CAST(json_array(term,id,code,name,theory,practical) AS BLOB))),0) FROM catalog_courses", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(term,id,code,name,theory,practical) AS row_json FROM catalog_courses ORDER BY term,id)", insert:"INSERT INTO catalog_courses(term,id,code,name,theory,practical) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]') FROM json_each(?)" },
+    Table { name:"catalog_audit", columns:"revision,term,course,actor,operation,after_value,at", limit:100000, count:"SELECT count(*) FROM catalog_audit", size:"SELECT COALESCE(sum(length(CAST(json_array(revision,term,course,actor,operation,after_value,at) AS BLOB))),0) FROM catalog_audit", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(revision,term,course,actor,operation,after_value,at) AS row_json FROM catalog_audit ORDER BY revision)", insert:"INSERT INTO catalog_audit(revision,term,course,actor,operation,after_value,at) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]') FROM json_each(?)" },
 ];
 
 #[derive(Serialize,Deserialize,PartialEq)]
@@ -49,11 +51,12 @@ async fn validate_db(tx:&mut db::Transaction<'_>)->laravel::Result<()> {
     laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND m.active=1").scalar::<i64>().await?==Some(1),409)?;
     laravel::abort_unless(tx.query("SELECT count(*) FROM members m LEFT JOIN auth_accounts a ON a.id=m.id WHERE a.id IS NULL").scalar::<i64>().await?==Some(0),409)?;
     laravel::abort_unless(tx.query("SELECT count(*) FROM members m JOIN auth_accounts a ON a.id=m.id WHERE length(m.token_digest)<>64 OR m.token_digest GLOB '*[^0-9a-f]*' OR length(a.salt)<>64 OR a.salt GLOB '*[^0-9a-f]*'").scalar::<i64>().await?==Some(0),409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM catalog_courses c LEFT JOIN catalog_audit a ON a.term=c.term AND a.course=c.id WHERE a.revision IS NULL OR json_extract(a.after_value,'$.id') IS NOT c.id OR json_extract(a.after_value,'$.term') IS NOT c.term OR json_extract(a.after_value,'$.code') IS NOT c.code OR json_extract(a.after_value,'$.name') IS NOT c.name OR json_extract(a.after_value,'$.theoryCredits') IS NOT c.theory OR json_extract(a.after_value,'$.practicalCredits') IS NOT c.practical OR json_extract(a.after_value,'$.type') IS NOT CASE WHEN c.theory>0 AND c.practical>0 THEN 'mixed' WHEN c.theory>0 THEN 'theory' ELSE 'practical' END").scalar::<i64>().await?==Some(0),409)?;
     let revision=tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?;
-    let count=tx.query("SELECT count(*) FROM (SELECT revision FROM header_audit UNION ALL SELECT revision FROM academic_audit)").scalar::<i64>().await?;
-    let max=tx.query("SELECT COALESCE(max(revision),0) FROM (SELECT revision FROM header_audit UNION ALL SELECT revision FROM academic_audit)").scalar::<i64>().await?;
+    let count=tx.query("SELECT count(*) FROM (SELECT revision FROM header_audit UNION ALL SELECT revision FROM academic_audit UNION ALL SELECT revision FROM catalog_audit)").scalar::<i64>().await?;
+    let max=tx.query("SELECT COALESCE(max(revision),0) FROM (SELECT revision FROM header_audit UNION ALL SELECT revision FROM academic_audit UNION ALL SELECT revision FROM catalog_audit)").scalar::<i64>().await?;
     laravel::abort_unless(revision.is_some() && revision==count && count==max && count.unwrap_or(100001)<=100000,409)?;
-    laravel::abort_unless(tx.query("SELECT count(*) FROM header_audit h JOIN academic_audit a ON a.revision=h.revision").scalar::<i64>().await?==Some(0),409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM (SELECT revision FROM header_audit UNION ALL SELECT revision FROM academic_audit UNION ALL SELECT revision FROM catalog_audit) GROUP BY revision HAVING count(*)>1").scalar::<i64>().await?.is_none(),409)?;
     laravel::abort_unless(tx.query("SELECT count(*) FROM header_audit WHERE revision<1 OR NOT json_valid(before_header) OR NOT json_valid(after_header)").scalar::<i64>().await?==Some(0),409)?;
     laravel::abort_unless(tx.query("SELECT count(*) FROM terms t WHERE COALESCE(t.header,'null')<>COALESCE((SELECT h.after_header FROM header_audit h WHERE h.term=t.id ORDER BY h.revision DESC LIMIT 1),'null')").scalar::<i64>().await?==Some(0),409)?;
     laravel::abort_unless(tx.query("SELECT count(*) FROM auth_audit h JOIN auth_accounts a ON a.id=h.actor JOIN auth_accounts t ON t.id=h.target WHERE a.role<>'root' OR t.role<>'member'").scalar::<i64>().await?==Some(0),409)?;
@@ -99,9 +102,10 @@ fn open(key:&[u8;32],envelope:&str)->laravel::Result<Snapshot> {
     // Authenticate before interpreting any snapshot content.
     let mut snapshot:Snapshot=crypt.decrypt(envelope)?;
     // Explicit lossless schema-3 upgrade: no academic fields existed, do not invent names.
-    if snapshot.schema==3 {
-        laravel::abort_unless(snapshot.tables.len()==7 && TABLES[..7].iter().all(|t|snapshot.tables.contains_key(t.name)),422)?;
-        for table in &TABLES[7..] {snapshot.tables.insert(table.name.to_owned(),Vec::new());}
+    if matches!(snapshot.schema,3|4) {
+        let old_count=if snapshot.schema==3 {7}else{10};
+        laravel::abort_unless(snapshot.tables.len()==old_count && TABLES[..old_count].iter().all(|t|snapshot.tables.contains_key(t.name)),422)?;
+        for table in &TABLES[old_count..] {snapshot.tables.insert(table.name.to_owned(),Vec::new());}
         snapshot.schema=SCHEMA;
     }
     validate_shape(&snapshot)?;
@@ -156,6 +160,10 @@ async fn authenticated_snapshot_restore_and_rejection() -> laravel::Result<()> {
     for table in &TABLES[7..] {legacy.tables.remove(table.name);}
     let legacy_envelope=Encrypter::new(key,Cipher::Aes256Gcm)?.encrypt(&legacy)?;
     assert!(open(&key,&legacy_envelope)?==snapshot);
+    legacy.schema=4;
+    for table in &TABLES[7..10] {legacy.tables.insert(table.name.to_owned(),Vec::new());}
+    let v4=Encrypter::new(key,Cipher::Aes256Gcm)?.encrypt(&legacy)?;
+    assert!(open(&key,&v4)?==snapshot);
     assert_ne!(envelope,seal(&key,&snapshot)?);
     assert!(!envelope.contains("synthetic-root"));
     assert!(open(&wrong,&envelope).is_err());
@@ -215,6 +223,7 @@ async fn academic_snapshot_round_trip()->laravel::Result<()>{
     browser(&source,"/research/v1/academic/term/create").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":0,"name":"First"})).await.assert_ok();
     browser(&source,"/research/v1/academic/program/create").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":1,"term":"T-R-1","major":"برق","degree":"کارشناسی"})).await.assert_ok();
     browser(&source,"/research/v1/header/write").cookie(SESSION_COOKIE,&token).json(body("T-R-1",2,"Preserved")).await.assert_ok();
+    browser(&source,"/research/v1/catalog/course/create").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":3,"term":"T-R-1","id":"C1","code":"001","name":"Synthetic","theoryCredits":2,"practicalCredits":1})).await.assert_ok();
     let snapshot=capture(&db).await?;
     let key:[u8;32]=Encrypter::new(Encrypter::generate_key(Cipher::Aes256Gcm),Cipher::Aes256Gcm)?.key().try_into().expect("key");
     let target_dir=tempfile::tempdir()?;let target=app(target_dir.path(),true);
@@ -222,6 +231,7 @@ async fn academic_snapshot_round_trip()->laravel::Result<()>{
     restore(&target_db,&key,&seal(&key,&snapshot)?).await?;
     assert!(capture(&target_db).await?==snapshot);
     let fresh=accounts::login_token(&target,"root",&secret).await;
-    browser(&target,"/research/v1/academic/read").cookie(SESSION_COOKIE,&fresh).json(json!({})).await.assert_ok().assert_json(json!({"revision":3,"terms":[{"id":"T-R-1","name":"First","archived":false}],"programs":[{"id":"P-R-2","term":"T-R-1","major":"برق","degree":"کارشناسی","track":""}]}));
+    browser(&target,"/research/v1/academic/read").cookie(SESSION_COOKIE,&fresh).json(json!({})).await.assert_ok().assert_json(json!({"revision":4,"terms":[{"id":"T-R-1","name":"First","archived":false}],"programs":[{"id":"P-R-2","term":"T-R-1","major":"برق","degree":"کارشناسی","track":""}]}));
+    browser(&target,"/research/v1/catalog/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_json(json!({"revision":4,"courses":[{"id":"C1","code":"001","type":"mixed"}]}));
     target_db.close().await;db.close().await;Ok(())
 }
