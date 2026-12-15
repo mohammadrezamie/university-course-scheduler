@@ -187,3 +187,7 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Add forward schema-12 generated theory slot persistence and populated migration test candidate.
 - [ ] Verify parent and exact CI, including actual schema-11 upgrade, generated allocation and semantic recovery; implement draft edit/lock, cohort and bounded proposals.
+
+- [x] #57 theory preview and #58 generated allocation/migration passed and merged.
+- [x] Add dual-revision edit/cancel/lock/unlock and schema-13 history replay candidate.
+- [ ] Verify exact CI, including populated migration and old snapshot compatibility; implement cohort constraints and bounded proposal planner; promote executable runtime only after gates.

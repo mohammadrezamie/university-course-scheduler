@@ -3,7 +3,7 @@ use super::*;
 use std::collections::BTreeMap;
 
 const FORMAT:&str="vahedchi-rust-research-backup";
-const SCHEMA:u32=12;
+const SCHEMA:u32=13;
 const MAX_PLAIN:usize=4*1024*1024;
 const MAX_ENVELOPE:usize=8*1024*1024;
 struct Table { name:&'static str, columns:&'static str, limit:usize, count:&'static str, size:&'static str, capture:&'static str, insert:&'static str }
@@ -35,7 +35,7 @@ const TABLES:[Table;29]=[
     Table { name:"resource_availability", columns:"term,room,day,start_minute,end_minute,status", limit:400000, count:"SELECT count(*) FROM resource_availability", size:"SELECT COALESCE(sum(length(CAST(json_array(term,room,day,start_minute,end_minute,status) AS BLOB))),0) FROM resource_availability", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(term,room,day,start_minute,end_minute,status) AS row_json FROM resource_availability ORDER BY term,room,day,start_minute,end_minute)", insert:"INSERT INTO resource_availability(term,room,day,start_minute,end_minute,status) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]') FROM json_each(?)" },
     Table { name:"resource_expected_sizes", columns:"term,course,expected_size", limit:200000, count:"SELECT count(*) FROM resource_expected_sizes", size:"SELECT COALESCE(sum(length(CAST(json_array(term,course,expected_size) AS BLOB))),0) FROM resource_expected_sizes", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(term,course,expected_size) AS row_json FROM resource_expected_sizes ORDER BY term,course)", insert:"INSERT INTO resource_expected_sizes(term,course,expected_size) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]') FROM json_each(?)" },
     Table { name:"resource_audit", columns:"revision,term,actor,kind,record,before_value,after_value,at", limit:100000, count:"SELECT count(*) FROM resource_audit", size:"SELECT COALESCE(sum(length(CAST(json_array(revision,term,actor,kind,record,before_value,after_value,at) AS BLOB))),0) FROM resource_audit", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(revision,term,actor,kind,record,before_value,after_value,at) AS row_json FROM resource_audit ORDER BY revision)", insert:"INSERT INTO resource_audit(revision,term,actor,kind,record,before_value,after_value,at) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]'),json_extract(value,'$[7]') FROM json_each(?)" },
-    Table { name:"draft_sections", columns:"term,id,course,instructor,day,slot,room,state,revision", limit:200000, count:"SELECT count(*) FROM draft_sections", size:"SELECT COALESCE(sum(length(CAST(json_array(term,id,course,instructor,day,slot,room,state,revision) AS BLOB))),0) FROM draft_sections", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(term,id,course,instructor,day,slot,room,state,revision) AS row_json FROM draft_sections ORDER BY term,id)", insert:"INSERT INTO draft_sections(term,id,course,instructor,day,slot,room,state,revision) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]'),json_extract(value,'$[7]'),json_extract(value,'$[8]') FROM json_each(?)" },
+    Table { name:"draft_sections", columns:"term,id,course,instructor,day,slot,room,state,revision,locked", limit:200000, count:"SELECT count(*) FROM draft_sections", size:"SELECT COALESCE(sum(length(CAST(json_array(term,id,course,instructor,day,slot,room,state,revision,locked) AS BLOB))),0) FROM draft_sections", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(term,id,course,instructor,day,slot,room,state,revision,locked) AS row_json FROM draft_sections ORDER BY term,id)", insert:"INSERT INTO draft_sections(term,id,course,instructor,day,slot,room,state,revision,locked) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]'),json_extract(value,'$[7]'),json_extract(value,'$[8]'),json_extract(value,'$[9]') FROM json_each(?)" },
     Table { name:"section_audit", columns:"revision,term,section,actor,operation,before_value,after_value,at", limit:100000, count:"SELECT count(*) FROM section_audit", size:"SELECT COALESCE(sum(length(CAST(json_array(revision,term,section,actor,operation,before_value,after_value,at) AS BLOB))),0) FROM section_audit", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(revision,term,section,actor,operation,before_value,after_value,at) AS row_json FROM section_audit ORDER BY revision)", insert:"INSERT INTO section_audit(revision,term,section,actor,operation,before_value,after_value,at) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]'),json_extract(value,'$[7]') FROM json_each(?)" },
 ];
 
@@ -171,12 +171,14 @@ fn open(key:&[u8;32],envelope:&str)->laravel::Result<Snapshot> {
     // Authenticate before interpreting any snapshot content.
     let mut snapshot:Snapshot=crypt.decrypt(envelope)?;
     // Explicit lossless schema-3 upgrade: no academic fields existed, do not invent names.
-    if matches!(snapshot.schema,3|4|5|6|7|8|9|10|11) {
+    if matches!(snapshot.schema,3|4|5|6|7|8|9|10|11|12) {
         let old_count=match snapshot.schema {3=>7,4=>10,5=>12,6=>14,7=>16,8=>20,9=>23,10=>27,_=>29};
         laravel::abort_unless(snapshot.tables.len()==old_count && TABLES[..old_count].iter().all(|t|snapshot.tables.contains_key(t.name)),422)?;
         for table in &TABLES[old_count..] {snapshot.tables.insert(table.name.to_owned(),Vec::new());}
         // Legacy snapshots predate generated low-credit slots; never reinterpret an illegal old row.
-        laravel::abort_unless(snapshot.tables["timing_slots"].iter().all(|r|r.len()==8&&!(r[3]==0&&r[2].as_i64().is_some_and(|n|(1..=3).contains(&n)))),422)?;
+        if snapshot.schema<12 {laravel::abort_unless(snapshot.tables["timing_slots"].iter().all(|r|r.len()==8&&!(r[3]==0&&r[2].as_i64().is_some_and(|n|(1..=3).contains(&n)))),422)?;}
+        for row in snapshot.tables.get_mut("draft_sections").expect("table"){laravel::abort_unless(row.len()==9,422)?;row.push(json!(0));}
+        for row in &snapshot.tables["section_audit"]{laravel::abort_unless(row.len()==8&&matches!(row[4].as_str(),Some("create"|"cancel")),422)?;}
         snapshot.schema=SCHEMA;
     }
     validate_shape(&snapshot)?;
@@ -263,6 +265,9 @@ async fn authenticated_snapshot_restore_and_rejection() -> laravel::Result<()> {
     for table in &TABLES[27..29] {legacy.tables.insert(table.name.to_owned(),Vec::new());}
     let v11=Encrypter::new(key,Cipher::Aes256Gcm)?.encrypt(&legacy)?;
     assert!(open(&key,&v11)?==snapshot);
+    legacy.schema=12;
+    let v12=Encrypter::new(key,Cipher::Aes256Gcm)?.encrypt(&legacy)?;
+    assert!(open(&key,&v12)?==snapshot);
     assert_ne!(envelope,seal(&key,&snapshot)?);
     assert!(!envelope.contains("synthetic-root"));
     assert!(open(&wrong,&envelope).is_err());
@@ -338,9 +343,13 @@ async fn academic_snapshot_round_trip()->laravel::Result<()>{
     browser(&source,"/research/v1/planning/availability/save").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":16,"term":"T-R-1","instructor":"I1","day":"Saturday","startMinute":480,"endMinute":680,"status":"تأییدشده"})).await.assert_ok();
     browser(&source,"/research/v1/resources/availability/save").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":17,"term":"T-R-1","room":"R1","day":"Saturday","startMinute":480,"endMinute":600,"status":"تأییدشده"})).await.assert_ok();
     browser(&source,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":18,"term":"T-R-1","course":"C1","instructor":"I1","day":"Saturday","slot":"M_R_2_1_480_680_-1_-1","room":"R1"})).await.assert_ok().assert_json(json!({"committed":true}));
-    browser(&source,"/research/v1/sections/cancel").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":19,"term":"T-R-1","id":"S-R-19"})).await.assert_ok();
+    browser(&source,"/research/v1/sections/cancel").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":19,"expectedSectionRevision":1,"term":"T-R-1","id":"S-R-19"})).await.assert_ok();
     browser(&source,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":20,"term":"T-R-1","course":"C1","instructor":"I1","day":"Saturday","slot":"M_R_2_1_480_680_-1_-1","room":"R1"})).await.assert_ok().assert_json(json!({"committed":true}));
     browser(&source,"/research/v1/timing/theory-persist").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":21,"term":"T-R-1","credits":2,"id":"T2_0800"})).await.assert_ok();
+    browser(&source,"/research/v1/sections/lock").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":22,"expectedSectionRevision":1,"term":"T-R-1","id":"S-R-21","locked":true})).await.assert_ok();
+    browser(&source,"/research/v1/sections/lock").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":23,"expectedSectionRevision":2,"term":"T-R-1","id":"S-R-21","locked":false})).await.assert_ok();
+    browser(&source,"/research/v1/sections/update").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":24,"expectedSectionRevision":3,"term":"T-R-1","id":"S-R-21","course":"C1","instructor":"I1","day":"Saturday","slot":"M_R_2_1_480_680_-1_-1","room":"R1"})).await.assert_ok().assert_json(json!({"committed":true}));
+    browser(&source,"/research/v1/sections/lock").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":25,"expectedSectionRevision":4,"term":"T-R-1","id":"S-R-21","locked":true})).await.assert_ok();
     let snapshot=capture(&db).await?;
     let key:[u8;32]=Encrypter::new(Encrypter::generate_key(Cipher::Aes256Gcm),Cipher::Aes256Gcm)?.key().try_into().expect("key");
     let target_dir=tempfile::tempdir()?;let target=app(target_dir.path(),true);
@@ -373,16 +382,21 @@ async fn academic_snapshot_round_trip()->laravel::Result<()>{
     generated[5]=json!(581);
     assert!(restore(&target_db,&key,&seal(&key,&broken_generated)?).await.is_err());
     assert_eq!(target_db.query("SELECT count(*) FROM members").scalar::<i64>().await?,Some(0));
+    let mut broken_lock:Snapshot=serde_json::from_str(&serde_json::to_string(&snapshot)?)?;
+    let locked=broken_lock.tables.get_mut("draft_sections").expect("sections").iter_mut().find(|r|r[1]=="S-R-21").expect("locked");
+    assert_eq!(locked[9],1);locked[9]=json!(0);
+    assert!(restore(&target_db,&key,&seal(&key,&broken_lock)?).await.is_err());
+    assert_eq!(target_db.query("SELECT count(*) FROM members").scalar::<i64>().await?,Some(0));
     restore(&target_db,&key,&seal(&key,&snapshot)?).await?;
     assert!(capture(&target_db).await?==snapshot);
     let fresh=accounts::login_token(&target,"root",&secret).await;
-    browser(&target,"/research/v1/academic/read").cookie(SESSION_COOKIE,&fresh).json(json!({})).await.assert_ok().assert_json(json!({"revision":22,"terms":[{"id":"T-R-1","name":"First","archived":false}],"programs":[{"id":"P-R-2","term":"T-R-1","major":"برق","degree":"کارشناسی","track":""}]}));
-    browser(&target,"/research/v1/catalog/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_json(json!({"revision":22,"courses":[{"id":"C1","code":"001","type":"mixed"}]}));
-    browser(&target,"/research/v1/catalog/instructors/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_exact_json(json!({"revision":22,"term":"T-R-1","archived":false,"instructors":[{"term":"T-R-1","id":"I1","name":"Synthetic","appointment":"مدعو","department":"","maxCredits":null,"external":false}]}));
-    browser(&target,"/research/v1/catalog/course/resolve").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1","reference":"Former","curriculum":"A"})).await.assert_ok().assert_exact_json(json!({"revision":22,"term":"T-R-1","course":"C1"}));
-    browser(&target,"/research/v1/planning/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_exact_json(json!({"revision":22,"term":"T-R-1","archived":false,"eligibility":[{"term":"T-R-1","instructor":"I1","course":"C1","status":"تأییدشده","priority":null}],"availability":[{"term":"T-R-1","instructor":"I1","day":"Saturday","startMinute":480,"endMinute":680,"status":"تأییدشده"},{"term":"T-R-1","instructor":"I1","day":"Saturday","startMinute":600,"endMinute":720,"status":"نامشخص"}],"demand":[{"term":"T-R-1","course":"C1","requested":3}]}));
-    browser(&target,"/research/v1/timing/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_json(json!({"revision":22,"slots":[{"id":"M_R_1_1_660_840_730_760","segments":[[660,730],[760,840]],"teachingMinutes":150,"occupiedMinutes":180,"provisional":true},{"id":"M_R_2_1_480_680_-1_-1","segments":[[480,680]],"teachingMinutes":200,"occupiedMinutes":200,"provisional":true},{"id":"T2_0800","segments":[[480,580]],"teachingMinutes":100,"occupiedMinutes":100,"provisional":true,"source":"generated"}]}));
-    browser(&target,"/research/v1/resources/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_exact_json(json!({"revision":22,"term":"T-R-1","archived":false,"rooms":[{"term":"T-R-1","id":"R1","name":"Synthetic","kind":"mixed","capacity":40}],"availability":[{"term":"T-R-1","room":"R1","day":"Saturday","startMinute":480,"endMinute":600,"status":"تأییدشده"},{"term":"T-R-1","room":"R1","day":"Saturday","startMinute":600,"endMinute":900,"status":"تأییدشده"}],"expectedSizes":[{"term":"T-R-1","course":"C1","expectedSize":30}]}));
-    browser(&target,"/research/v1/sections/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_json(json!({"revision":22,"sections":[{"id":"S-R-19","state":"cancelled","revision":2},{"id":"S-R-21","state":"draft","revision":1}],"requiresRevalidation":true}));
+    browser(&target,"/research/v1/academic/read").cookie(SESSION_COOKIE,&fresh).json(json!({})).await.assert_ok().assert_json(json!({"revision":26,"terms":[{"id":"T-R-1","name":"First","archived":false}],"programs":[{"id":"P-R-2","term":"T-R-1","major":"برق","degree":"کارشناسی","track":""}]}));
+    browser(&target,"/research/v1/catalog/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_json(json!({"revision":26,"courses":[{"id":"C1","code":"001","type":"mixed"}]}));
+    browser(&target,"/research/v1/catalog/instructors/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_exact_json(json!({"revision":26,"term":"T-R-1","archived":false,"instructors":[{"term":"T-R-1","id":"I1","name":"Synthetic","appointment":"مدعو","department":"","maxCredits":null,"external":false}]}));
+    browser(&target,"/research/v1/catalog/course/resolve").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1","reference":"Former","curriculum":"A"})).await.assert_ok().assert_exact_json(json!({"revision":26,"term":"T-R-1","course":"C1"}));
+    browser(&target,"/research/v1/planning/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_exact_json(json!({"revision":26,"term":"T-R-1","archived":false,"eligibility":[{"term":"T-R-1","instructor":"I1","course":"C1","status":"تأییدشده","priority":null}],"availability":[{"term":"T-R-1","instructor":"I1","day":"Saturday","startMinute":480,"endMinute":680,"status":"تأییدشده"},{"term":"T-R-1","instructor":"I1","day":"Saturday","startMinute":600,"endMinute":720,"status":"نامشخص"}],"demand":[{"term":"T-R-1","course":"C1","requested":3}]}));
+    browser(&target,"/research/v1/timing/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_json(json!({"revision":26,"slots":[{"id":"M_R_1_1_660_840_730_760","segments":[[660,730],[760,840]],"teachingMinutes":150,"occupiedMinutes":180,"provisional":true},{"id":"M_R_2_1_480_680_-1_-1","segments":[[480,680]],"teachingMinutes":200,"occupiedMinutes":200,"provisional":true},{"id":"T2_0800","segments":[[480,580]],"teachingMinutes":100,"occupiedMinutes":100,"provisional":true,"source":"generated"}]}));
+    browser(&target,"/research/v1/resources/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_exact_json(json!({"revision":26,"term":"T-R-1","archived":false,"rooms":[{"term":"T-R-1","id":"R1","name":"Synthetic","kind":"mixed","capacity":40}],"availability":[{"term":"T-R-1","room":"R1","day":"Saturday","startMinute":480,"endMinute":600,"status":"تأییدشده"},{"term":"T-R-1","room":"R1","day":"Saturday","startMinute":600,"endMinute":900,"status":"تأییدشده"}],"expectedSizes":[{"term":"T-R-1","course":"C1","expectedSize":30}]}));
+    browser(&target,"/research/v1/sections/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_json(json!({"revision":26,"sections":[{"id":"S-R-19","state":"cancelled","revision":2},{"id":"S-R-21","state":"draft","revision":5,"locked":true}],"requiresRevalidation":true}));
     target_db.close().await;db.close().await;Ok(())
 }

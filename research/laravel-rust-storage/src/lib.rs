@@ -14,6 +14,7 @@ mod tests {
 
     db::migrations!(fn storage_migrations = "migrations");
     db::migrations!(fn generated_slot_migrations = "migrations-v12");
+    db::migrations!(fn section_edit_migrations = "migrations-v13");
     mod accounts;
     mod recovery;
     mod contract;
@@ -126,13 +127,14 @@ mod tests {
     }
 
     fn app(path: &std::path::Path, create: bool) -> Application {
-        app_schema(path,create,false)
+        app_schema(path,create,13)
     }
     // Legacy selection exists only for isolated forward-migration regression tests.
-    fn app_schema(path: &std::path::Path, create: bool, legacy: bool) -> Application {
+    fn app_schema(path: &std::path::Path, create: bool, schema: u8) -> Application {
         let base = path.to_owned();
         let mut migrations=storage_migrations();
-        if !legacy {migrations.add(generated_slot_migrations());}
+        if schema>=12 {migrations.add(generated_slot_migrations());}
+        if schema>=13 {migrations.add(section_edit_migrations());}
         Application::configure()
             .replace_env(Env::from_iter([("APP_ENV","testing")]))
             .with_config(move |config, _| {
@@ -161,6 +163,8 @@ mod tests {
                     route.post("/research/v1/sections/check", sections::check);
                     route.post("/research/v1/sections/create", sections::create);
                     route.post("/research/v1/sections/cancel", sections::cancel);
+                    route.post("/research/v1/sections/update", sections::update);
+                    route.post("/research/v1/sections/lock", sections::lock);
                     route.post("/research/v1/resources/read", resources::read);
                     route.post("/research/v1/resources/room/create", resources::room);
                     route.post("/research/v1/resources/availability/save", resources::availability);
@@ -267,7 +271,7 @@ mod tests {
             .assert_json(json!({"revision":2,"term":TERM,"archived":false,"header":expected(major)}));
         let db = connection(&reopened).await?;
         assert_eq!(db.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?,Some(2));
-        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(12));
+        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(13));
         db.close().await;
         Ok(())
     }
