@@ -6,7 +6,7 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 
 - [ ] [#68](https://github.com/mohammadrezamie/university-course-scheduler/issues/68) VC-010 consolidated offering foundation: course/chart identity vs physical offering/participation, institution-approved cross-cohort/degree/major sharing, explicit credit/type coverage, exact capacity reconciliation and fractional credits, external requests and instructor group separation, allocation reconciliation, scoped audit/restore and 15-column/weekly export acceptance. Coordinate with #66 before schema/API work. Full advanced curriculum graph remains deferred.
 
-- [ ] [#66](https://github.com/mohammadrezamie/university-course-scheduler/issues/66) Workspace isolation (VC-009; mandatory first): root workspace and membership lifecycle; equal manager/representative file operations; 200-file acceptance; explicit shared offering/independent scenario model; exact private actor audit, scoped authorization, revocation, migration and recovery, RTL workflow. Isolated workspace-scope contract qualified in memory; explicit whole-term ownership mapping candidate in CI; next full row/identity/audit mapping and session-bound scoped routes and consolidated offering integration. Complete security boundaries before executable service adoption; all dependent release gates remain open.
+- [ ] [#66](https://github.com/mohammadrezamie/university-course-scheduler/issues/66) Workspace isolation (VC-009; mandatory first): root workspace and membership lifecycle; equal manager/representative file operations; 200-file acceptance; explicit shared offering/independent scenario model; exact private actor audit, scoped authorization, revocation, migration and recovery, RTL workflow. Isolated workspace-scope contract qualified in memory; explicit whole-term ownership mapping preflight passed; next full row/identity/audit mapping and session-bound scoped routes and consolidated offering integration. Complete security boundaries before executable service adoption; all dependent release gates remain open.
 
 - [ ] [#1 Transactional storage and versioned migrations](https://github.com/mohammadrezamie/university-course-scheduler/issues/1): extract qualified research into executable single-writer service; atomic apply qualified in research; executable audit, stale/rollback/restart; full synthetic Node→Rust migration with reconciliation and preserved IDs; no live overwrite.
 - [ ] [#2 Invite-only accounts](https://github.com/mohammadrezamie/university-course-scheduler/issues/2): production browser/TLS/proxy/cookie/CSRF behavior, constant-time credential verification and scoped rate controls, startup/session revocation, offline root recovery and independent security review. Keep root-only account management.
@@ -42,6 +42,8 @@ VC-012 (owner, 2026-12-15): backend and infrastructure first. Finish and qualify
 - [x] #72: native motion/footer, Node 22/26, browser and documentation/contract checks passed and merged. Full visual acceptance remains open.
 
 - [x] #73: in-memory scope contract, two Node lanes, 202+2 files, cross-scope denial/revocation/audit/rollback, docs passed. Actual authenticated persistent integration open.
+
+- [x] #75: explicit ownership plan on actual synthetic legacy snapshots; both Node lanes and docs passed. Import remains blocked.
 
 ## Release gate
 

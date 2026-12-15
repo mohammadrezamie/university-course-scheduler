@@ -1447,6 +1447,29 @@
       "limitations": "Not session authentication, disk persistence/recovery, actual concurrent connections, production schema, migration or consolidated offering qualification.",
       "next": "Explicit ownership mapping, authenticated scoped Laravel service and persistent audit/recovery.",
       "rollback": "Keep existing Node and Rust synthetic reference; no store migration."
+    },
+    {
+      "id": "legacy-scope-plan-75",
+      "decision": "VC-009",
+      "pr": 75,
+      "head": "c5ea88f33d0f098b62a05813d5beba3c997de20c",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49547849462",
+          "outcome": "passed",
+          "scope": "Node 22/26 actual synthetic source inventory and explicit ownership plan denial tests"
+        },
+        {
+          "id": "49547849352",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Read-only preflight merged a24b6e0f810465ad537dff246d7fffd8adcd819d",
+      "limitations": "No importer, target persistent scoped runtime, real session authority, full row/identity/audit byte reconciliation, consolidated offering or recovery qualification.",
+      "next": "Authenticated durable Rust scope boundary and explicit complete identity/history mapping.",
+      "rollback": "Keep exact legacy source and verified fallback; no target writes."
     }
   ]
 }
