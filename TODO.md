@@ -122,3 +122,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] #40 locked storage and advisory lanes passed; merged. Record #41 list validation failure and correct optional username contract.
 - [ ] Verify corrected account CI; reconcile stacked branches before merging.
+
+- [x] Record initial #42 independent browser and domain test passes and account failure; reconcile corrected #41 and main into combined candidate.
+- [ ] Verify combined exact-head CI before merge; avoid further stacked PRs for the same workstream.

@@ -559,10 +559,15 @@
           "id": "49438132086",
           "outcome": "passed",
           "scope": "Documentation"
+        },
+        {
+          "id": "49438132035",
+          "outcome": "passed",
+          "scope": "Both research lock RustSec advisory and license inventory lanes"
         }
       ],
-      "scope": "Research-only storage lock and integration",
-      "limitations": "Supply-chain workflow still in progress; no production authorization or full feature parity.",
+      "scope": "Research-only storage qualification merged",
+      "limitations": "Manual license review and scanner maintenance open; no production authorization, full feature parity or recovery.",
       "next": "Review both audit lanes and stacked account/session research.",
       "rollback": "Keep Node as reference and independent storage."
     },
@@ -588,6 +593,29 @@
       "limitations": "List username incorrectly required; remaining account assertions after failure not executed.",
       "next": "Correct optional username, retain denial and rerun locked CI.",
       "rollback": "Keep merged research storage and Node reference."
+    },
+    {
+      "id": "browser-42-initial",
+      "decision": "VC-006",
+      "pr": 42,
+      "head": "fe6172928b0a44fd58c5dea739e52217d8fbdce2",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49438940985",
+          "outcome": "failed",
+          "scope": "Cookie/origin/rotation and domain groups passed; account group failed on list username validation"
+        },
+        {
+          "id": "49438940908",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Test-only browser session candidate",
+      "limitations": "Account assertions after failure not executed; no actual browser/TLS verification.",
+      "next": "Reconcile corrected account branch and main, rerun combined candidate.",
+      "rollback": "Keep Node reference and merged isolated storage."
     }
   ]
 }
