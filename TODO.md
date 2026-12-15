@@ -128,3 +128,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Corrected #41 locked and docs tests passed; reconcile #42 and main. Add isolated offline-root recovery research with exact ID/generation and atomic audit/session retirement.
 - [ ] Verify combined #42 and root recovery exact-head CI, complete operator-only executable/backup/restore design, actual stop barrier and private terminal acceptance.
+
+- [x] Add read-only research migration inventory and explicit no-import gates; exact CI pending.
+- [ ] Verify inventory, corrected backup and shared contract lanes; complete domain mapping and independently reviewed identity/re-invite policy before any importer.

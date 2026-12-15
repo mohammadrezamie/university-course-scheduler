@@ -639,6 +639,29 @@
       "limitations": "Bearer transport remains in #41; combined cookie candidate and production gates separate.",
       "next": "Integrate #42 and qualify offline recovery.",
       "rollback": "Keep merged research storage and Node reference."
+    },
+    {
+      "id": "header-45-node",
+      "decision": "VC-006",
+      "pr": 45,
+      "head": "14926a968ccc2a57c73850bd2af5e173f77ccc06",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49440489081",
+          "outcome": "passed",
+          "scope": "17 shared behavior cases on both Node versions"
+        },
+        {
+          "id": "49440489090",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Node reference only",
+      "limitations": "Rust and recovery CI pending; no full contract parity.",
+      "next": "Verify Rust and backup before integration.",
+      "rollback": "Keep Node reference unchanged."
     }
   ]
 }

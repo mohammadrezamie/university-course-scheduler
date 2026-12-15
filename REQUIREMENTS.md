@@ -131,3 +131,5 @@ Browser session candidate must use opaque host-only Secure HttpOnly SameSite coo
 Account list requires authenticated root but no target username; account mutations require a valid target username. Preserve permission and input-denial tests.
 
 Offline protected-root recovery must require exact existing active root ID and previously observed generation, never create/promote an account, preserve domain and member credentials, atomically rotate root verifier, increment generation, retire all sessions and record distinct offline-operator audit within shared bounds. No online recovery endpoint; production requires verified paired backup, stopped writers and private OS operator authorization.
+
+Migration preflight must validate and reconcile original records without writing any destination, refuse unknown/unrepresented data, distinguish global revision from header-only history, and preserve original identity/audit/order and journal evidence. Counts are private; no credential/verifier/session or private content in reports. Import stays blocked until full mapping and independently verified isolated reconciliation.
