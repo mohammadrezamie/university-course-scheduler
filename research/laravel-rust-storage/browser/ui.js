@@ -5,7 +5,7 @@
  const values=(select,items,label="انتخاب کنید",chosen="")=>{select.replaceChildren(new Option(label,""));for(const i of items)select.add(new Option(i.name,i.id));select.value=chosen;};
  let running=false,previousScope=null,historyCursor=null,historyRevision=null,evalKey=null,ruleKey=null,editKey=null,sharedRuleKey=null;
  const days=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"],form=id=>$(id).elements,scoreIds=["K01","K02","K03","K04","K05","K06"];
- const planForms=["edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
+ const planForms=["report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
  const fillDays=(id,name,optional=false)=>{const s=form(id)[name];s.replaceChildren();if(optional)s.add(new Option("بدون روز دوم",""));days.forEach((v,i)=>s.add(new Option(v,String(i))));};
  for(const id of ["append-policy","shared-rule","shared-policy","teacher-rule","teaching-policy","manual-session","edit-session"]){fillDays(id,"day");if(form(id).day2)fillDays(id,"day2",true);if(form(id).day3)fillDays(id,"day3",true);}
  const opts=(s,items)=>values(s,items,"انتخاب کنید",s.value);
@@ -69,6 +69,23 @@
   opts($("proposals"),(s.preview?.proposals||[]).map((x,i)=>({id:x.proposal,name:"پیشنهاد "+(i+1)+" · "+x.assignments.length+" جلسه"})));$("plan-diagnostics").textContent=s.preview?(s.preview.searchPruned?"جست‌وجوی محدود؛ ":"")+JSON.stringify(s.preview.bestProposalOutcomes):"";showProposal();
   if(historyRevision!==s.workspace?.revision||!s.session||s.stale){$("history-list").replaceChildren();historyCursor=null;historyRevision=null;}$("history-next").hidden=!historyCursor;$("archive").disabled=!ok;
  }
+ const reportKeys={header:[["major","رشته"],["degree","مقطع"],["track","گرایش"],["programCode","کد رشته / گروه"],["headName","نام کامل مدیر گروه"]],offering:[["notes","توضیحات"],["examDate","تاریخ امتحان"],["examTime","زمان امتحان (HH:MM)"],["groupNumber","شماره گروه"]],session:[["givenName","نام استاد"],["familyName","نام خانوادگی استاد"]],pending:[["notes","توضیحات"],["capacity","ظرفیت (خالی = نامشخص)"]]};
+ let reportFormKey=null;
+ function clearReportFields(){reportFormKey=null;$("report-detail-fields").replaceChildren();form("report-detail").confirmStale.checked=false;$("report-stale-label").hidden=true;$("report-detail-save").disabled=true;}
+ function renderReportEditor(s){const e=form("report-detail"),k=e.kind.value,d=s.details,items=k==="header"?[]:k==="offering"?(d?.offerings||[]).filter(x=>x.state==="draft").map(x=>({id:x.id,name:x.courses.map(y=>y.name).join(" / ")+" · "+x.id.slice(0,8)})):k==="session"?(d?.sessions||[]).filter(x=>x.state==="draft"&&d.offerings.some(o=>o.id===x.offering)).map(x=>({id:x.id,name:days[x.day]+" "+clock(x.startMinute)+" · "+x.id.slice(0,8)})):d?.courses||[];
+  opts(e.entity,items);e.entity.disabled=k==="header"||!d;e.kind.disabled=!d;$("report-detail-read").disabled=!d||k!=="header"&&!e.entity.value;
+  const entity=k==="header"?null:e.entity.value,v=s.reportDetail,matching=!!v&&v.kind===k&&v.entity===entity,key=matching?JSON.stringify([s.workspace.revision,s.file.id,k,entity,v.record?.revision??0]):null;
+  if(!matching){clearReportFields();$("report-detail-state").textContent="ابتدا اطلاعات دقیق این مورد را بخوانید.";return;}
+  if(reportFormKey!==key){clearReportFields();reportFormKey=key;const box=$("report-detail-fields"),fields=v.record?.fields||{};
+   const add=(name,label,value)=>{const l=document.createElement("label"),i=document.createElement("input");l.textContent=label;i.name=name;i.value=value??"";if(name==="capacity")i.inputMode="numeric";l.append(i);box.append(l);};
+   for(const [name,label] of reportKeys[k])add(name,label,fields[name]);
+   if(k==="offering")for(const [i,x] of v.equivalents.entries()){const prior=(fields.equivalents||[]).find(y=>y.file===x.file&&y.course===x.course);const p=document.createElement("p");p.textContent="درس معادل: "+x.name+" · "+x.course.slice(0,8);box.append(p);add("eqType"+i,"نوع درس معادل",prior?.type);add("eqCode"+i,"کد برنامه معادل",prior?.programCode);}
+  }
+  $("report-detail-state").textContent=!v.record?"رکوردی ثبت نشده است":v.current?"رکورد فعلی، نسخه "+v.record.revision:"اطلاعات قدیمی است؛ تا بازبینی در خروجی استفاده نمی‌شود.";
+  $("report-stale-label").hidden=!v.record||v.current;const locked=s.file.archived||s.term.archived;
+  for(const x of $("report-detail-fields").querySelectorAll("input"))x.disabled=locked;e.confirmStale.disabled=locked;
+  $("report-detail-save").disabled=locked||!!v.record&&!v.current&&!e.confirmStale.checked;
+ }
  function detailButtons(){const d=c.state().details,k=$("detail-kind").value,stack=d?.pages[k];$("detail-position").textContent=stack?"صفحه "+stack.length+" · "+d[k].length+" مورد":"";$("detail-first").disabled=$("detail-previous").disabled=!stack||stack.length===1;$("detail-next").disabled=!d?.more[k];}
  function render(){const s=c.state(),d=s.details,scopeKey=s.session&&s.workspace?JSON.stringify([s.workspace.id,s.term?.id??null,s.file?.id??null]):null;
   if(scopeKey!==previousScope||!s.session||s.stale){for(const id of ["new-file","new-course","new-teacher","demand",...planForms])$(id).reset();evalKey=null;ruleKey=null;editKey=null;sharedRuleKey=null;historyCursor=null;historyRevision=null;$("history-list").replaceChildren();}previousScope=scopeKey;
@@ -84,7 +101,7 @@
   $("page-note").textContent=d?"فهرست‌ها مستقل صفحه‌بندی می‌شوند؛ نبودن تقاضا در صفحه جاری به معنای نامشخص بودن آن نیست. تغییر صفحه انتخاب‌های عملیاتی را بازخوانی می‌کند.":"";
   detailButtons();$("first-spaces").disabled=!s.session;$("first-terms").disabled=!s.workspace;$("first-files").disabled=!s.term;
   const disabled=!s.file||s.file.archived||s.term.archived||!d;for(const form of [$("new-course"),$("new-teacher"),$("demand")])for(const x of form.elements)x.disabled=disabled;
-  if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);
+  if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderReportEditor(s);
  }
  async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;running=true;status("در حال دریافت…","busy");document.body.setAttribute("aria-busy","true");for(const id of ["signin","workspace","details"])$(id).inert=true;try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
  catch(e){render();const saved=$("status").dataset.state==="saved";status(e.status===409?(saved?"ثبت انجام شد؛ اطلاعات تغییر کرده، فضا را دوباره انتخاب کنید":"اطلاعات تغییر کرده؛ فضا را دوباره انتخاب کنید. ثبت خودکار انجام نشد."):e.status===401||e.status===403||e.status===404?"دسترسی برقرار نیست؛ دوباره وارد شوید.":e.status===422?"اطلاعات یا قالب خروجی معتبر نیست؛ ورودی را بررسی کنید.":"عملیات تأیید نشد؛ اطلاعات را بازخوانی کنید.",e.status===409?"stale":"error");}
@@ -141,6 +158,12 @@
  for(const op of ["lock","unlock","cancel"])$("session-"+op).onclick=()=>{if(op!=="cancel"||confirm("این جلسه لغو شود؟"))act(()=>c.changeSession(form("edit-session").id.value,op),"وضعیت جلسه ثبت شد",true);};
  function historyPage(cursor){return act(async()=>{const v=await c.history(cursor);historyRevision=v.revision;historyCursor=v.cursor;$("history-list").replaceChildren();for(const e of v.events){const li=document.createElement("li"),d=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("pre");s.textContent=e.revision+" · "+e.at+" · "+e.role+" · "+e.operation;p.textContent=JSON.stringify({actor:e.actor,entity:e.entity,changedFields:e.changedFields,before:e.before,after:e.after},null,2);d.append(s,p);li.append(d);$("history-list").append(li);}},"تاریخچه خوانده شد");}
  $("history").onclick=()=>historyPage(null);$("history-next").onclick=()=>historyPage(historyCursor);$("archive").onclick=()=>{if(confirm("پرونده بایگانی و فقط خواندنی شود؟"))act(()=>c.archiveFile(),"پرونده بایگانی شد",true);};
+ const textField=v=>typeof v==="string"&&v.trim()?v.trim():null;
+ form("report-detail").kind.onchange=()=>{clearReportFields();form("report-detail").entity.value="";renderReportEditor(c.state());};
+ form("report-detail").entity.onchange=()=>{clearReportFields();renderReportEditor(c.state());};
+ form("report-detail").confirmStale.onchange=()=>renderReportEditor(c.state());
+ $("report-detail-read").onclick=()=>act(()=>{const e=form("report-detail"),kind=e.kind.value;clearReportFields();return c.readReportDetail(kind,kind==="header"?null:e.entity.value);},"اطلاعات آموزش خوانده شد");
+ submit("report-detail",(v,f)=>act(()=>{const s=c.state(),kind=v.kind,entity=kind==="header"?null:v.entity,fields={};for(const [name] of reportKeys[kind])fields[name]=name==="capacity"?bound(v[name],1000000):textField(v[name]);if(kind==="offering")fields.equivalents=s.reportDetail.equivalents.map((x,i)=>({file:x.file,course:x.course,type:textField(v["eqType"+i]),programCode:textField(v["eqCode"+i])}));return c.saveReportDetail(kind,entity,fields,f.elements.confirmStale.checked);},"اطلاعات آموزش ثبت شد",true));
  $("report").onclick=async()=>{let report;await act(async()=>{report=await c.report("student");},"گزارش پیش‌نویس دریافت شد");if(report)$("report-summary").textContent=report.termLabel+" · "+report.fileLabel+" · "+report.offerings.reduce((n,o)=>n+o.sessions.length,0)+" جلسه";}
  const download=(kind,format)=>act(async()=>{const result=await c.download(kind,format),url=URL.createObjectURL(result.blob),a=document.createElement("a");a.href=url;a.download=result.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},"فایل دریافت شد");
  $("png").onclick=()=>download("student");$("mobile-png").onclick=()=>download("student","mobile");$("xlsx").onclick=()=>download("education");render();

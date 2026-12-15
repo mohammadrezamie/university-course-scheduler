@@ -48,8 +48,8 @@
   return {...copy(source),day,startMinute,endMinute,segments:source.segments.map(shift),breaks:source.breaks.map(shift)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let session=false,busy=false,stale=false,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null;
-  const clearTransient=()=>{selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;};
+  let session=false,busy=false,stale=false,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null;
+  const clearTransient=()=>{selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;};
   const clear=()=>{clearTransient();workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -140,7 +140,7 @@
   function sessionInput(o,component,instructor,room,slot){activeOffering(o);need(details.instructors.some(i=>i.id===instructor)&&details.context?.rooms.some(r=>r.id===room));need(selectedOffering?.id===o&&selectedOffering.components.some(x=>x.id===component));const pins=contextPins([file.id,...selectedOffering.participants.map(x=>x.file)]);return {...base(),context:details.context.id,files:pins,offering:o,component,instructorFile:file.id,instructor,room,...slot};}
   function slot(day,start,end){const d=Number(day),a=minute(start),b=minute(end);need(Number.isInteger(d)&&d>=0&&d<=6&&a<b);return {day:d,startMinute:a,endMinute:b};}
   function adopt(v,steps=1){if(v.revision!==workspace.revision+steps||v.fileRevision!==file.revision+steps){const e=Error("Invalid write acknowledgement; refresh required");e.transport=true;throw e;}workspace.revision=v.revision;file.revision=v.fileRevision;const x=files.find(y=>y.id===file.id);if(x)x.revision=file.revision;fileCursor=null;details=null;clearTransient();return copy(v);}
-  const state=()=>copy({session,stale,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,details,selectedOffering,evaluation,rule,coord,preview:preview?.value??null});
+  const state=()=>copy({session,stale,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,details,selectedOffering,evaluation,rule,coord,reportDetail,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -221,6 +221,26 @@
    }),
    history:(cursor=null)=>run(async()=>{const p=base(),v=pinned(await api("history",{space:p.space,expectedRevision:p.expectedRevision,limit:LIMIT,cursor}),p);received(Array.isArray(v.events)&&v.events.length<=LIMIT);return copy(v);}),
    archiveFile:()=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"archive",name:null});received(v.file?.id===p.file&&v.file.archived===true&&v.file.revision===p.expectedFileRevision+1);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
+   readReportDetail:(kind,entity)=>run(async()=>{
+    reportDetail=null;const p=stamp();need(details&&["header","offering","session","pending"].includes(kind));
+    let equivalents=[];
+    if(kind==="header"){need(entity===null);}
+    if(kind==="pending")need(details.courses.some(x=>x.id===entity));
+    if(kind==="session")need(details.sessions.some(x=>x.id===entity&&x.state==="draft")&&details.offerings.some(o=>o.id===details.sessions.find(x=>x.id===entity).offering));
+    if(kind==="offering"){activeOffering(entity);const o=pinned(await api("offering/read",{...base(),id:entity}),p).offering;received(o?.id===entity&&Array.isArray(o.participants)&&o.participants.some(x=>x.file===p.file));equivalents=o.participants.filter(x=>x.kind==="equivalent").map(x=>({file:x.file,course:x.course,name:x.name}));}
+    const v=pinned(await api("report/details/read",{stamp:p,kind,entity}),p,true);
+    received(typeof v.current==="boolean"&&(v.record===null||rev(v.record.revision)&&v.record.fields&&typeof v.record.fields==="object")&&(!v.current||v.record!==null));
+    reportDetail={kind,entity,record:v.record,current:v.current,equivalents};return copy(reportDetail);
+   }),
+   saveReportDetail:(kind,entity,fields,confirmStale=false)=>run(async()=>{
+    const d=reportDetail;need(d?.kind===kind&&d.entity===entity&&(!d.record||d.current||confirmStale),"Read the exact record and explicitly review stale fields");
+    const keys={header:["major","degree","track","programCode","headName"],pending:["notes","capacity"],session:["givenName","familyName"],offering:["notes","examDate","examTime","groupNumber","equivalents"]}[kind];
+    need(keys&&fields&&Object.keys(fields).length===keys.length&&keys.every(k=>Object.hasOwn(fields,k)));
+    if(kind==="offering"){need(Array.isArray(fields.equivalents)&&fields.equivalents.length===d.equivalents.length);const key=x=>JSON.stringify([x.file,x.course]);need(new Set(fields.equivalents.map(key)).size===d.equivalents.length&&fields.equivalents.every(e=>d.equivalents.some(x=>key(x)===key(e))&&Object.keys(e).length===4&&Object.hasOwn(e,"type")&&Object.hasOwn(e,"programCode")));}
+    const expectedRecordRevision=d.record?.revision??0,v=await api("report/details/save",{stamp:writable(),kind,entity,expectedRecordRevision,fields});
+    received(v.publicationAllowed===false&&v.record?.revision===expectedRecordRevision+1);
+    return adopt(v);
+   }),
    report:audience=>run(async()=>{need(["student","education"].includes(audience));const p=stamp(),v=pinned(await api("report/snapshot",{...p,audience}),p,true);received(v.schema==="scoped-report-v1"&&v.space===p.space&&v.term===p.term&&v.file===p.file&&v.audience===audience&&v.publicationAllowed===false);return copy(v);}),
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&type==="image/png"?"png":kind==="student"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
