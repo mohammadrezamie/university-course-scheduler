@@ -994,6 +994,29 @@
       "limitations": "No institutional approval, full lower-credit generation or production runtime.",
       "next": "Resources, sections and full validation.",
       "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "sections-55-initial",
+      "decision": "VC-006",
+      "pr": 55,
+      "head": "ee629aeb048f199efe91916a8d2b721081bab1b5",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49445646393",
+          "outcome": "failed",
+          "scope": "16 passed, 1 failed; draft lifecycle passed; recovery tamper fixture no-op"
+        },
+        {
+          "id": "49445646261",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Provisional section research candidate",
+      "limitations": "Combined restore denial assertions incomplete; no claim of successful recovery.",
+      "next": "Target actual demand update and rerun locked CI.",
+      "rollback": "Keep merged resources and Node reference."
     }
   ]
 }

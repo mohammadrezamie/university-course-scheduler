@@ -31,7 +31,7 @@ pub(super) async fn begin(tx:&mut db::Transaction<'_>,token:&str,expected:i64)->
     tx.query("UPDATE workspace_revision SET revision=revision WHERE id=1").update().await?;
     let id=actor(tx,token).await?;
     laravel::abort_unless(tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?==Some(expected),409)?;
-    laravel::abort_unless(tx.query("SELECT (SELECT count(*) FROM header_audit)+(SELECT count(*) FROM academic_audit)+(SELECT count(*) FROM catalog_audit)+(SELECT count(*) FROM instructor_audit)+(SELECT count(*) FROM alias_audit)+(SELECT count(*) FROM planning_audit)+(SELECT count(*) FROM timing_audit)+(SELECT count(*) FROM resource_audit)").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
+    laravel::abort_unless(tx.query("SELECT (SELECT count(*) FROM header_audit)+(SELECT count(*) FROM academic_audit)+(SELECT count(*) FROM catalog_audit)+(SELECT count(*) FROM instructor_audit)+(SELECT count(*) FROM alias_audit)+(SELECT count(*) FROM planning_audit)+(SELECT count(*) FROM timing_audit)+(SELECT count(*) FROM resource_audit)+(SELECT count(*) FROM section_audit)").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
     Ok(id)
 }
 async fn audit(tx:&mut db::Transaction<'_>,expected:i64,term:&str,actor:&str,operation:&str,record:&str,before:Value,after:Value)->laravel::Result<()>{

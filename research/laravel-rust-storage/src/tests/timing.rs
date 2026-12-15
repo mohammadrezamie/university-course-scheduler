@@ -4,10 +4,10 @@ use std::collections::{BTreeMap,BTreeSet};
 
 #[derive(Deserialize,Serialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct Profile {
+pub(super) struct Profile {
     theory_minutes_per_credit:i64, practical_minutes_per_credit:i64,
-    day_start_minute:i64,day_end_minute:i64,days:Vec<String>,breaks:Vec<Vec<i64>>,
-    require_room:bool,require_confirmed_room:bool,require_known_capacity:bool,
+    day_start_minute:i64,day_end_minute:i64,pub(super) days:Vec<String>,breaks:Vec<Vec<i64>>,
+    pub(super) require_room:bool,pub(super) require_confirmed_room:bool,pub(super) require_known_capacity:bool,
 }
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
@@ -47,7 +47,7 @@ fn slot_value(term:&str,s:&Slot,p:&Profile)->Option<Value>{
         "startMinute":s.start,"endMinute":s.end,"breakStartMinute":s.break_start,"breakEndMinute":s.break_end,
         "segments":segments,"teachingMinutes":teaching,"occupiedMinutes":s.end-s.start,"provisional":true}))
 }
-async fn load_profile(tx:&mut db::Transaction<'_>,term:&str)->laravel::Result<Option<Profile>>{
+pub(super) async fn load_profile(tx:&mut db::Transaction<'_>,term:&str)->laravel::Result<Option<Profile>>{
     let raw=tx.query("SELECT profile FROM timing_profiles WHERE term=?").bind(term).scalar::<String>().await?;
     if let Some(raw)=raw {
         let p:Profile=serde_json::from_str(&raw)?;
