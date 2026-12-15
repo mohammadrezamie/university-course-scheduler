@@ -1,0 +1,197 @@
+// Isolated logical backup proof, no public endpoint or filesystem restore command.
+use super::*;
+use std::collections::BTreeMap;
+
+const FORMAT:&str="vahedchi-rust-research-backup";
+const SCHEMA:u32=3;
+const MAX_PLAIN:usize=4*1024*1024;
+const MAX_ENVELOPE:usize=8*1024*1024;
+const TABLES:[(&str,&str,&str,usize);7]=[
+    ("members","id,token_digest,active","id",100),
+    ("terms","id,archived,header","id",1000),
+    ("workspace_revision","id,revision","id",1),
+    ("auth_accounts","id,username,role,salt,generation","id",100),
+    ("header_audit","revision,term,actor,before_header,after_header","revision",100000),
+    ("auth_audit","id,actor,target,operation,at,before_active,after_active,before_generation,after_generation","id",100000),
+    ("root_recovery_audit","id,actor,target,at,before_generation,after_generation","id",100000),
+];
+
+#[derive(Serialize,Deserialize,PartialEq)]
+#[serde(deny_unknown_fields)]
+struct Snapshot {
+    format:String,
+    schema:u32,
+    tables:BTreeMap<String,Vec<Vec<Value>>>,
+}
+
+fn validate_shape(s:&Snapshot)->laravel::Result<()> {
+    laravel::abort_unless(s.format==FORMAT && s.schema==SCHEMA && s.tables.len()==TABLES.len(),422)?;
+    for (name,columns,_,limit) in TABLES {
+        let rows=s.tables.get(name);
+        laravel::abort_unless(rows.is_some(),422)?;
+        let rows=rows.expect("checked");
+        laravel::abort_unless(rows.len()<=limit && rows.iter().all(|r|r.len()==columns.split(',').count()),422)?;
+    }
+    laravel::abort_unless(s.tables["workspace_revision"].len()==1,422)?;
+    laravel::abort_unless(s.tables["auth_audit"].len()+s.tables["root_recovery_audit"].len()<=100000,422)?;
+    laravel::abort_unless(serde_json::to_vec(s)?.len()<=MAX_PLAIN,422)?;
+    Ok(())
+}
+
+async fn validate_db(tx:&mut db::Transaction<'_>)->laravel::Result<()> {
+    laravel::abort_unless(tx.query("PRAGMA quick_check").scalar::<String>().await?.as_deref()==Some("ok"),409)?;
+    laravel::abort_unless(tx.query("PRAGMA foreign_key_check").select_one().await?.is_none(),409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM migrations").scalar::<i64>().await?==Some(SCHEMA as i64),409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND m.active=1").scalar::<i64>().await?==Some(1),409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM members m LEFT JOIN auth_accounts a ON a.id=m.id WHERE a.id IS NULL").scalar::<i64>().await?==Some(0),409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM members m JOIN auth_accounts a ON a.id=m.id WHERE length(m.token_digest)<>64 OR m.token_digest GLOB '*[^0-9a-f]*' OR length(a.salt)<>64 OR a.salt GLOB '*[^0-9a-f]*'").scalar::<i64>().await?==Some(0),409)?;
+    let revision=tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?;
+    let count=tx.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?;
+    let max=tx.query("SELECT COALESCE(max(revision),0) FROM header_audit").scalar::<i64>().await?;
+    laravel::abort_unless(revision.is_some() && revision==count && count==max,409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM header_audit WHERE revision<1 OR NOT json_valid(before_header) OR NOT json_valid(after_header)").scalar::<i64>().await?==Some(0),409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM terms t WHERE COALESCE(t.header,'null')<>COALESCE((SELECT h.after_header FROM header_audit h WHERE h.term=t.id ORDER BY h.revision DESC LIMIT 1),'null')").scalar::<i64>().await?==Some(0),409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM auth_audit h JOIN auth_accounts a ON a.id=h.actor JOIN auth_accounts t ON t.id=h.target WHERE a.role<>'root' OR t.role<>'member'").scalar::<i64>().await?==Some(0),409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM root_recovery_audit h JOIN auth_accounts a ON a.id=h.target WHERE a.role<>'root'").scalar::<i64>().await?==Some(0),409)?;
+    Ok(())
+}
+
+async fn capture_tx(tx:&mut db::Transaction<'_>)->laravel::Result<Snapshot> {
+    validate_db(tx).await?;
+    let mut tables=BTreeMap::new();
+    let mut estimated=0usize;
+    // Identifiers are hardcoded, never accepted from an archive or request.
+    for (name,columns,order,limit) in TABLES {
+        let sql=format!("SELECT count(*) FROM {name}");
+        let count=tx.query(sql.as_str()).scalar::<i64>().await?.unwrap_or(i64::MAX);
+        laravel::abort_unless(count>=0 && count<=limit as i64,422)?;
+        let sql=format!("SELECT COALESCE(sum(length(CAST(json_array({columns}) AS BLOB))),0) FROM {name}");
+        let bytes=tx.query(sql.as_str()).scalar::<i64>().await?.unwrap_or(i64::MAX);
+        laravel::abort_unless(bytes>=0 && bytes<=MAX_PLAIN as i64,422)?;
+        estimated=estimated.saturating_add(bytes as usize).saturating_add(count as usize);
+        laravel::abort_unless(estimated<=MAX_PLAIN,422)?;
+        let sql=format!("SELECT json_group_array(json(row_json)) FROM (SELECT json_array({columns}) AS row_json FROM {name} ORDER BY {order})");
+        let text=tx.query(sql.as_str()).scalar::<String>().await?.expect("aggregate");
+        tables.insert(name.to_owned(),serde_json::from_str::<Vec<Vec<Value>>>(&text)?);
+    }
+    let snapshot=Snapshot{format:FORMAT.to_owned(),schema:SCHEMA,tables};
+    validate_shape(&snapshot)?;
+    Ok(snapshot)
+}
+
+async fn capture(conn:&db::Connection)->laravel::Result<Snapshot> {
+    conn.transaction(async |tx| {capture_tx(tx).await}).await
+}
+
+fn seal(key:&[u8;32],snapshot:&Snapshot)->laravel::Result<String> {
+    validate_shape(snapshot)?;
+    let crypt=Encrypter::new(key,Cipher::Aes256Gcm)?;
+    let envelope=crypt.encrypt(snapshot)?;
+    laravel::abort_unless(envelope.len()<=MAX_ENVELOPE,422)?;
+    Ok(envelope)
+}
+
+fn open(key:&[u8;32],envelope:&str)->laravel::Result<Snapshot> {
+    laravel::abort_unless(!envelope.is_empty() && envelope.len()<=MAX_ENVELOPE,422)?;
+    let crypt=Encrypter::new(key,Cipher::Aes256Gcm)?;
+    // Authenticate before interpreting any snapshot content.
+    let snapshot:Snapshot=crypt.decrypt(envelope)?;
+    validate_shape(&snapshot)?;
+    Ok(snapshot)
+}
+
+// A private, freshly migrated, caller-owned test database only. No path or live DB is accepted.
+// All inserts and exact logical reconciliation occur in one transaction.
+async fn restore(conn:&db::Connection,key:&[u8;32],envelope:&str)->laravel::Result<()> {
+    let snapshot=open(key,envelope)?;
+    conn.transaction(async |tx| {
+        tx.query("UPDATE auth_throttle SET attempts=attempts WHERE id=1").update().await?;
+        laravel::abort_unless(tx.query("SELECT count(*) FROM migrations").scalar::<i64>().await?==Some(SCHEMA as i64),409)?;
+        laravel::abort_unless(tx.query("SELECT count(*) FROM workspace_revision WHERE id=1 AND revision=0").scalar::<i64>().await?==Some(1),409)?;
+        for (name,_,_,_) in TABLES {
+            if name=="workspace_revision" {continue;}
+            let sql=format!("SELECT count(*) FROM {name}");
+            laravel::abort_unless(tx.query(sql.as_str()).scalar::<i64>().await?==Some(0),409)?;
+        }
+        laravel::abort_unless(tx.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?==Some(0),409)?;
+        tx.query("DELETE FROM workspace_revision").delete().await?;
+        for (name,columns,_,_) in TABLES {
+            let expressions=(0..columns.split(',').count()).map(|i|format!("json_extract(value,'$[{i}]')")).collect::<Vec<_>>().join(",");
+            let sql=format!("INSERT INTO {name}({columns}) SELECT {expressions} FROM json_each(?)");
+            let rows=serde_json::to_string(&snapshot.tables[name])?;
+            tx.query(sql.as_str()).bind(rows).insert().await?;
+        }
+        let restored=capture_tx(tx).await?;
+        laravel::abort_unless(restored==snapshot,409)?;
+        Ok(())
+    }).await
+}
+
+#[tokio::test]
+async fn authenticated_snapshot_restore_and_rejection() -> laravel::Result<()> {
+    let source_dir=tempfile::tempdir()?;
+    let source=app(source_dir.path(),true);
+    source.command("migrate").await.assert_successful();
+    let db=connection(&source).await?;
+    let original=accounts::seed(&db,"synthetic-root","root","root").await?;
+    let member_secret=accounts::seed(&db,"synthetic-member","member","member").await?;
+    let member=accounts::login_token(&source,"member",&member_secret).await;
+    db.query("INSERT INTO terms VALUES (?,0,NULL),(?,1,NULL)").bind(TERM).bind(ARCHIVED).insert().await?;
+    browser(&source,"/research/v1/header/write").cookie(SESSION_COOKIE,&member).json(body(TERM,0,"رشته آزمایشی")).await.assert_ok();
+    let recovered=accounts::recover_root_offline(&db,"synthetic-root",1).await?;
+    let root=accounts::login_token(&source,"root",&recovered).await;
+    browser(&source,"/research/v1/auth/manage").cookie(SESSION_COOKIE,&root).json(json!({"operation":"disable","username":"member"})).await.assert_ok();
+    let snapshot=capture(&db).await?;
+    // Random independent test keys generated by the framework's OS RNG.
+    let key:[u8;32]=Encrypter::new(Encrypter::generate_key(Cipher::Aes256Gcm),Cipher::Aes256Gcm)?.key().try_into().expect("256 bit key");
+    let wrong:[u8;32]=Encrypter::new(Encrypter::generate_key(Cipher::Aes256Gcm),Cipher::Aes256Gcm)?.key().try_into().expect("256 bit key");
+    let envelope=seal(&key,&snapshot)?;
+    assert_ne!(envelope,seal(&key,&snapshot)?);
+    assert!(!envelope.contains("synthetic-root"));
+    assert!(open(&wrong,&envelope).is_err());
+    let mut damaged=envelope.clone().into_bytes();
+    let index=damaged.len()/2;
+    damaged[index]=if damaged[index]==b'A' {b'B'} else {b'A'};
+    let damaged=String::from_utf8(damaged).expect("ASCII envelope");
+    assert!(open(&key,&damaged).is_err());
+    assert!(open(&key,&envelope[..envelope.len()/2]).is_err());
+    assert!(open(&key,&"x".repeat(MAX_ENVELOPE+1)).is_err());
+    let mut invalid=open(&key,&envelope)?;
+    invalid.schema=SCHEMA+1;
+    let unsupported=Encrypter::new(key,Cipher::Aes256Gcm)?.encrypt(&invalid)?;
+    assert!(open(&key,&unsupported).is_err());
+
+    let target_dir=tempfile::tempdir()?;
+    let target=app(target_dir.path(),true);
+    target.command("migrate").await.assert_successful();
+    let target_db=connection(&target).await?;
+    assert!(restore(&target_db,&wrong,&envelope).await.is_err());
+    assert!(restore(&target_db,&key,&damaged).await.is_err());
+    // Authenticated but inconsistent records must roll back, not leave partial inserts.
+    let mut invalid=open(&key,&envelope)?;
+    invalid.tables.get_mut("workspace_revision").unwrap()[0][1]=json!(2);
+    let inconsistent=seal(&key,&invalid)?;
+    assert!(restore(&target_db,&key,&inconsistent).await.is_err());
+    assert_eq!(target_db.query("SELECT count(*) FROM members").scalar::<i64>().await?,Some(0));
+    assert_eq!(target_db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(0));
+    restore(&target_db,&key,&envelope).await?;
+    assert!(capture(&target_db).await?==snapshot);
+    assert!(restore(&target_db,&key,&envelope).await.is_err());
+    assert_eq!(target_db.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?,Some(0));
+    target_db.close().await;
+    drop(target);
+    let target=app(target_dir.path(),false);
+    target.command("migrate").await.assert_successful();
+    browser(&target,"/research/v1/header/read").cookie(SESSION_COOKIE,&root).json(json!({"term":TERM})).await.assert_status(401);
+    browser(&target,"/research/v1/auth/login").json(json!({"username":"root","secret":original})).await.assert_status(401);
+    browser(&target,"/research/v1/auth/login").json(json!({"username":"member","secret":member_secret})).await.assert_status(401);
+    let fresh=accounts::login_token(&target,"root",&recovered).await;
+    browser(&target,"/research/v1/header/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":TERM})).await.assert_ok().assert_json(json!({"revision":1,"header":expected("رشته آزمایشی")}));
+    browser(&target,"/research/v1/header/write").cookie(SESSION_COOKIE,&fresh).json(body(ARCHIVED,1,"Denied")).await.assert_status(403);
+    let target_db=connection(&target).await?;
+    assert!(capture(&target_db).await?==snapshot);
+    assert!(capture(&db).await?==snapshot);
+    target_db.close().await;
+    db.close().await;
+    Ok(())
+}

@@ -131,3 +131,5 @@ Browser session candidate must use opaque host-only Secure HttpOnly SameSite coo
 Account list requires authenticated root but no target username; account mutations require a valid target username. Preserve permission and input-denial tests.
 
 Offline protected-root recovery must require exact existing active root ID and previously observed generation, never create/promote an account, preserve domain and member credentials, atomically rotate root verifier, increment generation, retire all sessions and record distinct offline-operator audit within shared bounds. No online recovery endpoint; production requires verified paired backup, stopped writers and private OS operator authorization.
+
+Rust recovery must authenticate a bounded versioned logical snapshot before accepting it, preserve stable identities, archived terms, revisions and both account/domain audits, exclude session secrets and transient throttle state, reject unsupported or inconsistent records and never overwrite populated destinations. Restore is isolated, atomic and reconciled exactly before activation. Production operator, key custody, retention and full-schema acceptance remain mandatory.
