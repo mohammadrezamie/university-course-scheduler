@@ -288,3 +288,6 @@ Teaching-rule corrections require exact revisions and may not invalidate active 
 
 
 The executable must reject prior candidate evidence-table shapes even when migration names match, and verify current configured session evidence against stored policy and occupied interval before activation or backup.
+
+
+Actual downloads must be authorized and revision-pinned, with no-store attachments and bounded offline rendering; reauthorize after slow generation, never silently deliver a partial PNG batch or private student data.

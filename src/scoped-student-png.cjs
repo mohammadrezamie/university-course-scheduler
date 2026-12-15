@@ -58,13 +58,15 @@ function verifyPixels(bytes,points){
   [prior,row]=[row,prior];
  }
 }
-async function studentPng(browser,snapshot,{format="weekly"}={}){
+async function studentPng(browser,snapshot,{format="weekly",signal}={}){
+ signal?.throwIfAborted();
  if(!["weekly","mobile"].includes(format))throw Error("Unsupported student image format");
  const model=studentModel(snapshot),budget=batchBudget(),context=await browser.newContext({deviceScaleFactor:2,viewport:{width:1440,height:900},javaScriptEnabled:true});
+ const abort=()=>{void context.close().catch(()=>{});};signal?.addEventListener("abort",abort,{once:true});
  let page;try{
-  page=await context.newPage();await page.route("**/*",route=>route.abort());
+  signal?.throwIfAborted();page=await context.newPage();await page.route("**/*",route=>route.abort());
   async function shot(html,name,expectedEvents){
-   await page.setContent(html,{waitUntil:"load"});
+   signal?.throwIfAborted();await page.setContent(html,{waitUntil:"load"});
    const metrics=await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));const p=document.querySelector(".paper"),b=p.getBoundingClientRect();return {w:Math.ceil(b.width),h:Math.ceil(b.height),marks:document.querySelectorAll("footer img").length,events:document.querySelectorAll(".event,.entry").length,font:document.fonts.check("15px Estedad"),overflow:[...document.querySelectorAll(".event,.entry")].some(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1)};});
    if(metrics.marks!==7||!metrics.font)throw Error("Required local brand assets unavailable");
    if(metrics.events!==expectedEvents)throw Error("Student image event count mismatch");
@@ -102,6 +104,6 @@ async function studentPng(browser,snapshot,{format="weekly"}={}){
    }
   }
   return {mode:format==="mobile"?"mobile":"daily",files};
- }finally{await context.close();}
+ }finally{signal?.removeEventListener("abort",abort);await context.close();}
 }
 module.exports={studentPng,pngSize,verifyPixels,batchBudget};

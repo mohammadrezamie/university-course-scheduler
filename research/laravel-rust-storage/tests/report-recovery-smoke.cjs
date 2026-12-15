@@ -2,13 +2,15 @@
 // Actual report records, audit rollback, restart and authenticated backup on disposable data.
 const assert=require("node:assert/strict"),path=require("node:path"),fs=require("node:fs"),{DatabaseSync}=require("node:sqlite");
 const bridge=require("../../../src/scoped-export-bridge");
-module.exports=async function reportRecovery({temp,cli,start,stop,post,login}){
+module.exports=async function reportRecovery({temp,cli,start,stop,post,login,acceptFixture,getPort}){
  const dir=path.join(temp,"report-recovery"),env={VAHEDCHI_DATA_DIR:dir};
  for(const args of [["init"],["migrate","--force"],["bootstrap"]])cli(args,true,env);
  const secret=fs.readFileSync(path.join(dir,"root-credential"),"utf8").trim();fs.unlinkSync(path.join(dir,"root-credential"));
  await start(env);let root=await login("root",secret);
  const call=async(route,body,status=200)=>(await post("/scoped/v1/"+route,body,root,status)).value;
  const space=await call("workspace/create",{name:"Report workspace"}),term=await call("term/publish",{name:"Synthetic semester"});let rev=space.revision,fr=1;
+ const grant=await call("invite",{space:space.id,expectedRevision:rev,role:"manager",name:"Synthetic export manager"});rev=grant.revision;const password=await acceptFixture(grant);
+ const foreign=await call("workspace/create",{name:"Other report workspace"});const other=await call("invite",{space:foreign.id,expectedRevision:foreign.revision,role:"manager",name:"Synthetic other manager"}),otherPassword=await acceptFixture(other);
  const file=await call("file/create",{space:space.id,term:term.id,expectedRevision:rev,expectedTermRevision:1,name:"Synthetic program"});rev=file.revision;
  const stamp=()=>({space:space.id,term:term.id,file:file.file.id,expectedRevision:rev,expectedTermRevision:1,expectedFileRevision:fr});
  function advance(x){rev=x.revision;fr=x.fileRevision;return x;}
@@ -41,7 +43,9 @@ module.exports=async function reportRecovery({temp,cli,start,stop,post,login}){
   assert.equal(bridge.studentModel(s).days[0].classes[0].group,"007");assert.equal(bridge.studentModel(s).days[0].classes[0].theoryCredits,1.5);
   assert.deepEqual([...wb.xlsx().slice(0,4)],[80,75,3,4]);return {e,s};
  };
- const before=await read();await stop();
+ const before=await read();
+ if(process.env.VAHEDCHI_TEST_BROWSER_AUTH==="1")await require("./export-http-browser-smoke.cjs")({port:getPort(),temp,username:grant.username,password,otherUsername:other.username,otherPassword,stamp:stamp(),expected:before});
+ await stop();
  const check=new DatabaseSync(path.join(dir,"scope.sqlite"));
  try{
   assert.equal(check.prepare("SELECT count(*) n FROM scoped_report_details").get().n,4);

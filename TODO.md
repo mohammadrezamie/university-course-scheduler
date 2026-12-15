@@ -124,3 +124,5 @@ Exact preceding `27ea32b5d32b2571e60e765e32cbb3ee4971803f` [CI 49637544895](http
 - [ ] #114/#109: authorized teacher-rule read and safe correction across existing active sessions; exact process/recovery CI required.
 
 - [ ] #114/#116: exact evidence table shape and active evidence integrity gate; actual stale-shape process refusal requires exact CI.
+
+- [ ] #112/#113/#114: synthetic authenticated download boundary, browser XLSX/PNG/ZIP regression; exact CI, full client and protected acceptance pending.
