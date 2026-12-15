@@ -1,6 +1,6 @@
 # Laravel Rust SQLite research vertical slice
 
-Status: initial source, exact CI pending. This crate is test-only and cannot serve a network listener or operate the existing database. Laravel Rust 0.3.0 with the database-sqlite feature, pinned direct dependencies from existing known resolution where applicable; separate transitive lock must be resolved, recorded, checked with SHA-256, rerun locked and audited before relying on it. Do not modify the existing time-research lock or automatically update candidate dependencies.
+Status: initial integration and documentation CI passed; captured-lock verification and independent audit pending. This crate is test-only and cannot serve a network listener or operate the existing database. Laravel Rust 0.3.0 with the database-sqlite feature, pinned direct dependencies from existing known resolution where applicable; separate transitive lock must be resolved, recorded, checked with SHA-256, rerun locked and audited before relying on it. Do not modify the existing time-research lock or automatically update candidate dependencies.
 
 ## Scope
 
@@ -11,3 +11,7 @@ Actual framework versioned migration creates separate STRICT SQLite tables for t
 ## Source and gates
 
 Reviewed pinned upstream [database docs](https://github.com/laravel/rust-framework/blob/7958b2aad7eaa2678a13ee0eaf0abecafd60837d/docs/database.md), [migrations](https://github.com/laravel/rust-framework/blob/7958b2aad7eaa2678a13ee0eaf0abecafd60837d/docs/migrations.md), [database tests](https://github.com/laravel/rust-framework/blob/7958b2aad7eaa2678a13ee0eaf0abecafd60837d/tests/database.rs), authentication/request/validation examples, and existing Node header normalization and revision/audit behavior. Initial compilation can expose beta API differences; record any failure and correct without weakening assertions. Initial workflow resolves separate lock if absent then runs locked tests, emits lock markers/digest and artifact. Commit exact reviewed lock and require checksum in next change, run RustSec and license review on this expanded feature graph. No acceptance or performance claim until actual results. Keep Node as reference and single authority. No server, domain or cost changes.
+
+## Initial evidence and locked gate
+
+PR #40 initial exact head 27edb39cd0153f4a63cd6a14fe9a9d6d3cbd6d7a passed Laravel SQLite qualification (run [49437535215](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49437535215), one integration test covering migration, denials, concurrent CAS, audit rollback, revocation and reopen) and documentation (49437535246). Captured 369 lock entries (368 resolved dependencies plus local crate) from successful job 152178278835; reported SHA-256 e60a783811da4ad7f223949773a3e5d35ecae80a14e1ebdca7bd0a486a80af02. Commit the captured lock, require its digest in CI and extend the independent RustSec/license inventory to both research crates. New exact-head checksum, locked rerun and advisory review pending; manual license approval and production auth, parity, migration/recovery and release remain open. No runtime, host, domain, real data or cost change.

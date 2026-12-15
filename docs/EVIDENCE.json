@@ -519,6 +519,29 @@
       "limitations": "Screenshots not visually reviewed; physical devices, assistive tech, contrast and formal approval open.",
       "next": "Quality-first Rust storage qualification and visual review.",
       "rollback": "Keep same identity and current Node authority."
+    },
+    {
+      "id": "storage-40-initial",
+      "decision": "VC-006",
+      "pr": 40,
+      "head": "27edb39cd0153f4a63cd6a14fe9a9d6d3cbd6d7a",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49437535215",
+          "outcome": "passed",
+          "scope": "Laravel SQLite migration and transactional HTTP integration"
+        },
+        {
+          "id": "49437535246",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Initial research-only feature resolution and single integration test",
+      "limitations": "One serialized pool and public synthetic credentials; captured lock digest and audit not yet verified on new head; no production auth, parity, recovery or host acceptance.",
+      "next": "Verify exact captured lock digest, rerun locked tests, independently audit expanded graph and review licenses.",
+      "rollback": "Keep existing Node authority and separate research-only crates."
     }
   ]
 }

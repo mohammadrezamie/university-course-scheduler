@@ -19,16 +19,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install 1.100.1 --profile minimal
-      - name: Resolve research lock only for initial qualification
+      - name: Verify the exact reviewed storage lock
         working-directory: research/laravel-rust-storage
         run: |
-          if [ ! -f Cargo.lock ]; then
-            cargo +1.100.1 generate-lockfile
-          fi
-          sha256sum Cargo.lock
-          echo VCH_STORAGE_LOCK_BEGIN
-          cat Cargo.lock
-          echo VCH_STORAGE_LOCK_END
+          echo 'e60a783811da4ad7f223949773a3e5d35ecae80a14e1ebdca7bd0a486a80af02  Cargo.lock' | sha256sum --check --strict
       - name: Run actual Laravel migration and HTTP transaction tests
         run: cargo +1.100.1 test --locked --manifest-path research/laravel-rust-storage/Cargo.toml
       - uses: actions/upload-artifact@v4

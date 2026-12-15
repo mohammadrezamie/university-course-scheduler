@@ -110,3 +110,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Add test-only Laravel SQLite education header vertical slice, versioned migration and transactional/denial/restart tests; initial CI pending.
 - [ ] Capture exact new feature lock, verify digest/locked run, audit and license review; correct any initial framework/API mismatch. Implement genuine invite/session/revocation, full parity, migration/recovery and measured same-workload service before adoption.
+
+- [x] Initial Laravel SQLite integration test and documentation passed; capture observed lock and add required digest and separate audit matrix lane.
+- [ ] Verify captured digest, locked integration and both advisory/license lanes at new exact head; review findings before merge. Production authentication and recovery remain open.
