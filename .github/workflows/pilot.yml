@@ -68,3 +68,11 @@ jobs:
       - name: Chromium end-to-end smoke
         if: matrix.node == '26.15.0'
         run: npm run test:browser
+      - name: Preserve synthetic visual acceptance screenshots
+        if: always() && matrix.node == '26.15.0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-release-visual-review
+          path: /tmp/vch-release-visual/
+          if-no-files-found: warn
+          retention-days: 7

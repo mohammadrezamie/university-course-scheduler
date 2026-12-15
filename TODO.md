@@ -102,5 +102,8 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Add indexed active-section validation and per-profile capacity child isolation, exact prior-core parity passed; #37 merged.
 - [ ] Review independent peaks and actual service-only memory, browser and release gates; no host acceptance from harness results.
 
-- [x] Record independent #37 benchmark peaks and 4864 parity comparisons; isolate actual service process and measure service-only peak/CPU; CI pending.
+- [x] Record independent #37 benchmark peaks and 4864 parity comparisons; isolate actual service process and measure service-only peak/CPU; #38 passed and merged.
 - [ ] Review service-only evidence, sustained capacity and real shared-host headroom before release. Continue full runtime and academic/operational acceptance separately.
+
+- [x] Record isolated service evidence under proposed cap; add release UX keyboard and responsive screenshot gate, CI pending.
+- [ ] Review exact-head screenshots and critical user journey; complete private institution/operator/owner acceptance. Keep full Rust migration distinct from verified fallback decision; no automatic release.
