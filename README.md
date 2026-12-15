@@ -28,7 +28,7 @@ Vahedchi (واحدچی) Version 1 helps academic departments turn course demand,
 | Independent accounts | Local generated credentials and revocable sessions; production identity/recovery gates open |
 | Protected backup of account and domain stores | Coordinated recovery still a release blocker |
 
-**Laravel Rust engineering candidate:** 27 locked integration test groups passed in [PR #64](https://github.com/mohammadrezamie/university-course-scheduler/pull/64), including schema-14 recovery, transactional draft editing/locking, cohort constraints, and bounded selected-course proposal preview, atomic additions and concurrent recovery. This is test-only research, not a deployed replacement for the Node reference. See the [current handoff](PROJECT_STATE.md) and [release gates](docs/RELEASE_READINESS.md).
+**Laravel Rust engineering candidate:** 30 locked integration test groups passed in [PR #65](https://github.com/mohammadrezamie/university-course-scheduler/pull/65), including schema-14 recovery, transactional draft editing/locking, cohort constraints, and bounded selected-course proposal preview, atomic additions, concurrent recovery and populated course-progress traversal. This is test-only research, not a deployed replacement for the Node reference. See the [current handoff](PROJECT_STATE.md) and [release gates](docs/RELEASE_READINESS.md).
 
 ## Try the demo
 

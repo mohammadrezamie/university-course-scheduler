@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased — native motion and footer candidate
+- Candidate native visual increment: exact approved Vahedchi SVG in the shared footer beside the six unchanged partner marks on landing/workspace and inherited local account pages; one-time 360ms landing illustration reveal, 120ms button press feedback, 200ms interruptible workspace navigation animation (new panel only). Cancel on rerender, preference change and print; no old-panel crossfade, no animation on repeat-tab/filter, no new dependencies or domain/API changes. Offline demo regenerated deterministically from the exact source template and unchanged runtime. Brand and Chromium regression source added; exact-head CI pending. No claim of visual sign-off, full new UI, scoped authorization or measured Web Vitals.
+
 ## Unreleased — verified course progress and motion requirement
 - [PR #65](https://github.com/mohammadrezamie/university-course-scheduler/pull/65) exact head `c7b092c8ad7ce3d2bb24aa1dd1fcf97268b22fcb`, merge `104996c799f15dd40d4a5816bbcec51482836d70`: [30 locked Rust groups](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49543093641) and [docs](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49543093626) passed. 500 courses, 125 instructors, 500 actual synthetic drafts and 20 authenticated page reads; numeric timing/payload values not visible in retrieved CI log. Single-workspace research only.
 - Owner requires beautiful, purposeful animations in V1. Added motion interaction tokens, scope-safe transitions, real progress/feedback, reduced-motion and browser/performance acceptance. Documentation only for motion; full document preflight incomplete, so no UI source changes in this checkpoint.
