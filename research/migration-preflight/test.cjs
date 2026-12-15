@@ -84,6 +84,16 @@ try{
  assert.deepEqual(granted.grants,enabledPlan.grants);
  assert.throws(()=>scopePlan(before,enabled,{...enabledPlan,grants:[...enabledPlan.grants,enabledPlan.grants[0]]}),/Invalid or ambiguous scope mapping/);
  assert.throws(()=>scopePlan(before,enabled,{...enabledPlan,grants:[{...enabledPlan.grants[0],role:"owner"}]}),/Invalid or ambiguous scope mapping/);
+ const {catalogPlan}=require("./catalog-plan.cjs");
+ const catalog=catalogPlan(before,enabled,enabledPlan);
+ assert.equal(catalog.importAllowed,false);
+ assert.equal(catalog.courses.length,report.counts.schedulingRows["دروس"]);
+ assert.equal(catalog.instructors.length,report.counts.schedulingRows["استادان"]);
+ assert.equal(catalog.courses.reduce((n,x)=>n+x.theory100,0),800);
+ assert.ok(catalog.instructors.every(x=>x.max100===null));
+ assert.ok(catalog.courses.every(x=>x.id===x.sourceId));
+ assert.deepEqual(catalog,catalogPlan(before,enabled,enabledPlan));
+ assert.throws(()=>catalogPlan(before,enabled,plan));
  const privatePlan=JSON.stringify(granted);
  for(const value of [root.secret,member.secret,session,...enabled.accounts.flatMap(a=>[a.salt,a.digest])])assert.ok(!privatePlan.includes(value));
  assert.ok(!privatePlan.includes("Synthetic next term")&&!privatePlan.includes("001"));

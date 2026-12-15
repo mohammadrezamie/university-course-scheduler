@@ -76,3 +76,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [ ] #107 scoped executable operator recovery candidate: exact process tests pending; retain production operator approval separately.
 
 - [ ] #106 migration row staging candidate: private isolated SQLite copy and exact readback; actual runtime import, identity/credit reconciliation and rollback qualification remain open.
+
+- [ ] #106 typed catalog/demand mapping and real target process rehearsal; exact CI and remaining full migration acceptance open.
