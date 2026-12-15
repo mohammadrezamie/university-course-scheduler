@@ -122,10 +122,20 @@ function normalizeEducationDetails(value){
  return result;
 }
 
+function normalizeEducationHeader(value){
+ const keys=["major","degree","track","programCode","headName","version"];
+ if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(k=>!keys.includes(k)))throw Error("سربرگ گزارش نامعتبر است.");
+ return Object.fromEntries(keys.map(k=>{
+  const v=Object.hasOwn(value,k)?value[k]:"";
+  if(typeof v!=="string"||v.length>120||/[\u0000-\u001f\u007f]/.test(v))throw Error("متن سربرگ گزارش نامعتبر است.");
+  return [k,v.trim()];
+ }));
+}
+
 function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
  const clone=x=>JSON.parse(JSON.stringify(x));
  if(backup&&(!backup.registry||!Array.isArray(backup.registry.terms)||!Array.isArray(backup.registry.programs)||!Array.isArray(backup.registry.links)||!Array.isArray(backup.stores)||!Array.isArray(backup.events)||!Number.isSafeInteger(backup.seq)||backup.seq<0||backup.events.length>100000))throw Error("پشتیبان نامعتبر است.");
- const registry=deps.createAcademicRegistry(),stores=new Map(),events=[],education=new Map();let seq=0;
+ const registry=deps.createAcademicRegistry(),stores=new Map(),events=[],education=new Map(),educationHeaders=new Map();let seq=0;
  const actor=deps.actorId||"synthetic-admin",now=()=>new Date().toISOString();
  function apply(cmd){const e=registry.apply(cmd,actor,now());events.push(e);return e}
  if(backup&&initialTermName!==null)throw Error("Cannot initialize an existing workspace.");
@@ -162,6 +172,13 @@ function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
     education.set(key,{term:e.term,section:e.section,course:e.course,instructor:e.instructor,details:normalizeEducationDetails(e.details)});
    }
   }
+  if(Object.hasOwn(backup,"educationHeaders")){
+   if(!Array.isArray(backup.educationHeaders)||backup.educationHeaders.length>terms.length)throw Error("سربرگ پشتیبان نامعتبر است.");
+   for(const e of backup.educationHeaders){
+    if(!e||Object.keys(e).some(k=>!["term","header"].includes(k))||!stores.has(e.term)||educationHeaders.has(e.term))throw Error("ارجاع سربرگ نامعتبر است.");
+    educationHeaders.set(e.term,normalizeEducationHeader(e.header));
+   }
+  }
  }
  function store(t,write=false){const info=registry.term(t);if(write&&info.archived)throw Error("ترم بایگانی شده و فقط خواندنی است.");return stores.get(t)}
  const read=(t)=>store(t).schedulerIntakeRead(t);
@@ -183,9 +200,9 @@ function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
   for(const section of w.sections){const entry=educationEntry(t,section.id);if(entry&&entry.course===section.course&&entry.instructor===section.instructor){const d={...entry.details};if(!d.givenName&&!d.familyName){delete d.givenName;delete d.familyName;}details[section.id]=d;}}
   return details;
  }
- function educationReport(t,metadata){const w=read(t).workspace;return deps.buildEducationReport(w,metadata,educationDetails(t,w));}
+ function educationReport(t,metadata){const w=read(t).workspace;return deps.buildEducationReport(w,{...educationHeaders.get(t),...metadata},educationDetails(t,w));}
  const api={
-  exportState:()=>clone({registry:registry.list(),stores:[...stores].map(([term,api])=>({term,state:api.exportState()})),events,seq,...(education.size?{education:[...education.values()]}:{})}),
+  exportState:()=>clone({registry:registry.list(),stores:[...stores].map(([term,api])=>({term,state:api.exportState()})),events,seq,...(education.size?{education:[...education.values()]}:{}),...(educationHeaders.size?{educationHeaders:[...educationHeaders].map(([term,header])=>({term,header}))}:{})}),
   schedulerPilotTerms:()=>registry.list().terms.map(x=>x.id),
   schedulerAcademicRead:t=>registry.list(t),
   schedulerAcademicSave(t,cmd){
@@ -212,6 +229,14 @@ function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
   schedulerCommand:cmd=>store(cmd.term,true).schedulerCommand(cmd),
   schedulerAcceptProposal:ticket=>store(ticket.payload.term,true).schedulerAcceptProposal(ticket),
   schedulerHistory(t){const base=store(t).schedulerHistory(t);return {...base,events:[...base.events,...events.filter(e=>e.term===t).map(e=>({time:e.time,actor:e.actor,action:e.action,record:e.record,before:JSON.stringify(e.before),after:JSON.stringify(e.after),source:"ترم و رشته"}))].sort((a,b)=>b.time.localeCompare(a.time)).slice(0,100)}},
+  schedulerIntakeRead(t){return {...read(t),educationHeader:clone(educationHeaders.get(t)||null)};},
+  schedulerEducationHeaderSave(t,value){
+   store(t,true);
+   if(events.length>=100000)throw Error("سقف تاریخچه تکمیل است.");
+   const header=normalizeEducationHeader(value),before=educationHeaders.get(t)||null;
+   educationHeaders.set(t,header);events.push({term:t,time:now(),actor,action:"ویرایش سربرگ آموزش",record:t,before:clone(before),after:clone(header)});
+   return {ok:true};
+  },
   schedulerEducationDetailsRead(t,sectionId){
    const w=read(t).workspace,section=w.sections.find(x=>x.id===sectionId&&x.state!=="cancelled");
    if(!section)throw Error("کلاس فعال پیدا نشد.");
@@ -234,7 +259,7 @@ function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
   schedulerStudentExport(t,confirmedOnly=false,programs=null){return deps.renderStudentTimetable(model(t,programs,confirmedOnly))},
   schedulerStudentExportFile(t,format,confirmedOnly=false,programs=null){if(!["xlsx","svg"].includes(format))throw Error("نوع فایل نامعتبر است.");const files=deps.exportStudentFiles(model(t,programs,confirmedOnly));return format==="svg"?{mime:"image/svg+xml",text:files.svg()}:{mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes:Array.from(files.xlsx())}}
  };
- for(const name of ["schedulerAccessRead","schedulerIntakeRead","schedulerRead","schedulerQualityEntryRead","schedulerQualityOverview"])api[name]=(t,...args)=>store(t)[name](t,...args);
+ for(const name of ["schedulerAccessRead","schedulerRead","schedulerQualityEntryRead","schedulerQualityOverview"])api[name]=(t,...args)=>store(t)[name](t,...args);
  for(const name of ["schedulerIntakeSave","schedulerCustomSlotSave","schedulerPropose","schedulerQualityEntrySave"])api[name]=(t,...args)=>store(t,true)[name](t,...args);
  return api;
 }
