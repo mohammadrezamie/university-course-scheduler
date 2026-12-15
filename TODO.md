@@ -96,3 +96,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 
 ### Combined delivery: mobile student image option
 The inspected previous weekly PNG is complete, but its seven-column phone preview at 390 CSS pixels needs zoom. The candidate renderer now offers an explicit `format: "mobile"` option: seven day-separated, 420 CSS-pixel-wide (840 physical pixels at 2x) pages, with up to eight complete cards per page, including empty weekdays. Weekly remains the default. Both modes use the same authorized student snapshot, exact event-count and pixel checks, seven footer assets and cumulative output guards. The candidate adds actual overlapping-class mobile rendering and a 390-pixel channel preview regression. This is a supplementary renderer capability, not a connected production download UI or a substitute for private device/print acceptance. New exact-head CI remains required.
+
+- [ ] #111: actual 205-populated-file and five-editor planner candidate, five parallel groups, diagnostic counts, rollback/race and captured process measurements; exact CI and comparable Node workload/full-term coverage remain open.

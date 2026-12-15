@@ -22,6 +22,12 @@ async function start(overrides={}){
  for(let i=0;i<100;i++){assert.equal(proc.exitCode,null,"candidate exited before health");try{const res=await request("/health");if(res.status===200){assert.deepEqual(res.value,{ok:true,syntheticOnly:true,publicationAllowed:false});assert.equal(res.headers["cache-control"],"no-store");return}}catch{}await wait(100);}
  throw Error("candidate did not reach health");
 }
+function serviceResources(){
+ if(!proc||!proc.pid)throw Error("No running scoped process");
+ const status=fs.readFileSync("/proc/"+proc.pid+"/status","utf8"),stat=fs.readFileSync("/proc/"+proc.pid+"/stat","utf8").split(") ").at(-1).split(" ");
+ const kib=k=>Number(status.match(new RegExp("^"+k+":\\s+(\\d+)","m"))?.[1]||0);
+ return {rssKiB:kib("VmRSS"),peakRssKiB:kib("VmHWM"),cpuTicks:Number(stat[11])+Number(stat[12])};
+}
 async function stop(){if(proc&&proc.exitCode===null&&proc.signalCode===null){const exited=once(proc,"exit");proc.kill("SIGTERM");const timer=setTimeout(()=>proc?.kill("SIGKILL"),5000);try{const [code,signal]=await exited;assert.equal(code,0,"non-graceful shutdown "+signal)}finally{clearTimeout(timer)}}proc=null;}
 async function post(route,body,cookie,status=200,origin){const r=await request(route,body,cookie,origin);assert.equal(r.status,status,route+" status");if(status===200)assert.equal(r.headers["cache-control"],"no-store");return r}
 async function login(username,secret){const r=await post("/research/v1/auth/login",{username,secret});const set=r.headers["set-cookie"][0];for(const flag of ["secure","httponly","samesite=strict","path=/"])assert.ok(set.toLowerCase().includes(flag));assert.ok(!set.toLowerCase().includes("domain="));return set.split(";")[0]}
@@ -132,6 +138,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   await require("./external-review-smoke.cjs")({temp,cli,start,stop,post,login});
   await require("./report-recovery-smoke.cjs")({temp,cli,start,stop,post,login});
   await require("./teaching-policy-smoke.cjs")({temp,cli,start,stop,post,login});
+  await require("./planner-workload-smoke.cjs")({temp,cli,start,stop,post,login,request,serviceResources});
   console.log("Actual scoped process: initialization/migration/bootstrap, health, writer exclusion, HTTP scope/stale denial, graceful restart/session retirement, schema and corruption refusal passed.");
  }finally{if(proc&&proc.exitCode===null&&proc.signalCode===null){proc.kill("SIGKILL");await once(proc,"exit")}fs.rmSync(temp,{recursive:true,force:true})}
 })().catch(error=>{console.error(error.message);process.exitCode=1});

@@ -226,31 +226,32 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
   let mut lists=Vec::new();let mut part_diagnostics=Vec::new();
   for (part,task) in t.parts.iter().enumerate(){
    let mut list=Vec::new();
+   let mut rejected=BTreeMap::<&str,usize>::new();
    if t.blocked.is_none(){
     for teacher in teachers.values(){
-     if !task.courses.iter().all(|c|teacher.eligible.contains(c)){continue}
+     if !task.courses.iter().all(|c|teacher.eligible.contains(c)){*rejected.entry("teacher-ineligible").or_default()+=1;continue}
      let mut quality=Vec::new();let mut estimated=Vec::new();
      for (f,c) in &task.courses{
       let measured=if f==&teacher.file{teacher.direct.get(c).copied()}else{None};
       let v=measured.or(teacher.overall);quality.push(v);estimated.push(measured.is_none()&&v.is_some());
      }
-     if configured.as_ref().and_then(|p|p.threshold()).is_some_and(|min|quality.iter().zip(&estimated).any(|(q,e)|*e||q.is_none_or(|v|v<min))){continue}
+     if configured.as_ref().and_then(|p|p.threshold()).is_some_and(|min|quality.iter().zip(&estimated).any(|(q,e)|*e||q.is_none_or(|v|v<min))){*rejected.entry("direct-quality-unavailable-or-below-threshold").or_default()+=1;continue}
      for (room,cap) in &rooms{
-      if t.capacity.is_none_or(|c|c>*cap){continue}
+      if t.capacity.is_none_or(|c|c>*cap){*rejected.entry("room-capacity").or_default()+=1;continue}
       for slot in &slots{
-       if !teaching::covers(&teacher.windows,slot.day,slot.start_minute,slot.end_minute){continue}
+       if !teaching::covers(&teacher.windows,slot.day,slot.start_minute,slot.end_minute){*rejected.entry("teacher-unavailable").or_default()+=1;continue}
        let timing=if let Some(p)=&configured{
-        let Some(t)=p.template(slot.day,slot.start_minute,slot.end_minute,task.signature)else{continue};
+        let Some(t)=p.template(slot.day,slot.start_minute,slot.end_minute,task.signature)else{*rejected.entry("timing-policy-mismatch").or_default()+=1;continue};
         let soft=facts.iter().filter(|b|slot.day==b.day&&slot.start_minute<b.end&&b.start<slot.end_minute&&p.conflicts(&task.courses,&b.courses).1).count();
         Some(p.evidence(t,teacher.credit_cap.is_some(),soft))
        }else{None};
        let c=Candidate{target:i,part,instructor_file:teacher.file.clone(),instructor:teacher.id.clone(),room:room.clone(),slot:slot.clone(),quality:quality.clone(),estimated:estimated.clone(),policy_timing:timing};
-       if compatible(&c,&Node::default(),teacher,&base,&targets,configured.as_ref(),&facts){quality_enabled&=c.quality.iter().all(Option::is_some);list.push(c);}
+       if compatible(&c,&Node::default(),teacher,&base,&targets,configured.as_ref(),&facts){quality_enabled&=c.quality.iter().all(Option::is_some);list.push(c);}else{*rejected.entry("base-conflict-or-workload").or_default()+=1;}
       }
      }
     }
    }
-   part_diagnostics.push(json!({"sourceComponent":task.source,"candidates":list.len()}));
+   part_diagnostics.push(json!({"sourceComponent":task.source,"candidates":list.len(),"rejectedAtStage":rejected}));
    lists.push(list);
   }
   let candidate_count=lists.iter().map(Vec::len).sum::<usize>();
@@ -271,7 +272,13 @@ pub(super) async fn preview(request:Request)->laravel::Result<Response>{
  let v=conn.transaction(async |tx|{
   let s=load(tx,&token,&p).await?;
   let proposals=s.proposals.iter().map(|n|proposal_value(&p,&s,n)).collect::<laravel::Result<Vec<_>>>()?;
-  Ok(json!({"revision":p.expected_revision,"proposals":proposals,"targets":s.diagnostics,"qualityRankingEnabled":s.quality_enabled,"searchPruned":s.pruned,"expansions":s.expansions,"publicationAllowed":false,"syntheticOnly":true}))
+  let best=s.proposals.first();
+  let outcomes=s.diagnostics.iter().enumerate().map(|(i,d)|{
+   let assigned=best.is_some_and(|n|n.chosen.iter().any(|c|c.target==i));
+   let reason=if assigned{"scheduled-in-best-proposal"}else if d["reason"].is_string(){d["reason"].as_str().expect("reason")}else if s.pruned{"not-selected-bounded-search"}else{"not-selected-joint-constraints"};
+   json!({"target":i,"assigned":assigned,"reason":reason})
+  }).collect::<Vec<_>>();
+  Ok(json!({"bestProposalOutcomes":outcomes,"diagnosticCountsAreStageLocal":true,"revision":p.expected_revision,"proposals":proposals,"targets":s.diagnostics,"qualityRankingEnabled":s.quality_enabled,"searchPruned":s.pruned,"expansions":s.expansions,"publicationAllowed":false,"syntheticOnly":true}))
  }).await?;Ok(reply(v))
 }
 pub(super) async fn apply(request:Request)->laravel::Result<Response>{
