@@ -1,0 +1,56 @@
+name: Rust candidate supply-chain review
+on:
+  pull_request:
+    paths:
+      - 'research/laravel-rust/Cargo.toml'
+      - 'research/laravel-rust/Cargo.lock'
+      - 'scripts/rust-license-inventory.cjs'
+      - '.github/workflows/rust-dependency-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rust-dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Install pinned audit tool in disposable runner
+        run: cargo +1.100.1 install cargo-audit --version 0.23.0 --locked
+      - name: Check committed lock against current RustSec advisories
+        run: |
+          mkdir -p /tmp/vch-rust-review
+          sha256sum research/laravel-rust/Cargo.lock | tee /tmp/vch-rust-review/lock-sha256.txt
+          cargo audit --version | tee /tmp/vch-rust-review/scanner-version.txt
+          cargo audit --file research/laravel-rust/Cargo.lock --deny warnings --json | tee /tmp/vch-rust-review/advisories.json
+        shell: bash
+      - name: Record advisory DB revision where available
+        if: always()
+        run: |
+          mkdir -p /tmp/vch-rust-review
+          git -C "${CARGO_HOME:-$HOME/.cargo}/advisory-db" rev-parse HEAD > /tmp/vch-rust-review/advisory-revision.txt || echo "Revision unavailable; inspect scanner log" > /tmp/vch-rust-review/advisory-revision.txt
+      - uses: actions/setup-node@v4
+        if: always()
+        with:
+          node-version: '26.15.0'
+      - name: Inventory declared licenses from locked metadata
+        if: always()
+        run: |
+          mkdir -p /tmp/vch-rust-review
+          cargo +1.100.1 metadata --locked --format-version 1 --manifest-path research/laravel-rust/Cargo.toml | node scripts/rust-license-inventory.cjs > /tmp/vch-rust-review/licenses.json
+          node -e 'const r=require("/tmp/vch-rust-review/licenses.json"); console.log(JSON.stringify({packages:r.packages.length,missing:r.packages.filter(x=>!x.license).map(x=>x.name+"@"+x.version)}))'
+        shell: bash
+      - name: Preserve evidence, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-candidate-supply-chain-review
+          path: /tmp/vch-rust-review/
+          if-no-files-found: warn
+          retention-days: 7
