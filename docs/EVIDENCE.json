@@ -1898,6 +1898,52 @@
       "limitations": "No component-bound sessions, official timing/workload or production.",
       "next": "Integrate component session binding and coverage projection.",
       "rollback": "Keep Node reference and prior verified schema."
+    },
+    {
+      "id": "scoped-encrypted-recovery-isolated-91",
+      "decision": "VC-003",
+      "pr": 91,
+      "head": "9e80c82c9bdf6c38a5b5fe85f8a89aec22c6d9c9",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49574714470",
+          "outcome": "passed",
+          "scope": "41 locked groups including offline root recovery and authenticated physical file restore"
+        },
+        {
+          "id": "49574714509",
+          "outcome": "passed",
+          "scope": "Docs consistency"
+        }
+      ],
+      "scope": "Isolated stopped-file recovery before reconciliation with #89.",
+      "limitations": "Not a production CLI, shutdown lock, retention or migration gate.",
+      "next": "Qualify combined main and recovery.",
+      "rollback": "Preserve main and existing Node reference; no live data changes."
+    },
+    {
+      "id": "scoped-recovery-integrated-91",
+      "decision": "VC-003",
+      "pr": 91,
+      "head": "7323d783d742f6999c592f3bad219e6a46f2d5fc",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49575884508",
+          "outcome": "passed",
+          "scope": "42 locked Rust groups including component reconciliation, global account and scoped encrypted file recovery"
+        },
+        {
+          "id": "49575884584",
+          "outcome": "passed",
+          "scope": "Docs consistency"
+        }
+      ],
+      "scope": "Merged 00e9c0520149721288cfe053a44d366f9f725ed4",
+      "limitations": "Synthetic stopped-file rehearsal only; no operational backup or runtime approval.",
+      "next": "Explicit executable startup and restore boundary; qualify component sessions.",
+      "rollback": "Preserve verified reference and isolated schema; no live changes."
     }
   ]
 }
