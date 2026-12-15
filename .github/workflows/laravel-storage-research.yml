@@ -45,10 +45,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26.15.0'
-      - name: Resolve isolated frontend lock and qualify exact build
+      - name: Install exact committed frontend lock and qualify reproducible build
         working-directory: research/laravel-rust-storage/typed-ui
         run: |
-          if [ ! -f package-lock.json ]; then npm install --package-lock-only --ignore-scripts --no-audit --fund=false; fi
+          test -f package-lock.json
           node check-lock.cjs
           node check-lock.test.cjs
           npm ci --ignore-scripts --no-audit --fund=false
@@ -56,6 +56,9 @@ jobs:
           npm run check
           npm run build
           node capture-build.cjs
+          npm run build
+          sha256sum --check --strict typed-build.sha256
+          git diff --exit-code -- package-lock.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -142,14 +145,14 @@ jobs:
         env:
           VAHEDCHI_EXPECTED_TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          node scripts/scoped-candidate-artifact.cjs create "$RUNNER_TEMP/vahedchi-scoped-candidate"
+          VAHEDCHI_TYPED_BUILD_DIR="$RUNNER_TEMP/vahedchi-typed" node scripts/scoped-candidate-artifact.cjs create "$RUNNER_TEMP/vahedchi-scoped-candidate"
           tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz" vahedchi-scoped-candidate
           mkdir "$RUNNER_TEMP/candidate-extracted"
           tar -C "$RUNNER_TEMP/candidate-extracted" -xzf "$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz"
           extracted="$RUNNER_TEMP/candidate-extracted/vahedchi-scoped-candidate"
           node "$extracted/scripts/scoped-candidate-artifact.cjs" verify "$extracted"
           NODE_PATH="$GITHUB_WORKSPACE/node_modules" node "$extracted/research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs"
-          VAHEDCHI_TYPED_UI_DIR="$RUNNER_TEMP/vahedchi-typed/dist" NODE_PATH="$GITHUB_WORKSPACE/node_modules" node "$extracted/research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs"
+          NODE_PATH="$GITHUB_WORKSPACE/node_modules" node "$extracted/research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs" --native
           cd "$RUNNER_TEMP"
           sha256sum vahedchi-scoped-candidate.tar.gz > vahedchi-scoped-candidate.tar.gz.sha256
       - uses: actions/upload-artifact@v4

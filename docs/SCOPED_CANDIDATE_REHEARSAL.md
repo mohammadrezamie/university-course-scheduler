@@ -24,3 +24,6 @@ The runner uses loopback only, a temporary HTTPS certificate and temporary synth
 The technical candidate is a debug build; this is not a production latency, portability, dependency-license, independent security or signed-release qualification. Keep #105, #109, #111, #112, #115–#119 acceptance gates separate. Never count the candidate as officially approved or deployed.
 
 The subsequent package allowlist also includes the existing DarsChin MIT notice alongside the repository and font licenses. This does not constitute a complete transitive-dependency or partner-logo rights review.
+
+## Combined typed candidate (manifest v2)
+The successor includes the exact committed npm lock, typed source and build scripts, runtime notices, inventory and the two generated browser assets. The typed build is rebuilt twice from `npm ci --ignore-scripts` and compared by SHA-256; the package verifier checks inner asset hashes, the exact lock, and the typed commit against the outer manifest. The default extracted rehearsal now uses only packaged typed assets; append `--native` to the runner command to exercise the separately retained fallback. Neither mode accepts an external asset override. These are synthetic acceptance artifacts, not installation or release instructions.
