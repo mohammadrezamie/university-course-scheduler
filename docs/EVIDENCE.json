@@ -1875,6 +1875,52 @@
       "limitations": "No component-bound sessions, official timing/workload, production service or recovery.",
       "next": "Qualify combined main/account and component branch; then component-bound session planning.",
       "rollback": "Keep verified main and Node reference; no live changes."
+    },
+    {
+      "id": "scoped-components-integrated-89",
+      "decision": "VC-010",
+      "pr": 89,
+      "head": "2407cc5a2e04f05500b27ac7a17aa0699121b29c",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49575067454",
+          "outcome": "passed",
+          "scope": "41 locked groups including component reconciliation and account lifecycle"
+        },
+        {
+          "id": "49575067506",
+          "outcome": "passed",
+          "scope": "Docs consistency"
+        }
+      ],
+      "scope": "Merged c65589a1afe8335acde8e49d99f6583d3838403e",
+      "limitations": "No component-bound sessions, official timing/workload or production.",
+      "next": "Integrate component session binding and coverage projection.",
+      "rollback": "Keep Node reference and prior verified schema."
+    },
+    {
+      "id": "scoped-encrypted-recovery-isolated-91",
+      "decision": "VC-003",
+      "pr": 91,
+      "head": "9e80c82c9bdf6c38a5b5fe85f8a89aec22c6d9c9",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49574714470",
+          "outcome": "passed",
+          "scope": "41 locked groups including offline root recovery and authenticated physical file restore"
+        },
+        {
+          "id": "49574714509",
+          "outcome": "passed",
+          "scope": "Docs consistency"
+        }
+      ],
+      "scope": "Isolated stopped-file recovery before reconciliation with #89.",
+      "limitations": "Not a production CLI, shutdown lock, retention or migration gate; combined CI pending.",
+      "next": "Qualify combined main and recovery; explicit service startup/restore boundary.",
+      "rollback": "Preserve main and existing Node reference; no live data changes."
     }
   ]
 }
