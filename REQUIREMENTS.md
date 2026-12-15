@@ -285,3 +285,6 @@ Unlocked draft assignment edits must retain stable session and academic identity
 
 
 Teaching-rule corrections require exact revisions and may not invalidate active assignments or rewrite historical checked/known-cap status. Preserve complete old/new rule evidence in audit; scope all reads to current authorization.
+
+
+The executable must reject prior candidate evidence-table shapes even when migration names match, and verify current configured session evidence against stored policy and occupied interval before activation or backup.

@@ -77,6 +77,13 @@ async fn schema(conn:&db::Connection)->laravel::Result<()> {
   let actual=rows.iter().map(|row|row.try_get::<String>("name")).collect::<Result<std::collections::BTreeSet<_>,_>>()?;
   let expected=TABLES.iter().map(|s|s.to_string()).collect::<std::collections::BTreeSet<_>>();
   laravel::abort_unless(actual==expected,409)?;
+  // The unmerged 000017 candidate changed shape. Journal and table names alone
+  // cannot distinguish an old synthetic candidate from revisioned evidence.
+  let columns=tx.query("PRAGMA table_info(scoped_session_policy)").select().await?;
+  let actual=columns.iter().map(|r|Ok((r.try_get::<String>("name")?,r.try_get::<i64>("pk")?))).collect::<Result<Vec<_>,laravel::Error>>()?;
+  let expected=[("space",1),("term",2),("context",3),("session",4),("evidence_revision",5),("policy_revision",0),("theory100",0),("practical100",0),("body",0)];
+  laravel::abort_unless(actual.iter().map(|(n,p)|(n.as_str(),*p)).eq(expected),409)?;
+  laravel::abort_unless(tx.query("SELECT count(*) FROM sqlite_master WHERE type='trigger' AND tbl_name='scoped_session_policy' AND name IN ('scoped_session_policy_no_update','scoped_session_policy_no_delete')").scalar::<i64>().await?==Some(2),409)?;
   Ok(())
  }).await
 }
@@ -91,6 +98,8 @@ async fn check_store(conn:&db::Connection,retire_sessions:bool)->laravel::Result
   laravel::abort_unless(tx.query("SELECT count(*) FROM root_recovery_audit h JOIN auth_accounts a ON a.id=h.target WHERE a.role<>'root'").scalar::<i64>().await?==Some(0),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM scoped_legacy_records").scalar::<i64>().await?==Some(tx.query("SELECT record_count FROM scoped_legacy_manifest WHERE id=1").scalar::<i64>().await?.unwrap_or(0)),409)?;
   laravel::abort_unless(tx.query("SELECT i.account FROM scoped_invitations i JOIN members m ON m.id=i.account WHERE i.accepted_at IS NULL AND m.active<>0 LIMIT 1").select_one().await?.is_none(),409)?;
+  laravel::abort_unless(tx.query("SELECT e.session FROM scoped_session_policy e JOIN scoped_draft_sessions s ON s.space=e.space AND s.term=e.term AND s.context=e.context AND s.id=e.session WHERE e.evidence_revision>s.revision OR json_extract(e.body,'$.policyRevision') IS NOT e.policy_revision LIMIT 1").select_one().await?.is_none(),409)?;
+  laravel::abort_unless(tx.query("SELECT s.id FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id AND e.evidence_revision=(SELECT max(v.evidence_revision) FROM scoped_session_policy v WHERE v.space=s.space AND v.term=s.term AND v.context=s.context AND v.session=s.id) WHERE s.cancelled=0 AND EXISTS(SELECT 1 FROM scoped_teaching_policies p WHERE p.space=s.space AND p.term=s.term AND p.context=s.context) AND (e.policy_revision IS NOT (SELECT max(p.revision) FROM scoped_teaching_policies p WHERE p.space=s.space AND p.term=s.term AND p.context=s.context) OR json_extract(e.body,'$.template.day') IS NOT s.day OR json_extract(e.body,'$.template.startMinute') IS NOT s.start_minute OR json_extract(e.body,'$.template.endMinute') IS NOT s.end_minute) LIMIT 1").select_one().await?.is_none(),409)?;
   if retire_sessions{tx.query("DELETE FROM auth_sessions").delete().await?;}
   Ok(())
  }).await

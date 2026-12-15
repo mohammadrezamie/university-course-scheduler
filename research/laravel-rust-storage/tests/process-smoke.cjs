@@ -112,6 +112,14 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   assert.equal(restoredReport.demand[0].theory100,150);
   cli(["backup"],false,{...opts,VAHEDCHI_DATA_DIR:restored,VAHEDCHI_BACKUP_PATH:path.join(backupDir,"locked.vch")});
   await stop();
+  // Same journal/table names are insufficient: reject the old evidence shape
+  // rather than opening it and failing mid-workflow.
+  const priorShape=new DatabaseSync(path.join(restored,"scope.sqlite"));
+  try{priorShape.exec("ALTER TABLE scoped_session_policy RENAME COLUMN evidence_revision TO prior_revision");}finally{priorShape.close();}
+  cli(["serve"],false,{VAHEDCHI_DATA_DIR:restored,VAHEDCHI_PORT:String(await freePort())});
+  cli(["migrate","--force"],false,{VAHEDCHI_DATA_DIR:restored});
+  const refusedBackup=path.join(backupDir,"old-shape.vch");
+  cli(["backup"],false,{...opts,VAHEDCHI_DATA_DIR:restored,VAHEDCHI_BACKUP_PATH:refusedBackup});assert.ok(!fs.existsSync(refusedBackup));
   cli(["root-info"],true,opts);cli(["root-recover"],false,{...opts,VAHEDCHI_BACKUP_PATH:tamper});
   assert.ok(!fs.existsSync(path.join(dir,"root-recovery-credential")));
   const pin=JSON.parse(fs.readFileSync(path.join(dir,"root-identity"),"utf8"));
