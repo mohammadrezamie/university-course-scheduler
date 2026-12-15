@@ -54,12 +54,14 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   await post("/scoped/v1/auth/accept-invitation",{username:invited.username,invitation:invited.invitation,password});
   await post("/scoped/v1/auth/accept-invitation",{username:invited.username,invitation:invited.invitation,password},undefined,401);
   const manager=await login(invited.username,password);
+  if(process.env.VAHEDCHI_TEST_BROWSER_AUTH==="1")await require("./browser-auth-smoke.cjs")({port,temp,username:invited.username,password,space:a.id,otherSpace:b.id});
   const file=(await post("/scoped/v1/file/create",{space:a.id,term:term.id,expectedRevision:invited.revision,expectedTermRevision:1,name:"Synthetic program"},manager)).value;
   const stamp={space:a.id,term:term.id,file:file.file.id,expectedRevision:file.revision,expectedTermRevision:1,expectedFileRevision:1};
   const course=(await post("/scoped/v1/catalog/course/create",{stamp,code:"001",name:"Synthetic course",theory100:150,practical100:50},manager)).value;
   await post("/scoped/v1/catalog/course/create",{stamp,code:"002",name:"Stale",theory100:100,practical100:0},manager,409);
   await post("/scoped/v1/files",{space:b.id,term:term.id,expectedRevision:b.revision,expectedTermRevision:1,limit:10,cursor:null},manager,404);
   await post("/research/v1/header/read",{term:term.id},root,404);
+  const pending=(await post("/scoped/v1/invite",{space:b.id,expectedRevision:b.revision,role:"manager",name:"Pending restore fixture"},root)).value;
   await stop();await start();
   await post("/scoped/v1/terms",{space:a.id},root,401);await post("/scoped/v1/terms",{space:a.id},manager,401);
   const next=await login(invited.username,password);
@@ -87,9 +89,11 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   cli(["restore"],true,{...opts,VAHEDCHI_DATA_DIR:restored});cli(["restore"],false,{...opts,VAHEDCHI_DATA_DIR:restored});
   const restoredDb=new DatabaseSync(path.join(restored,"scope.sqlite"),{readOnly:true});
   assert.equal(restoredDb.prepare("SELECT count(*) AS n FROM auth_sessions").get().n,0);
+  assert.ok(restoredDb.prepare("SELECT cancelled_at FROM scoped_invitations WHERE account=?").get(pending.membership.actor).cancelled_at);
   assert.equal(restoredDb.prepare("SELECT theory100 FROM scoped_courses WHERE id=?").get(course.course.id).theory100,150);
   assert.equal(restoredDb.prepare("SELECT count(*) AS n FROM scope_spaces").get().n,2);restoredDb.close();
   await start({VAHEDCHI_DATA_DIR:restored});
+  await post("/scoped/v1/auth/accept-invitation",{username:pending.username,invitation:pending.invitation,password:"Separate restored synthetic password"},undefined,401);
   await post("/scoped/v1/terms",{space:a.id},next,401);
   const restoredCookie=await login(invited.username,password);
   await post("/scoped/v1/file/read",{space:a.id,term:term.id,id:file.file.id},restoredCookie);

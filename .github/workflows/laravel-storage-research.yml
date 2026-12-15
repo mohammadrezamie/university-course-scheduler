@@ -29,6 +29,7 @@ jobs:
     env:
       CARGO_BUILD_JOBS: '2'
       VAHEDCHI_TEST_EXPORT_BRIDGE: '1'
+      VAHEDCHI_TEST_BROWSER_AUTH: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,6 +42,8 @@ jobs:
           echo '3bd7b169745d4170cc2ac814c392ae44c47278b9331425b10f8778a6bc9c5292  Cargo.lock' | sha256sum --check --strict
       - name: Run actual Laravel migration and HTTP transaction tests
         run: cargo +1.100.1 test --locked --manifest-path research/laravel-rust-storage/Cargo.toml
+      - run: npm install --no-save --package-lock=false playwright@1.66.0
+      - run: npx playwright install --with-deps chromium
       - name: Build and exercise the actual scoped candidate process
         run: |
           cargo +1.100.1 build --locked --manifest-path research/laravel-rust-storage/Cargo.toml
