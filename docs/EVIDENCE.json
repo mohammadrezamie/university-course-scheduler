@@ -1766,12 +1766,12 @@
       "decision": "VC-010",
       "pr": 89,
       "head": "f345111b104d019ff6d85c0a3371c866b79a67d0",
-      "status": "pending",
+      "status": "failed",
       "runs": [
         {
           "id": "49571035061",
           "outcome": "failed",
-          "scope": "First Rust qualification failed at compile: optimizer test used nonexistent plural file-revision helper; corrected to existing singular helper and removed unused revision increments"
+          "scope": "Exact head f345111b104d019ff6d85c0a3371c866b79a67d0: Rust compilation found the component integration test passed a String named file as a function; replaced with an explicit one-file revision array."
         },
         {
           "id": "49571035191",

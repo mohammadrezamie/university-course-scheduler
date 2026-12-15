@@ -308,3 +308,5 @@ Actual Apps Script deployment, concurrent/atomic live writes, functional Persian
 
 ## PR #89 CI repair
 - First Rust qualification run `49571035061` reached compilation and found one test-only name error: the integrated optimizer test used `files(fr)` while its existing helper is `file(fr)`. Corrected the call and removed two unused post-configuration revision increments. The earlier docs run `49571035191` passed. New exact-head Rust/docs checks required; no passing Rust claim from the failed run.
+
+- Follow-up diagnosis: the first helper correction still called the local `file` String as a function. Replaced it with the explicit one-file revision array matching the component endpoint schema. The f345111 retry is recorded failed; this source correction needs a fresh exact-head Rust/docs run.
