@@ -392,6 +392,39 @@
       "limitations": "Small samples, simplified fixture, cumulative peak 593104 KiB; no planner/browser or host proof.",
       "next": "Bound planner memory and reduce read reconstruction; rerun capacity and exact baseline parity.",
       "rollback": "Keep 24000px image ceiling and complete alternatives."
+    },
+    {
+      "id": "planner-36",
+      "decision": "VC-004",
+      "pr": 36,
+      "head": "416cc4728cfe3d82824a2ae30257cd11e015735e",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49434937113",
+          "outcome": "passed",
+          "scope": "Product regression"
+        },
+        {
+          "id": "49434937114",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49434937221",
+          "outcome": "passed",
+          "scope": "Authenticated capacity"
+        },
+        {
+          "id": "49434937308",
+          "outcome": "passed",
+          "scope": "Seven full-result and expansion parity cases, separate child profile"
+        }
+      ],
+      "scope": "Synthetic planner and read path, merged",
+      "limitations": "Small samples; capacity different runners, cumulative peak 538312 KiB still over proposed cap.",
+      "next": "Index scheduler and correct profile memory measurement.",
+      "rollback": "Keep same ranking, actor scope and revision semantics."
     }
   ]
 }

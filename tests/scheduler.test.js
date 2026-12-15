@@ -32,6 +32,7 @@ function runTests(createScheduler,base){
   test("strict room availability",()=>{const x=copy(base);x.profile.requireConfirmedRoom=true;x.rooms[0].availability=[];return codes(createScheduler(x).validate(cand),"ROOM_UNCONFIRMED");});
   test("duplicate section ID rejected",()=>codes(createScheduler(base).validate({...cand,id:"SEC01"}),"DUPLICATE_ID"));
   test("excess demand reported without negative remaining",()=>{const x=copy(base);x.courses[0].demand=0;const y=createScheduler(x);return y.demand("C01").excess===1&&y.demand("C01").remaining===0&&y.validate(cand).warnings.some(z=>z.code==="DEMAND_FILLED");});
+  test("timetable result cannot mutate private indexed snapshot",()=>{const x=createScheduler(base),before=JSON.stringify(x.audit()),rows=x.timetable();rows[0].state="cancelled";rows[0].course="unknown";return JSON.stringify(x.audit())===before&&x.demand("C01").active===1;});
   return passed;
 }
 console.log(runTests(createScheduler, fixture) + " tests passed");

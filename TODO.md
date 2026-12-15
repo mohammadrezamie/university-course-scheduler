@@ -96,5 +96,8 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Preserve initial capacity failure and small/medium measurements; add explicit SVG size refusal and verify full XLSX/HTML fallback, corrected CI passed; #35 merged.
 - [ ] Review stress measurements: cumulative peak RSS 593104 KiB; optimize and remeasure before host acceptance.
 
-- [x] Bounded beam node retention and removal of redundant actor reconstruction for read-only methods; baseline parity and capacity rerun pending.
+- [x] Bounded beam node retention and removal of redundant actor reconstruction for read-only methods; baseline parity and capacity rerun passed; #36 merged.
 - [ ] Review exact-head planner parity/profile and authenticated capacity evidence, measure per-process memory and host-specific limits before release.
+
+- [x] Add indexed active-section validation and per-profile capacity child isolation, exact prior-core parity source; CI pending.
+- [ ] Review independent peaks and actual service-only memory, browser and release gates; no host acceptance from harness results.

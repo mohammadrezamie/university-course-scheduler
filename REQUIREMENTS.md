@@ -113,3 +113,5 @@ Capacity evidence must include bounded synthetic authenticated HTTP reads and sa
 Oversized student images must refuse safely with actionable Excel/HTML fallback, without silently truncating classes or raising resource caps. Capacity tests distinguish expected size refusal from unexpected HTTP errors and require complete alternative output.
 
 Resource optimization must preserve full proposal ranking and expansion semantics relative to the reviewed baseline, stable first-seen ties, validation and actor-bound ticket/write semantics. Read-only reuse must not bypass authentication, revision checks or role restrictions. No shared private cache or raised resource cap.
+
+Immutable scheduler indexes must preserve exact ordered validation/candidate/audit results and edit exclusions. Public timetable results must not mutate private snapshots. Resource evidence must distinguish client/fixture benchmark overhead and per-profile process peaks from actual service headroom.
