@@ -2263,13 +2263,13 @@
         },
         {
           "id": "49673284896",
-          "outcome": "pending",
-          "scope": "Exact PR locked Rust storage/process/browser qualification"
+          "outcome": "failed",
+          "scope": "Locked Rust integration: regression attempted a duplicate globally unique instructor ID across files; test/model corrected to preserve global identity"
         }
       ],
-      "scope": "Unmerged research candidate: file-scoped instructor identity, additive teacher-rule migration 018, direct-measured section-weighted Node/Rust quality objective",
-      "limitations": "Node 22/26 and documentation consistency passed on head 5fa17eb. Locked Rust/process, non-uniform weighted Node/Rust parity, same-workload resource artifact inspection, full workload acceptance and independent review remain outstanding. No production authorization.",
-      "next": "Finish exact-head locked Rust/process after the non-uniform manual-weight parity test; inspect common-reference quality, Node/Rust CPU/RSS/HWM artifact values, 205-file full-term correctness and resource evidence; obtain independent review before considering issue #111 complete.",
+      "scope": "Unmerged research candidate: globally unique instructor identity across eligible files, direct-measured section-weighted and weighted-manual-policy Node/Rust quality objective",
+      "limitations": "Node 22/26 and documentation consistency passed on head 5fa17eb. Locked Rust/process must rerun after correcting the global-instructor identity assumption; non-uniform weighted Node/Rust parity, same-workload resource artifact inspection, full workload acceptance and independent review remain outstanding. No production authorization.",
+      "next": "Rerun exact-head locked Rust/process with one globally unique instructor eligible across both files; verify the cross-file credit cap, non-uniform manual-weight parity, Node/Rust CPU/RSS/HWM artifact values and 205-file full-term correctness; obtain independent review before considering issue #111 complete.",
       "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
     }
   ]

@@ -48,12 +48,12 @@ fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target]
  if !clone_budget_available(c.target,n,targets){return false}
  let mut used=duration(&c.slot);
  for b in base{
-  let same_teacher=b.instructor_file==c.instructor_file&&b.instructor==c.instructor;
+  let same_teacher=b.instructor==c.instructor;
   if same_teacher{used+=duration(&b.slot);}
   if overlap(&c.slot,&b.slot)&&(same_teacher||b.room==c.room||(!target.new_group&&b.offering==target.template)){return false}
  }
  for b in &n.chosen{
-  let same_teacher=b.instructor_file==c.instructor_file&&b.instructor==c.instructor;
+  let same_teacher=b.instructor==c.instructor;
   if same_teacher{used+=duration(&b.slot);}
   if overlap(&c.slot,&b.slot)&&(same_teacher||b.room==c.room||b.target==c.target){return false}
  }
@@ -62,13 +62,13 @@ fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target]
   let task=&target.parts[c.part];let Some((theory,practical))=task.signature else{return false};
   let mut credits=theory+practical;
   for b in facts{
-   if b.instructor_file==c.instructor_file&&b.instructor==c.instructor{credits+=b.credits;}
+   if b.instructor==c.instructor{credits+=b.credits;}
    if !target.new_group&&b.offering==target.template&&task.source.as_deref()==Some(b.component.as_str()){return false}
    if c.slot.day==b.day&&c.slot.start_minute<b.end&&b.start<c.slot.end_minute&&p.conflicts(&task.courses,&b.courses).0{return false}
   }
   for b in &n.chosen{
    let other=&targets[b.target].parts[b.part];
-   if b.instructor_file==c.instructor_file&&b.instructor==c.instructor{let Some((t,p))=other.signature else{return false};credits+=t+p;}
+   if b.instructor==c.instructor{let Some((t,p))=other.signature else{return false};credits+=t+p;}
    if overlap(&c.slot,&b.slot)&&p.conflicts(&task.courses,&other.courses).0{return false}
   }
   if !p.credit_cap_ok(t.credit_cap,credits){return false}
@@ -113,7 +113,7 @@ fn trim(nodes:&mut Vec<Node>,targets:&[Target],base:&[Occupied],quality:bool,pru
  nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,base,quality);std::cmp::Reverse((m[0],m[1],-n.soft_conflicts,m[2],m[3],m[4]))});
  if nodes.len()>WIDTH{*pruned=true;nodes.truncate(WIDTH);}
 }
-fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<(String,String),Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact])->(Vec<Node>,bool,usize){
+fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<String,Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact])->(Vec<Node>,bool,usize){
  let mut frontier=vec![Node::default()];let mut pruned=false;let mut expansions=0;
  for lists in candidates{
   if lists.is_empty()||lists.iter().any(Vec::is_empty){continue}
@@ -125,7 +125,7 @@ fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<(
     for c in list{
      if expansions>=MAX_EXPANSIONS{pruned=true;break}
      expansions+=1;
-     if compatible(c,n,&teachers[&(c.instructor_file.clone(),c.instructor.clone())],base,targets,configured,facts){
+     if compatible(c,n,&teachers[&c.instructor],base,targets,configured,facts){
       let mut v=n.clone();let mut candidate=c.clone();
       if let Some(p)=configured{
        // Count each soft pair exactly once, in application order, including existing sessions.
@@ -227,7 +227,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
  laravel::abort_unless(rows.len()<=100,422)?;
  let task_count=targets.iter().map(|t|t.parts.len()).sum::<usize>();
  laravel::abort_unless(task_count<=32&&task_count.saturating_mul(rows.len()).saturating_mul(rooms.len()).saturating_mul(slots.len())<=50_000,422)?;
- let mut teachers=BTreeMap::<(String,String),Teacher>::new();
+ let mut teachers=BTreeMap::<String,Teacher>::new();
  for row in rows{
   let Some(cap)=row.try_get::<Option<i64>>("max_occupied_minutes")? else{continue};
   let file:String=row.try_get("instructor_file")?;let id:String=row.try_get("instructor")?;
@@ -235,7 +235,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
   let windows:Vec<(i64,i64,i64)>=serde_json::from_str(&row.try_get::<String>("availability")?)?;
   let direct=direct_scores(tx,&p.space,&p.term,&file,&id).await?;
   let overall=if direct.is_empty(){None}else{Some(direct.values().sum::<i64>()/direct.len() as i64)};
-  teachers.insert((file.clone(),id.clone()),Teacher{file,id,eligible,windows,cap,credit_cap:row.try_get("max100")?,direct,overall});
+  teachers.insert(id.clone(),Teacher{file,id,eligible,windows,cap,credit_cap:row.try_get("max100")?,direct,overall});
  }
  let rows=tx.query("SELECT d.offering,d.instructor_file,d.instructor,d.room,d.day,d.start_minute,d.end_minute,c.component FROM scoped_draft_sessions d LEFT JOIN scoped_session_components c ON c.space=d.space AND c.term=d.term AND c.context=d.context AND c.session=d.id WHERE d.space=? AND d.term=? AND d.context=? AND d.cancelled=0 ORDER BY d.id LIMIT 1001").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
  laravel::abort_unless(rows.len()<=1000,422)?;
@@ -262,7 +262,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
  }
  // Do not generate against an already conflicting base; identity is the explicit file/id pair.
  for (i,x) in base.iter().enumerate(){for y in base.iter().skip(i+1){
-  let same_teacher=x.instructor_file==y.instructor_file&&x.instructor==y.instructor;
+  let same_teacher=x.instructor==y.instructor;
   laravel::abort_unless(!overlap(&x.slot,&y.slot)||(!same_teacher&&x.room!=y.room&&x.offering!=y.offering),409)?;
  }}
  let mut candidates=Vec::new();let mut diagnostics=Vec::new();let mut quality_enabled=true;let mut quality_relevant=false;
@@ -569,12 +569,12 @@ fn quality_metrics_match_section_weighted_node_reference(){
 
 #[cfg(test)]
 #[tokio::test]
-async fn instructor_identity_is_file_scoped_in_rules_planner_and_session_conflicts()->laravel::Result<()>{
+async fn globally_unique_instructor_credit_cap_spans_eligible_files()->laravel::Result<()>{
  let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
  let db=connection(&app).await?;let secret=accounts::seed(&db,"root","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
  macro_rules! post {($path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,&root).json($body).await};}
- let created=post!("/scoped/v1/workspace/create",json!({"name":"Synthetic identity scope"}));created.assert_ok();let space=created.json()["id"].as_str().unwrap().to_owned();
- let term_result=post!("/scoped/v1/term/publish",json!({"name":"Synthetic identity term"}));term_result.assert_ok();let term=term_result.json()["id"].as_str().unwrap().to_owned();
+ let created=post!("/scoped/v1/workspace/create",json!({"name":"Synthetic cross-file instructor scope"}));created.assert_ok();let space=created.json()["id"].as_str().unwrap().to_owned();
+ let term_result=post!("/scoped/v1/term/publish",json!({"name":"Synthetic cross-file instructor term"}));term_result.assert_ok();let term=term_result.json()["id"].as_str().unwrap().to_owned();
  let a=post!("/scoped/v1/file/create",json!({"space":space,"term":term,"expectedRevision":1,"expectedTermRevision":1,"name":"File A"}));a.assert_ok();let file_a=a.json()["file"]["id"].as_str().unwrap().to_owned();
  let b=post!("/scoped/v1/file/create",json!({"space":space,"term":term,"expectedRevision":2,"expectedTermRevision":1,"name":"File B"}));b.assert_ok();let file_b=b.json()["file"]["id"].as_str().unwrap().to_owned();
  macro_rules! revision {()=>{db.query("SELECT revision FROM scope_spaces WHERE id=?").bind(&space).scalar::<i64>().await?.unwrap()};}
@@ -583,49 +583,35 @@ async fn instructor_identity_is_file_scoped_in_rules_planner_and_session_conflic
   json!({"file":file_a,"expectedFileRevision":file_revision!(&file_a)}),
   json!({"file":file_b,"expectedFileRevision":file_revision!(&file_b)})
  ]};}
- let course_a=post!("/scoped/v1/catalog/course/create",json!({"stamp":{"space":space,"term":term,"file":file_a,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(&file_a)},"code":"A01","name":"Synthetic course A","theory100":100,"practical100":0}));course_a.assert_ok();let course_a=course_a.json()["course"]["id"].as_str().unwrap().to_owned();
- let course_b=post!("/scoped/v1/catalog/course/create",json!({"stamp":{"space":space,"term":term,"file":file_b,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(&file_b)},"code":"B01","name":"Synthetic course B","theory100":100,"practical100":0}));course_b.assert_ok();let course_b=course_b.json()["course"]["id"].as_str().unwrap().to_owned();
- let teacher_a=post!("/scoped/v1/catalog/instructor/create",json!({"stamp":{"space":space,"term":term,"file":file_a,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(&file_a)},"name":"Synthetic instructor A","appointment":"faculty","department":null,"external":false,"max100":200}));teacher_a.assert_ok();let instructor=teacher_a.json()["instructor"]["id"].as_str().unwrap().to_owned();
- let teacher_b=post!("/scoped/v1/catalog/instructor/create",json!({"stamp":{"space":space,"term":term,"file":file_b,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(&file_b)},"name":"Synthetic instructor B","appointment":"faculty","department":null,"external":false,"max100":150}));teacher_b.assert_ok();let generated_b=teacher_b.json()["instructor"]["id"].as_str().unwrap().to_owned();
- assert_eq!(db.query("UPDATE scoped_instructors SET id=? WHERE space=? AND term=? AND file=? AND id=?").bind(&instructor).bind(&space).bind(&term).bind(&file_b).bind(&generated_b).update().await?,1);
- for (file,course,requested) in [(&file_a,&course_a,2_i64),(&file_b,&course_b,1_i64)]{
-  post!("/scoped/v1/demand/save",json!({"stamp":{"space":space,"term":term,"file":file,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(file)},"course":course,"expectedDemandRevision":0,"requested":requested})).assert_ok();
+ let ca=post!("/scoped/v1/catalog/course/create",json!({"stamp":{"space":space,"term":term,"file":file_a,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(&file_a)},"code":"A01","name":"Synthetic course A","theory100":100,"practical100":0}));ca.assert_ok();let course_a=ca.json()["course"]["id"].as_str().unwrap().to_owned();
+ let cb=post!("/scoped/v1/catalog/course/create",json!({"stamp":{"space":space,"term":term,"file":file_b,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(&file_b)},"code":"B01","name":"Synthetic course B","theory100":100,"practical100":0}));cb.assert_ok();let course_b=cb.json()["course"]["id"].as_str().unwrap().to_owned();
+ let teacher=post!("/scoped/v1/catalog/instructor/create",json!({"stamp":{"space":space,"term":term,"file":file_a,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(&file_a)},"name":"Synthetic globally unique instructor","appointment":"faculty","department":null,"external":false,"max100":150}));teacher.assert_ok();let instructor=teacher.json()["instructor"]["id"].as_str().unwrap().to_owned();
+ for (file,course) in [(&file_a,&course_a),(&file_b,&course_b)]{
+  post!("/scoped/v1/demand/save",json!({"stamp":{"space":space,"term":term,"file":file,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(file)},"course":course,"expectedDemandRevision":0,"requested":1})).assert_ok();
  }
- let offering_a=post!("/scoped/v1/offering/create",json!({"space":space,"term":term,"expectedRevision":revision!(),"expectedTermRevision":1,"capacity":30,"participants":[{"file":file_a,"course":course_a,"expectedFileRevision":file_revision!(&file_a),"kind":"main","seats":30,"coverage":"pending","approvalRef":null,"approver":null,"programLabel":"Program A","cohortLabel":"Cohort A"}]}));offering_a.assert_ok();let offering_a=offering_a.json()["offering"]["id"].as_str().unwrap().to_owned();
+ let oa=post!("/scoped/v1/offering/create",json!({"space":space,"term":term,"expectedRevision":revision!(),"expectedTermRevision":1,"capacity":30,"participants":[{"file":file_a,"course":course_a,"expectedFileRevision":file_revision!(&file_a),"kind":"main","seats":30,"coverage":"common","approvalRef":"Synthetic","approver":"Synthetic","programLabel":"Program A","cohortLabel":"Cohort A"}]}));oa.assert_ok();let offering_a=oa.json()["offering"]["id"].as_str().unwrap().to_owned();
  post!("/scoped/v1/offering/components",json!({"space":space,"term":term,"offering":offering_a,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedOfferingRevision":1,"files":[{"file":file_a,"expectedFileRevision":file_revision!(&file_a)}],"components":[{"theory100":100,"practical100":0,"participants":[{"file":file_a,"course":course_a}],"evidenceRef":"synthetic-A"}]})).assert_ok();
  let component_a=db.query("SELECT id FROM scoped_offering_components WHERE space=? AND term=? AND offering=?").bind(&space).bind(&term).bind(&offering_a).scalar::<String>().await?.unwrap();
- let offering_b=post!("/scoped/v1/offering/create",json!({"space":space,"term":term,"expectedRevision":revision!(),"expectedTermRevision":1,"capacity":30,"participants":[{"file":file_b,"course":course_b,"expectedFileRevision":file_revision!(&file_b),"kind":"main","seats":30,"coverage":"pending","approvalRef":null,"approver":null,"programLabel":"Program B","cohortLabel":"Cohort B"}]}));offering_b.assert_ok();let offering_b=offering_b.json()["offering"]["id"].as_str().unwrap().to_owned();
+ let ob=post!("/scoped/v1/offering/create",json!({"space":space,"term":term,"expectedRevision":revision!(),"expectedTermRevision":1,"capacity":30,"participants":[{"file":file_b,"course":course_b,"expectedFileRevision":file_revision!(&file_b),"kind":"main","seats":30,"coverage":"common","approvalRef":"Synthetic","approver":"Synthetic","programLabel":"Program B","cohortLabel":"Cohort B"}]}));ob.assert_ok();let offering_b=ob.json()["offering"]["id"].as_str().unwrap().to_owned();
  post!("/scoped/v1/offering/components",json!({"space":space,"term":term,"offering":offering_b,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedOfferingRevision":1,"files":[{"file":file_b,"expectedFileRevision":file_revision!(&file_b)}],"components":[{"theory100":100,"practical100":0,"participants":[{"file":file_b,"course":course_b}],"evidenceRef":"synthetic-B"}]})).assert_ok();
- let _component_b=db.query("SELECT id FROM scoped_offering_components WHERE space=? AND term=? AND offering=?").bind(&space).bind(&term).bind(&offering_b).scalar::<String>().await?.unwrap();
- let context_result=post!("/scoped/v1/teaching/context/create",json!({"space":space,"term":term,"expectedRevision":revision!(),"expectedTermRevision":1,"name":"Shared synthetic context","files":pins!(),"rooms":[{"name":"Room A","capacity":30},{"name":"Room B","capacity":30},{"name":"Room C","capacity":30}]}));context_result.assert_ok();let context_value=context_result.json();
+ let component_b=db.query("SELECT id FROM scoped_offering_components WHERE space=? AND term=? AND offering=?").bind(&space).bind(&term).bind(&offering_b).scalar::<String>().await?.unwrap();
+ let context_result=post!("/scoped/v1/teaching/context/create",json!({"space":space,"term":term,"expectedRevision":revision!(),"expectedTermRevision":1,"name":"Shared synthetic context","files":pins!(),"rooms":[{"name":"Room A","capacity":30},{"name":"Room B","capacity":30}]}));context_result.assert_ok();let context_value=context_result.json();
  let context=context_value["context"]["id"].as_str().unwrap().to_owned();
  let room_a=context_value["context"]["rooms"][0]["id"].as_str().unwrap().to_owned();
  let room_b=context_value["context"]["rooms"][1]["id"].as_str().unwrap().to_owned();
- let room_c=context_value["context"]["rooms"][2]["id"].as_str().unwrap().to_owned();
- let saved_policy=post!("/scoped/v1/teaching/policy/save",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedPolicyRevision":0,"files":pins!(),"policy":{"evidenceReference":"Synthetic policy","minutesPerTheoryCredit":50,"minutesPerPracticalCredit":100,"requireKnownCreditCap":true,"minimumDirectQuality":null,"templates":[{"day":0,"startMinute":480,"endMinute":530,"theory100":100,"practical100":0,"segments":[{"startMinute":480,"endMinute":530,"kind":"theory"}],"breaks":[]}],"cohorts":[]}}));saved_policy.assert_ok();
- let rules_a=post!("/scoped/v1/teaching/rules/create",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),"instructorFile":file_a,"instructor":instructor,"eligible":[{"file":file_a,"course":course_a}],"availability":[{"day":0,"startMinute":480,"endMinute":540}],"maxOccupiedMinutes":50}));rules_a.assert_ok();
+ let saved_policy=post!("/scoped/v1/teaching/policy/save",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedPolicyRevision":0,"files":pins!(),"policy":{"evidenceReference":"Synthetic global instructor cap","minutesPerTheoryCredit":50,"minutesPerPracticalCredit":100,"requireKnownCreditCap":true,"minimumDirectQuality":null,"templates":[{"day":0,"startMinute":480,"endMinute":530,"theory100":100,"practical100":0,"segments":[{"startMinute":480,"endMinute":530,"kind":"theory"}],"breaks":[]},{"day":0,"startMinute":540,"endMinute":590,"theory100":100,"practical100":0,"segments":[{"startMinute":540,"endMinute":590,"kind":"theory"}],"breaks":[]}],"cohorts":[]}}));saved_policy.assert_ok();
+ let rules=post!("/scoped/v1/teaching/rules/create",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),"instructorFile":file_a,"instructor":instructor,"eligible":[{"file":file_a,"course":course_a},{"file":file_b,"course":course_b}],"availability":[{"day":0,"startMinute":480,"endMinute":600}],"maxOccupiedMinutes":100}));rules.assert_ok();
  let session_a=post!("/scoped/v1/teaching/session/create",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":[{"file":file_a,"expectedFileRevision":file_revision!(&file_a)}],"offering":offering_a,"component":component_a,"instructorFile":file_a,"instructor":instructor,"room":room_a,"day":0,"startMinute":480,"endMinute":530}));session_a.assert_ok();
- // The same opaque instructor ID in a different file is a different identity and can
- // receive its own rule after the first file already has an active session.
- let rules_b=post!("/scoped/v1/teaching/rules/create",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),"instructorFile":file_b,"instructor":instructor,"eligible":[{"file":file_b,"course":course_b}],"availability":[{"day":0,"startMinute":480,"endMinute":540}],"maxOccupiedMinutes":50}));rules_b.assert_ok();
- let plan=json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),"targets":[{"offering":offering_b,"newGroups":0}],"slots":[{"day":0,"startMinute":480,"endMinute":530}]});
- let preview=post!("/scoped/v1/plan/preview",plan.clone());preview.assert_ok();let preview=preview.json();
+ let policy_review=post!("/scoped/v1/teaching/policy/revalidate",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1}));policy_review.assert_ok();assert_eq!(policy_review.json()["valid"],true);assert_eq!(policy_review.json()["checkedSessions"],1);
+ let plan=json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),"targets":[{"offering":offering_b,"newGroups":0}],"slots":[{"day":0,"startMinute":540,"endMinute":590}]});
+ let preview=post!("/scoped/v1/plan/preview",plan);preview.assert_ok();let preview=preview.json();
  assert_eq!(preview["qualityRankingEnabled"],false);
- let proposal=preview["proposals"][0].clone();assert_eq!(proposal["assignments"].as_array().unwrap().len(),1);
- assert_eq!(proposal["assignments"][0]["assignment"]["instructorFile"],file_b);
- assert_eq!(proposal["assignments"][0]["assignment"]["instructor"],instructor);
- let applied=post!("/scoped/v1/plan/apply",json!({"plan":plan,"proposal":proposal["proposal"]}));applied.assert_ok();assert_eq!(applied.json()["sessions"].as_array().unwrap().len(),1);
- let policy_review=post!("/scoped/v1/teaching/policy/revalidate",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1}));policy_review.assert_ok();assert_eq!(policy_review.json()["valid"],true);assert_eq!(policy_review.json()["checkedSessions"],2);
- let page=post!("/scoped/v1/teaching/sessions",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"limit":10,"after":null}));page.assert_ok();let page=page.json();
- let sessions=page["items"].as_array().unwrap();assert_eq!(sessions.len(),2);
- assert!(sessions.iter().any(|s|s["instructorFile"]==file_a&&s["instructor"]==instructor&&s["room"]==room_a));
- assert!(sessions.iter().any(|s|s["instructorFile"]==file_b&&s["instructor"]==instructor&&s["room"]==room_b));
- assert_eq!(db.query("SELECT count(*) FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? AND instructor=?").bind(&space).bind(&term).bind(&context).bind(&instructor).scalar::<i64>().await?,Some(2));
- let offering_c=post!("/scoped/v1/offering/create",json!({"space":space,"term":term,"expectedRevision":revision!(),"expectedTermRevision":1,"capacity":30,"participants":[{"file":file_a,"course":course_a,"expectedFileRevision":file_revision!(&file_a),"kind":"main","seats":30,"coverage":"pending","approvalRef":null,"approver":null,"programLabel":"Program A","cohortLabel":"Cohort C"}]}));offering_c.assert_ok();let offering_c=offering_c.json()["offering"]["id"].as_str().unwrap().to_owned();
- post!("/scoped/v1/offering/components",json!({"space":space,"term":term,"offering":offering_c,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedOfferingRevision":1,"files":[{"file":file_a,"expectedFileRevision":file_revision!(&file_a)}],"components":[{"theory100":100,"practical100":0,"participants":[{"file":file_a,"course":course_a}],"evidenceRef":"synthetic-C"}]})).assert_ok();
- let component_c=db.query("SELECT id FROM scoped_offering_components WHERE space=? AND term=? AND offering=?").bind(&space).bind(&term).bind(&offering_c).scalar::<String>().await?.unwrap();
- post!("/scoped/v1/teaching/session/create",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":[{"file":file_a,"expectedFileRevision":file_revision!(&file_a)}],"offering":offering_c,"component":component_c,"instructorFile":file_a,"instructor":instructor,"room":room_c,"day":0,"startMinute":480,"endMinute":530})).assert_status(409);
- assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0").bind(&space).bind(&term).bind(&context).scalar::<i64>().await?,Some(2));
+ assert!(preview["proposals"].as_array().unwrap().is_empty(),"the global credit cap must include the same instructor's course in File A");
+ let rejected=post!("/scoped/v1/teaching/session/create",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),"offering":offering_b,"component":component_b,"instructorFile":file_a,"instructor":instructor,"room":room_b,"day":0,"startMinute":540,"endMinute":590}));rejected.assert_status(422);
+ let page=post!("/scoped/v1/teaching/sessions",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"limit":10,"after":null}));page.assert_ok();let sessions=page.json()["items"].as_array().unwrap();
+ assert_eq!(sessions.len(),1);assert_eq!(sessions[0]["instructorFile"],file_a);assert_eq!(sessions[0]["instructor"],instructor);assert_eq!(sessions[0]["offering"],offering_a);
+ let policy_after=post!("/scoped/v1/teaching/policy/revalidate",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1}));policy_after.assert_ok();assert_eq!(policy_after.json()["valid"],true);assert_eq!(policy_after.json()["checkedSessions"],1);
+ assert_eq!(db.query("SELECT count(*) FROM scoped_teacher_rules WHERE space=? AND term=? AND context=?").bind(&space).bind(&term).bind(&context).scalar::<i64>().await?,Some(1));
  db.close().await;Ok(())
 }
 

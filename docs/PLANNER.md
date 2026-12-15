@@ -76,7 +76,7 @@ Preflight exact main 8dc5f878cd5121c4aefcd3ab31511fa05812889a; AGENTS, current h
 
 
 ## Scoped planner identity and quality parity candidate
-The scoped Rust planner uses `(instructorFile, instructor)` as the instructor identity key. Teacher-rule uniqueness, rule reads/changes, session overlap, occupied-minute caps, planner compatibility and approved-policy credit caps must all use the same pair. Migration 018 changes the teacher-rule primary key without discarding existing rules.
+The scoped Rust planner preserves the globally unique instructor ID as the person identity across all explicitly eligible files. File provenance remains on instructor/course references, but rule uniqueness, rule reads, session overlap, occupied-minute caps, planner compatibility and policy credit caps aggregate by the global instructor ID. No schema migration is required.
 
 For the shared direct-measured comparison with the Node reference, every active base session and every proposed component session contributes one course score. Each course mean is section-weighted; the overall mean is weighted by the number of sections; quality tie-breakers are minimum course mean, overall section-weighted mean and cross-course spread. The Rust objective is disabled when any relevant score is missing or estimated. This remains research-only until exact Node, Rust/process and full workload CI pass and #111 receives independent review.
 
