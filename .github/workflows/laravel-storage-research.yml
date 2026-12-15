@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - 'research/laravel-rust-storage/**'
+      - 'scripts/scoped-candidate-artifact.cjs'
+      - 'tests/scoped-candidate-artifact.test.cjs'
+      - 'docs/SCOPED_CANDIDATE_REHEARSAL.md'
+      - 'src/scoped-export-http.cjs'
+      - 'assets/branding/**'
+      - 'assets/fonts/estedad/**'
       - 'src/scoped-export-bridge.js'
       - 'src/scoped-print-workbook.js'
       - 'src/scoped-student-png.cjs'
@@ -31,6 +37,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '26.15.0'
@@ -53,6 +62,9 @@ jobs:
       VAHEDCHI_REPORT_ARTIFACTS: /tmp/vch-scoped-report
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '26.15.0'
@@ -70,6 +82,8 @@ jobs:
           cargo +1.100.1 build --locked --manifest-path research/laravel-rust-storage/Cargo.toml
           node research/laravel-rust-storage/tests/process-smoke.cjs research/laravel-rust-storage/target/debug/vahedchi-laravel-storage-research
       - name: Assemble and independently exercise exact synthetic candidate package
+        env:
+          VAHEDCHI_EXPECTED_TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           node scripts/scoped-candidate-artifact.cjs create "$RUNNER_TEMP/vahedchi-scoped-candidate"
           tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz" vahedchi-scoped-candidate

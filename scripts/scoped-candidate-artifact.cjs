@@ -6,7 +6,7 @@ const SOURCE=["LICENSE","assets/fonts/estedad/OFL.txt","assets/fonts/estedad/Est
  ...["vahedchi-icon.svg","aidarc.webp","azad-university.webp","science-research-branch.webp","takin.webp","takinpro.webp","takintech.webp"].map(n=>"assets/branding/"+n),
  ...["client.js","ui.js","index.html","style.css"].map(n=>ROOT+"browser/"+n),
  ...["scoped-browser-journey.cjs","scoped-report-client.cjs","scoped-rule-client.cjs","scoped-report-workbook.cjs","run-scoped-browser-candidate.cjs"].map(n=>ROOT+"tests/"+n),
- ROOT+"Cargo.lock","scripts/scoped-candidate-artifact.cjs",
+ ROOT+"Cargo.lock","scripts/scoped-candidate-artifact.cjs","docs/SCOPED_CANDIDATE_REHEARSAL.md",
  ...["scoped-export-http.cjs","scoped-student-png.cjs","scoped-export-bridge.js","scoped-print-workbook.js","education-report.js","export-files.js"].map(n=>"src/"+n)].sort();
 const expected=[...SOURCE,BIN].sort(),sha=b=>crypto.createHash("sha256").update(b).digest("hex"),hex=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
 function manifestShape(m){
@@ -27,7 +27,7 @@ function git(root,args){const v=spawnSync("git",args,{cwd:root,maxBuffer:10*1024
 function create(dir){const root=path.resolve(__dirname,".."),commit=git(root,["rev-parse","HEAD"]).toString("utf8").trim();assert.ok(/^[a-f0-9]{40}$/.test(commit));
  assert.equal(process.platform,"linux");assert.equal(process.arch,"x64");assert.equal(process.versions.node,"26.15.0");
  assert.equal(git(root,["status","--porcelain","--untracked-files=no"]).toString("utf8").trim(),"","Tracked checkout changed");
- if(process.env.GITHUB_SHA)assert.equal(process.env.GITHUB_SHA,commit);
+ if(process.env.VAHEDCHI_EXPECTED_TESTED_COMMIT)assert.equal(process.env.VAHEDCHI_EXPECTED_TESTED_COMMIT,commit);else if(process.env.GITHUB_SHA)assert.equal(process.env.GITHUB_SHA,commit);
  const m={schema:"vahedchi-scoped-candidate-v1",syntheticOnly:true,publicationAllowed:false,build:"debug",testedCommit:commit,platform:"linux-x64",node:"26.15.0",playwright:"1.66.0",files:[]};
  fs.mkdirSync(dir,{mode:0o700});try{
   for(const name of expected){let b,mode=name===BIN?0o755:0o644;
