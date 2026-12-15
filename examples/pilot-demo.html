@@ -554,7 +554,8 @@ function generateProposals(workspace,{engine,quality=null,summarize,beamWidth=20
   if(audit.some(x=>!x.ok))return {status:"blocked",message:"ابتدا تداخل‌های برنامه موجود را رفع کنید.",conflicts:audit.filter(x=>!x.ok),proposals:[],optimal:false};
   const courses=w.courses.slice().sort((a,b)=>a.id.localeCompare(b.id));
   const base=(w.sections||[]).slice(),active=base.filter(s=>s.state==="draft"||s.state==="approved");
-  const remaining=new Map(courses.map(c=>[c.id,initial.demand(c.id).remaining]));
+  const demandByCourse=new Map(courses.map(c=>[c.id,initial.demand(c.id)]));
+  const remaining=new Map(courses.map(c=>[c.id,demandByCourse.get(c.id).remaining]));
   const totalNeed=[...remaining.values()].reduce((a,b)=>a+b,0);
   // Guard the initial candidate enumeration against unbounded Cartesian products.
   const possible=courses.length*w.instructors.length*w.profile.days.length*w.profile.slots.length*((w.rooms||[]).length+1);
@@ -574,7 +575,7 @@ function generateProposals(workspace,{engine,quality=null,summarize,beamWidth=20
   function metrics(additions,warnings){
     const q=summarize([...base,...additions],scoreModel),counts=new Map();
     for(const a of additions)counts.set(a.course,(counts.get(a.course)||0)+1);
-    const coverage=courses.filter(c=>c.demand>0).map(c=>Math.min(1,(initial.demand(c.id).active+(counts.get(c.id)||0))/c.demand));
+    const coverage=courses.filter(c=>c.demand>0).map(c=>Math.min(1,(demandByCourse.get(c.id).active+(counts.get(c.id)||0))/c.demand));
     return {added:additions.length,minimumCoverage:coverage.length?Math.min(...coverage):1,timingWarnings:warnings.filter(x=>x.code==="TIMING_PROVISIONAL").length,resourceWarnings:warnings.filter(x=>["ROOM_MISSING","ROOM_UNCONFIRMED","CAPACITY_UNKNOWN"].includes(x.code)).length,cohortWarnings:warnings.filter(x=>x.code==="COHORT_WARNING").length,quality:q};
   }
   function rank(a,b){const x=a.metrics,y=b.metrics;
@@ -585,7 +586,9 @@ function generateProposals(workspace,{engine,quality=null,summarize,beamWidth=20
   let beam=[node([],[])],best=beam,expansions=0,truncated=false;
   const depthLimit=Math.min(totalNeed,maxAdded);
   for(let depth=0;depth<depthLimit;depth++){
-    const next=new Map();let budget=false;
+    // Retain full signatures for first-occurrence deduplication, but only the best beamWidth nodes.
+    // Insert after equal-ranked nodes, preserving the stable sort's original encounter order.
+    const seen=new Set(),next=[];let budget=false;
     outer:for(const state of beam){
       const e=engine({...w,sections:[...base,...state.additions]});
       // Try scarce courses first but branch across all courses.
@@ -595,13 +598,17 @@ function generateProposals(workspace,{engine,quality=null,summarize,beamWidth=20
         const candidate={id:prefix+(depth+1),course:option.course,instructor:option.instructor,day:option.day,slot:option.slot,room:option.room,state:"draft",locked:false,revision:1};
         const validation=e.validate(candidate);if(!validation.ok)continue;
         const additions=[...state.additions,candidate],sig=signature(additions);
-        if(next.has(sig))continue;
-        next.set(sig,node(additions,[...state.warnings,...validation.warnings]));
+        if(seen.has(sig))continue;
+        seen.add(sig);
+        const candidateNode=node(additions,[...state.warnings,...validation.warnings]);
+        let lo=0,hi=next.length;
+        while(lo<hi){const mid=(lo+hi)>>1;if(rank(candidateNode,next[mid])<0)hi=mid;else lo=mid+1;}
+        if(lo<beamWidth){next.splice(lo,0,candidateNode);if(next.length>beamWidth)next.pop();}
       }
     }
-    if(!next.size){if(budget)truncated=true;break;}
-    const ranked=[...next.values()].sort(rank);if(ranked.length>beamWidth)truncated=true;
-    beam=ranked.slice(0,beamWidth);best=beam;
+    if(!next.length){if(budget)truncated=true;break;}
+    if(seen.size>beamWidth)truncated=true;
+    beam=next;best=beam;
     if(budget){truncated=true;break;}
   }
   if(totalNeed>maxAdded)truncated=true;

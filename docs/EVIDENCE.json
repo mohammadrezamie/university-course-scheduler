@@ -364,6 +364,34 @@
       "limitations": "Small samples; stress incomplete; image width hypothesis not yet confirmed.",
       "next": "Assert explicit guard and complete alternative exports with diagnostics.",
       "rollback": "Benchmark only; retain existing image bound."
+    },
+    {
+      "id": "capacity-35-corrected",
+      "decision": "VC-004",
+      "pr": 35,
+      "head": "e4c48e52a0c2843a65a692d66a5200a677064b3f",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49434367280",
+          "outcome": "passed",
+          "scope": "Product regression"
+        },
+        {
+          "id": "49434367324",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49434367285",
+          "outcome": "passed",
+          "scope": "All three authenticated profiles; guarded stress SVG refusal, alternative exports, restart"
+        }
+      ],
+      "scope": "Synthetic loopback capacity and export guard, merged",
+      "limitations": "Small samples, simplified fixture, cumulative peak 593104 KiB; no planner/browser or host proof.",
+      "next": "Bound planner memory and reduce read reconstruction; rerun capacity and exact baseline parity.",
+      "rollback": "Keep 24000px image ceiling and complete alternatives."
     }
   ]
 }

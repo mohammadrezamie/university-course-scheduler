@@ -32,3 +32,6 @@ The undeployed Apps Script function schedulerPropose(term) is administrator-only
 
 ## Tests and gaps
 All eight repository test scripts (87 checks) executed in a JavaScript runtime using the checked-in source and synthetic fixture. Node CLI, Apps Script deployment and real concurrent requests are still unverified. v0.5 adds confirmed alias mapping, signed batch acceptance source and synthetic sheet migration. Multi-session classes, flexible student-choice conflicts, term/room policy approvals, live acceptance verification, formula expansion and production security remain open.
+
+## Bounded frontier retention
+Retain only best beamWidth full nodes per depth, inserting after equal-ranked nodes (stable encounter order), plus all distinct signatures encountered at that depth to preserve first occurrence deduplication. Reuse initial demand active counts. Expansion limits, ranking, truncation flag, unmet reasons and final audit unchanged. Exact pinned baseline full-result hash comparison across seven fictional cases and separate child process timings/RSS added; CI pending. Signature storage remains bounded by expansion budget, not beamWidth; no optimality or speed guarantee.

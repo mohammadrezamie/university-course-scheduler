@@ -111,3 +111,5 @@ Use the release-readiness matrix to distinguish synthetic repository evidence, i
 Capacity evidence must include bounded synthetic authenticated HTTP reads and same-revision concurrent durable writes, exact one-winner/stale-rejection behavior, retained actor and restart state, fixture and response sizes and resource measurements. No live host load test or fixed performance claim from CI.
 
 Oversized student images must refuse safely with actionable Excel/HTML fallback, without silently truncating classes or raising resource caps. Capacity tests distinguish expected size refusal from unexpected HTTP errors and require complete alternative output.
+
+Resource optimization must preserve full proposal ranking and expansion semantics relative to the reviewed baseline, stable first-seen ties, validation and actor-bound ticket/write semantics. Read-only reuse must not bypass authentication, revision checks or role restrictions. No shared private cache or raised resource cap.
