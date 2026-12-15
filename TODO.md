@@ -151,5 +151,8 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] #47 academic registry and #48 course catalog passed and merged; implement instructor catalog and schema-6 recovery candidate.
 - [ ] Verify instructor/recovery CI; extend aliases, eligibility, availability and explicit edits; preserve full mapping and historical records.
 
+- [x] Add explicit course alias registration/resolution and schema-7 recovery candidate.
+- [ ] Verify parent #49 and alias CI; add reviewed status transitions, eligibility, availability, demand and full planner parity.
+
 - [x] Record #49 validation failure and correct optional metadata input; preserve external department guard.
 - [ ] Verify corrected exact-head CI before merge.
