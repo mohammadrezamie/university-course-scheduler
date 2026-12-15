@@ -31,6 +31,10 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await page.getByRole("button",{name:"ساخت پیش‌نمایش"}).click();
  await page.frameLocator("iframe").first().getByText("استاد فرضی الف",{exact:false}).first().waitFor();
  assert.equal(await page.frameLocator("iframe").first().locator(".day").count(),7);
+ await page.getByLabel("نام و نام خانوادگی مدیر گروه",{exact:true}).fill("Synthetic head");
+ await page.getByRole("button",{name:"ذخیره سربرگ آموزش",exact:true}).click();
+ await page.getByText("سربرگ آموزش ذخیره شد.",{exact:true}).waitFor();
+ assert.equal(await page.getByLabel("نام و نام خانوادگی مدیر گروه",{exact:true}).inputValue(),"Synthetic head");
  await page.getByRole("button",{name:"بازخوانی جزئیات کلاس"}).click();
  await page.getByLabel("ظرفیت درس اصلی",{exact:true}).fill("0");
  await page.getByLabel("تاریخ امتحان",{exact:true}).fill("1405/01/01");
@@ -45,6 +49,7 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  assert.ok(educationBytes.includes(Buffer.from("گزارش آموزش")));
  assert.ok(educationBytes.includes(Buffer.from("ظرفیت درس اصلی")));
  assert.ok(educationBytes.includes(Buffer.from("1405/01/01")));
+ assert.ok(educationBytes.includes(Buffer.from("Synthetic head")));
  await nav.getByRole("button",{name:"ترم و رشته"}).click();
  await page.getByLabel("عنوان ترم",{exact:true}).fill("ترم جدید آزمایشی");
  await page.getByText("استفاده از بانک دروس، استادان و نام‌های جایگزین ترم جاری (اختیاری)",{exact:true}).click();
@@ -57,6 +62,8 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  const backupPath=await download.path();
  const backup=JSON.parse(require("node:fs").readFileSync(backupPath,"utf8"));
  assert.equal(backup.payload.registry.terms.length,2);
+ assert.equal(backup.schemaVersion,3);
+ assert.equal(backup.payload.educationHeaders[0].header.headName,"Synthetic head");
  await page.getByLabel("انتخاب پشتیبان واحدچی").setInputFiles(backupPath);
  page.once("dialog",d=>d.accept());
  await page.getByRole("button",{name:"بازیابی فایل انتخاب‌شده"}).click();
@@ -73,6 +80,10 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await localPage.goto(local.url);
  await localPage.getByRole("heading",{name:"بانک دروس",exact:true}).waitFor();
  assert.deepEqual(localCalls,["schedulerBootstrap"]);
+ await localPage.locator("#nav").getByRole("button",{name:"خروجی دانشجویی"}).click();
+ await localPage.getByLabel("نام و نام خانوادگی مدیر گروه",{exact:true}).fill("Synthetic local head");
+ await localPage.getByRole("button",{name:"ذخیره سربرگ آموزش",exact:true}).click();
+ await localPage.getByText("سربرگ آموزش ذخیره شد.",{exact:true}).waitFor();
  await localPage.locator("#nav").getByRole("button",{name:"ترم و رشته"}).click();
  await localPage.getByLabel("عنوان ترم",{exact:true}).fill("ترم پایدار آزمایشی");
  await localPage.getByRole("button",{name:"ایجاد ترم",exact:true}).click();
@@ -83,6 +94,8 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await reopened.goto(local.url);
  await reopened.getByRole("heading",{name:"بانک دروس",exact:true}).waitFor();
  assert.equal(await reopened.locator("#term option").count(),2);
+ await reopened.locator("#nav").getByRole("button",{name:"خروجی دانشجویی"}).click();
+ assert.equal(await reopened.getByLabel("نام و نام خانوادگی مدیر گروه",{exact:true}).inputValue(),"Synthetic local head");
  await reopened.close();await local.close();local=null;
  const accountsFile=path.join(dir,"accounts.sqlite"),root=require("../src/local-accounts").initializeAccounts(accountsFile,"owner");
  local=await require("../src/local-server").startLocalServer(file,{accountsFile});

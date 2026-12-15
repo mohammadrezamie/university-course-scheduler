@@ -20,7 +20,7 @@ const readMethods = new Set([
 ]);
 const writeMethods = new Set([
   "schedulerAcademicSave","schedulerIntakeSave","schedulerCustomSlotSave","schedulerCommand",
-  "schedulerAcceptProposal","schedulerQualityEntrySave","schedulerEducationDetailsSave"
+  "schedulerAcceptProposal","schedulerQualityEntrySave","schedulerEducationDetailsSave","schedulerEducationHeaderSave"
 ]);
 function fail(code,message){return Object.assign(new Error(message),{code});}
 function initializeLocalWorkspace(file,{initialTermName=null}={}){const store=initializeSnapshotStore(file,codec,fresh(initialTermName));store.close();}
