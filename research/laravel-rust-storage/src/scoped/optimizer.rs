@@ -77,7 +77,7 @@ fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target]
 }
 // Scores use thousandths of a normalized point for deterministic ranking only.
 // No evidence is imputed; the objective is disabled if any eligible candidate has unknown evidence.
-fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;6]{
+fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;5]{
  let mut wanted:BTreeMap<&Course,i64>=BTreeMap::new();
  let mut allocated:BTreeMap<&Course,i64>=BTreeMap::new();
  let mut scores=BTreeMap::<&Course,Vec<i64>>::new();
@@ -100,18 +100,17 @@ fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;6]{
  let complete=counts.iter().filter(|(i,count)|**count==targets[**i].parts.len()).map(|(i,_)|*i).collect::<BTreeSet<_>>();
  for i in &complete{for c in &targets[*i].courses{*allocated.entry(c).or_default()+=1;}}
  let coverage=wanted.iter().map(|(c,w)|allocated.get(c).copied().unwrap_or(0)*1_000_000/w).min().unwrap_or(0);
- let mut result=[complete.len() as i64,coverage,0,0,0,0];
+ let mut result=[complete.len() as i64,coverage,0,0,0];
  if quality&&!scores.is_empty(){
   let means=scores.values().map(|v|v.iter().sum::<i64>()/v.len() as i64).collect::<Vec<_>>();
   let min=*means.iter().min().unwrap();let max=*means.iter().max().unwrap();
   let total=scores.values().flatten().sum::<i64>();let count=scores.values().map(Vec::len).sum::<usize>() as i64;
-  let within=scores.values().map(|v|v.iter().max().unwrap()-v.iter().min().unwrap()).sum::<i64>();
-  result[2]=min;result[3]=total/count;result[4]=min-max;result[5]=-within;
+  result[2]=min;result[3]=total/count;result[4]=min-max;
  }
  result
 }
 fn trim(nodes:&mut Vec<Node>,targets:&[Target],base:&[Occupied],quality:bool,pruned:&mut bool){
- nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,base,quality);std::cmp::Reverse((m[0],m[1],-n.soft_conflicts,m[2],m[3],m[4],m[5]))});
+ nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,base,quality);std::cmp::Reverse((m[0],m[1],-n.soft_conflicts,m[2],m[3],m[4]))});
  if nodes.len()>WIDTH{*pruned=true;nodes.truncate(WIDTH);}
 }
 fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<(String,String),Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact])->(Vec<Node>,bool,usize){
@@ -315,7 +314,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
 fn proposal_value(p:&Plan,s:&Search,n:&Node)->laravel::Result<Value>{
  let assigned=n.chosen.iter().map(|c|json!({"template":s.targets[c.target].template,"newGroup":s.targets[c.target].new_group,"sourceComponent":s.targets[c.target].parts[c.part].source,"coveragePending":s.targets[c.target].coverage_pending,"componentCount":s.targets[c.target].component_count,"componentPlanStatus":if s.targets[c.target].component_count==0{"missing"}else{"pending"},"institutionApproved":false,"assignment":c})).collect::<Vec<_>>();
  let rank=metrics(n,&s.targets,&s.base,s.quality_enabled);
- let quality_metrics=if s.quality_enabled{json!({"enabled":true,"basis":"direct-measured-course-scores","minimumCourseMean":rank[2] as f64/1000.0,"overallMean":rank[3] as f64/1000.0,"crossCourseSpread":(-rank[4]) as f64/1000.0,"withinCourseSpread":(-rank[5]) as f64/1000.0})}else{json!({"enabled":false,"basis":null,"minimumCourseMean":null,"overallMean":null,"crossCourseSpread":null,"withinCourseSpread":null})};
+ let quality_metrics=if s.quality_enabled{json!({"enabled":true,"basis":"direct-measured-course-scores","minimumCourseMean":rank[2] as f64/1000.0,"overallMean":rank[3] as f64/1000.0,"crossCourseSpread":(-rank[4]) as f64/1000.0})}else{json!({"enabled":false,"basis":null,"minimumCourseMean":null,"overallMean":null,"crossCourseSpread":null,"withinCourseSpread":null})};
  let mut value=json!({"space":p.space,"term":p.term,"context":p.context,"revision":p.expected_revision,"termRevision":p.expected_term_revision,"assignments":assigned,"rank":rank,"qualityMetrics":quality_metrics,"softCohortConflicts":n.soft_conflicts,"qualityRankingEnabled":s.quality_enabled,"unassignedTargets":s.targets.len()-n.chosen.iter().map(|c|c.target).collect::<BTreeSet<_>>().len(),"publicationAllowed":false,"officialWorkloadChecked":false});
  let id=digest(&serde_json::to_string(&value)?);value["proposal"]=json!(id);Ok(value)
 }
@@ -555,7 +554,6 @@ fn quality_metrics_match_section_weighted_node_reference(){
  assert_eq!(rank[2],0);
  assert_eq!(rank[3],33_333);
  assert_eq!(rank[4],-50_000);
- assert_eq!(rank[5],-100_000);
 }
 
 #[cfg(test)]

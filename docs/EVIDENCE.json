@@ -2198,22 +2198,43 @@
       "next": "Reconcile main #133 and run combined functional browser candidate.",
       "rollback": "Keep prior safe schema, no live data or destructive restore."
     }
+,
     {
       "id": "planner-identity-quality-parity-candidate",
       "decision": "VC-017",
-      "head": "2355c082b46ccb6cd65d4f3ff8f98610f3bdcad4",
+      "head": "782f3fa006f1a9d923debd82834fdd2b4bdcdd7c",
       "status": "failed",
       "runs": [
         {
           "id": "49670234341",
           "outcome": "failed",
-          "scope": "Node 22.24.0 and 26.15.0 stopped at npm test: all-excellent planner fixture retained eligibility for removed course C02"
+          "scope": "Node 22/26: all-excellent fixture retained eligibility for removed course C02"
+        },
+        {
+          "id": "49671826197",
+          "outcome": "failed",
+          "scope": "Node 22/26: fixture copied original workspace and retained Saturday availability after narrowing to Monday"
+        },
+        {
+          "id": "49671933890",
+          "outcome": "failed",
+          "scope": "Planner parity profile: unapproved Node within-course tie-breaker changed pinned baseline result hashes; Node reference restored"
+        },
+        {
+          "id": "49671934002",
+          "outcome": "failed",
+          "scope": "Documentation check: missing comma before the candidate evidence entry; JSON separator corrected"
+        },
+        {
+          "id": "49671933915",
+          "outcome": "failed",
+          "scope": "PR Node 22/26: same Monday-availability fixture issue as push run 49671826197"
         }
       ],
       "scope": "Unmerged research candidate: file-scoped instructor identity, additive teacher-rule migration 018, direct-measured section-weighted Node/Rust quality objective",
-      "limitations": "Exact corrected-head Node, locked Rust/process, common-workload parity, full workload and independent review have not passed. No production authorization.",
+      "limitations": "Corrected exact-head Node 22/26, locked Rust/process, common-workload parity, full workload and independent review have not passed. No production authorization.",
       "next": "Run corrected exact-head Node 22/26 and Rust/process CI; inspect all common-reference metrics and full workload/resource evidence before considering issue #111 complete.",
       "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
-    },
+    }
   ]
 }
