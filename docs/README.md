@@ -28,3 +28,5 @@ The existing Apps Script pilot is isolated and synthetic. No public private-sour
 - [Vahedchi Version 1 and successor contract](VAHEDCHI_V1_TRANSITION.md) — current shared identity, scope and future migration.
 
 - [Technology modernization strategy](TECHNOLOGY_STRATEGY.md): current upstream evidence, shared product boundaries and incremental runtime/build/performance gates.
+
+- [Compiled backend and shared architecture ADR](COMPILED_BACKEND_ADR.md): Laravel Rust/Go, native alternatives, stable migration and conformance gates.

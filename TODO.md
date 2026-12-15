@@ -54,8 +54,12 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - No real data before authorization; no routine manual Apps Script updates for small changes.
 
 ## Technology modernization (#6, alongside MVP)
-- [x] Review current DarsChin/Tekin architecture and official stable releases; Node 26 candidate pin, patched Node 22 compatibility CI and runtime preflight, local synthetic baseline source (CI pending).
+- [x] Review current DarsChin/Tekin architecture and official stable releases; Node 26 candidate pin, patched Node 22 compatibility CI and runtime preflight, local synthetic baseline source; PR #28 passed and merged.
 - [ ] Verify both runtime lines, inspect exact synthetic metrics and test repeatable medium/stress and browser profiles; no timing claim without evidence.
 - [ ] Incremental typed domain/API boundaries (TypeScript 7 compatibility pilot), split static assets and optional Vite 8.4 build pilot; compare delivered bytes and preserve offline/App Script builds and all six marks.
 - [ ] Profile synchronous planner and whole-state persistence under bounded multi-user load; evaluate worker isolation/indexed SQLite or PostgreSQL only if evidence requires it, with recovery and compatibility gates.
 - [ ] Confirm isolated Node binary, host resources, TLS and Iran access only after owner authorizes host rehearsal; no unrelated upgrade.
+
+- [x] Research official Laravel Rust/Go and stable native alternatives; define shared modular architecture and isolated portable time-rule conformance spike (CI pending).
+- [ ] Verify native kernel parity CI; then compare complete authenticated read/write/plan/export prototypes under identical fixture and resource budget. Record dependency/advisory, recovery and release maturity; no production beta.
+- [ ] Establish versioned shared DTO/API and domain corpus for full successor, full feature equivalence and migration before choosing replacement runtime.
