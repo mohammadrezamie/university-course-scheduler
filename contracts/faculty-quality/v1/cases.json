@@ -1,0 +1,4522 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "default-six-weights-and-direct-fallback",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "queries": [
+        {
+          "instructor": "I",
+          "course": "A",
+          "expected": {
+            "direct": 66,
+            "overall": 83,
+            "effective": 66,
+            "status": "measured",
+            "evaluatedCourses": 2,
+            "chosen": [
+              [
+                "K01",
+                "T",
+                "S",
+                8
+              ],
+              [
+                "K02",
+                "T",
+                "S",
+                8
+              ],
+              [
+                "K03",
+                "T",
+                "S",
+                8
+              ],
+              [
+                "K04",
+                "T",
+                "S",
+                8
+              ],
+              [
+                "K05",
+                "T",
+                "S",
+                8
+              ],
+              [
+                "K06",
+                "T",
+                "S",
+                8
+              ]
+            ]
+          }
+        },
+        {
+          "instructor": "I",
+          "course": "B",
+          "expected": {
+            "direct": 100,
+            "overall": 83,
+            "effective": 100,
+            "status": "measured",
+            "evaluatedCourses": 2
+          }
+        },
+        {
+          "instructor": "I",
+          "course": "C",
+          "expected": {
+            "direct": null,
+            "overall": 83,
+            "effective": 83,
+            "status": "estimated",
+            "evaluatedCourses": 2
+          }
+        },
+        {
+          "instructor": "I",
+          "course": "NEW",
+          "expected": {
+            "direct": null,
+            "overall": 83,
+            "effective": 83,
+            "status": "estimated",
+            "evaluatedCourses": 2
+          }
+        },
+        {
+          "instructor": "Z",
+          "course": "A",
+          "expected": {
+            "direct": 0,
+            "overall": 0,
+            "effective": 0,
+            "status": "measured",
+            "evaluatedCourses": 1
+          }
+        },
+        {
+          "instructor": "Z",
+          "course": "NEW",
+          "expected": {
+            "direct": null,
+            "overall": 0,
+            "effective": 0,
+            "status": "estimated",
+            "evaluatedCourses": 1
+          }
+        },
+        {
+          "instructor": "X",
+          "course": "A",
+          "expected": {
+            "direct": null,
+            "overall": null,
+            "effective": null,
+            "status": "unknown",
+            "evaluatedCourses": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "estimates-disabled",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": false
+      },
+      "queries": [
+        {
+          "instructor": "I",
+          "course": "NEW",
+          "expected": {
+            "direct": null,
+            "overall": 83,
+            "effective": null,
+            "status": "unknown",
+            "evaluatedCourses": 2
+          }
+        },
+        {
+          "instructor": "I",
+          "course": "A",
+          "expected": {
+            "direct": 66,
+            "overall": 83,
+            "effective": 66,
+            "status": "measured",
+            "evaluatedCourses": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "priority-and-insufficient",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 2,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 2,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 2,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 2,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 2,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 2,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "ALT",
+            "mean": 4.2,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "ALT",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "ALT",
+            "mean": 80,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "ALT",
+            "mean": 80,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "ALT",
+            "mean": 80,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "ALT",
+            "mean": 80,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "OLD",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 100,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "OLD",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 100,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "OLD",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 100,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "OLD",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 100,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "OLD",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 100,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "OLD",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 100,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": false
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": false
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": false
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": false
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": false
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": false
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "queries": [
+        {
+          "instructor": "I",
+          "course": "A",
+          "expected": {
+            "direct": 80,
+            "overall": 80,
+            "effective": 80,
+            "status": "measured",
+            "evaluatedCourses": 1,
+            "chosen": [
+              [
+                "K01",
+                "T",
+                "ALT",
+                8
+              ],
+              [
+                "K02",
+                "T",
+                "ALT",
+                8
+              ],
+              [
+                "K03",
+                "T",
+                "ALT",
+                8
+              ],
+              [
+                "K04",
+                "T",
+                "ALT",
+                8
+              ],
+              [
+                "K05",
+                "T",
+                "ALT",
+                8
+              ],
+              [
+                "K06",
+                "T",
+                "ALT",
+                8
+              ]
+            ]
+          }
+        },
+        {
+          "instructor": "I",
+          "course": "B",
+          "expected": {
+            "direct": null,
+            "overall": 80,
+            "effective": 80,
+            "status": "estimated",
+            "evaluatedCourses": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "zero-weight-optional",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 0,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 0,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 0,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 0,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 0,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "queries": [
+        {
+          "instructor": "I",
+          "course": "A",
+          "expected": {
+            "direct": 100,
+            "overall": 100,
+            "effective": 100,
+            "status": "measured",
+            "evaluatedCourses": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "approved-policy",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": false,
+        "approved": true,
+        "allowEstimates": true
+      },
+      "queries": [
+        {
+          "instructor": "I",
+          "course": "A",
+          "expected": {
+            "direct": 66,
+            "overall": 83,
+            "effective": 66,
+            "status": "measured",
+            "evaluatedCourses": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "duplicate-row",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "reject": true
+    },
+    {
+      "id": "out-of-scale",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 6,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "reject": true
+    },
+    {
+      "id": "zero-samples-with-score",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 0,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "reject": true
+    },
+    {
+      "id": "unapproved-policy",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": false,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "reject": true
+    },
+    {
+      "id": "unapproved-criterion",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": false
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": false,
+        "approved": true,
+        "allowEstimates": true
+      },
+      "reject": true
+    },
+    {
+      "id": "duplicate-criterion",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "reject": true
+    },
+    {
+      "id": "zero-total-weight",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 0,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 0,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 0,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 0,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 0,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 0,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "reject": true
+    },
+    {
+      "id": "unknown-criterion",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "NO",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "reject": true
+    },
+    {
+      "id": "negative-weight",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": -1,
+            "min": 1,
+            "max": 5,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "reject": true
+    },
+    {
+      "id": "invalid-scale",
+      "model": {
+        "criteria": [
+          {
+            "id": "K01",
+            "weight": 30,
+            "min": 1,
+            "max": 1,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K02",
+            "weight": 25,
+            "min": 0,
+            "max": 10,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K03",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K04",
+            "weight": 15,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K05",
+            "weight": 5,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          },
+          {
+            "id": "K06",
+            "weight": 10,
+            "min": 0,
+            "max": 100,
+            "minSamples": 5,
+            "approved": true
+          }
+        ],
+        "aggregates": [
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 8,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 60,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 40,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 20,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 5,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 10,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "B",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 100,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "I",
+            "course": "C",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K01",
+            "term": "T",
+            "source": "S",
+            "mean": 1,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K02",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K03",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K04",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K05",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          },
+          {
+            "instructor": "Z",
+            "course": "A",
+            "criterion": "K06",
+            "term": "T",
+            "source": "S",
+            "mean": 0,
+            "sampleCount": 8,
+            "verified": true
+          }
+        ],
+        "terms": [
+          "T",
+          "OLD"
+        ],
+        "sources": [
+          "S",
+          "ALT"
+        ],
+        "demo": true,
+        "approved": false,
+        "allowEstimates": true
+      },
+      "reject": true
+    }
+  ]
+}

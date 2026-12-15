@@ -1,0 +1,25 @@
+name: Faculty quality contract (synthetic only)
+on:
+  pull_request:
+    paths:
+      - 'contracts/faculty-quality/v1/**'
+      - 'examples/default-quality-weights.json'
+      - 'src/quality.js'
+      - 'tests/faculty-quality-contract.test.cjs'
+      - '.github/workflows/faculty-quality-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.24.0','26.15.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node tests/faculty-quality-contract.test.cjs

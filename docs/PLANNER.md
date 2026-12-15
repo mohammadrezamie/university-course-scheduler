@@ -38,3 +38,7 @@ Retain only best beamWidth full nodes per depth, inserting after equal-ranked no
 
 ## VC-015 quality objective extension
 Existing direct/overall/estimate semantics in `src/quality.js` and across-course objective in `src/planner.js` are retained as reference. [Faculty evaluation and balance](FACULTY_EVALUATION_AND_BALANCE.md) adds explicit parallel-group distribution and scarce higher-rated eligible capacity across competing courses, with configurable proposed objective subject to approval, unknown/provenance and hard constraints. Future full Vahedchi student aggregates via a versioned private source interface. No new runtime or approved ranking parameters in this increment.
+
+## Weighted scoring candidate
+VC-015 owner reaffirmation: retain K01 clarity/teaching quality 30, K02 mastery 25, K03 organization/preparation 15, K04 fair assessment 15, K05 responsiveness 5, K06 learning experience 10, exactly as existing editable-defaults file. New isolated Rust scoring kernel and common 15-case/13-query synthetic corpus exercise the existing Node model and Rust: weighted normalization, direct score precedence, equal mean of direct courses, zero vs unknown, permitted estimates, source priority, low samples/unverified, zero weights and malformed/unapproved policies. No production scope, manual intake, quality distribution ranking or student sync in this increment. Exact CI pending; no new dependencies or frontend changes.
+See [shared corpus](../contracts/faculty-quality/v1/README.md). Parallel-group objective remains separate.
