@@ -26,7 +26,7 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
    for part in parts{
     if !education&&part["file"]!=input.file{continue}
     let mut v=json!({"file":part["file"],"course":part["course"],"name":part["name"],"theory100":part["theory100"],"practical100":part["practical100"],"cohortLabel":part["cohortLabel"]});
-    if education{v["kind"]=part["kind"].clone();v["seats"]=part["seats"].clone();v["code"]=part["code"].clone();v["programLabel"]=part["programLabel"].clone();}
+    if education{v["sourceDepartment"]=o["review"]["participants"].as_array().and_then(|a|a.iter().find(|x|x["file"]==part["file"]&&x["course"]==part["course"])).map(|x|x["sourceDepartment"].clone()).unwrap_or(Value::Null);v["kind"]=part["kind"].clone();v["seats"]=part["seats"].clone();v["code"]=part["code"].clone();v["programLabel"]=part["programLabel"].clone();}
     public_parts.push(v);
    }
    total_parts+=public_parts.len();laravel::abort_unless(total_parts<=3000,422)?;
@@ -45,6 +45,7 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
    }
    let mut group=json!({"id":id,"participants":public_parts,"sessions":sessions});
    if education{
+    group["responsibleDepartment"]=o["review"]["responsibleDepartment"].clone();
     group["components"]=json!(components.iter().map(|c|json!({"id":c["id"],"theory100":c["theory100"],"practical100":c["practical100"],"participants":c["participants"],"activeDraftSessions":c["activeDraftSessions"]})).collect::<Vec<_>>());
    }
    offerings.push(group);
@@ -55,7 +56,8 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
    laravel::abort_unless(rows.len()<=3000,422)?;
    for row in rows{demand.push(json!({"course":row.try_get::<String>("id")?,"name":row.try_get::<String>("name")?,"theory100":row.try_get::<i64>("theory100")?,"practical100":row.try_get::<i64>("practical100")?,"requested":row.try_get::<Option<i64>>("requested")?}));}
   }
-  let v=json!({"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":term.try_get::<String>("name")?,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
+  let external=domain::external::projection(tx,&input.space,&input.term,&input.file,education).await?;
+  let v=json!({"externalDeliveries":external,"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":term.try_get::<String>("name")?,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
   laravel::abort_unless(serde_json::to_vec(&v)?.len()<=4*1024*1024,422)?;
   Ok(v)
  }).await?;Ok(reply(value))
