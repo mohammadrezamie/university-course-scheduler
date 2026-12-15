@@ -213,6 +213,17 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#edit-rule [name=confirm]").check();await submit(a,"edit-rule",{cap:"300"},"اصلاح شرایط ثبت شد");
   const corrected=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),newRule=(await call("teaching/rules/read",{...ruleAt,expectedRevision:corrected.revision},mgr)).rules;
   assert.deepEqual(newRule.eligible,oldRule.eligible);assert.deepEqual(newRule.availability,oldRule.availability);assert.equal(newRule.maxOccupiedMinutes,300);
+  // Actual HTTP fixture: more than 200 additional files, traverse every revision-pinned page,
+  // then return to the previous page, filter a Persian/mixed-script name and verify a stale cursor.
+  let listRev=corrected.revision;
+  const created=new Set();for(let i=0;i<205;i++){const v=await call("file/create",{space:space.id,term:term.id,expectedRevision:listRev,expectedTermRevision:corrected.termRevision,name:"پرونده مصنوعی "+String(i).padStart(3,"0")+" کد"},mgr);listRev=v.revision;created.add(v.file.id);}
+  await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a);
+  const seen=new Set(),pageIDs=()=>a.locator("#files option").evaluateAll(xs=>xs.map(x=>x.value).filter(Boolean));let pages=0,prior=[];
+  for(;;){const ids=await pageIDs();assert.ok(ids.length<=50);for(const id of ids){assert.ok(!seen.has(id));seen.add(id);}pages++;if(!(await a.locator("#more-files").isVisible()))break;prior=ids;await a.locator("#more-files").click();await wait(a,"انجام شد");}
+  assert.ok(pages>=5);assert.ok([...created].every(id=>seen.has(id)));await a.locator("#previous-files").click();await wait(a,"انجام شد");assert.deepEqual(await pageIDs(),prior);
+  const filterName=(await a.locator("#files option").nth(1).textContent()).replace(/ک/g,"ك");await a.locator("#file-search").fill(filterName);assert.ok((await pageIDs()).length>=1);await a.locator("#file-search").fill("no synthetic match !");assert.equal((await pageIDs()).length,0);await a.locator("#file-search").fill("");assert.deepEqual(await pageIDs(),prior);
+  await call("file/create",{space:space.id,term:term.id,expectedRevision:listRev,expectedTermRevision:corrected.termRevision,name:"Synthetic concurrent file page"},mgr);
+  await a.locator("#previous-files").click();await wait(a,"اطلاعات تغییر کرده");assert.equal((await pageIDs()).length,0);assert.equal(await a.locator("#file-search").inputValue(),"");assert.equal(await a.locator("#details").isVisible(),false);
   await a.locator("#logout").click();await wait(a,"خروج انجام شد");assert.ok(!(await managerContext.cookies()).some(c=>c.name==="__Host-vahedchi-research"));
   await managerContext.close();await repContext.close();
   console.log("Actual scoped functional browser: manager/representative discovery, file/catalog/demand, stale and revoked denial, student PNG/education XLSX downloads and logout passed.");
