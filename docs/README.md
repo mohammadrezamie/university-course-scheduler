@@ -34,3 +34,5 @@ The existing Apps Script pilot is isolated and synthetic. No public private-sour
 - [Shared stack decision and resource budget](SHARED_STACK_DECISION.md): current owner-approved architecture, Laravel Rust candidate and staged evidence.
 
 - [Decision register](DECISIONS.md) and [evidence ledger](EVIDENCE.json): current authority and exact-head verification.
+
+- [Shared engineering skill library](SHARED_SKILL_LIBRARY.md): Rust dependency, resource, data, QA, RTL and export guidance with provenance.

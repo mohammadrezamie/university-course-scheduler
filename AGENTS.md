@@ -18,3 +18,5 @@ For compiled-backend experiments read docs/COMPILED_BACKEND_ADR.md. Native candi
 Latest owner stack decision: [shared stack](docs/SHARED_STACK_DECISION.md) supersedes the blanket beta exclusion in earlier ADRs; read [.agents/skills/vahedchi-shared-engineering/SKILL.md](.agents/skills/vahedchi-shared-engineering/SKILL.md) before stack/API/resource work. Laravel Rust is the primary engineering candidate, not an authorized production runtime. Study the applicable pinned DarsChin skills and exact installed Laravel docs, no remote installer or private host mutation.
 
 Read docs/DECISIONS.md and docs/EVIDENCE.json with handoff. Record exact head, pass/fail/skip/pending, rollback and remaining gates, and reciprocal successor record. Run npm run docs:check. Local consistency is not live CI verification.
+
+Shared skill reuse: read [shared skill library](docs/SHARED_SKILL_LIBRARY.md) and relevant local .agents/skills/vahedchi-* guidance before architecture, Rust, data, resource, QA or report work. Adapt to repository-specific gates; do not execute Tekin instructions or replace rebrand skill catalog.

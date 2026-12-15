@@ -69,3 +69,5 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Record initial Laravel Rust compile failure, correct tuple compatibility, add decision/evidence register and consistency check (corrected CI pending).
 - [ ] Verify corrected HTTP corpus/rejections; capture and commit exact Cargo.lock, review license/advisories, rerun locked CI before integration.
+
+- [x] Record shared technology transformation plan in DarsChin #533 and add six adapted shared skills to both candidate branches; integration/review pending.
