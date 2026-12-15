@@ -539,6 +539,17 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
 
 #[cfg(test)]
 #[test]
+fn manual_quality_score_uses_immutable_weighted_contract(){
+ let high:BTreeMap<String,Option<i64>>=[("K01",100),("K02",80),("K03",60),("K04",40),("K05",20),("K06",0)].into_iter().map(|(k,v)|(k.to_owned(),Some(v))).collect();
+ let low:BTreeMap<String,Option<i64>>=[("K01",0),("K02",20),("K03",40),("K04",60),("K05",80),("K06",100)].into_iter().map(|(k,v)|(k.to_owned(),Some(v))).collect();
+ assert_eq!(crate::faculty_quality::manual_score(&high).unwrap(),Some(66.0));
+ assert_eq!(crate::faculty_quality::manual_score(&low).unwrap(),Some(34.0));
+}
+
+#[cfg(test)]
+#[test]
+fn quality_metrics_match_section_weighted_node_reference(){#[cfg(test)]
+#[test]
 fn quality_metrics_match_section_weighted_node_reference(){
  let a:Course=("file-a".to_owned(),"course-a".to_owned());
  let b:Course=("file-b".to_owned(),"course-b".to_owned());

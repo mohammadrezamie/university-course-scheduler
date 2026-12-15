@@ -2203,7 +2203,7 @@
       "id": "planner-identity-quality-parity-candidate",
       "decision": "VC-017",
       "pr": 135,
-      "head": "9c9795fd1a0f7b1702d69e8b1a8ad9fb5d6cfe89",
+      "head": "5fa17ebc130a97862ad24c4a3e78239d676dc01b",
       "status": "pending",
       "runs": [
         {
@@ -2250,11 +2250,26 @@
           "id": "49672693151",
           "outcome": "failed",
           "scope": "Documentation consistency: candidate evidence record lacked required PR number 135; now added"
+        },
+        {
+          "id": "49673284899",
+          "outcome": "passed",
+          "scope": "Exact PR Node 22.24.0 and 26.15.0 synthetic pilot, planner tests and Chromium"
+        },
+        {
+          "id": "49673284913",
+          "outcome": "passed",
+          "scope": "Exact PR decision/evidence documentation consistency"
+        },
+        {
+          "id": "49673284896",
+          "outcome": "pending",
+          "scope": "Exact PR locked Rust storage/process/browser qualification"
         }
       ],
       "scope": "Unmerged research candidate: file-scoped instructor identity, additive teacher-rule migration 018, direct-measured section-weighted Node/Rust quality objective",
-      "limitations": "Node 22/26 exact-head pilot passed. Locked Rust/process, corrected docs consistency, actual same-workload resource artifact inspection, full workload acceptance and independent review remain outstanding. No production authorization.",
-      "next": "Finish exact-head locked Rust/process and docs checks; inspect common-reference quality, Node/Rust CPU/RSS/HWM artifact values, 205-file full-term correctness and resource evidence; obtain independent review before considering issue #111 complete.",
+      "limitations": "Node 22/26 and documentation consistency passed on head 5fa17eb. Locked Rust/process, non-uniform weighted Node/Rust parity, same-workload resource artifact inspection, full workload acceptance and independent review remain outstanding. No production authorization.",
+      "next": "Finish exact-head locked Rust/process after the non-uniform manual-weight parity test; inspect common-reference quality, Node/Rust CPU/RSS/HWM artifact values, 205-file full-term correctness and resource evidence; obtain independent review before considering issue #111 complete.",
       "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
     }
   ]

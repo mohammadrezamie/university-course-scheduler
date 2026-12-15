@@ -3,6 +3,8 @@
 // deterministic five-group scheduling, concurrent commit and audit rollback.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{performance}=require("node:perf_hooks"),{DatabaseSync}=require("node:sqlite");
 const bridge=require("../../../src/scoped-export-bridge"),{execFileSync}=require("node:child_process"),{createHash}=require("node:crypto");
+const manualPolicy=require("../../../contracts/faculty-quality/v1/manual-policy.json");
+const manualScores=[[100,80,60,40,20,0],[0,20,40,60,80,100]];
 const fullTerm=require("./planner-full-term-smoke.cjs");
 module.exports=async function workload({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture}){
  const dir=path.join(temp,"planner-workload"),env={VAHEDCHI_DATA_DIR:dir};
@@ -41,7 +43,7 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  adopt(await call("demand/save",{stamp:stamp(file),course:b,expectedDemandRevision:0,requested:1},reps[0]),file);
  const selected=[courses[0],b,unknown],teachers=[];
  for(let i=0;i<2;i++)teachers.push(adopt(await call("catalog/instructor/create",{stamp:stamp(file),name:"Synthetic teacher "+i,appointment:"faculty",department:null,external:false,max100:300},manager),file).instructor.id);
- for(let i=0;i<2;i++)for(let j=0;j<3;j++)adopt(await call("evaluation/save",{stamp:stamp(file),instructor:teachers[i],course:selected[j],expectedEvaluationRevision:0,scores:Array.from({length:6},(_,k)=>({criterion:"K0"+(k+1),score:i?70:90}))},manager),file);
+ for(let i=0;i<2;i++)for(let j=0;j<3;j++)adopt(await call("evaluation/save",{stamp:stamp(file),instructor:teachers[i],course:selected[j],expectedEvaluationRevision:0,scores:manualPolicy.criteria.map((criterion,k)=>({criterion:criterion.id,score:manualScores[i][k]}))},manager),file);
  const groups=[];
  for(const course of selected){
   const o=adopt(await call("offering/create",{...base(),capacity:20,participants:[{file,course,expectedFileRevision:fileRevs.get(file),kind:"main",seats:20,coverage:"pending",approvalRef:null,approver:null,programLabel:"Synthetic",cohortLabel:"Synthetic cohort"}]},manager)).offering;
@@ -78,7 +80,7 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  const availability=[0,1].map(d=>({day:day(d),start:"08:00",end:"11:00",confirmed:true}));
  const workspace={synthetic:true,term:"Synthetic common subset",profile:{days:[day(0),day(1)],start:"08:00",end:"11:00",theoryMinutesPerCredit:50,practicalMinutesPerCredit:100,breaks:[],requireRoom:true,requireConfirmedRoom:true,requireKnownCapacity:true,slots:slots.map(s=>({id:slotId(s),days:[day(s.day)],start:clock(s.startMinute),end:clock(s.endMinute),segments:[[clock(s.startMinute),clock(s.endMinute)]],theoryCredits:1,practicalCredits:0}))},courses:[{id:selected[0],theoryCredits:1,practicalCredits:0,demand:5,expectedSize:20},{id:selected[1],theoryCredits:1,practicalCredits:0,demand:1,expectedSize:20}],instructors:teachers.map(id=>({id,eligible:selected.slice(0,2),availability,maxCredits:3})),rooms:context.rooms.map(r=>({id:r.id,types:["theory"],capacity:r.capacity,availability})),sections:[{id:initial.id,course:selected[0],instructor:initial.instructor,room:initial.room,day:day(initial.day),slot:slotId(initial),state:"draft"}]};
  const rustProposals=common.proposals.map(v=>({assignments:v.assignments.map((a,i)=>({id:"RUST_"+i,course:a.template===groups[0].id?selected[0]:selected[1],instructor:a.assignment.instructor,room:a.assignment.room,day:day(a.assignment.slot.day),slot:slotId(a.assignment.slot),state:"draft"})),rank:v.rank,qualityMetrics:v.qualityMetrics}));
- const comparison=JSON.parse(execFileSync(process.execPath,[path.join(__dirname,"planner-node-reference.cjs")],{input:JSON.stringify({workspace,rustProposals}),encoding:"utf8",timeout:60000,maxBuffer:1024*1024}));
+ const comparison=JSON.parse(execFileSync(process.execPath,[path.join(__dirname,"planner-node-reference.cjs")],{input:JSON.stringify({workspace,rustProposals,manualScores}),encoding:"utf8",timeout:60000,maxBuffer:1024*1024}));
  sequential.sort((a,b)=>a-b);
  const rustCpuTicks=commonAfter.cpuTicks-commonBefore.cpuTicks;assert.ok(rustCpuTicks>=0);
  const rustCpuMs=Math.round(rustCpuTicks*1000/commonAfter.cpuClockTicksPerSecond);
