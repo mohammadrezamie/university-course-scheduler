@@ -30,3 +30,5 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 ## Release gate
 
 All repository, institutional, operator and owner gates in [RELEASE_READINESS.md](docs/RELEASE_READINESS.md) must be satisfied. Keep missing inputs visibly provisional. Never load real data or change live host before explicit approval. Avoid unrelated parallel work; preserve tested fallback.
+
+- [ ] Qualify revision-pinned manager course-progress projection, medium catalog traversal and later 500-course populated-section workload/latency. Keep full optimizer scaling and target UI integration open.

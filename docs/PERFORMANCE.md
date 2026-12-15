@@ -114,3 +114,6 @@ PR #38 exact head 234d4da81e36c995d05f5eb82e266ad0475cceb8 passed product 494359
 | 150 | 294268 | 170896 |
 | 500 | 390684 | 294864 |
 Do not sum non-simultaneous peaks or extrapolate to arbitrary workloads. No change to proposed service limits; MemoryHigh 256 MiB still needs pressure/latency review.
+
+## Pending bounded course-progress projection (research)
+The candidate reads at most 100 courses per page (one lookahead) with keyset ordering and aggregates only the selected courses' section counts in SQL. An actual HTTP fixture traverses 150 synthetic catalog entries in pages of 37 without gaps or duplicates; a separate populated fixture tests draft/lock/cancel counts, cross-term scope and stale revisions. Exact CI pending; no latency, memory, full planner scaling, or host-performance claim. Future tests must measure populated 150/500-course workloads and compare with the Node reference.

@@ -43,3 +43,6 @@ One-course candidates scan at most 25 combinations per request; preview uses exp
 - [Release readiness](docs/RELEASE_READINESS.md) is the authoritative gate matrix; [performance](docs/PERFORMANCE.md) has measured Node service-only baseline, not actual host acceptance; [storage research](docs/LARAVEL_STORAGE_RESEARCH.md) and [shared stack](docs/SHARED_STACK_DECISION.md) retain detailed design and evidence.
 - [Decision register](docs/DECISIONS.md), [evidence ledger](docs/EVIDENCE.json), [changelog](CHANGELOG.md) and [handoff history](docs/HANDOFF_HISTORY.md) preserve earlier checkpoints. Earlier pending statements are historical, superseded by this verified handoff, not unresolved tasks.
 - Actual project code, history and public issue status remain authoritative. Do not equate any test with real institution/host approval.
+
+## Independent pending read-model candidate
+A revision-pinned course-progress read endpoint limits each page to 100 canonical course IDs and returns active/locked/cancelled counts and known/unknown remaining/excess demand, including archived read-only terms. No approval or planner-feasibility claim. Source includes actual HTTP medium 150-course pagination and stale/term/role/count tests; exact CI pending. This branch is independent of atomic apply #64; verified baseline remains unchanged.
