@@ -12,7 +12,7 @@
 
 ## About
 
-Vahedchi (واحدچی) Version 1 helps academic departments turn course demand, instructor eligibility, availability and optional assessments into a conflict-checked semester plan. This is the initial department-scheduling release of the unified Vahedchi product; the [DarsChin repository](https://github.com/mohammadrezamie/DarsChin) develops its future full successor. The original repository name and internal identifiers are retained. The [transition contract](docs/VAHEDCHI_V1_TRANSITION.md) requires verified migration and parity before replacement.
+Vahedchi (واحدچی) Version 1 helps academic departments turn course demand, instructor eligibility, availability and optional assessments into a conflict-checked semester plan. This is the initial department-scheduling release of the unified Vahedchi product; the [DarsChin repository](https://github.com/mohammadrezamie/DarsChin) develops its future full successor and will incorporate the mature department-manager scheduler module. The original repository name and internal identifiers are retained. The [transition contract](docs/VAHEDCHI_V1_TRANSITION.md) requires verified migration and parity before replacement.
 
 **Current status: Version 1 candidate (technical build v0.12), not production-ready.** The reserved domain `vahedchi.ir` is not yet available. An older private Apps Script pilot was opened by the owner; the latest code has not been installed or validated with real users or records.
 
@@ -34,7 +34,7 @@ Download the repository and open [web/Landing.html](web/Landing.html), [examples
 
 ## Local persistent synthetic workspace
 
-Run the existing Persian UI with local SQLite persistence (no hosting, no new package dependencies). An optional local invited-account mode is implemented; use fictional data only. This is not a production or online shared service. See [setup and limitations](docs/LOCAL_WORKSPACE.md).
+Run the existing Persian UI with local SQLite persistence (no hosting, no new package dependencies). An optional local invited-account mode is implemented; use fictional data only. An explicit empty named rehearsal workspace and guided manager setup are available; see [manager workflow](docs/MANAGER_WORKFLOW.md). This is not a production or online shared service. See [setup and limitations](docs/LOCAL_WORKSPACE.md).
 
 ## Development
 

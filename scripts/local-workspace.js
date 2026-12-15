@@ -5,6 +5,7 @@ const {startLocalServer}=require("../src/local-server");
 async function main(){
  const [command,file,extra]=process.argv.slice(2);
  if(command==="accounts-init"&&file&&extra&&process.argv.length===5){const result=require("../src/local-accounts").initializeAccounts(resolve(file),extra);console.log("Copy this one-time displayed credential privately: "+result.secret);return;}
+ if(command==="init-empty"&&file&&extra&&process.argv.length===5){initializeLocalWorkspace(resolve(file),{initialTermName:extra});console.log("Empty synthetic rehearsal database initialized; no real records authorized.");return;}
  if(!file||!["init","serve"].includes(command)||(process.argv.length!==4&&!(command==="serve"&&process.argv.length===5))){
   throw Error("Usage: node scripts/local-workspace.js init|serve /private/path/workspace.sqlite");
  }

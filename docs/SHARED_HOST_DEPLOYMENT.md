@@ -51,3 +51,5 @@ Staging now requires a canonical directory ending in `vahedchi-scheduler/release
 ## Coordinated recovery tool available in source
 
 The operator-only [paired encrypted recovery procedure](COORDINATED_RECOVERY.md) now supports both databases and exact-ID root credential recovery. Use only after stopping this application, never the other service. Back up configuration separately, verify key custody and restore into a new private directory. No automated timer or service operation is installed. Actual host drill and acceptance remain mandatory.
+
+For the isolated synthetic rehearsal, an explicit empty named workspace can now be created with `local:init-empty` instead of `local:init`; do not overwrite existing state. The initial term still uses synthetic/provisional academic policy. A blank database is not a production-ready database; keep access restricted until actual academic and security release gates pass. See [manager workflow](MANAGER_WORKFLOW.md).

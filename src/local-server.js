@@ -45,6 +45,8 @@ async function startLocalServer(file,{port=0,accountsFile=null,shared=null}={}){
  const token=randomBytes(32).toString("hex");
  const ui=readFileSync(join(__dirname,"../web/Index.html"),"utf8");
  const fontStyle=ui.match(/<style id="vahedchin-font">[\s\S]*?<\/style>/)?.[0]||"";
+ const footer=ui.match(/<footer class="identity-footer"[\s\S]*?<\/footer>/)?.[0];
+ if(!footer||(footer.match(/class="brand-partner"/g)||[]).length!==6){accounts?.close();workspace.close();throw Error("Missing six partner marks.");}
  const html=ui.replace("<!-- DEMO_RUNTIME -->",()=>clientScript(token));
  if(html===ui){accounts?.close();workspace.close();throw Error("Missing UI runtime marker.");}
  let origin=trusted?.origin;
@@ -64,7 +66,7 @@ async function startLocalServer(file,{port=0,accountsFile=null,shared=null}={}){
    if(req.headers["sec-fetch-site"]==="cross-site"){reply(403,{error:"دسترسی محلی نامعتبر است."});return;}
    const who=accounts?.identity(session);if(req.url==="/accounts"&&who?.role!=="root"){reply(403,{error:"دسترسی ندارید."});return;}
    res.writeHead(200,{"Content-Type":"text/html; charset=utf-8"});
-   res.end(accounts?(who?(req.url==="/accounts"?accountPage(token,true,fontStyle):ui.replace("<!-- DEMO_RUNTIME -->",()=>clientScript(token,who))):accountPage(token,false,fontStyle)):html);return;
+   res.end(accounts?(who?(req.url==="/accounts"?accountPage(token,true,fontStyle,footer):ui.replace("<!-- DEMO_RUNTIME -->",()=>clientScript(token,who))):accountPage(token,false,fontStyle,footer)):html);return;
   }
   if(req.method!=="POST"||req.url!=="/rpc"){reply(404,{error:"مسیر نامعتبر است."});return;}
   const supplied=req.headers["x-vahedchin-local"];
