@@ -2029,6 +2029,29 @@
       "limitations": "No executable runtime, final print metadata/approval, actual PNG or real-data release.",
       "next": "Close remaining #104–#119 by their own acceptance.",
       "rollback": "Keep prior verified runtime reference; no live changes."
+    },
+    {
+      "id": "issue-driven-delivery-122",
+      "decision": "VC-017",
+      "pr": 122,
+      "head": "714e87632407f3937473c8afee44687fe57b305b",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49581120272",
+          "outcome": "passed",
+          "scope": "Linked open issue check"
+        },
+        {
+          "id": "49581120073",
+          "outcome": "passed",
+          "scope": "Docs consistency"
+        }
+      ],
+      "scope": "Merged 493bff9616dd2afafa0081a37a650011c71ddfcb; governance #121 closed.",
+      "limitations": "Required branch protection not configured by connector.",
+      "next": "Close genuine delivery #104 after exact CI and process acceptance.",
+      "rollback": "Keep parent acceptance and manual merge gate."
     }
   ]
 }
