@@ -127,7 +127,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
    laravel::abort_unless(targets.len()<12,422)?;
    let blocked=if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&has_session{Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|remaining[k].is_none_or(|n|n<=0)){Some("no-remaining-demand")}else{None};
    if blocked.is_none()&&t.new_groups>0{for k in &courses{if let Some(n)=remaining.get_mut(k).and_then(Option::as_mut){*n-=1;}}}
-   targets.push(Target{template:t.offering.clone(),new_group:t.new_groups>0,capacity,courses:courses.clone(),files:target_files.clone(),blocked,coverage_pending});
+   targets.push(Target{template:t.offering.clone(),new_group:t.new_groups>0,capacity,courses:courses.clone(),files:target_files.clone(),blocked,coverage_pending:coverage_pending||t.new_groups>0});
   }
  }
  let rows=tx.query("SELECT id,capacity FROM scoped_context_rooms WHERE space=? AND term=? AND context=? ORDER BY id LIMIT 101").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
@@ -217,7 +217,7 @@ pub(super) async fn apply(request:Request)->laravel::Result<Response>{
     let (before,after)=teaching::check_files(tx,&p.space,&p.term,&files).await?;
     id=accounts::random();
     tx.query("INSERT INTO scoped_offerings(space,term,id,capacity) VALUES(?,?,?,?)").bind(&p.space).bind(&p.term).bind(&id).bind(t.capacity).insert().await?;
-    tx.query("INSERT INTO scoped_participations(space,term,offering,file,course,kind,seats,coverage,approval_ref,approver,program_label,cohort_label) SELECT space,term,?,file,course,kind,seats,coverage,approval_ref,approver,program_label,cohort_label FROM scoped_participations WHERE space=? AND term=? AND offering=?").bind(&id).bind(&p.space).bind(&p.term).bind(&t.template).insert().await?;
+    tx.query("INSERT INTO scoped_participations(space,term,offering,file,course,kind,seats,coverage,approval_ref,approver,program_label,cohort_label) SELECT space,term,?,file,course,kind,seats,'pending',NULL,NULL,program_label,cohort_label FROM scoped_participations WHERE space=? AND term=? AND offering=?").bind(&id).bind(&p.space).bind(&p.term).bind(&t.template).insert().await?;
     let next=bump(tx,&p.space,rev,rev).await?;teaching::bump_files(tx,&p.space,&p.term,&files).await?;
     let offering=offerings::value(tx,&p.space,&p.term,&id).await?;
     event(tx,Some(&p.space),Some(&p.term),next,&actor,&role,"cloneDraftOffering",&id,json!({"files":before,"offering":null}),json!({"files":after,"offering":offering,"template":t.template,"proposal":input.proposal})).await?;
@@ -232,4 +232,95 @@ pub(super) async fn apply(request:Request)->laravel::Result<Response>{
   }
   Ok(json!({"revision":rev,"termRevision":p.expected_term_revision,"createdOfferings":created,"sessions":sessions,"files":current,"proposal":input.proposal,"publicationAllowed":false,"resourceBooking":false}))
  }).await?;Ok(reply(v))
+}
+
+#[tokio::test]
+async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->laravel::Result<()>{
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);
+ app.command("migrate").await.assert_successful();let db=connection(&app).await?;
+ let secret=accounts::seed(&db,"root-id","root","root").await?;
+ let root=accounts::login_token(&app,"root",&secret).await;
+ macro_rules! post {($who:expr,$path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,$who).json($body).await};}
+ let a=post!(&root,"/scoped/v1/workspace/create",json!({"name":"A"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
+ let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
+ let term=post!(&root,"/scoped/v1/term/publish",json!({"name":"Synthetic"}));term.assert_ok();let term=term.json()["id"].as_str().unwrap().to_owned();
+ let invite=|space:&str,rev:i64,role:&str|json!({"space":space,"expectedRevision":rev,"role":role,"name":"Synthetic"});
+ let m=post!(&root,"/scoped/v1/invite",invite(&a,1,"manager"));m.assert_ok();let m=m.json();
+ let manager=accounts::login_token(&app,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
+ let rep=post!(&manager,"/scoped/v1/invite",invite(&a,2,"representative"));rep.assert_ok();let rep=rep.json();
+ let rep_token=accounts::login_token(&app,rep["username"].as_str().unwrap(),rep["secret"].as_str().unwrap()).await;
+ let other=post!(&root,"/scoped/v1/invite",invite(&b,1,"manager"));other.assert_ok();let other=other.json();
+ let other_token=accounts::login_token(&app,other["username"].as_str().unwrap(),other["secret"].as_str().unwrap()).await;
+ let file=post!(&manager,"/scoped/v1/file/create",json!({"space":a,"term":term,"expectedRevision":3,"expectedTermRevision":1,"name":"File"}));file.assert_ok();let file=file.json()["file"]["id"].as_str().unwrap().to_owned();
+ let mut rev=4;let mut fr=1;
+ let stamp=|r:i64,f:i64|json!({"space":a,"term":term,"file":file,"expectedRevision":r,"expectedTermRevision":1,"expectedFileRevision":f});
+ let mut courses=Vec::new();
+ for n in 0..2{
+  let res=post!(&manager,"/scoped/v1/catalog/course/create",json!({"stamp":stamp(rev,fr),"code":format!("00{n}"),"name":"Synthetic course","theory100":100,"practical100":0}));res.assert_ok();rev+=1;fr+=1;
+  courses.push(res.json()["course"]["id"].as_str().unwrap().to_owned());
+ }
+ let mut teachers=Vec::new();
+ for _ in 0..2{
+  let res=post!(&manager,"/scoped/v1/catalog/instructor/create",json!({"stamp":stamp(rev,fr),"name":"Synthetic","appointment":"faculty","department":null,"external":false,"max100":null}));res.assert_ok();rev+=1;fr+=1;
+  teachers.push(res.json()["instructor"]["id"].as_str().unwrap().to_owned());
+ }
+ let mut templates=Vec::new();
+ for course in &courses{
+  post!(&manager,"/scoped/v1/demand/save",json!({"stamp":stamp(rev,fr),"course":course,"expectedDemandRevision":0,"requested":3})).assert_ok();rev+=1;fr+=1;
+  let res=post!(&manager,"/scoped/v1/offering/create",json!({"space":a,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"capacity":30,"participants":[{"file":file,"course":course,"expectedFileRevision":fr,"kind":"main","seats":30,"coverage":"common","approvalRef":"Synthetic template","approver":"Synthetic reviewer","programLabel":"Program","cohortLabel":"Cohort"}]}));res.assert_ok();rev+=1;fr+=1;
+  templates.push(res.json()["offering"]["id"].as_str().unwrap().to_owned());
+ }
+ let ratings=|score:i64|(1..=6).map(|i|json!({"criterion":format!("K{i:02}"),"score":score})).collect::<Vec<_>>();
+ for (i,c,score) in [(0,0,100),(0,1,100),(1,0,40)]{
+  post!(&manager,"/scoped/v1/evaluation/save",json!({"stamp":stamp(rev,fr),"instructor":teachers[i],"course":courses[c],"expectedEvaluationRevision":0,"scores":ratings(score)})).assert_ok();rev+=1;fr+=1;
+ }
+ let files=|f:i64|json!([{"file":file,"expectedFileRevision":f}]);
+ let context=post!(&manager,"/scoped/v1/teaching/context/create",json!({"space":a,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"name":"Context","files":files(fr),"rooms":[{"name":"Room","capacity":30}]}));context.assert_ok();rev+=1;fr+=1;
+ let context=context.json()["context"]["id"].as_str().unwrap().to_owned();
+ let eligible=courses.iter().map(|c|json!({"file":file,"course":c})).collect::<Vec<_>>();
+ for teacher in &teachers{
+  post!(&manager,"/scoped/v1/teaching/rules/create",json!({"space":a,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":files(fr),"instructorFile":file,"instructor":teacher,"eligible":eligible,"availability":[{"day":0,"startMinute":480,"endMinute":720}],"maxOccupiedMinutes":120})).assert_ok();rev+=1;fr+=1;
+ }
+ let slots=(0..4).map(|i|json!({"day":0,"startMinute":480+i*60,"endMinute":540+i*60})).collect::<Vec<_>>();
+ let plan=json!({"space":a,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":files(fr),"targets":[{"offering":templates[0],"newGroups":2},{"offering":templates[1],"newGroups":2}],"slots":slots});
+ post!(&other_token,"/scoped/v1/plan/preview",plan.clone()).assert_status(404);
+ let mut invalid=plan.clone();invalid["slots"][0]["endMinute"]=json!(480);post!(&manager,"/scoped/v1/plan/preview",invalid).assert_status(422);
+ let mut excessive=plan.clone();excessive["targets"][0]["newGroups"]=json!(3);
+ let result=post!(&manager,"/scoped/v1/plan/preview",excessive);result.assert_ok();assert_eq!(result.json()["targets"][2]["reason"],"no-remaining-demand");
+ let result=post!(&rep_token,"/scoped/v1/plan/preview",plan.clone());result.assert_ok();let result=result.json();
+ assert_eq!(result["qualityRankingEnabled"],true);
+ let proposals=result["proposals"].as_array().unwrap();assert_eq!(proposals.len(),3);
+ let chosen=proposals[0].clone();
+ assert_eq!(chosen["rank"][0],4);assert_eq!(chosen["rank"][2],70000);assert_eq!(chosen["rank"][3],70000);
+ let assignments=chosen["assignments"].as_array().unwrap();
+ assert!(assignments.iter().all(|a|a["coveragePending"]==true));
+ assert!(assignments.iter().any(|a|a["assignment"]["estimated"][0]==true));
+ let again=post!(&manager,"/scoped/v1/plan/preview",plan.clone());again.assert_ok();assert_eq!(again.json(),result);
+ assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(2));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(0));
+ let body=json!({"plan":plan,"proposal":chosen["proposal"]});
+ post!(&other_token,"/scoped/v1/plan/apply",body.clone()).assert_status(404);
+ let mut forged=body.clone();forged["proposal"]=json!("not-returned");post!(&manager,"/scoped/v1/plan/apply",forged).assert_status(409);
+ db.query("CREATE TRIGGER reject_second_generated_session BEFORE INSERT ON scope_events WHEN NEW.operation='createDraftSession' AND (SELECT count(*) FROM scoped_draft_sessions)=2 BEGIN SELECT RAISE(ABORT,'synthetic second-session audit failure'); END").statement().await?;
+ post!(&rep_token,"/scoped/v1/plan/apply",body.clone()).assert_status(500);
+ db.query("DROP TRIGGER reject_second_generated_session").statement().await?;
+ assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(2));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(0));
+ assert_eq!(db.query("SELECT revision FROM scope_spaces WHERE id=?").bind(&a).scalar::<i64>().await?,Some(rev));
+ let accepted=post!(&rep_token,"/scoped/v1/plan/apply",body.clone());accepted.assert_ok();let accepted=accepted.json();
+ assert_eq!(accepted["revision"],rev+8);assert_eq!(accepted["createdOfferings"].as_array().unwrap().len(),4);assert_eq!(accepted["sessions"].as_array().unwrap().len(),4);
+ post!(&manager,"/scoped/v1/plan/apply",body).assert_status(409);
+ assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(6));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_participations WHERE coverage='pending' AND approval_ref IS NULL").scalar::<i64>().await?,Some(4));
+ assert_eq!(db.query("SELECT count(*) FROM scope_events WHERE actor=? AND operation='createDraftSession'").bind(rep["membership"]["actor"].as_str().unwrap()).scalar::<i64>().await?,Some(4));
+ let page=json!({"stamp":stamp(rev+8,fr+8),"limit":10});
+ let progress=post!(&manager,"/scoped/v1/demand/page",page.clone());progress.assert_ok();
+ for item in progress.json()["items"].as_array().unwrap(){assert_eq!(item["draftGroups"],3);assert_eq!(item["groupsWithDraftSession"],2);assert_eq!(item["remainingDraftGroups"],0);assert!(item["fulfilledGroups"].is_null());}
+ db.close().await;drop(app);
+ let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();
+ let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
+ let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
+ browser(&reopened,"/scoped/v1/demand/page").cookie(SESSION_COOKIE,&manager).json(page).await.assert_ok();
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(4));
+ db.close().await;Ok(())
 }
