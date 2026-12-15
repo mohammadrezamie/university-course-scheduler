@@ -1,6 +1,7 @@
 // Synthetic integrated intake inside the isolated scoped HTTP test app.
 use super::*;
 use std::collections::BTreeMap;
+pub(super) mod reuse;
 const MANUAL_POLICY:&str="research-manual-100-v1";
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
@@ -102,7 +103,7 @@ pub(super) async fn create_course(request:Request)->laravel::Result<Response>{
  let s=&input.stamp;let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
   let (actor,role,rev,fr,_)=context(tx,&token,s,true).await?;
-  let id=accounts::random();let value=course_json(&id,&code,&name,t,p);
+  let id=accounts::random();let mut value=course_json(&id,&code,&name,t,p);value["recordRevision"]=json!(1);
   tx.query("INSERT INTO scoped_courses VALUES(?,?,?,?,?,?,?,?)").bind(&s.space).bind(&s.term).bind(&s.file).bind(&id).bind(&code).bind(&name).bind(t).bind(p).insert().await?;
   let next=advance(tx,s,rev,fr).await?;
   event(tx,Some(&s.space),Some(&s.term),next,&actor,&role,"createCourse",&id,json!({"file":s.file,"fileRevision":fr,"record":null}),json!({"file":s.file,"fileRevision":fr+1,"record":value})).await?;
@@ -116,7 +117,7 @@ pub(super) async fn create_instructor(request:Request)->laravel::Result<Response
  let s=&input.stamp;let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
   let (actor,role,rev,fr,_)=context(tx,&token,s,true).await?;
-  let id=accounts::random();let value=instructor_json(&id,&name,&input.appointment,&department,input.external,input.max100);
+  let id=accounts::random();let mut value=instructor_json(&id,&name,&input.appointment,&department,input.external,input.max100);value["recordRevision"]=json!(1);
   tx.query("INSERT INTO scoped_instructors VALUES(?,?,?,?,?,?,?,?,?)").bind(&s.space).bind(&s.term).bind(&s.file).bind(&id).bind(&name).bind(&input.appointment).bind(&department).bind(i64::from(input.external)).bind(input.max100).insert().await?;
   let next=advance(tx,s,rev,fr).await?;
   event(tx,Some(&s.space),Some(&s.term),next,&actor,&role,"createInstructor",&id,json!({"file":s.file,"fileRevision":fr,"record":null}),json!({"file":s.file,"fileRevision":fr+1,"record":value})).await?;
@@ -140,9 +141,11 @@ pub(super) async fn catalog_page(request:Request)->laravel::Result<Response>{
   let more=rows.len()>input.limit as usize;let mut items=Vec::new();
   for row in rows.iter().take(input.limit as usize){
    let id:String=row.try_get("id")?;let name:String=row.try_get("name")?;
-   items.push(if is_course{course_json(&id,&row.try_get::<String>("code")?,&name,row.try_get("theory100")?,row.try_get("practical100")?)}else{
+   let mut item=if is_course{course_json(&id,&row.try_get::<String>("code")?,&name,row.try_get("theory100")?,row.try_get("practical100")?)}else{
     instructor_json(&id,&name,&row.try_get::<String>("appointment")?,&row.try_get::<String>("department")?,row.try_get::<i64>("external")?==1,row.try_get("max100")?)
-   });
+   };
+   item["recordRevision"]=json!(reuse::record_revision(tx,s,&input.kind,&id).await?);
+   items.push(item);
   }
   let after=if more{items.last().expect("page")["id"].clone()}else{Value::Null};
   Ok(json!({"revision":rev,"fileRevision":fr,"archived":archived,"items":items,"nextAfter":after}))
