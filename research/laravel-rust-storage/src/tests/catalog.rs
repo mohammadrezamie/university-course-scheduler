@@ -48,6 +48,7 @@ pub(super) async fn create(request:Request)->laravel::Result<Response>{
         academic::named_active(tx,&input.term).await?;
         laravel::abort_unless(tx.query("SELECT count(*) FROM catalog_courses WHERE term=?").bind(&input.term).scalar::<i64>().await?.unwrap_or(10000)<10000,409)?;
         laravel::abort_unless(tx.query("SELECT id FROM catalog_courses WHERE term=? AND id=?").bind(&input.term).bind(&id).select_one().await?.is_none(),409)?;
+        laravel::abort_unless(tx.query("SELECT course FROM catalog_aliases WHERE term=? AND alias=? AND status IN ('تأییدشده','تأیید آزمایشی')").bind(&input.term).bind(&id).select_one().await?.is_none(),409)?;
         tx.query("INSERT INTO catalog_courses VALUES(?,?,?,?,?,?)").bind(&input.term).bind(&id).bind(&code).bind(&name).bind(theory).bind(practical).insert().await?;
         let value=course_value(&input.term,&id,&code,&name,theory,practical);
         let changed=tx.query("UPDATE workspace_revision SET revision=revision+1 WHERE id=1 AND revision=?").bind(input.expected_revision).update().await?;
