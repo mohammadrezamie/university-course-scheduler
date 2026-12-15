@@ -9,6 +9,7 @@ const {binding}=require("../../migration-preflight/scope-plan.cjs");
 const {catalogPlan}=require("../../migration-preflight/catalog-plan.cjs");
 const {createStage,verifyStage}=require("../../migration-preflight/staging.cjs");
 const {historyPlan}=require("../../migration-preflight/history-plan.cjs");
+const {teachingPlan}=require("../../migration-preflight/teaching-plan.cjs");
 const {createCoordinatedBackup,restoreCoordinatedBackup}=require("../../../src/encrypted-backup");
 module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
  const sourceDir=path.join(temp,"migration-source");fs.mkdirSync(sourceDir,{mode:0o700});
@@ -21,6 +22,12 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
   const intake=w.call("schedulerIntakeRead",[term],0).result;
   const d=intake.tables.demand.rows[0];
   let rev=w.call("schedulerIntakeSave",[term,{table:"demand",row:d.row,values:[d.values[0],"0"],revision:intake.revision}],0,actor).revision;
+  const first=w.call("schedulerCommand",[{term,action:"create",assignment:{course:"C02",instructor:"I02",day:"Monday",slot:"S1",room:null}}],rev,actor);
+  assert.equal(first.result.ok,true);rev=first.revision;
+  const locked=w.call("schedulerCommand",[{term,action:"lock",id:first.result.section.id,expectedRevision:1}],rev,actor);assert.equal(locked.result.ok,true);rev=locked.revision;
+  const second=w.call("schedulerCommand",[{term,action:"create",assignment:{course:"C02",instructor:"I02",day:"Monday",slot:"S3",room:null}}],rev,actor);
+  assert.equal(second.result.ok,true);rev=second.revision;
+  const cancelled=w.call("schedulerCommand",[{term,action:"cancel",id:second.result.section.id,expectedRevision:1}],rev,actor);assert.equal(cancelled.result.ok,true);rev=cancelled.revision;
   rev=w.call("schedulerAcademicSave",[term,{action:"createTerm",name:"Synthetic copied catalog",copyCatalog:true}],rev,actor).revision;
   w.call("schedulerAcademicSave",[term,{action:"archiveTerm"}],rev,actor);
  }finally{w.close();}
@@ -39,6 +46,13 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
  // All migration inputs now come from the restored copy, never the original database.
  createStage(stage,restoredSnapshot,restoredAccounts,req,opts);
  const plan=catalogPlan(restoredSnapshot,restoredAccounts,req);
+ const teaching=teachingPlan(restoredSnapshot,restoredAccounts,req);
+ assert.equal(teaching.offerings.length,2);assert.equal(teaching.offerings.filter(x=>x.cancelled).length,1);
+ assert.equal(teaching.sections.filter(x=>x.sourceLocked).length,1);
+ assert.ok(teaching.sections.every(x=>x.sourceRoom===null&&x.reviewRequired));
+ assert.ok(teaching.offerings.every(x=>!x.sessionMaterialized&&x.theory100===300&&x.practical100===0));
+ assert.equal(teaching.rules.filter(x=>x.materialize).length,3);
+ assert.ok(teaching.quality.length>0&&teaching.quality.every(x=>!x.manualAssessment));
  assert.deepEqual(historyPlan(restoredSnapshot,restoredAccounts,req),historyPlan(snapshot,accounts,req));
  assert.equal(plan.courses.length,6);assert.equal(new Set(plan.courses.map(x=>x.id)).size,6);
  assert.ok(plan.courses.every(x=>x.id!==x.sourceId));
@@ -67,6 +81,22 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
    for(const c of plan.courses){db.prepare("INSERT INTO scoped_courses VALUES(?,?,?,?,?,?,?,?)").run(c.space,c.term,c.file,c.id,c.code,c.name,c.theory100,c.practical100);event(c.space,c.term,bump(c.space),"migrationCatalogCourse",c.id,c);}
    for(const i of plan.instructors){db.prepare("INSERT INTO scoped_instructors VALUES(?,?,?,?,?,?,?,?,?)").run(i.space,i.term,i.file,i.id,i.name,i.appointment,i.department,Number(i.external),i.max100);event(i.space,i.term,bump(i.space),"migrationCatalogInstructor",i.id,i);}
    for(const d of plan.demand){if(d.requested===null)continue;db.prepare("INSERT INTO scoped_course_demand VALUES(?,?,?,?,?,1)").run(d.space,d.term,d.file,d.course,d.requested);event(d.space,d.term,bump(d.space),"migrationCatalogDemand",d.course,d);}
+   for(const c of teaching.contexts){
+    db.prepare("INSERT INTO scoped_teaching_contexts VALUES(?,?,?,?)").run(c.space,c.term,c.id,c.name);
+    db.prepare("INSERT INTO scoped_context_files VALUES(?,?,?,?)").run(c.space,c.term,c.id,c.file);
+    event(c.space,c.term,bump(c.space),"migrationTeachingContext",c.id,c);
+   }
+   for(const rule of teaching.rules.filter(x=>x.materialize)){
+    db.prepare("INSERT INTO scoped_teacher_rules VALUES(?,?,?,?,?,?,?,?)").run(rule.space,rule.term,rule.context,rule.file,rule.instructor,JSON.stringify(rule.eligible),JSON.stringify(rule.availability),null);
+    event(rule.space,rule.term,bump(rule.space),"migrationTeacherRules",rule.instructor,rule);
+   }
+   for(const o of teaching.offerings){
+    db.prepare("INSERT INTO scoped_offerings(space,term,id,capacity,cancelled,revision) VALUES(?,?,?,?,?,1)").run(o.space,o.term,o.id,null,Number(o.cancelled));
+    db.prepare("INSERT INTO scoped_participations VALUES(?,?,?,?,?,'main',NULL,'pending',NULL,NULL,'Unresolved','Unresolved')").run(o.space,o.term,o.id,o.file,o.course);
+    db.prepare("INSERT INTO scoped_offering_components VALUES(?,?,?,?,?,?,NULL)").run(o.space,o.term,o.id,o.component,o.theory100,o.practical100);
+    db.prepare("INSERT INTO scoped_component_participations VALUES(?,?,?,?,?,?)").run(o.space,o.term,o.id,o.component,o.file,o.course);
+    event(o.space,o.term,bump(o.space),"migrationDraftOffering",o.id,o);
+   }
    for(const [space,rev] of revision)db.prepare("UPDATE scope_spaces SET revision=? WHERE id=?").run(rev,space);
    assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
    db.exec("COMMIT");
@@ -92,7 +122,14 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
   assert.equal(c.archived,f.archived);assert.equal(c.items.length,3);assert.equal(i.items.length,3);
   for(const x of c.items){const p=plan.courses.find(y=>y.id===x.id);assert.ok(p&&p.file===f.file);for(const k of ["code","name","theory100","practical100"])assert.equal(x[k],p[k]);}
   const demand=(await post("/scoped/v1/demand/page",{stamp,limit:100,after:null},token)).value;
-  for(const x of demand.items)assert.equal(x.requested,plan.demand.find(y=>y.course===x.id).requested);
+  for(const x of demand.items){
+   assert.equal(x.requested,plan.demand.find(y=>y.course===x.id).requested);
+   assert.equal(x.draftGroups,teaching.offerings.filter(o=>o.course===x.id&&!o.cancelled).length);
+   assert.equal(x.groupsWithDraftSession,0);
+  }
+  const report=(await post("/scoped/v1/report/snapshot",{space:f.space,term:f.term,file:f.file,expectedRevision:revision.get(f.space),expectedTermRevision:1,expectedFileRevision:1,audience:"education"},token)).value;
+  assert.equal(report.offerings.length,teaching.offerings.filter(o=>o.file===f.file&&!o.cancelled).length);
+  for(const o of report.offerings){assert.equal(o.sessions.length,0);assert.equal(o.components[0].theory100,300);}
   for(const x of i.items){
    const p=plan.instructors.find(y=>y.id===x.id);assert.ok(p&&p.file===f.file);
    for(const k of ["name","appointment","department","external","max100"])assert.equal(x[k],p[k]);
@@ -105,6 +142,13 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
   }
  }
  await stop();
+ const checkDb=new DatabaseSync(path.join(targetEnv.VAHEDCHI_DATA_DIR,"scope.sqlite"),{readOnly:true});
+ try{
+  assert.equal(checkDb.prepare("SELECT count(*) n FROM scoped_teacher_rules").get().n,3);
+  assert.equal(checkDb.prepare("SELECT count(*) n FROM scoped_offerings").get().n,2);
+  assert.equal(checkDb.prepare("SELECT count(*) n FROM scoped_draft_sessions").get().n,0);
+  assert.equal(checkDb.prepare("SELECT count(*) n FROM scoped_manual_evaluations").get().n,0);
+ }finally{checkDb.close();}
  return token;
  }
  const previousSession=await compareTarget(env);

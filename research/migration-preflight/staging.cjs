@@ -6,6 +6,7 @@ const {isDeepStrictEqual}=require("node:util");
 const {scopePlan}=require("./scope-plan.cjs");
 const {historyPlan}=require("./history-plan.cjs");
 const {catalogPlan}=require("./catalog-plan.cjs");
+const {teachingPlan}=require("./teaching-plan.cjs");
 const fail=()=>{throw Error("Migration staging refused.");};
 const check=v=>{if(!v)fail();};
 const MAX_ROWS=250000,MAX_BYTES=64*1024*1024;
@@ -77,6 +78,8 @@ function expected(workspace,accounts,request){
  array(["mapped","demand"],catalog.demand,x=>x.term);
  array(["mapped","accounts"],history.accountCrosswalk,()=>null);
  array(["mapped","events"],history.events,x=>x.term);
+ const teaching=teachingPlan(workspace,accounts,request);
+ for(const key of ["contexts","rules","rooms","offerings","sections","quality"])array(["mapped",key],teaching[key],x=>x.term);
  return rows;
 }
 function verifyRows(db,rows){

@@ -106,6 +106,17 @@ try{
  assert.equal(history.accountCrosswalk.find(x=>x.sourceId===actor.id).disposition,"separate-root-bootstrap");
  assert.equal(historyPlan(before,accountRecord,plan).accountCrosswalk.find(x=>x.sourceId===memberId).disposition,"retain-disabled-history");
  assert.deepEqual(history,historyPlan(before,enabled,enabledPlan));
+ const {teachingPlan}=require("./teaching-plan.cjs");
+ const teaching=teachingPlan(before,enabled,enabledPlan);
+ assert.equal(teaching.contexts.length,2);
+ assert.equal(teaching.rules.length,3);
+ assert.equal(teaching.rules.filter(x=>x.materialize).length,3);
+ assert.ok(teaching.rules.every(x=>x.maxOccupiedMinutes===null));
+ assert.equal(teaching.quality.length,report.counts.evaluationRows["ارزیابی تجمیعی"]);
+ assert.ok(teaching.quality.every(x=>x.manualAssessment===false&&x.sourceTerm==="PAST-DEMO"));
+ assert.equal(teaching.offerings.length,0);
+ assert.equal(teaching.publicationAllowed,false);
+ assert.deepEqual(teaching,teachingPlan(before,enabled,enabledPlan));
  const privatePlan=JSON.stringify(granted);
  for(const value of [root.secret,member.secret,session,...enabled.accounts.flatMap(a=>[a.salt,a.digest])])assert.ok(!privatePlan.includes(value));
  assert.ok(!privatePlan.includes("Synthetic next term")&&!privatePlan.includes("001"));
