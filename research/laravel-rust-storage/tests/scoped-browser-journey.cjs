@@ -2,7 +2,7 @@
 // Local HTTPS gateway for synthetic functional UI only. Never serve on a public host.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),https=require("node:https"),{spawnSync}=require("node:child_process"),{once}=require("node:events"),{chromium}=require("playwright");
 const {createScopedExportHandler}=require("../../../src/scoped-export-http.cjs"),{pngSize}=require("../../../src/scoped-student-png.cjs");
-const {credits100,nullableInt,splitComponents}=require("../browser/client");
+const {credits100,nullableInt,splitComponents,planDeltas}=require("../browser/client");
 module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixture,getPort}){
  assert.equal(credits100("۱٫۵۰"),150);assert.equal(credits100("۰.۵"),50);assert.equal(nullableInt("۰"),0);assert.equal(nullableInt(""),null);assert.throws(()=>credits100("1.234"));assert.throws(()=>nullableInt("-1"));
  const dir=path.join(temp,"scoped-browser"),env={VAHEDCHI_DATA_DIR:dir};
@@ -144,13 +144,21 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#shared-rule [name=instructor]").selectOption(ti);await a.locator("#shared-rule-read").click();await wait(a,"شرایط مشترک خوانده شد");
   await a.locator("#shared-rule [name=confirm]").check();await submit(a,"shared-rule",{instructor:ti,day:"0",day2:"1",start:"08:00",end:"16:00",cap:"240"},"شرایط مشترک ثبت شد");
   await pickSplit();await a.locator("#shared-policy [name=confirm]").check();
-  await submit(a,"shared-policy",{reference:"Synthetic split timing",theory:"60",practical:"120",gap:"0",day:"0",start:"08:00",day2:"1",start2:"08:00",minimum:""},"الگوی مشترک ثبت شد");
-  await pickSplit();await submit(a,"auto-plan",{newGroups:"0"},"پیشنهاد آماده است");
+  await submit(a,"shared-policy",{reference:"Synthetic split timing",theory:"60",practical:"120",gap:"0",day:"0",start:"08:00",day2:"1",start2:"08:00",day3:"0",start3:"10:00",minimum:""},"الگوی مشترک ثبت شد");
+  // Add a local offering in the same context. It increments only A, whereas shared sessions increment A and B.
+  await submit(a,"demand",{course:ca2,requested:"2"},"تقاضا ثبت شد");
+  await submit(a,"new-offering",{course:ca2,capacity:"30",seats:"30",program:"A",cohort:"A"},"گروه ثبت شد");
+  const localId=(await a.locator("#offering option").evaluateAll(xs=>xs.map(x=>x.value))).find(x=>x&&x!==splitId);assert.ok(localId);
+  await a.locator("#offering").selectOption(localId);await wait(a,"گروه خوانده شد");await a.locator("#configure-component").click();await wait(a,"جزء ثبت شد");
+  const preA=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),preB=await call("file/read",{space:space.id,term:term.id,id:bb.id},mgr);
+  await a.locator("#batch-plan [name=targets]").selectOption([splitId,localId]);await submit(a,"batch-plan",{newGroups:"0"},"پیشنهاد آماده است");
   const prop=await a.locator("#proposals option").nth(1).getAttribute("value");assert.ok(prop);await a.locator("#proposals").selectOption(prop);await a.locator("#apply-plan").click();await wait(a,"پیشنهاد ثبت شد");
   const la=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),lb=await call("file/read",{space:space.id,term:term.id,id:bb.id},mgr),p2={space:space.id,term:term.id,expectedRevision:la.revision,expectedTermRevision:la.termRevision};
   const split=await call("offering/read",{...p2,id:splitId},mgr);assert.equal(split.offering.components.length,2);assert.ok(split.offering.components.every(x=>x.activeDraftSessions===1));
   assert.deepEqual(split.offering.components.map(x=>[x.theory100,x.practical100,x.participants.length]).sort(),[[0,50,1],[100,0,2]]);
-  for(const [f,n] of [[la.file,1],[lb.file,2]]){const v=await call("report/snapshot",{...p2,file:f.id,expectedFileRevision:f.revision,audience:"student"},mgr);assert.equal(v.offerings[0].sessions.length,n);assert.equal(v.publicationAllowed,false);}
+  assert.equal(la.file.revision,preA.file.revision+3);assert.equal(lb.file.revision,preB.file.revision+2);
+  const localRead=await call("offering/read",{...p2,id:localId},mgr);assert.equal(localRead.offering.components[0].activeDraftSessions,1);
+  for(const [f,n] of [[la.file,1],[lb.file,2]]){const v=await call("report/snapshot",{...p2,file:f.id,expectedFileRevision:f.revision,audience:"student"},mgr);assert.equal(v.offerings.find(x=>x.id===splitId).sessions.length,n);assert.equal(v.offerings.length,f.id===aa.id?2:1);assert.equal(v.publicationAllowed,false);}
   await a.locator("#logout").click();await wait(a,"خروج انجام شد");assert.ok(!(await managerContext.cookies()).some(c=>c.name==="__Host-vahedchi-research"));
   await managerContext.close();await repContext.close();
   console.log("Actual scoped functional browser: manager/representative discovery, file/catalog/demand, stale and revoked denial, student PNG/education XLSX downloads and logout passed.");

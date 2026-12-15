@@ -5,16 +5,16 @@
  const values=(select,items,label="انتخاب کنید",chosen="")=>{select.replaceChildren(new Option(label,""));for(const i of items)select.add(new Option(i.name,i.id));select.value=chosen;};
  let running=false,previousScope=null,historyCursor=null,historyRevision=null,evalKey=null,ruleKey=null;
  const days=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"],form=id=>$(id).elements,scoreIds=["K01","K02","K03","K04","K05","K06"];
- const planForms=["split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
+ const planForms=["batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
  const fillDays=(id,name,optional=false)=>{const s=form(id)[name];s.replaceChildren();if(optional)s.add(new Option("بدون روز دوم",""));days.forEach((v,i)=>s.add(new Option(v,String(i))));};
- for(const id of ["shared-rule","shared-policy","teacher-rule","teaching-policy","manual-session","edit-session"]){fillDays(id,"day");if(form(id).day2)fillDays(id,"day2",true);}
+ for(const id of ["shared-rule","shared-policy","teacher-rule","teaching-policy","manual-session","edit-session"]){fillDays(id,"day");if(form(id).day2)fillDays(id,"day2",true);if(form(id).day3)fillDays(id,"day3",true);}
  const opts=(s,items)=>values(s,items,"انتخاب کنید",s.value);
  const bound=(v,max)=>{const n=nullableInt(v);if(n!==null&&n>max)throw Error("Outside range");return n;};
  const windows=v=>[v.day,...(v.day2!==""?[v.day2]:[])].map(day=>({day:Number(day),startMinute:minute(v.start),endMinute:minute(v.end)}));
  const setEnabled=(id,yes)=>{for(const e of form(id))e.disabled=!yes;};
  const sessionChoice=()=>c.state().details?.sessions.find(x=>x.id===form("edit-session").id.value);
  function sessionButtons(){const x=sessionChoice(),s=c.state(),ok=x&&x.state==="draft"&&x.instructorFile===s.file?.id&&!s.file.archived&&!s.term.archived&&s.details?.context&&s.details.offerings.some(o=>o.id===x.offering&&o.state==="draft");$("session-edit").disabled=!ok||x.locked;$("session-lock").disabled=!ok||x.locked;$("session-unlock").disabled=!ok||!x.locked;$("session-cancel").disabled=!ok||x.locked;}
- function showProposal(){const s=c.state(),p=s.preview?.proposals.find(x=>x.proposal===$("proposals").value);$("proposal-detail").textContent=p?JSON.stringify({rank:p.rank,unassigned:p.unassignedTargets,assignments:p.assignments.map(a=>({course:s.details.offerings.find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / "),teacher:s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name,room:s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name,day:days[a.assignment.slot.day],start:clock(a.assignment.slot.startMinute),end:clock(a.assignment.slot.endMinute)}))},null,2):"";$("apply-plan").disabled=!p||!p.assignments.length||s.file.archived||s.term.archived;}
+ function showProposal(){const s=c.state(),p=s.preview?.proposals.find(x=>x.proposal===$("proposals").value);$("proposal-detail").textContent=p?JSON.stringify({rank:p.rank,unassigned:p.unassignedTargets,assignments:p.assignments.map(a=>({course:s.details.offerings.find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / "),teacher:s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name||("استاد پرونده "+a.assignment.instructorFile.slice(0,8)+" · "+a.assignment.instructor.slice(0,8)),room:s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name,day:days[a.assignment.slot.day],start:clock(a.assignment.slot.startMinute),end:clock(a.assignment.slot.endMinute)}))},null,2):"";$("apply-plan").disabled=!p||!p.assignments.length||s.file.archived||s.term.archived;}
  function renderPlanning(s){const d=s.details,ok=!!d&&!s.file.archived&&!s.term.archived,local=ok&&d.context?.files.length===1&&d.context.files[0].file===s.file.id,o=s.selectedOffering;
   for(const id of ["evaluation","new-offering","teacher-rule","teaching-policy"])opts(form(id).course,d?.courses||[]);
   for(const id of ["evaluation","teacher-rule","manual-session","edit-session"])opts(form(id).instructor,d?.instructors||[]);
@@ -44,7 +44,10 @@
   opts(form("manual-session").component,(o?.components||[]).map(x=>({id:x.id,name:x.theory100/100+" نظری / "+x.practical100/100+" عملی"})));
   $("new-context").hidden=!!d?.context;$("local-teaching").hidden=!d?.context;
   for(const id of ["evaluation","new-offering"])setEnabled(id,ok);
-  setEnabled("new-context",ok&&!d.context);setEnabled("teacher-rule",local);setEnabled("teaching-policy",local&&!d.policy);setEnabled("manual-session",ok&&inContext&&o.state==="draft"&&o.components.length>0);setEnabled("auto-plan",(local&&localGroup||whole)&&!!d.policy);setEnabled("edit-session",ok&&!!d.context);
+  setEnabled("new-context",ok&&!d.context);setEnabled("teacher-rule",local);setEnabled("teaching-policy",local&&!d.policy);setEnabled("manual-session",ok&&inContext&&o.state==="draft"&&o.components.length>0);setEnabled("auto-plan",ok&&inContext&&o.state==="draft"&&o.components.length>0&&!!d.policy);setEnabled("edit-session",ok&&!!d.context);
+  const batch=form("batch-plan").targets,chosen=new Set([...batch.selectedOptions].map(x=>x.value));
+  batch.replaceChildren();for(const x of d?.offerings||[]){if(x.state!=="draft"||x.componentCount===0)continue;const option=new Option(x.courses.map(y=>y.name).join(" / ")+" · "+x.id.slice(0,8),x.id);option.selected=chosen.has(x.id);batch.add(option);}
+  setEnabled("batch-plan",ok&&!!d.context&&!!d.policy&&d.context.files.every(x=>!x.archived)&&batch.options.length>0);
   const ek=s.evaluation&&form("evaluation").instructor.value&&form("evaluation").course.value?JSON.stringify([form("evaluation").instructor.value,form("evaluation").course.value]):null;
   $("evaluation-save").disabled=!ok||!ek||ek!==evalKey;$("evaluation-result").textContent=s.evaluation&&ek===evalKey?"امتیاز مستقیم: "+(s.evaluation.directScore??"نامشخص")+" · "+s.evaluation.status:"";
   for(const k of scoreIds)form("evaluation")[k].disabled=!ok||!ek||ek!==evalKey;
@@ -103,7 +106,7 @@
  $("shared-rule-read").onclick=()=>act(()=>c.readSharedRule(form("shared-rule").instructor.value),"شرایط مشترک خوانده شد");
  form("shared-rule").instructor.onchange=()=>{$("shared-rule-save").disabled=true;$("shared-rule-result").textContent="";};
  submit("shared-rule",v=>act(()=>c.createSharedRule(c.state().selectedOffering.id,v.instructor,windows(v),bound(v.cap,10080)),"شرایط مشترک ثبت شد",true));
- submit("shared-policy",(v,f)=>act(()=>c.createSharedPolicy(c.state().selectedOffering.id,v.reference,bound(v.theory,1440),bound(v.practical,1440),bound(v.gap,1440),[{day:Number(v.day),startMinute:minute(v.start)},...(v.day2!==""?[{day:Number(v.day2),startMinute:minute(v.start2)}]:[])],bound(v.minimum,100),f.elements.knownCap.checked),"الگوی مشترک ثبت شد",true));
+ submit("shared-policy",(v,f)=>act(()=>c.createSharedPolicy(c.state().selectedOffering.id,v.reference,bound(v.theory,1440),bound(v.practical,1440),bound(v.gap,1440),[{day:Number(v.day),startMinute:minute(v.start)},...(v.day2!==""?[{day:Number(v.day2),startMinute:minute(v.start2)}]:[]),...(v.day3!==""?[{day:Number(v.day3),startMinute:minute(v.start3)}]:[])],bound(v.minimum,100),f.elements.knownCap.checked),"الگوی مشترک ثبت شد",true));
  $("configure-shared").onclick=()=>act(()=>c.configureSharedComponent(c.state().selectedOffering.id),"جزء مشترک ثبت شد",true);
  $("configure-component").onclick=()=>act(()=>c.configureComponent(c.state().selectedOffering.id),"جزء ثبت شد",true);
  submit("new-context",v=>act(()=>c.createContext(v.name,[{name:v.room,capacity:nullableInt(v.capacity)},...(v.room2.trim()?[{name:v.room2,capacity:nullableInt(v.capacity2)}]:[])]),"محیط ثبت شد",true));
@@ -113,7 +116,9 @@
  submit("teaching-policy",(v,f)=>act(()=>c.savePolicy(v.course,v.reference,bound(v.theory,1440),bound(v.practical,1440),bound(v.gap,1440),[{day:Number(v.day),startMinute:minute(v.start)},...(v.day2!==""?[{day:Number(v.day2),startMinute:minute(v.start2)}]:[])],bound(v.minimum,100),f.elements.knownCap.checked),"الگو ثبت شد",true));
  submit("manual-session",v=>act(()=>c.createSession(c.state().selectedOffering.id,v.component,v.instructor,v.room,v.day,v.start,v.end),"جلسه ثبت شد",true));
  submit("auto-plan",v=>act(()=>c.previewPlan(c.state().selectedOffering.id,nullableInt(v.newGroups)),"پیشنهاد آماده است"));
- form("auto-plan").newGroups.oninput=()=>{if(!running){c.clearPreview();$("proposals").replaceChildren(new Option("انتخاب کنید",""));$("plan-diagnostics").textContent="";showProposal();}};
+ submit("batch-plan",(v,f)=>act(()=>c.previewBatch([...f.elements.targets.selectedOptions].map(x=>({offering:x.value,newGroups:nullableInt(v.newGroups)}))),"پیشنهاد آماده است"));
+ const invalidatePlan=()=>{if(!running){c.clearPreview();$("proposals").replaceChildren(new Option("انتخاب کنید",""));$("plan-diagnostics").textContent="";showProposal();}};
+ form("auto-plan").newGroups.oninput=invalidatePlan;form("batch-plan").newGroups.oninput=invalidatePlan;form("batch-plan").targets.onchange=invalidatePlan;
  $("proposals").onchange=showProposal;$("apply-plan").onclick=()=>act(()=>c.applyPlan($("proposals").value),"پیشنهاد ثبت شد",true);
  form("edit-session").id.onchange=()=>{const x=sessionChoice(),e=form("edit-session");if(x){e.instructor.value=x.instructor;e.room.value=x.room;e.day.value=String(x.day);e.start.value=clock(x.startMinute);e.end.value=clock(x.endMinute);}sessionButtons();};
  submit("edit-session",v=>act(()=>c.editSession(v.id,v.instructor,v.room,v.day,v.start,v.end),"جلسه ویرایش شد",true));

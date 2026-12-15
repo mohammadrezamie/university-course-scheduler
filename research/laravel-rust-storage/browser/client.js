@@ -21,6 +21,21 @@
   for(const x of participants){const t=x.theory100-theory100,p=x.practical100-practical100;if(t||p)components.push({theory100:t,practical100:p,participants:[link(x)],evidenceRef:null});}
   return components;
  }
+ // Reconcile exactly the revisions touched by each physical group clone and session.
+ function planDeltas(pins,targets,assignments){
+  const delta=new Map(pins.map(p=>[p.file,0])),byTarget=new Map(),groups=new Set(),parts=new Set();
+  received(Array.isArray(assignments)&&assignments.length>0&&assignments.length<=32);
+  const add=ids=>{for(const id of new Set(ids)){received(delta.has(id));delta.set(id,delta.get(id)+1);}};
+  for(const a of assignments){const t=targets.find(t=>t.offering===a.template),x=a.assignment;
+   received(t&&x&&Number.isSafeInteger(x.target)&&x.target>=0&&Number.isSafeInteger(x.part)&&x.part>=0&&typeof a.newGroup==="boolean"&&a.newGroup===(t.newGroups>0)&&typeof x.instructorFile==="string"&&x.slot&&Number.isSafeInteger(x.slot.day)&&Number.isSafeInteger(x.slot.startMinute)&&Number.isSafeInteger(x.slot.endMinute));
+   const previous=byTarget.get(x.target);received(!previous||previous===a.template);byTarget.set(x.target,a.template);
+   const part=x.target+":"+x.part;received(!parts.has(part));parts.add(part);
+   if(a.newGroup&&!groups.has(x.target)){groups.add(x.target);add(t.files);}
+   add([...t.files,x.instructorFile]);
+  }
+  for(const t of targets){const count=[...byTarget.values()].filter(id=>id===t.offering).length;received(count<=Math.max(1,t.newGroups));}
+  return {delta,groups:[...groups]};
+ }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
   let session=false,busy=false,stale=false,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null;
   const clearTransient=()=>{selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;};
@@ -89,6 +104,22 @@
   function fullContext(){writable();need(details?.context);return {...base(),context:details.context.id};}
   function fullPins(){return contextPins(details.context.files.map(x=>x.file));}
   function selectedShared(id){activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.participants.length===2&&new Set(o.participants.map(x=>x.file)).size===2);const pins=fullPins();need(pins.length===2&&o.participants.every(x=>pins.some(p=>p.file===x.file)),"Select a group covering the whole two-file context");return {o,pins};}
+  async function previewTargets(requested){
+   preview=null;const at=fullContext(),pins=fullPins();need(details.policy&&Array.isArray(requested)&&requested.length>=1&&requested.length<=12);
+   need(new Set(requested.map(t=>t.offering)).size===requested.length&&requested.every(t=>typeof t.offering==="string"&&Number.isSafeInteger(t.newGroups)&&t.newGroups>=0&&t.newGroups<=12));
+   const targets=[];
+   for(const t of requested){activeOffering(t.offering);const v=pinned(await api("offering/read",{...base(),id:t.offering}),at),o=v.offering;
+    received(o?.id===t.offering&&o.state==="draft"&&o.publicationAllowed===false&&Array.isArray(o.participants)&&o.participants.length>0&&Array.isArray(o.components));
+    const ids=[...new Set(o.participants.map(x=>x.file))];need(ids.includes(file.id)&&ids.every(id=>pins.some(p=>p.file===id)),"Every participant must be active in the context");
+    need(o.components.length>0,"Configure delivery components first");targets.push({...t,files:ids});
+   }
+   const slots=[...new Map(details.policy.policy.templates.map(({day,startMinute,endMinute})=>[day+":"+startMinute+":"+endMinute,{day,startMinute,endMinute}])).values()];
+   need(slots.length>=1&&slots.length<=32,"Too many distinct policy slots for one bounded run");
+   const plan={...at,files:pins,targets:requested.map(({offering,newGroups})=>({offering,newGroups})),slots};
+   const value=pinned(await api("plan/preview",plan),plan);received(value.publicationAllowed===false&&Array.isArray(value.proposals));
+   for(const candidate of value.proposals){received(typeof candidate.proposal==="string"&&Array.isArray(candidate.assignments));if(candidate.assignments.length)planDeltas(pins,targets,candidate.assignments);}
+   preview={plan,value,targets};return copy(value);
+  }
   function localContext(){need(details?.context?.files.length===1&&details.context.files[0].file===file.id,"Use a complete coordinated-file editor for shared contexts");return {...base(),context:details.context.id};}
   function localPins(){writable();return [{file:file.id,expectedFileRevision:file.revision}];}
   function localOffering(id){const o=details?.offerings.find(x=>x.id===id);need(o&&!o.shared&&o.state==="draft","Select a local active offering");return o;}
@@ -151,14 +182,22 @@
    createSession:(o,component,instructor,room,day,start,end)=>run(async()=>{const input=sessionInput(o,component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/create",input),input.files);}),
    editSession:(id,instructor,room,day,start,end)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&!x.locked&&x.instructorFile===file.id);await getOffering(x.offering);const input=sessionInput(x.offering,x.component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/edit",{id,expectedSessionRevision:x.revision,session:input}),input.files);}),
    changeSession:(id,operation)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&x.instructorFile===file.id&&["lock","unlock","cancel"].includes(operation));const o=await getOffering(x.offering),pins=contextPins([file.id,...o.participants.map(p=>p.file)]);return adoptMany(await api("teaching/session/change",{...base(),context:details.context.id,files:pins,id,expectedSessionRevision:x.revision,operation}),pins);}),
-   previewPlan:(offering,newGroups)=>run(async()=>{activeOffering(offering);need(details.policy&&newGroups!==null);const shared=details.context?.files.length>1;const pins=shared?selectedShared(offering).pins:localPins();if(!shared)localOffering(offering);const slots=[...new Map(details.policy.policy.templates.map(({day,startMinute,endMinute})=>[day+":"+startMinute+":"+endMinute,{day,startMinute,endMinute}])).values()];const plan={...fullContext(),files:pins,targets:[{offering,newGroups}],slots};preview=null;const value=pinned(await api("plan/preview",plan),plan);received(value.publicationAllowed===false&&Array.isArray(value.proposals));preview={plan,value};return copy(value);}),
-   applyPlan:id=>run(async()=>{need(preview?.value.proposals.some(p=>p.proposal===id&&p.assignments.length>0));const candidate=preview.value.proposals.find(p=>p.proposal===id);const v=await api("plan/apply",{plan:preview.plan,proposal:id});received(v.proposal===id&&Array.isArray(v.sessions)&&v.sessions.length===candidate.assignments.length&&Array.isArray(v.createdOfferings));const steps=v.sessions.length+v.createdOfferings.length;if(preview.plan.files.length===1)return adoptLocal(v,steps);const pins=preview.plan.files;received(v.termRevision===term.revision&&v.publicationAllowed===false&&v.revision===workspace.revision+steps&&v.files&&!Array.isArray(v.files)&&Object.keys(v.files).length===pins.length&&pins.every(p=>v.files[p.file]===p.expectedFileRevision+steps));for(const f of files)if(Object.hasOwn(v.files,f.id))f.revision=v.files[f.id];return adopt({...v,fileRevision:v.files[file.id]},steps);}),
+   previewPlan:(offering,newGroups)=>run(()=>previewTargets([{offering,newGroups}])),
+   previewBatch:targets=>run(()=>previewTargets(targets)),
+   applyPlan:id=>run(async()=>{need(preview?.value.proposals.some(p=>p.proposal===id&&p.assignments.length>0));
+    const {plan,targets}=preview,candidate=preview.value.proposals.find(p=>p.proposal===id),{delta,groups}=planDeltas(plan.files,targets,candidate.assignments);
+    const v=await api("plan/apply",{plan,proposal:id}),steps=candidate.assignments.length+groups.length;
+    received(v.proposal===id&&v.publicationAllowed===false&&v.termRevision===term.revision&&v.revision===workspace.revision+steps&&Array.isArray(v.sessions)&&v.sessions.length===candidate.assignments.length&&Array.isArray(v.createdOfferings)&&v.createdOfferings.length===groups.length&&new Set(v.createdOfferings).size===groups.length&&v.files&&!Array.isArray(v.files)&&Object.keys(v.files).length===plan.files.length&&plan.files.every(p=>v.files[p.file]===p.expectedFileRevision+delta.get(p.file)));
+    const cloned=new Map(groups.map((g,i)=>[g,v.createdOfferings[i]])),seen=new Set();
+    for(let i=0;i<v.sessions.length;i++){const s=v.sessions[i],a=candidate.assignments[i],x=a.assignment;received(s&&typeof s.id==="string"&&!seen.has(s.id)&&s.offering===(a.newGroup?cloned.get(x.target):a.template)&&s.instructorFile===x.instructorFile&&s.instructor===x.instructor&&s.room===x.room&&s.day===x.slot.day&&s.startMinute===x.slot.startMinute&&s.endMinute===x.slot.endMinute&&s.state==="draft"&&s.publicationAllowed===false&&(!a.newGroup?s.component===a.sourceComponent:typeof s.component==="string"));seen.add(s.id);}
+    received(delta.get(file.id)===steps);for(const f of files)if(Object.hasOwn(v.files,f.id))f.revision=v.files[f.id];return adopt({...v,fileRevision:v.files[file.id]},steps);
+   }),
    history:(cursor=null)=>run(async()=>{const p=base(),v=pinned(await api("history",{space:p.space,expectedRevision:p.expectedRevision,limit:LIMIT,cursor}),p);received(Array.isArray(v.events)&&v.events.length<=LIMIT);return copy(v);}),
    archiveFile:()=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"archive",name:null});received(v.file?.id===p.file&&v.file.archived===true&&v.file.revision===p.expectedFileRevision+1);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
    report:audience=>run(async()=>{need(["student","education"].includes(audience));const p=stamp(),v=pinned(await api("report/snapshot",{...p,audience}),p,true);received(v.schema==="scoped-report-v1"&&v.space===p.space&&v.term===p.term&&v.file===p.file&&v.audience===audience&&v.publicationAllowed===false);return copy(v);}),
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&type==="image/png"?"png":kind==="student"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);
