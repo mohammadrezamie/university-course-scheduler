@@ -160,3 +160,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Corrected #49 and #50 passed and merged.
 - [x] Implement coherent eligibility, availability, demand and history-validated schema-8 recovery candidate.
 - [ ] Verify exact locked CI; qualify scheduling input projection, slot/room/section representation, planner and output parity before runtime selection.
+
+- [x] Add faculty-only read-only screen and 112 shared cases; exact CI pending.
+- [ ] Verify parent and both reference/runtime lanes; implement rooms, timing profiles/slots, sections, accumulated load, conflicts, bounded planner and outputs before any full assignment acceptance.

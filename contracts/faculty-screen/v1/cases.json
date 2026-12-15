@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "course": {
+    "theoryCredits": 2,
+    "practicalCredits": 1
+  },
+  "target": {
+    "day": "Saturday",
+    "startMinute": 600,
+    "endMinute": 720
+  },
+  "eligibility": [
+    {
+      "value": null,
+      "passes": false
+    },
+    {
+      "value": "نامشخص",
+      "passes": false
+    },
+    {
+      "value": "تأیید آزمایشی",
+      "passes": true
+    },
+    {
+      "value": "تأییدشده",
+      "passes": true
+    }
+  ],
+  "availability": [
+    {
+      "id": "exact",
+      "spans": [
+        {
+          "day": "Saturday",
+          "startMinute": 600,
+          "endMinute": 720,
+          "status": "تأییدشده"
+        }
+      ],
+      "passes": true
+    },
+    {
+      "id": "adjacent",
+      "spans": [
+        {
+          "day": "Saturday",
+          "startMinute": 660,
+          "endMinute": 720,
+          "status": "تأییدشده"
+        },
+        {
+          "day": "Saturday",
+          "startMinute": 600,
+          "endMinute": 660,
+          "status": "تأییدشده"
+        }
+      ],
+      "passes": true
+    },
+    {
+      "id": "overlap",
+      "spans": [
+        {
+          "day": "Saturday",
+          "startMinute": 590,
+          "endMinute": 670,
+          "status": "تأییدشده"
+        },
+        {
+          "day": "Saturday",
+          "startMinute": 650,
+          "endMinute": 730,
+          "status": "تأییدشده"
+        }
+      ],
+      "passes": true
+    },
+    {
+      "id": "gap",
+      "spans": [
+        {
+          "day": "Saturday",
+          "startMinute": 600,
+          "endMinute": 659,
+          "status": "تأییدشده"
+        },
+        {
+          "day": "Saturday",
+          "startMinute": 660,
+          "endMinute": 720,
+          "status": "تأییدشده"
+        }
+      ],
+      "passes": false
+    },
+    {
+      "id": "wrong-day",
+      "spans": [
+        {
+          "day": "Sunday",
+          "startMinute": 600,
+          "endMinute": 720,
+          "status": "تأییدشده"
+        }
+      ],
+      "passes": false
+    },
+    {
+      "id": "unconfirmed",
+      "spans": [
+        {
+          "day": "Saturday",
+          "startMinute": 600,
+          "endMinute": 720,
+          "status": "نامشخص"
+        }
+      ],
+      "passes": false
+    },
+    {
+      "id": "empty",
+      "spans": [],
+      "passes": false
+    }
+  ],
+  "caps": [
+    {
+      "value": null,
+      "passes": true
+    },
+    {
+      "value": 0,
+      "passes": false
+    },
+    {
+      "value": 2,
+      "passes": false
+    },
+    {
+      "value": 3,
+      "passes": true
+    }
+  ]
+}
