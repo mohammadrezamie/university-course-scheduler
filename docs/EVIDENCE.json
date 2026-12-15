@@ -15,7 +15,8 @@
     "VC-012",
     "VC-013",
     "VC-014",
-    "VC-015"
+    "VC-015",
+    "VC-016"
   ],
   "entries": [
     {
@@ -1672,6 +1673,29 @@
       "limitations": "No institutional teaching policy, official workload, production runtime, full recovery or planner.",
       "next": "Scoped demand/progress then validated component/workload and automatic proposal generation.",
       "rollback": "Keep existing isolated verified schema and Node reference; no live store change."
+    },
+    {
+      "id": "scoped-demand-progress-85",
+      "decision": "VC-010",
+      "pr": 85,
+      "head": "74d7f9844eefc2d2617ee6f4441c3003fb739b6d",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49558125181",
+          "outcome": "passed",
+          "scope": "38 locked Rust groups, including extended scoped demand and repeated-session progress tests"
+        },
+        {
+          "id": "49558125135",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated demand/progress merged 41a41b36bf720b2ee1077595c50f3e3a921d61a3",
+      "limitations": "No approved fulfillment, automatic proposal generation, official workload, production service or recovery qualification.",
+      "next": "Integrated scheduling workflow, then durable service and output packages under VC-016.",
+      "rollback": "Keep verified isolated schema and Node reference; no live data changes."
     }
   ]
 }

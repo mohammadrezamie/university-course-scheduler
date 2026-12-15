@@ -1,5 +1,7 @@
 # Product requirements
 
+**Delivery execution (VC-016):** VC-016 (owner, 2026-12-15): materially increase the amount of useful V1 implementation per continuation request. 'Continue' means a substantial end-to-end development increment, not a single small API/table/test or documentation-only checkpoint when implementation is possible. Work through multiple related P0 tasks in the same available session; reuse verified foundations, close integration gaps, run relevant regression and negative tests, repair failures when feasible, record exact evidence and continue to the next unblocked related task. Measure progress by working release journeys and closed acceptance gaps, not PR count, LOC, test count or speculative percent complete. Backend-first VC-012 and all security, durability, academic approval, review and release gates remain unchanged. See [integrated delivery](docs/V1_DELIVERY_EXECUTION.md).
+
 Current product contract. See [PROJECT_STATE.md](PROJECT_STATE.md) for implementation and verification status; the current prototype is not production-ready. Backend durability and security take priority while basic UX and performance remain release gates.
 
 ## Release priority
