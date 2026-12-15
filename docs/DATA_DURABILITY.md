@@ -68,3 +68,7 @@ Preserve original stable IDs and historical audit bytes through an explicit work
 
 ## VC-010 mapping
 Preserve academic identity, historical title/code/credit signature, chart applicability and section/report IDs; explicitly map to physical offering and participation links with exact capacity allocations and reviewed delivery coverage. Reject ambiguous equivalence or fractional conversion. Preserve original audit bytes, no implicit consolidation, no live cutover. See [consolidated offerings](CONSOLIDATED_OFFERINGS.md).
+
+## Explicit ownership plan candidate
+VC-009/012 explicit legacy ownership plan candidate: validate actual Node source snapshot/account records, bind the plan to source revision/checksum and non-secret account lifecycle state; require one explicit workspace/file per entire legacy term, preserve archive state and original identities by reference, require explicit active-member grants, reject missing/duplicate/foreign/stale mappings and unresolved historical actors are counted rather than reassigned. No implicit term split, automatic consolidation or grant inference. Original history remains in source; no target database or importer, importAllowed always false. Exact Node 22/26 inventory CI pending. Next: session-bound persistent scoped Rust contract and reviewed row/identity/audit migration.
+See [research](../research/migration-preflight/README.md).
