@@ -3,9 +3,9 @@ use super::*;
 
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct Create { expected_revision:i64,term:String,id:String,code:String,name:String,theory_credits:i64,practical_credits:i64 }
+struct Create { expected_revision:i64,term:String,id:String,code:Option<String>,name:String,theory_credits:i64,practical_credits:i64 }
 
-fn text(value:&str,required:bool)->laravel::Result<String>{
+pub(super) fn text(value:&str,required:bool)->laravel::Result<String>{
     let s:String=value.trim_matches(js_space).chars().map(|c| match c {
         '\u{06f0}'..='\u{06f9}' => char::from(b'0'+(c as u32-0x06f0) as u8),
         '\u{0660}'..='\u{0669}' => char::from(b'0'+(c as u32-0x0660) as u8),
@@ -39,7 +39,7 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
 }
 pub(super) async fn create(request:Request)->laravel::Result<Response>{
     let token=session(&request)?;let input:Create=request.parse()?;
-    let id=text(&input.id,true)?;let code=text(&input.code,false)?;let name=text(&input.name,true)?;
+    let id=text(&input.id,true)?;let code=text(input.code.as_deref().unwrap_or(""),false)?;let name=text(&input.name,true)?;
     let theory=input.theory_credits;let practical=input.practical_credits;
     laravel::abort_unless(term_valid(&input.term)&&term_valid(&id)&&(0..=10000).contains(&theory)&&(0..=10000).contains(&practical)&&theory+practical>0,422)?;
     let conn=db::default_connection()?;
@@ -76,7 +76,8 @@ async fn distinct_course_signatures_scope_and_rollback()->laravel::Result<()> {
     browser(&app,create).cookie(SESSION_COOKIE,&root).json(course("T-R-1","C1",3,2,1)).await.assert_status(409);
     browser(&app,create).cookie(SESSION_COOKIE,&root).json(course("T-R-1","C2",2,2,1)).await.assert_status(409);
     browser(&app,create).cookie(SESSION_COOKIE,&root).json(course("T-R-1","C2",3,2,1)).await.assert_ok().assert_json(json!({"revision":4,"result":{"id":"C2","type":"mixed"}}));
-    browser(&app,create).cookie(SESSION_COOKIE,&member).json(course("T-R-2","C1",4,0,1)).await.assert_ok().assert_json(json!({"revision":5,"result":{"id":"C1","type":"practical"}}));
+    let mut no_code=course("T-R-2","C1",4,0,1);no_code["code"]=json!("");
+    browser(&app,create).cookie(SESSION_COOKIE,&member).json(no_code).await.assert_ok().assert_json(json!({"revision":5,"result":{"id":"C1","type":"practical"}}));
     db.query("CREATE TRIGGER reject_catalog BEFORE INSERT ON catalog_audit BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
     browser(&app,create).cookie(SESSION_COOKIE,&root).json(course("T-R-2","C3",5,2,0)).await.assert_status(500);
     assert_eq!(db.query("SELECT count(*) FROM catalog_courses").scalar::<i64>().await?,Some(3));
@@ -85,7 +86,7 @@ async fn distinct_course_signatures_scope_and_rollback()->laravel::Result<()> {
     browser(&app,"/research/v1/academic/term/archive").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":5,"term":"T-R-1"})).await.assert_ok();
     browser(&app,create).cookie(SESSION_COOKIE,&member).json(course("T-R-1","C3",6,2,0)).await.assert_status(403);
     browser(&app,read).cookie(SESSION_COOKIE,&member).json(json!({"term":"T-R-1"})).await.assert_ok().assert_exact_json(json!({"revision":6,"term":"T-R-1","archived":true,"courses":[course_value("T-R-1","C1","001","درس آزمایشی",3,0),course_value("T-R-1","C2","001","درس آزمایشی",2,1)]}));
-    browser(&app,read).cookie(SESSION_COOKIE,&root).json(json!({"term":"T-R-2"})).await.assert_ok().assert_exact_json(json!({"revision":6,"term":"T-R-2","archived":false,"courses":[course_value("T-R-2","C1","001","درس آزمایشی",0,1)]}));
+    browser(&app,read).cookie(SESSION_COOKIE,&root).json(json!({"term":"T-R-2"})).await.assert_ok().assert_exact_json(json!({"revision":6,"term":"T-R-2","archived":false,"courses":[course_value("T-R-2","C1","","درس آزمایشی",0,1)]}));
     assert_eq!(db.query("SELECT count(*) FROM catalog_audit WHERE actor='synthetic-member'").scalar::<i64>().await?,Some(2));
     db.close().await;Ok(())
 }

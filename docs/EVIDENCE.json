@@ -805,6 +805,75 @@
       "limitations": "Import remains blocked; no target data writes.",
       "next": "Complete academic/catalog mapping and isolated reconciliation.",
       "rollback": "Keep Node source and paired backup unchanged."
+    },
+    {
+      "id": "academic-47",
+      "decision": "VC-006",
+      "pr": 47,
+      "head": "f5ed0ce60987351785dec773fa11b7e7ff19acf7",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49441374371",
+          "outcome": "passed",
+          "scope": "Academic registry and schema-4 recovery"
+        },
+        {
+          "id": "49441374399",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production runtime or full feature/migration parity.",
+      "next": "Extend instructor catalog and planning inputs.",
+      "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "catalog-48",
+      "decision": "VC-006",
+      "pr": 48,
+      "head": "22f4865694fe8f4e0de1aafed4293ae1a062e935",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49441739390",
+          "outcome": "passed",
+          "scope": "Term-scoped course catalog and schema-5 recovery"
+        },
+        {
+          "id": "49441739382",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production runtime or full feature/migration parity.",
+      "next": "Extend instructor catalog and planning inputs.",
+      "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "instructor-49-initial",
+      "decision": "VC-006",
+      "pr": 49,
+      "head": "9c037cdc3d06c3361bf87f017747a14c19d9e58d",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49442462231",
+          "outcome": "failed",
+          "scope": "8 passed, 2 failed; optional department rejected by Laravel validation"
+        },
+        {
+          "id": "49442462554",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only instructor candidate",
+      "limitations": "Instructor and combined recovery assertions incomplete.",
+      "next": "Correct optional metadata contract and rerun locked CI.",
+      "rollback": "Keep merged course catalog and Node reference."
     }
   ]
 }
