@@ -14,3 +14,5 @@ Choose an existing issue, implement a cohesive increment, exercise tests and reg
 Technology modernization: follow [technology strategy](docs/TECHNOLOGY_STRATEGY.md); compare stable upstream releases and measured candidate results, retain modular portable contracts and zero mandatory additional cost. No global shared-host runtime change or unreviewed migration.
 
 For compiled-backend experiments read docs/COMPILED_BACKEND_ADR.md. Native candidates are isolated, non-authoritative; do not activate a second writer, expose a pilot to real data, add a beta production dependency or claim parity from a narrow kernel.
+
+Latest owner stack decision: [shared stack](docs/SHARED_STACK_DECISION.md) supersedes the blanket beta exclusion in earlier ADRs; read [.agents/skills/vahedchi-shared-engineering/SKILL.md](.agents/skills/vahedchi-shared-engineering/SKILL.md) before stack/API/resource work. Laravel Rust is the primary engineering candidate, not an authorized production runtime. Study the applicable pinned DarsChin skills and exact installed Laravel docs, no remote installer or private host mutation.

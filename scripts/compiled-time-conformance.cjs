@@ -16,7 +16,7 @@ function add(slotIndex,availability,assignments,expected){
  const enc=a=>a.length?a.map(s=>s.join(":")).join(","):"-";
  const confirmed=availability.filter(x=>x[2]&&x[3]===day).map(x=>x.slice(0,2));
  const active=assignments.filter(x=>x[1]!=="cancelled"&&x[2]===day).map(x=>[mins(slots[x[0]].start),mins(slots[x[0]].end)]);
- cases.push({input:[mins(target.start),mins(target.end),enc(confirmed),enc(active)].join("\t"),output:result.join("\t")});
+ cases.push({input:[mins(target.start),mins(target.end),enc(confirmed),enc(active)].join("\t"),output:result.join("\t"),request:{target:[mins(target.start),mins(target.end)],confirmed,active},expected:{covered:!!result[0],overlap:!!result[1]}});
 }
 add(0,[[480,630,true,day]],[[1,"draft",day]],[1,0]);
 add(0,[[480,550,true,day],[550,630,true,day]],[[0,"draft",day]],[1,1]);
@@ -33,6 +33,7 @@ for(let i=0;i<512;i++){
  add(index,available,assigned);
 }
 const binaries=process.argv.slice(2);
+if(binaries.length===1&&binaries[0]==="--json"){console.log(JSON.stringify(cases.map(({request,expected})=>({request,expected}))));process.exit(0);}
  assert.ok(binaries.length>=1,"Supply compiled candidate binary path(s)");
 for(const bin of binaries){
  const p=spawnSync(bin,[],{input:cases.map(c=>c.input).join("\n")+"\n",encoding:"utf8",timeout:10000,maxBuffer:1024*1024});

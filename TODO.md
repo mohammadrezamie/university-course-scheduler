@@ -60,6 +60,9 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [ ] Profile synchronous planner and whole-state persistence under bounded multi-user load; evaluate worker isolation/indexed SQLite or PostgreSQL only if evidence requires it, with recovery and compatibility gates.
 - [ ] Confirm isolated Node binary, host resources, TLS and Iran access only after owner authorizes host rehearsal; no unrelated upgrade.
 
-- [x] Research official Laravel Rust/Go and stable native alternatives; define shared modular architecture and isolated portable time-rule conformance spike (CI pending).
-- [ ] Verify native kernel parity CI; then compare complete authenticated read/write/plan/export prototypes under identical fixture and resource budget. Record dependency/advisory, recovery and release maturity; no production beta.
+- [x] Research official Laravel Rust/Go and stable native alternatives; define shared modular architecture and isolated portable time-rule conformance spike; PR #29 passed and merged.
+- [ ] Native kernel parity verified. Compare complete authenticated read/write/plan/export prototypes under identical fixture and resource budget. Beta permitted after qualification and explicit release approval.
 - [ ] Establish versioned shared DTO/API and domain corpus for full successor, full feature equivalence and migration before choosing replacement runtime.
+
+- [x] Shared stack decision and adapted DarsChin/Tekin engineering skill, pinned Laravel Rust test-only HTTP contract pilot (CI and lock review pending).
+- [ ] Qualify pinned dependency lock/security and full authenticated Laravel Rust vertical slice, isolated SQLite migrations/atomic audit/recovery, actual UI and exports; compare Go/Node on same host profile; do not activate production.

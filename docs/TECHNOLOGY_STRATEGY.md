@@ -36,3 +36,6 @@ Reference review is read-only and targeted; no private host configuration or cod
 
 ## Compiled backend follow-up
 PR #28 exact-head CI passed on Node 22.24.0 and 26.15.0 (regressions, both builds, generated consistency, baseline; Chromium on 26) in [run 49427637181](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49427637181); merged at 2e42318055ce294aa93636d3a0dbcc4512bb35ea. See [compiled backend ADR](COMPILED_BACKEND_ADR.md) for official Laravel Rust/Go beta review, stable alternatives, shared module boundaries and native conformance spike. Node 26 remains the verified baseline, not a measured universal performance winner. Do not bind the products' architecture to a beta framework or migrate until full parity and resource evidence.
+
+## Superseding framework selection
+Owner permits beta Laravel after qualification. See [shared stack decision](SHARED_STACK_DECISION.md); Laravel Rust 0.3.0 is now primary engineering candidate, with Go and tested Node baseline retained. No production authorization or universal speed claim.

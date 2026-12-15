@@ -35,3 +35,7 @@ test-results/
 
 # Local encrypted backup files (still private)
 *.vchbackup
+
+# Isolated compiled framework research outputs
+research/laravel-rust/target/
+research/laravel-rust/time-cases.generated.json
