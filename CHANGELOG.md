@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased — owner export and brand acceptance
+- VC-011: explicit cross-cohort, cross-degree and cross-major consolidated offerings with institutional approval and exact capacity reconciliation; education-office reference-matching print-ready editable XLSX first, student weekly PNG by major/degree, native PDF deferred; exact Vahedchi header/footer mark plus six original footer logos. Detailed visual and functional acceptance recorded; no code/assets/private records changed.
+
 ## Unreleased — consolidated offerings owner clarification
 - VC-010: private historical education report reviewed read-only; distinct academic course/chart identity vs explicitly linked physical delivery across cohorts/programs, differing credit/type coverage, exact fractional credits, external offering responsibility, four instructor groups and scoped audit/export/recovery. Full documentation-first preflight mandated. P0 issue #68; requirements only, no implementation or real data change.
 
