@@ -163,6 +163,39 @@
       "limitations": "Common course-level defaults, not individual offering approval. Older readers reject v4.",
       "next": "Paired v4 recovery and print smoke, formal acceptance.",
       "rollback": "Keep v4-compatible reader and protected backups; never discard newer data."
+    },
+    {
+      "id": "integrated-30",
+      "decision": "VC-006",
+      "pr": 30,
+      "head": "8c456fbfc4bf12876b49a75704fa49932241bdfc",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49431149832",
+          "outcome": "passed",
+          "scope": "Node/build/browser, five-page PDF and paired v4 recovery"
+        },
+        {
+          "id": "49431149505",
+          "outcome": "passed",
+          "scope": "Locked Laravel HTTP"
+        },
+        {
+          "id": "49431149514",
+          "outcome": "passed",
+          "scope": "Native conformance"
+        },
+        {
+          "id": "49431149615",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Integrated synthetic baseline and research; merged",
+      "limitations": "No actual print/Excel signoff, full Rust parity, real policy or host deployment.",
+      "next": "Audit dependency lock and improve draft report review.",
+      "rollback": "Keep v4-compatible Node reader and protected backups."
     }
   ]
 }
