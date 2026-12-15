@@ -86,7 +86,7 @@ async fn teacher_checks(tx:&mut db::Transaction<'_>,input:&SessionCreate)->larav
  laravel::abort_unless(covers(&windows,input.day,input.start_minute,input.end_minute),422)?;
  let limit:Option<i64>=row.try_get("max_occupied_minutes")?;
  if let Some(cap)=limit{
-  let used=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND instructor=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor).scalar::<i64>().await?.unwrap_or(0);
+  let used=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND instructor=? AND cancelled=0").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor).scalar::<i64>().await?.unwrap_or(0);
   laravel::abort_unless(used.checked_add(input.end_minute-input.start_minute).is_some_and(|v|v<=cap),422)?;
  }
  Ok((true,limit.is_some()))
@@ -163,8 +163,8 @@ pub(super) async fn insert_session(tx:&mut db::Transaction<'_>,token:&str,input:
   writer(tx).await?;let (actor,role,rev)=access(tx,token,&input.space).await?;
   context_exists(tx,&input.space,&input.term,&input.context).await?;
   let tr=term_revision(tx,&input.term,true).await?;
-  let row=tx.query("SELECT capacity FROM scoped_offerings WHERE space=? AND term=? AND id=?").bind(&input.space).bind(&input.term).bind(&input.offering).select_one().await?;
-  laravel::abort_unless(row.is_some(),404)?;let capacity:Option<i64>=row.expect("offering").try_get("capacity")?;
+  let row=tx.query("SELECT capacity,cancelled FROM scoped_offerings WHERE space=? AND term=? AND id=?").bind(&input.space).bind(&input.term).bind(&input.offering).select_one().await?;
+  laravel::abort_unless(row.is_some(),404)?;let row=row.expect("offering");laravel::abort_unless(row.try_get::<i64>("cancelled")?==0,403)?;let capacity:Option<i64>=row.try_get("capacity")?;
   let rows=tx.query("SELECT file,seats FROM scoped_participations WHERE space=? AND term=? AND offering=?").bind(&input.space).bind(&input.term).bind(&input.offering).select().await?;
   laravel::abort_unless(!rows.is_empty(),409)?;
   let mut required=BTreeSet::new();let mut known=0_i64;let mut unknown=false;
@@ -181,12 +181,12 @@ pub(super) async fn insert_session(tx:&mut db::Transaction<'_>,token:&str,input:
   laravel::abort_unless(room_capacity.is_none_or(|c|known<=c&&capacity.is_none_or(|v|v<=c)),422)?;
   laravel::abort_unless(tr==input.expected_term_revision&&rev==input.expected_revision,409)?;
   // Half-open occupied intervals: touching boundaries are allowed. No inferred identity from names.
-  laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND day=? AND start_minute<? AND end_minute>? AND (instructor=? OR room=? OR offering=?) LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.day).bind(input.end_minute).bind(input.start_minute).bind(&input.instructor).bind(&input.room).bind(&input.offering).select_one().await?.is_none(),409)?;
+  laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND day=? AND cancelled=0 AND start_minute<? AND end_minute>? AND (instructor=? OR room=? OR offering=?) LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.day).bind(input.end_minute).bind(input.start_minute).bind(&input.instructor).bind(&input.room).bind(&input.offering).select_one().await?.is_none(),409)?;
   let (rules_checked,limit_known)=teacher_checks(tx,input).await?;
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;let id=accounts::random();
   tx.query("INSERT INTO scoped_draft_sessions(space,term,context,id,offering,instructor_file,instructor,room,day,start_minute,end_minute,rules_checked,occupied_limit_known) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&id).bind(&input.offering).bind(&input.instructor_file).bind(&input.instructor).bind(&input.room).bind(input.day).bind(input.start_minute).bind(input.end_minute).bind(i64::from(rules_checked)).bind(i64::from(limit_known)).insert().await?;
   bump_files(tx,&input.space,&input.term,&files).await?;
-  let session=json!({"id":id,"context":input.context,"offering":input.offering,"instructorFile":input.instructor_file,"instructor":input.instructor,"room":input.room,"day":input.day,"startMinute":input.start_minute,"endMinute":input.end_minute,"occupiedMinutes":input.end_minute-input.start_minute,"capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),"eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,"officialWorkloadChecked":false,"state":"draft","publicationAllowed":false,"resourceBooking":false});
+  let session=json!({"id":id,"context":input.context,"offering":input.offering,"instructorFile":input.instructor_file,"instructor":input.instructor,"room":input.room,"day":input.day,"startMinute":input.start_minute,"endMinute":input.end_minute,"occupiedMinutes":input.end_minute-input.start_minute,"capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),"eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,"officialWorkloadChecked":false,"state":"draft","revision":1,"locked":false,"publicationAllowed":false,"resourceBooking":false});
   event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"createDraftSession",&id,json!({"files":before,"session":null}),json!({"files":after,"session":session})).await?;
   Ok(json!({"revision":next,"termRevision":tr,"files":after,"session":session}))
 
@@ -199,13 +199,13 @@ pub(super) async fn sessions(request:Request)->laravel::Result<Response>{
   laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
   laravel::abort_unless((1..=100).contains(&input.limit),422)?;
   if let Some(after)=&input.after{laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND id=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(after).select_one().await?.is_some(),422)?;}
-  let rows=tx.query("SELECT id,offering,instructor_file,instructor,room,day,start_minute,end_minute,rules_checked,occupied_limit_known FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND id>? ORDER BY id LIMIT ?").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
+  let rows=tx.query("SELECT id,offering,instructor_file,instructor,room,day,start_minute,end_minute,rules_checked,occupied_limit_known,cancelled,locked,revision FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND id>? ORDER BY id LIMIT ?").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
   let more=rows.len()>input.limit as usize;let mut items=Vec::new();
   for row in rows.iter().take(input.limit as usize){
    let start:i64=row.try_get("start_minute")?;let end:i64=row.try_get("end_minute")?;
-   items.push(json!({"id":row.try_get::<String>("id")?,"offering":row.try_get::<String>("offering")?,"instructorFile":row.try_get::<String>("instructor_file")?,"instructor":row.try_get::<String>("instructor")?,"room":row.try_get::<String>("room")?,"day":row.try_get::<i64>("day")?,"startMinute":start,"endMinute":end,"occupiedMinutes":end-start,"eligibilityAvailabilityChecked":row.try_get::<i64>("rules_checked")?==1,"occupiedLimitKnown":row.try_get::<i64>("occupied_limit_known")?==1,"officialWorkloadChecked":false}));
+   items.push(json!({"id":row.try_get::<String>("id")?,"offering":row.try_get::<String>("offering")?,"instructorFile":row.try_get::<String>("instructor_file")?,"instructor":row.try_get::<String>("instructor")?,"room":row.try_get::<String>("room")?,"day":row.try_get::<i64>("day")?,"startMinute":start,"endMinute":end,"occupiedMinutes":end-start,"eligibilityAvailabilityChecked":row.try_get::<i64>("rules_checked")?==1,"occupiedLimitKnown":row.try_get::<i64>("occupied_limit_known")?==1,"officialWorkloadChecked":false,"state":if row.try_get::<i64>("cancelled")?==1{"cancelled"}else{"draft"},"locked":row.try_get::<i64>("locked")?==1,"revision":row.try_get::<i64>("revision")?}));
   }
-  let total=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=?").bind(&input.space).bind(&input.term).bind(&input.context).scalar::<i64>().await?.unwrap_or(0);
+  let total=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0").bind(&input.space).bind(&input.term).bind(&input.context).scalar::<i64>().await?.unwrap_or(0);
   let after=if more{items.last().expect("page")["id"].clone()}else{Value::Null};
   Ok(json!({"revision":rev,"termRevision":tr,"context":input.context,"items":items,"nextAfter":after,"totalPhysicalOccupiedMinutes":total,"publicationAllowed":false,"resourceBooking":false}))
  }).await?;Ok(reply(v))
