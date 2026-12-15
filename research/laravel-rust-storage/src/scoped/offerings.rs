@@ -43,7 +43,8 @@ pub(super) async fn value(tx:&mut db::Transaction<'_>,space:&str,term:&str,id:&s
  let unscheduled=components.iter().filter(|c|c["activeDraftSessions"]==0).count();
  let component_status=if components.is_empty(){"missing"}else{"pending"};
  let summary=totals(capacity,&parts);
- Ok(json!({"id":id,"term":term,"state":if cancelled{"cancelled"}else{"draft"},"revision":revision,"physicalOfferings":1,"capacity":summary,"participants":parts,"components":components,"componentCoverageStatus":component_status,"unboundDraftSessions":unbound,"unscheduledComponents":unscheduled,"institutionApproved":false,"publicationAllowed":false,"resourceBooking":false}))
+ let review=offering_review::value(tx,space,term,id).await?;
+ Ok(json!({"review":review,"id":id,"term":term,"state":if cancelled{"cancelled"}else{"draft"},"revision":revision,"physicalOfferings":1,"capacity":summary,"participants":parts,"components":components,"componentCoverageStatus":component_status,"unboundDraftSessions":unbound,"unscheduledComponents":unscheduled,"institutionApproved":false,"publicationAllowed":false,"resourceBooking":false}))
 }
 pub(super) async fn create(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:Create=request.parse()?;

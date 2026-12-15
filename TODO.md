@@ -85,3 +85,6 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [ ] #105 combined invitation, historical migration and catalog regression; independent security review mandatory.
 
 - [ ] #105: per-account session cap and actual acceptance/revoke/reset race candidate; current-main reconciliation, exact CI and independent security review required.
+
+- [x] #110 external coordination merged and verified; authentication branch reconciliation candidate preserves exact implementation and actual process fixture.
+- [ ] #105 combined current-main auth candidate exact CI and independent review remain required.
