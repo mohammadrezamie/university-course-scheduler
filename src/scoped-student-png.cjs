@@ -1,6 +1,6 @@
 "use strict";
 // Isolated, offline browser renderer. Accepts only the student projection and fixed checked-in assets.
-const fs=require("node:fs"),path=require("node:path"),{studentModel}=require("./scoped-export-bridge");
+const fs=require("node:fs"),path=require("node:path"),{inflateSync}=require("node:zlib"),{studentModel}=require("./scoped-export-bridge");
 const ASSETS=path.resolve(__dirname,"../assets"),MARKS=["aidarc","azad-university","science-research-branch","takin","takinpro","takintech"];
 const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const data=(name,mime)=>"data:"+mime+";base64,"+fs.readFileSync(path.join(ASSETS,name)).toString("base64");
@@ -9,7 +9,7 @@ const credits=c=>[c.theoryCredits!=null?c.theoryCredits+" نظری":"",c.practic
 function card(c){return '<b class="time" dir="ltr">'+esc(c.start+" – "+c.end)+'</b><strong>'+esc(c.course)+'</strong><span>'+esc(c.instructor)+'</span><span>'+esc("گروه "+c.group+(c.groupProvisional?" (پیشنهادی)":"")+" · "+credits(c))+'</span><span>'+esc(c.room)+'</span><span>'+esc(c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom,a.entryThrough].filter(Boolean).join(" · ")).join(" / "))+'</span>';}
 function shell(model,body,title){
  const mark=data("branding/vahedchi-icon.svg","image/svg+xml"),font=data("fonts/estedad/Estedad-variable.woff2","font/woff2");
- return '<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'"><style>@font-face{font-family:Estedad;src:url('+font+') format("woff2");font-weight:100 900}*{box-sizing:border-box}body{margin:0;background:#F3F8FA;color:#0F1F5C;font-family:Estedad,Tahoma,sans-serif;font-size:15px;line-height:1.55}.paper{width:max-content;padding:20px;min-width:480px}header{display:flex;align-items:center;gap:14px;background:white;border-radius:12px;padding:14px 20px;margin-bottom:12px}header img{width:48px;height:48px}h1{font-size:23px;margin:0}header p{margin:2px 0;max-width:1000px;overflow-wrap:anywhere}.draft{color:#80520d;font-weight:700}.grid{display:flex;gap:4px;direction:rtl}.axis{width:76px;position:relative;flex:none;margin-top:44px}.axis span{position:absolute;right:4px;transform:translateY(-50%);direction:ltr;font-size:12px}.day{flex:none}.day h2{margin:0;height:44px;text-align:center;padding:8px;background:#A7E9E1;border-radius:7px;font-size:16px}.track{position:relative;background:white;border:1px solid #D0DFE2}.line{position:absolute;left:0;right:0;border-top:1px dashed #D0DFE2}.event{position:absolute;border:1px solid #D2AC6C;background:#FFF6E5;border-radius:7px;padding:6px;overflow:hidden;font-size:13px;overflow-wrap:anywhere;line-height:1.4}.event>*{display:block}.event strong{font-size:15px}.time{font-variant-numeric:tabular-nums}.detail{width:960px}.entry{margin:5px 0;padding:12px;background:white;border:1px solid #C8D8DA;border-radius:7px;display:grid;grid-template-columns:150px 1fr 1fr;gap:6px 12px;overflow-wrap:anywhere}.entry strong{font-size:17px}.entry .time{font-size:15px}.empty{padding:20px;background:white;border-radius:7px}footer{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:20px;background:white;border-radius:10px;padding:12px}footer img{width:64px;height:48px;object-fit:contain}footer .product{width:48px;height:48px}</style></head><body><main class="paper"><header><img alt="واحدچی" src="'+mark+'"><div><h1>واحدچی | '+esc(title)+'</h1><p>'+esc(model.term)+'</p><p>'+esc(model.scope||"")+' <span class="draft">پیش‌نویس</span></p></div></header>'+body+'<footer><img class="product" alt="واحدچی" src="'+mark+'">'+MARKS.map(m=>'<img alt="'+m+'" src="'+data("branding/"+m+".webp","image/webp")+'">').join("")+'</footer></main></body></html>';
+ return '<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'"><style>@font-face{font-family:Estedad;src:url('+font+') format("woff2");font-weight:100 900}*{box-sizing:border-box}html,body{direction:ltr;margin:0}body{display:flex;justify-content:flex-start;align-items:flex-start;background:#F3F8FA;color:#0F1F5C;font-family:Estedad,Tahoma,sans-serif;font-size:15px;line-height:1.55}.paper{direction:rtl;flex:none;width:max-content;padding:20px;min-width:480px}header{display:flex;align-items:center;gap:14px;background:white;border-radius:12px;padding:14px 20px;margin-bottom:12px}header img{width:48px;height:48px}h1{font-size:23px;margin:0}header p{margin:2px 0;max-width:1000px;overflow-wrap:anywhere}.draft{color:#80520d;font-weight:700}.grid{display:flex;gap:4px;direction:rtl}.axis{width:76px;position:relative;flex:none;margin-top:44px}.axis span{position:absolute;right:4px;transform:translateY(-50%);direction:ltr;font-size:12px}.day{flex:none}.day h2{margin:0;height:44px;text-align:center;padding:8px;background:#A7E9E1;border-radius:7px;font-size:16px}.track{position:relative;background:white;border:1px solid #D0DFE2}.line{position:absolute;left:0;right:0;border-top:1px dashed #D0DFE2}.event{position:absolute;border:1px solid #D2AC6C;background:#FFF6E5;border-radius:7px;padding:6px;overflow:hidden;font-size:13px;overflow-wrap:anywhere;line-height:1.4}.event>*{display:block}.event strong{font-size:15px}.time{font-variant-numeric:tabular-nums}.detail{width:960px}.entry{margin:5px 0;padding:12px;background:white;border:1px solid #C8D8DA;border-radius:7px;display:grid;grid-template-columns:150px 1fr 1fr;gap:6px 12px;overflow-wrap:anywhere}.entry strong{font-size:17px}.entry .time{font-size:15px}.empty{padding:20px;background:white;border-radius:7px}footer{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:20px;background:white;border-radius:10px;padding:12px}footer img{width:64px;height:48px;object-fit:contain}footer .product{width:48px;height:48px}</style></head><body><main class="paper"><header><img alt="واحدچی" src="'+mark+'"><div><h1>واحدچی | '+esc(title)+'</h1><p>'+esc(model.term)+'</p><p>'+esc(model.scope||"")+' <span class="draft">پیش‌نویس</span></p></div></header>'+body+'<footer><img class="product" alt="واحدچی" src="'+mark+'">'+MARKS.map(m=>'<img alt="'+m+'" src="'+data("branding/"+m+".webp","image/webp")+'">').join("")+'</footer></main></body></html>';
 }
 function timeline(model,days){
  const min=Math.min(60,...days.flatMap(d=>d.classes.map(c=>c.duration))),scale=Math.max(1.6,112/min),height=Math.ceil((model.end-model.start)*scale),lane=240;
@@ -23,6 +23,28 @@ function detail(model,d,items,index,total){
  return shell(model,'<section class="detail"><h2>'+esc(d.label+" — فهرست کامل، بخش "+index+" از "+total)+'</h2><p>نمای جایگزین برای برنامه متراکم؛ ساعت‌های مشترک نشان‌دهنده هم‌پوشانی هستند.</p>'+(items.length?items.map(c=>'<article class="entry">'+card(c)+'</article>').join(""):'<p class="empty">کلاسی ثبت نشده است.</p>')+'</section>',"برنامه دروس");
 }
 function pngSize(b){if(b.length<24||!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw Error("Invalid PNG");return {width:b.readUInt32BE(16),height:b.readUInt32BE(20)};}
+// Validate actual screenshot pixels at interior points of every weekday header and
+// the far edges of the white header/footer. Geometry alone missed a Chromium RTL
+// wide-element capture bug. Decode only bounded 8-bit RGB/RGBA scanlines.
+function verifyPixels(bytes,points){
+ const {width,height}=pngSize(bytes);if(width*height>24_000_000)throw Error("PNG pixel bound");
+ const chunks=[];let channels=0;
+ for(let p=8;p+12<=bytes.length;){const n=bytes.readUInt32BE(p),type=bytes.toString("ascii",p+4,p+8);if(p+12+n>bytes.length)throw Error("Truncated PNG");
+  if(type==="IHDR"){if(n!==13||bytes[p+16]!==8||bytes[p+20]!==0)throw Error("Unsupported PNG scanline");channels=bytes[p+17]===2?3:bytes[p+17]===6?4:0;}
+  if(type==="IDAT")chunks.push(bytes.subarray(p+8,p+8+n));p+=n+12;if(type==="IEND")break;
+ }
+ if(!channels||!chunks.length)throw Error("Unsupported PNG color type");
+ const stride=width*channels,raw=inflateSync(Buffer.concat(chunks),{maxOutputLength:(stride+1)*height});if(raw.length!==(stride+1)*height)throw Error("PNG scanline length");
+ const wanted=new Map();for(const q of points){const x=Math.floor(q.x*2),y=Math.floor(q.y*2);if(x<0||y<0||x>=width||y>=height)throw Error("Screenshot point outside PNG");if(!wanted.has(y))wanted.set(y,[]);wanted.get(y).push({...q,x});}
+ let prior=Buffer.alloc(stride),row=Buffer.alloc(stride);const last=Math.max(...wanted.keys());
+ const paeth=(a,b,c)=>{const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;};
+ for(let y=0;y<=last;y++){
+  const pos=y*(stride+1),filter=raw[pos];if(filter>4)throw Error("PNG filter");
+  for(let i=0;i<stride;i++){const a=i>=channels?row[i-channels]:0,b=prior[i],c=i>=channels?prior[i-channels]:0;row[i]=(raw[pos+1+i]+(filter===0?0:filter===1?a:filter===2?b:filter===3?Math.floor((a+b)/2):paeth(a,b,c)))&255;}
+  for(const q of wanted.get(y)||[]){const i=q.x*channels;for(let k=0;k<3;k++)if(Math.abs(row[i+k]-q.rgb[k])>3)throw Error("Screenshot pixel mismatch: "+q.label);}
+  [prior,row]=[row,prior];
+ }
+}
 async function studentPng(browser,snapshot){
  const model=studentModel(snapshot),context=await browser.newContext({deviceScaleFactor:2,viewport:{width:1440,height:900},javaScriptEnabled:true});
  let page;try{
@@ -32,8 +54,22 @@ async function studentPng(browser,snapshot){
    const metrics=await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));const p=document.querySelector(".paper"),b=p.getBoundingClientRect();return {w:Math.ceil(b.width),h:Math.ceil(b.height),marks:document.querySelectorAll("footer img").length,font:document.fonts.check("15px Estedad"),overflow:[...document.querySelectorAll(".event,.entry")].some(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1)};});
    if(metrics.marks!==7||!metrics.font)throw Error("Required local brand assets unavailable");
    if(metrics.overflow||metrics.w*2>12000||metrics.h*2>12000||metrics.w*metrics.h*4>24_000_000)return null;
-   const bytes=await page.locator(".paper").screenshot({type:"png",animations:"disabled",timeout:15000});
-   const size=pngSize(bytes);if(size.width<800||bytes.length>25_000_000)throw Error("PNG size guard");
+   // Expand viewport to the entire intrinsic RTL paper, but anchor it physically
+   // at x=0 using a left-to-right outer shell. Avoid element screenshots whose
+   // crop rectangle can be wrong for wide RTL content.
+   await page.setViewportSize({width:metrics.w,height:metrics.h});
+   const layout=await page.evaluate(()=>{
+    const paper=document.querySelector(".paper"),b=paper.getBoundingClientRect();
+    const nodes=[...document.querySelectorAll("header,footer,.day,.track,.event,.entry,footer img")];
+    const inside=nodes.every(n=>{const r=n.getBoundingClientRect();return r.left>=b.left-.5&&r.right<=b.right+.5&&r.top>=b.top-.5&&r.bottom<=b.bottom+.5;});
+    const points=[...document.querySelectorAll(".day h2")].map((e,i)=>{const r=e.getBoundingClientRect();return {x:r.left+12,y:r.top+8,rgb:[167,233,225],label:"weekday "+i};});
+    for(const selector of ["header","footer"]){const r=document.querySelector(selector).getBoundingClientRect();for(const [x,side] of [[r.left+10,"left"],[r.right-10,"right"]])points.push({x,y:r.top+12,rgb:[255,255,255],label:selector+" "+side});}
+    return {x:b.x,y:b.y,w:Math.ceil(b.width),h:Math.ceil(b.height),inside,points,scrollW:document.documentElement.scrollWidth,scrollH:document.documentElement.scrollHeight};
+   });
+   if(layout.x!==0||layout.y!==0||layout.w!==metrics.w||layout.h!==metrics.h||!layout.inside||layout.scrollW!==metrics.w||layout.scrollH!==metrics.h)throw Error("Full-paper capture geometry mismatch");
+   const bytes=await page.screenshot({type:"png",fullPage:true,scale:"device",animations:"disabled",timeout:15000});
+   const size=pngSize(bytes);if(size.width!==metrics.w*2||size.height!==metrics.h*2||size.width<800||bytes.length>25_000_000)throw Error("PNG size guard");
+   verifyPixels(bytes,layout.points);
    return {name,bytes,...size};
   }
   const whole=await shot(timeline(model,model.days),"weekly.png");if(whole)return {mode:"weekly",files:[whole]};
@@ -49,4 +85,4 @@ async function studentPng(browser,snapshot){
   return {mode:"daily",files};
  }finally{await context.close();}
 }
-module.exports={studentPng,pngSize};
+module.exports={studentPng,pngSize,verifyPixels};

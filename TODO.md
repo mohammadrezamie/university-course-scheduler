@@ -83,3 +83,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [ ] #112/#113 printable OOXML, actual offline PNG and dense daily fallback with scoped metadata regressions; inspect exact CI artifacts and private acceptance before merge.
 
 - [ ] #112/#113 integrated actual report recovery, capacity/explicit group parity, exact new CI and protected visual acceptance.
+
+- [ ] #112/#113 first artifact inspected: XLSX structural checks passed, weekly PNG clipping found and repaired; exact new pixel CI and private visual review remain required.
