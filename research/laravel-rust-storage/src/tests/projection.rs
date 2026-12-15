@@ -125,3 +125,78 @@ async fn progress_projection_medium_catalog_walk_has_no_gaps_or_duplicates()->la
     assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(revision));
     db.close().await;Ok(())
 }
+
+#[tokio::test]
+async fn progress_projection_populated_500_course_profile_reports_latency_and_payload()->laravel::Result<()>{
+    use std::time::Instant;
+    let dir=tempfile::tempdir()?;let app=app(dir.path(),true);
+    app.command("migrate").await.assert_successful();let db=connection(&app).await?;
+    let secret=accounts::seed(&db,"synthetic-root","root","root").await?;
+    let root=accounts::login_token(&app,"root",&secret).await;
+    let member_secret=accounts::seed(&db,"synthetic-member","member","member").await?;
+    let member=accounts::login_token(&app,"member",&member_secret).await;
+    let mut revision=0_i64;
+    let mut setup=vec![
+        ("/research/v1/academic/term/create",json!({"name":"Synthetic stress"})),
+        ("/research/v1/timing/profile/create",json!({"term":"T-R-1","profile":timing::synthetic_profile()})),
+        ("/research/v1/timing/slot/create",json!({"term":"T-R-1","theoryCredits":1,"practicalCredits":1,"startMinute":660,"endMinute":840,"breakStartMinute":730,"breakEndMinute":760})),
+        ("/research/v1/timing/slot/create",json!({"term":"T-R-1","theoryCredits":1,"practicalCredits":1,"startMinute":840,"endMinute":990})),
+    ];
+    for (route,input) in &mut setup{
+        input["expectedRevision"]=json!(revision);
+        browser(&app,route).cookie(SESSION_COOKIE,&root).json(input.clone()).await.assert_ok();revision+=1;
+    }
+    for i in 0..125{
+        let instructor=format!("I{i:03}");
+        browser(&app,"/research/v1/catalog/instructor/create").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":revision,"term":"T-R-1","id":instructor,"name":"Synthetic","appointment":"مدعو","external":false,"maxCredits":8})).await.assert_ok();revision+=1;
+        for day in ["Saturday","Sunday"]{
+            browser(&app,"/research/v1/planning/availability/save").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":revision,"term":"T-R-1","instructor":instructor,"day":day,"startMinute":660,"endMinute":990,"status":"تأییدشده"})).await.assert_ok();revision+=1;
+        }
+    }
+    for i in 0..500{
+        let course=format!("C{i:03}");let instructor=format!("I{:03}",i/4);
+        browser(&app,"/research/v1/catalog/course/create").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":revision,"term":"T-R-1","id":course,"name":"Synthetic","theoryCredits":1,"practicalCredits":1})).await.assert_ok();revision+=1;
+        browser(&app,"/research/v1/planning/eligibility/save").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":revision,"term":"T-R-1","course":course,"instructor":instructor,"status":"تأییدشده"})).await.assert_ok();revision+=1;
+        if i%4!=3{
+            browser(&app,"/research/v1/planning/demand/save").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":revision,"term":"T-R-1","course":course,"requested":i%4})).await.assert_ok();revision+=1;
+        }
+        let day=if i%4<2{"Saturday"}else{"Sunday"};
+        let slot=if i%2==0{"M_R_1_1_660_840_730_760"}else{"M_R_1_1_840_990_-1_-1"};
+        // Manual drafts intentionally cover zero/unknown demand as well; those are not auto-apply.
+        browser(&app,"/research/v1/sections/create").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":revision,"term":"T-R-1","course":course,"instructor":instructor,"day":day,"slot":slot,"room":null})).await.assert_ok().assert_json(json!({"committed":true}));revision+=1;
+    }
+    let route="/research/v1/planning/course-progress";
+    let mut micros=Vec::<u128>::new();let mut max_bytes=0_usize;
+    // 20 requests, four complete traversals, independent authenticated reader.
+    for _ in 0..4{
+        let mut after:Option<String>=None;let mut observed=0;
+        for _ in 0..5{
+            let start=Instant::now();
+            let response=browser(&app,route).cookie(SESSION_COOKIE,&member).json(json!({"expectedRevision":revision,"term":"T-R-1","after":after,"limit":100})).await;
+            response.assert_ok();let page=response.json();
+            micros.push(start.elapsed().as_micros());
+            max_bytes=max_bytes.max(serde_json::to_vec(&page)?.len());
+            assert_eq!(page["revision"],revision);
+            let courses=page["courses"].as_array().expect("page");
+            assert_eq!(courses.len(),100);
+            for row in courses{
+                assert_eq!(row["id"],format!("C{observed:03}"));
+                assert_eq!(row["activeDrafts"],1);assert_eq!(row["lockedDrafts"],0);assert_eq!(row["cancelledDrafts"],0);
+                let (d,remaining,excess)=match observed%4{
+                    0=>(json!(0),json!(0),json!(1)),1=>(json!(1),json!(0),json!(0)),2=>(json!(2),json!(1),json!(0)),_=>(Value::Null,Value::Null,Value::Null),
+                };
+                assert_eq!(row["requested"],d);assert_eq!(row["remaining"],remaining);assert_eq!(row["excess"],excess);
+                observed+=1;
+            }
+            after=page["nextAfter"].as_str().map(str::to_owned);
+            assert_eq!(page["complete"],observed==500);
+        }
+        assert_eq!(observed,500);assert!(after.is_none());
+    }
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(revision));
+    assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(500));
+    assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(500));
+    micros.sort_unstable();assert_eq!(micros.len(),20);
+    eprintln!("COURSE_PROGRESS_PROFILE courses=500 instructors=125 drafts=500 samples=20 p50_us={} p95_us={} max_us={} max_serialized_json_bytes={}",micros[9],micros[18],micros[19],max_bytes);
+    db.close().await;Ok(())
+}

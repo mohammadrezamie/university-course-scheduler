@@ -1244,6 +1244,62 @@
       "limitations": "No full-term-scale or optimizer parity, atomic batch apply, quality rank or production runtime.",
       "next": "Atomic proposal apply, scalable projection, full runtime and release gates.",
       "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "atomic-apply-64-initial",
+      "decision": "VC-006",
+      "pr": 64,
+      "head": "337bf44deda3de3f9a02323abfa88bf71801f096",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49451936364",
+          "outcome": "failed",
+          "scope": "Compile E0277: nested Addition lacks Validate derive; tests not executed"
+        },
+        {
+          "id": "49451936359",
+          "outcome": "passed",
+          "scope": "Node selected-course outcome"
+        },
+        {
+          "id": "49451936418",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only initial candidate, not merged",
+      "limitations": "Compilation failed; no transactional qualification from this head.",
+      "next": "Derive Validate for nested addition, exercise distinct member/root stale replay and rerun exact head.",
+      "rollback": "Keep verified #62 baseline."
+    },
+    {
+      "id": "atomic-apply-64",
+      "decision": "VC-006",
+      "pr": 64,
+      "head": "3238d6d921b99b6b46fa4528926fbdb3c659afa5",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49539449621",
+          "outcome": "passed",
+          "scope": "27 locked groups including rollback, concurrent winner and authenticated recovery"
+        },
+        {
+          "id": "49539449647",
+          "outcome": "passed",
+          "scope": "Node selected-course outcome"
+        },
+        {
+          "id": "49539449533",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only merged bfeba6e23764b527aa459bdba93bed56dd4e9955",
+      "limitations": "Bounded explicit additions, no signed preview provenance, full optimizer scaling or production service.",
+      "next": "Revision-pinned progress projection and populated stress evidence.",
+      "rollback": "Keep Node reference and original paired recovery."
     }
   ]
 }

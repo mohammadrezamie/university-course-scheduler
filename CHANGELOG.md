@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — manager progress candidate
+- Bounded revision-pinned course-progress read, stable keyset pagination, null/zero demand and active/locked/cancelled counts. Added 150-course traversal and 500-course/125-instructor/500-draft actual HTTP fixture with 20 timed authenticated reads and response JSON size. Integrated verified atomic apply baseline. Exact-head CI pending; no schema/dependency or live changes.
+
+## Unreleased — atomic apply qualified
+- [PR #64](https://github.com/mohammadrezamie/university-course-scheduler/pull/64), exact head `3238d6d921b99b6b46fa4528926fbdb3c659afa5`, merge `bfeba6e23764b527aa459bdba93bed56dd4e9955`: [Rust 27/27](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539449621), [Node](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539449647), [docs](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539449533) passed. Initial compile failure retained in evidence; supersedes pending statements below. Research only; no release approval.
+- Added actual simultaneous authenticated root/member batch contention regression (one complete winner, one stale refusal), strict unknown-demand automated refusal versus valid manual check, encrypted snapshot round-trip to fresh store, old-session rejection and stale replay after restore. Exact CI required.
+- Initial Rust CI 49451936364 failed with E0277 (nested Addition missing Validate derive); Node and docs passed. Corrected nested validation; added distinct member/root stale replay, actor audit, blocked existing drafts and untrusted nested field regression source. Revised exact-head results pending.
+- Added bounded research-only transactional explicit draft additions, authoritative staged validation, known-demand enforcement, per-section revision/audit and all-or-nothing rollback. Added regression source for preview apply, duplicate/cumulative demand, second audit failure, stale revision, locked draft and archived term. Exact-head CI pending; no schema/dependency or live changes.
+
 ## Unreleased — repository maintenance
 - Created eight prioritized issues with acceptance criteria. Reorganized README, current handoff, roadmap, documentation index, contributor/security instructions, issue/PR templates and scoped skills. Historical decisions remain in Git history.
 - Reviewed CI failure at run 49410871163. Fixed accessible form names and term selection preservation. Run 49411523368 passed all 285 Node checks, both builds and Chromium browser smoke. No new deployment or production data changes.
@@ -203,5 +212,3 @@ Actual Apps Script deployment, concurrent/atomic live writes, functional Persian
 
 - PR #62 exact head ca91dad08857c4021940deb46a7642d179de37bc passed all 25 locked Laravel integration tests (49449979251), selected two-course partial/complete and feasibility outcome in both Node 22/26 (49449979417), and documentation (49449979170); merged 28021ab6dd4692d4f458f0ad6c43031b97cb623f. The test actually commits two returned proposals as separate validated drafts, checks deterministic repeated preview, budget refusal, unknown demand, stale revision, no writes during preview and invalid-existing-draft block. Research only: bounded 1–20 selected courses, 100 existing active drafts, 128 candidate checks, 20 additions, beam width 8, 2000 expansion attempts, 3 alternatives. No full-term-scale or global optimality claim, no batch commit, no quality ranking, no production approval or new dependency. Schema remains 14.
 - Consolidate current project-state handoff, active TODO and release gates; archive full preceding checkpoint via immutable Git links in docs/HANDOFF_HISTORY.md. Preserve evidence ledger and history, no source/runtime changes or issue closure.
-
-- Research course-progress read projection candidate: bounded keyset pagination, consistent revision, term-local aggregate active/locked/cancelled counts, unknown vs zero demand, excess/remaining, archived read-only and no feasibility claims. Added HTTP regression and 150-course catalog walk; exact CI pending. No new schema/dependency or live changes.
