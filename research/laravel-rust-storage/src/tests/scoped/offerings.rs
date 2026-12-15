@@ -35,11 +35,15 @@ pub(super) async fn value(tx:&mut db::Transaction<'_>,space:&str,term:&str,id:&s
   let component:String=row.try_get("id")?;let theory:i64=row.try_get("theory100")?;let practical:i64=row.try_get("practical100")?;
   let links=tx.query("SELECT file,course FROM scoped_component_participations WHERE space=? AND term=? AND offering=? AND component=? ORDER BY file,course").bind(space).bind(term).bind(id).bind(&component).select().await?;
   let mut linked=Vec::new();for link in links{linked.push(json!({"file":link.try_get::<String>("file")?,"course":link.try_get::<String>("course")?}));}
-  components.push(json!({"id":component,"theory100":theory,"practical100":practical,"kind":if theory>0&&practical>0{"mixed"}else if theory>0{"theory"}else{"practical"},"participants":linked,"evidenceReference":row.try_get::<Option<String>>("evidence_ref")?,"reviewState":"pending","institutionApproved":false}));
+  let count=tx.query("SELECT count(*) FROM scoped_session_components c JOIN scoped_draft_sessions s ON s.space=c.space AND s.term=c.term AND s.context=c.context AND s.id=c.session WHERE c.space=? AND c.term=? AND c.offering=? AND c.component=? AND s.cancelled=0").bind(space).bind(term).bind(id).bind(&component).scalar::<i64>().await?.unwrap_or(0);
+  let minutes=tx.query("SELECT COALESCE(sum(s.end_minute-s.start_minute),0) FROM scoped_session_components c JOIN scoped_draft_sessions s ON s.space=c.space AND s.term=c.term AND s.context=c.context AND s.id=c.session WHERE c.space=? AND c.term=? AND c.offering=? AND c.component=? AND s.cancelled=0").bind(space).bind(term).bind(id).bind(&component).scalar::<i64>().await?.unwrap_or(0);
+  components.push(json!({"id":component,"theory100":theory,"practical100":practical,"kind":if theory>0&&practical>0{"mixed"}else if theory>0{"theory"}else{"practical"},"participants":linked,"activeDraftSessions":count,"occupiedMinutes":minutes,"officialTeachingMinutes":null,"evidenceReference":row.try_get::<Option<String>>("evidence_ref")?,"reviewState":"pending","institutionApproved":false}));
  }
+ let unbound=tx.query("SELECT count(*) FROM scoped_draft_sessions s WHERE s.space=? AND s.term=? AND s.offering=? AND s.cancelled=0 AND NOT EXISTS(SELECT 1 FROM scoped_session_components c WHERE c.space=s.space AND c.term=s.term AND c.context=s.context AND c.session=s.id)").bind(space).bind(term).bind(id).scalar::<i64>().await?.unwrap_or(0);
+ let unscheduled=components.iter().filter(|c|c["activeDraftSessions"]==0).count();
  let component_status=if components.is_empty(){"missing"}else{"pending"};
  let summary=totals(capacity,&parts);
- Ok(json!({"id":id,"term":term,"state":if cancelled{"cancelled"}else{"draft"},"revision":revision,"physicalOfferings":1,"capacity":summary,"participants":parts,"components":components,"componentCoverageStatus":component_status,"institutionApproved":false,"publicationAllowed":false,"resourceBooking":false}))
+ Ok(json!({"id":id,"term":term,"state":if cancelled{"cancelled"}else{"draft"},"revision":revision,"physicalOfferings":1,"capacity":summary,"participants":parts,"components":components,"componentCoverageStatus":component_status,"unboundDraftSessions":unbound,"unscheduledComponents":unscheduled,"institutionApproved":false,"publicationAllowed":false,"resourceBooking":false}))
 }
 pub(super) async fn create(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:Create=request.parse()?;

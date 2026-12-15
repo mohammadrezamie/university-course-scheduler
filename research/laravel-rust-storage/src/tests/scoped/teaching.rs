@@ -12,7 +12,7 @@ struct RoomInput{name:String,capacity:Option<i64>}
 struct ContextCreate{space:String,term:String,expected_revision:i64,expected_term_revision:i64,name:String,files:Vec<FileRevision>,rooms:Vec<RoomInput>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-pub(super) struct SessionCreate{pub(super) space:String,pub(super) term:String,pub(super) context:String,pub(super) expected_revision:i64,pub(super) expected_term_revision:i64,pub(super) files:Vec<FileRevision>,pub(super) offering:String,pub(super) instructor_file:String,pub(super) instructor:String,pub(super) room:String,pub(super) day:i64,pub(super) start_minute:i64,pub(super) end_minute:i64}
+pub(super) struct SessionCreate{pub(super) space:String,pub(super) term:String,pub(super) context:String,pub(super) expected_revision:i64,pub(super) expected_term_revision:i64,pub(super) files:Vec<FileRevision>,pub(super) offering:String,pub(super) component:Option<String>,pub(super) instructor_file:String,pub(super) instructor:String,pub(super) room:String,pub(super) day:i64,pub(super) start_minute:i64,pub(super) end_minute:i64}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct SessionPage{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,limit:i64,after:Option<String>}
@@ -78,7 +78,12 @@ async fn teacher_checks(tx:&mut db::Transaction<'_>,input:&SessionCreate)->larav
  let Some(row)=row else{return Ok((false,false))};
  let eligible:BTreeSet<(String,String)>=serde_json::from_str(&row.try_get::<String>("eligible")?)?;
  let windows:Vec<(i64,i64,i64)>=serde_json::from_str(&row.try_get::<String>("availability")?)?;
- let links=tx.query("SELECT file,course FROM scoped_participations WHERE space=? AND term=? AND offering=?").bind(&input.space).bind(&input.term).bind(&input.offering).select().await?;
+ let links=if let Some(component)=&input.component{
+  tx.query("SELECT file,course FROM scoped_component_participations WHERE space=? AND term=? AND offering=? AND component=?").bind(&input.space).bind(&input.term).bind(&input.offering).bind(component).select().await?
+ }else{
+  tx.query("SELECT file,course FROM scoped_participations WHERE space=? AND term=? AND offering=?").bind(&input.space).bind(&input.term).bind(&input.offering).select().await?
+ };
+ laravel::abort_unless(!links.is_empty(),409)?;
  for link in links{
   let key=(link.try_get::<String>("file")?,link.try_get::<String>("course")?);
   laravel::abort_unless(eligible.contains(&key),422)?;
@@ -165,6 +170,10 @@ pub(super) async fn insert_session(tx:&mut db::Transaction<'_>,token:&str,input:
   let tr=term_revision(tx,&input.term,true).await?;
   let row=tx.query("SELECT capacity,cancelled FROM scoped_offerings WHERE space=? AND term=? AND id=?").bind(&input.space).bind(&input.term).bind(&input.offering).select_one().await?;
   laravel::abort_unless(row.is_some(),404)?;let row=row.expect("offering");laravel::abort_unless(row.try_get::<i64>("cancelled")?==0,403)?;let capacity:Option<i64>=row.try_get("capacity")?;
+  let component_count=tx.query("SELECT count(*) FROM scoped_offering_components WHERE space=? AND term=? AND offering=?").bind(&input.space).bind(&input.term).bind(&input.offering).scalar::<i64>().await?.unwrap_or(0);
+  if let Some(component)=&input.component{
+   laravel::abort_unless(tx.query("SELECT id FROM scoped_offering_components WHERE space=? AND term=? AND offering=? AND id=?").bind(&input.space).bind(&input.term).bind(&input.offering).bind(component).select_one().await?.is_some(),404)?;
+  }else{laravel::abort_unless(component_count==0,422)?;}
   let rows=tx.query("SELECT file,seats FROM scoped_participations WHERE space=? AND term=? AND offering=?").bind(&input.space).bind(&input.term).bind(&input.offering).select().await?;
   laravel::abort_unless(!rows.is_empty(),409)?;
   let mut required=BTreeSet::new();let mut known=0_i64;let mut unknown=false;
@@ -185,8 +194,11 @@ pub(super) async fn insert_session(tx:&mut db::Transaction<'_>,token:&str,input:
   let (rules_checked,limit_known)=teacher_checks(tx,input).await?;
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;let id=accounts::random();
   tx.query("INSERT INTO scoped_draft_sessions(space,term,context,id,offering,instructor_file,instructor,room,day,start_minute,end_minute,rules_checked,occupied_limit_known) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&id).bind(&input.offering).bind(&input.instructor_file).bind(&input.instructor).bind(&input.room).bind(input.day).bind(input.start_minute).bind(input.end_minute).bind(i64::from(rules_checked)).bind(i64::from(limit_known)).insert().await?;
+  if let Some(component)=&input.component{
+   tx.query("INSERT INTO scoped_session_components VALUES(?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&id).bind(&input.offering).bind(component).insert().await?;
+  }
   bump_files(tx,&input.space,&input.term,&files).await?;
-  let session=json!({"id":id,"context":input.context,"offering":input.offering,"instructorFile":input.instructor_file,"instructor":input.instructor,"room":input.room,"day":input.day,"startMinute":input.start_minute,"endMinute":input.end_minute,"occupiedMinutes":input.end_minute-input.start_minute,"capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),"eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,"officialWorkloadChecked":false,"state":"draft","revision":1,"locked":false,"publicationAllowed":false,"resourceBooking":false});
+  let session=json!({"id":id,"context":input.context,"offering":input.offering,"component":input.component,"instructorFile":input.instructor_file,"instructor":input.instructor,"room":input.room,"day":input.day,"startMinute":input.start_minute,"endMinute":input.end_minute,"occupiedMinutes":input.end_minute-input.start_minute,"capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),"eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,"officialWorkloadChecked":false,"state":"draft","revision":1,"locked":false,"publicationAllowed":false,"resourceBooking":false});
   event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"createDraftSession",&id,json!({"files":before,"session":null}),json!({"files":after,"session":session})).await?;
   Ok(json!({"revision":next,"termRevision":tr,"files":after,"session":session}))
 
@@ -199,11 +211,11 @@ pub(super) async fn sessions(request:Request)->laravel::Result<Response>{
   laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
   laravel::abort_unless((1..=100).contains(&input.limit),422)?;
   if let Some(after)=&input.after{laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND id=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(after).select_one().await?.is_some(),422)?;}
-  let rows=tx.query("SELECT id,offering,instructor_file,instructor,room,day,start_minute,end_minute,rules_checked,occupied_limit_known,cancelled,locked,revision FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND id>? ORDER BY id LIMIT ?").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
+  let rows=tx.query("SELECT id,offering,instructor_file,instructor,room,day,start_minute,end_minute,rules_checked,occupied_limit_known,cancelled,locked,revision,(SELECT c.component FROM scoped_session_components c WHERE c.space=scoped_draft_sessions.space AND c.term=scoped_draft_sessions.term AND c.context=scoped_draft_sessions.context AND c.session=scoped_draft_sessions.id) AS component FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND id>? ORDER BY id LIMIT ?").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
   let more=rows.len()>input.limit as usize;let mut items=Vec::new();
   for row in rows.iter().take(input.limit as usize){
    let start:i64=row.try_get("start_minute")?;let end:i64=row.try_get("end_minute")?;
-   items.push(json!({"id":row.try_get::<String>("id")?,"offering":row.try_get::<String>("offering")?,"instructorFile":row.try_get::<String>("instructor_file")?,"instructor":row.try_get::<String>("instructor")?,"room":row.try_get::<String>("room")?,"day":row.try_get::<i64>("day")?,"startMinute":start,"endMinute":end,"occupiedMinutes":end-start,"eligibilityAvailabilityChecked":row.try_get::<i64>("rules_checked")?==1,"occupiedLimitKnown":row.try_get::<i64>("occupied_limit_known")?==1,"officialWorkloadChecked":false,"state":if row.try_get::<i64>("cancelled")?==1{"cancelled"}else{"draft"},"locked":row.try_get::<i64>("locked")?==1,"revision":row.try_get::<i64>("revision")?}));
+   items.push(json!({"id":row.try_get::<String>("id")?,"offering":row.try_get::<String>("offering")?,"component":row.try_get::<Option<String>>("component")?,"instructorFile":row.try_get::<String>("instructor_file")?,"instructor":row.try_get::<String>("instructor")?,"room":row.try_get::<String>("room")?,"day":row.try_get::<i64>("day")?,"startMinute":start,"endMinute":end,"occupiedMinutes":end-start,"eligibilityAvailabilityChecked":row.try_get::<i64>("rules_checked")?==1,"occupiedLimitKnown":row.try_get::<i64>("occupied_limit_known")?==1,"officialWorkloadChecked":false,"state":if row.try_get::<i64>("cancelled")?==1{"cancelled"}else{"draft"},"locked":row.try_get::<i64>("locked")?==1,"revision":row.try_get::<i64>("revision")?}));
   }
   let total=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0").bind(&input.space).bind(&input.term).bind(&input.context).scalar::<i64>().await?.unwrap_or(0);
   let after=if more{items.last().expect("page")["id"].clone()}else{Value::Null};

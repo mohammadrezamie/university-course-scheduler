@@ -125,7 +125,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
   let component_count=tx.query("SELECT count(*) FROM scoped_offering_components WHERE space=? AND term=? AND offering=?").bind(&p.space).bind(&p.term).bind(&t.offering).scalar::<i64>().await?.unwrap_or(0);
   for _ in 0..t.new_groups.max(1){
    laravel::abort_unless(targets.len()<12,422)?;
-   let blocked=if cancelled{Some("offering-cancelled")}else if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&has_session{Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|remaining[k].is_none_or(|n|n<=0)){Some("no-remaining-demand")}else{None};
+   let blocked=if cancelled{Some("offering-cancelled")}else if component_count>1{Some("multi-component-plan-requires-explicit-sessions")}else if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&has_session{Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|remaining[k].is_none_or(|n|n<=0)){Some("no-remaining-demand")}else{None};
    if blocked.is_none()&&t.new_groups>0{for k in &courses{if let Some(n)=remaining.get_mut(k).and_then(Option::as_mut){*n-=1;}}}
    targets.push(Target{template:t.offering.clone(),new_group:t.new_groups>0,capacity,courses:courses.clone(),files:target_files.clone(),blocked,coverage_pending:true,component_count});
   }
@@ -233,7 +233,9 @@ pub(super) async fn apply(request:Request)->laravel::Result<Response>{
     for f in files.keys(){*current.get_mut(f).expect("file")+=1;}rev=next;created.push(id.clone());
    }
    let mut needed=t.files.clone();needed.insert(c.instructor_file.clone());
-   let request=SessionCreate{space:p.space.clone(),term:p.term.clone(),context:p.context.clone(),expected_revision:rev,expected_term_revision:p.expected_term_revision,files:needed.iter().map(|f|FileRevision{file:f.clone(),expected_file_revision:current[f]}).collect(),offering:id,instructor_file:c.instructor_file.clone(),instructor:c.instructor.clone(),room:c.room.clone(),day:c.slot.day,start_minute:c.slot.start_minute,end_minute:c.slot.end_minute};
+   let component=if t.component_count==1{tx.query("SELECT id FROM scoped_offering_components WHERE space=? AND term=? AND offering=?").bind(&p.space).bind(&p.term).bind(&id).scalar::<String>().await?}else{None};
+   laravel::abort_unless(t.component_count==0||component.is_some(),409)?;
+   let request=SessionCreate{space:p.space.clone(),term:p.term.clone(),context:p.context.clone(),expected_revision:rev,expected_term_revision:p.expected_term_revision,files:needed.iter().map(|f|FileRevision{file:f.clone(),expected_file_revision:current[f]}).collect(),offering:id,component,instructor_file:c.instructor_file.clone(),instructor:c.instructor.clone(),room:c.room.clone(),day:c.slot.day,start_minute:c.slot.start_minute,end_minute:c.slot.end_minute};
    let result=teaching::insert_session(tx,&token,&request).await?;
    rev=result["revision"].as_i64().expect("revision");
    for f in needed{*current.get_mut(&f).expect("file")+=1;}
@@ -319,9 +321,12 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
  db.query("DROP TRIGGER reject_second_generated_session").statement().await?;
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(2));
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(0));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_session_components").scalar::<i64>().await?,Some(0));
  assert_eq!(db.query("SELECT revision FROM scope_spaces WHERE id=?").bind(&a).scalar::<i64>().await?,Some(rev));
  let accepted=post!(&rep_token,"/scoped/v1/plan/apply",body.clone());accepted.assert_ok();let accepted=accepted.json();
  assert_eq!(accepted["revision"],rev+8);assert_eq!(accepted["createdOfferings"].as_array().unwrap().len(),4);assert_eq!(accepted["sessions"].as_array().unwrap().len(),4);
+ assert!(accepted["sessions"].as_array().unwrap().iter().all(|s|s["component"].is_string()));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_session_components").scalar::<i64>().await?,Some(4));
  post!(&manager,"/scoped/v1/plan/apply",body).assert_status(409);
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(6));
  assert_eq!(db.query("SELECT count(*) FROM scoped_offering_components").scalar::<i64>().await?,Some(6));
