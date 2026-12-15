@@ -17,8 +17,8 @@ function request(route,body,cookie,origin="https://example.invalid"){
   });req.on("error",no);req.on("timeout",()=>req.destroy(new Error("timeout")));req.end(data);
  });
 }
-async function start(){
- port=await freePort();proc=spawn(binary,["serve"],{env:{...env,VAHEDCHI_PORT:String(port)},stdio:"ignore"});
+async function start(overrides={}){
+ port=await freePort();proc=spawn(binary,["serve"],{env:{...env,...overrides,VAHEDCHI_PORT:String(port)},stdio:"ignore"});
  for(let i=0;i<100;i++){assert.equal(proc.exitCode,null,"candidate exited before health");try{const res=await request("/health");if(res.status===200){assert.deepEqual(res.value,{ok:true,syntheticOnly:true,publicationAllowed:false});assert.equal(res.headers["cache-control"],"no-store");return}}catch{}await wait(100);}
  throw Error("candidate did not reach health");
 }
@@ -85,12 +85,25 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   assert.equal(restoredDb.prepare("SELECT count(*) AS n FROM auth_sessions").get().n,0);
   assert.equal(restoredDb.prepare("SELECT theory100 FROM scoped_courses WHERE id=?").get(course.course.id).theory100,150);
   assert.equal(restoredDb.prepare("SELECT count(*) AS n FROM scope_spaces").get().n,2);restoredDb.close();
+  await start({VAHEDCHI_DATA_DIR:restored});
+  await post("/scoped/v1/terms",{space:a.id},next,401);
+  const restoredCookie=await login(invited.username,invited.secret);
+  await post("/scoped/v1/file/read",{space:a.id,term:term.id,id:file.file.id},restoredCookie);
+  await post("/scoped/v1/terms",{space:b.id},restoredCookie,404);
+  const restoredReport=(await post("/scoped/v1/report/snapshot",{space:a.id,term:term.id,file:file.file.id,expectedRevision:course.revision,expectedTermRevision:1,expectedFileRevision:course.fileRevision,audience:"education"},restoredCookie)).value;
+  assert.equal(restoredReport.demand[0].theory100,150);
+  cli(["backup"],false,{...opts,VAHEDCHI_DATA_DIR:restored,VAHEDCHI_BACKUP_PATH:path.join(backupDir,"locked.vch")});
+  await stop();
   cli(["root-info"],true,opts);cli(["root-recover"],false,{...opts,VAHEDCHI_BACKUP_PATH:tamper});
   assert.ok(!fs.existsSync(path.join(dir,"root-recovery-credential")));
   const pin=JSON.parse(fs.readFileSync(path.join(dir,"root-identity"),"utf8"));
   fs.writeFileSync(path.join(dir,"root-identity"),JSON.stringify({...pin,generation:pin.generation+1}));
   cli(["root-recover"],false,opts);assert.ok(!fs.existsSync(path.join(dir,"root-recovery-credential")));
   fs.writeFileSync(path.join(dir,"root-identity"),JSON.stringify(pin));
+  const blockedOutput=path.join(dir,"root-recovery-credential");
+  fs.writeFileSync(blockedOutput,"reserved",{mode:0o600});
+  cli(["root-recover"],false,opts);
+  assert.equal(fs.readFileSync(blockedOutput,"utf8"),"reserved");fs.unlinkSync(blockedOutput);
   cli(["root-recover"],true,opts);
   const rotated=fs.readFileSync(path.join(dir,"root-recovery-credential"),"utf8");
   assert.match(rotated,/^[a-f0-9]{64}$/);assert.notEqual(rotated,rootSecret);
@@ -98,7 +111,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   fs.unlinkSync(path.join(dir,"root-recovery-credential"));
   cli(["root-recover"],false,opts);
   await start();
-  cli(["backup"],false,opts);cli(["root-info"],false,opts);
+  cli(["backup"],false,{...opts,VAHEDCHI_BACKUP_PATH:path.join(backupDir,"locked-source.vch")});cli(["root-info"],false,opts);
   await post("/research/v1/auth/login",{username:"root",secret:rootSecret},undefined,401);
   const rotatedCookie=await login("root",rotated);
   await post("/scoped/v1/terms",{space:a.id},next,401);
