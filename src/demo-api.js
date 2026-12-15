@@ -64,6 +64,32 @@ function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساخت
  schedulerAccessRead(t){assertTerm(t);return {demoOnly:true,users:[{email:"manager@example.invalid",role:"admin",editable:false},{email:"representative@example.invalid",role:"member",editable:false},{email:"viewer@example.invalid",role:"member",editable:false}]}},
  schedulerIntakeRead(t){assertTerm(t);return {...copy(read()),revision:revise()}},
  schedulerIntakeSave(t,cmd){assertTerm(t);if(cmd.revision!==revise())throw Error("اطلاعات تغییر کرده است.");const change=intake.apply(data,term,opts,cmd);data=change.tabs;invalidate();audit.push({timestamp:new Date(clock()).toISOString(),actor:actor.id,action:"ویرایش ورودی",id:change.tab+":"+change.row,before:change.before,after:change.after});return {ok:true}},
+ schedulerCustomSlotSave(t,cmd){
+  assertTerm(t);
+  const keys=["theoryCredits","practicalCredits","start","end","breakStart","breakEnd","revision"];
+  if(!cmd||typeof cmd!=="object"||Array.isArray(cmd)||Object.keys(cmd).some(k=>!keys.includes(k)))throw Error("درخواست بازه نامعتبر است.");
+  if(cmd.revision!==revise())throw Error("اطلاعات تغییر کرده است.");
+  const {theoryCredits:a,practicalCredits:b,start,end}=cmd;
+  const time=x=>typeof x==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+  if(!Number.isSafeInteger(a)||a<0||a>20||!Number.isSafeInteger(b)||b<1||b>20||!time(start)||!time(end)||start>=end)throw Error("واحد یا ساعت بازه عملی و ترکیبی نامعتبر است.");
+  const bs=cmd.breakStart??"",be=cmd.breakEnd??"";
+  if((bs||be)&&(!time(bs)||!time(be)||!(start<bs&&bs<be&&be<end)))throw Error("هر دو ساعت وقفه باید داخل بازه و به ترتیب باشند.");
+  const segments=bs?[[start,bs],[be,end]]:[[start,end]],w=read().workspace;
+  const rule=k=>String(data["قوانین"].find(r=>r[0]===w.profile.id&&r[1]===k)?.[2]??"");
+  if(!time(rule("شروع روز"))||!time(rule("پایان روز"))||start<rule("شروع روز")||end>rule("پایان روز"))throw Error("بازه خارج از ساعات روز تعریف‌شده است.");
+  const id="M_"+[a,b,start,end,bs,be].map(x=>String(x).replace(/:/g,"")).join("_");
+  if(w.profile.slots.some(s=>s.id===id||s.theoryCredits===a&&s.practicalCredits===b&&s.start===start&&s.end===end&&JSON.stringify(s.segments)===JSON.stringify(segments)))throw Error("این بازه قبلاً ثبت شده است.");
+  if(data["بازه‌های کلاس"].length>=105||audit.length>=100000)throw Error("سقف بازه یا تاریخچه تکمیل است.");
+  const candidate=copy(data),minutes=a*w.profile.theoryMinutesPerCredit+b*w.profile.practicalMinutesPerCredit;
+  candidate["بازه‌های کلاس"].push([w.profile.id,id,a?"ترکیبی":"عملی",a,b,start,end,minutes,"پیشنهادی"]);
+  for(const [index,[from,to]] of segments.entries())candidate["بخش‌های تدریس"].push([w.profile.id,id,index+1,from,to]);
+  const checked=intake.describe(candidate,term,opts),slot=checked.workspace.profile.slots.find(s=>s.id===id);
+  if(!slot||slot.provisional!==true)throw Error("بازه موقت معتبر نیست.");
+  // Append-only: historical slots and allocations never change. The existing engine checks
+  // exact teaching minutes, day boundaries, breaks and all referenced section integrity.
+  data=candidate;invalidate();audit.push({timestamp:new Date(clock()).toISOString(),actor:actor.id,action:"ثبت بازه عملی یا ترکیبی",id,before:null,after:copy(slot)});
+  return {ok:true,id};
+ },
  schedulerCommand(cmd){assertTerm(cmd.term);return assignment.execute(actor,cmd)},
  schedulerRead(t,c){assertTerm(t);return {candidates:createScheduler(read().workspace).candidates(c)}},
  schedulerPropose(t){assertTerm(t);const w=read().workspace,r=generateProposals(w,{engine:createScheduler,quality:quality(),summarize:summarizeQuality});return {...r,proposals:r.proposals.map(p=>({...p,ticket:p.additions.length?proposal.issue(actor,w,qualityStamp(),p.additions):null}))}},
@@ -209,7 +235,7 @@ function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
   schedulerStudentExportFile(t,format,confirmedOnly=false,programs=null){if(!["xlsx","svg"].includes(format))throw Error("نوع فایل نامعتبر است.");const files=deps.exportStudentFiles(model(t,programs,confirmedOnly));return format==="svg"?{mime:"image/svg+xml",text:files.svg()}:{mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes:Array.from(files.xlsx())}}
  };
  for(const name of ["schedulerAccessRead","schedulerIntakeRead","schedulerRead","schedulerQualityEntryRead","schedulerQualityOverview"])api[name]=(t,...args)=>store(t)[name](t,...args);
- for(const name of ["schedulerIntakeSave","schedulerPropose","schedulerQualityEntrySave"])api[name]=(t,...args)=>store(t,true)[name](t,...args);
+ for(const name of ["schedulerIntakeSave","schedulerCustomSlotSave","schedulerPropose","schedulerQualityEntrySave"])api[name]=(t,...args)=>store(t,true)[name](t,...args);
  return api;
 }
 
