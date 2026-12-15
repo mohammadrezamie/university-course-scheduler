@@ -3,6 +3,8 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),os=require("nod
 const binary=path.resolve(process.argv[2]);
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"vahedchi-process-")),dir=path.join(temp,"candidate");
 const env={...process.env,VAHEDCHI_SYNTHETIC_ONLY:"1",VAHEDCHI_DATA_DIR:dir};
+const clock=spawnSync("getconf",["CLK_TCK"],{encoding:"utf8"});assert.equal(clock.status,0,"cannot determine Linux process clock tick rate");
+const cpuClockTicksPerSecond=Number(clock.stdout.trim());assert.ok(Number.isSafeInteger(cpuClockTicksPerSecond)&&cpuClockTicksPerSecond>0);
 const cli=(args,expected,extra={},options={})=>{
  // Ordinary commands retain 20s. Only explicitly measured large offline
  // recovery commands may use the bounded 120s qualification watchdog.
@@ -33,7 +35,7 @@ function serviceResources(){
  if(!proc||!proc.pid)throw Error("No running scoped process");
  const status=fs.readFileSync("/proc/"+proc.pid+"/status","utf8"),stat=fs.readFileSync("/proc/"+proc.pid+"/stat","utf8").split(") ").at(-1).split(" ");
  const kib=k=>Number(status.match(new RegExp("^"+k+":\\s+(\\d+)","m"))?.[1]||0);
- return {rssKiB:kib("VmRSS"),peakRssKiB:kib("VmHWM"),cpuTicks:Number(stat[11])+Number(stat[12])};
+ return {rssKiB:kib("VmRSS"),peakRssKiB:kib("VmHWM"),cpuTicks:Number(stat[11])+Number(stat[12]),cpuClockTicksPerSecond};
 }
 async function stop(){if(proc&&proc.exitCode===null&&proc.signalCode===null){const exited=once(proc,"exit");proc.kill("SIGTERM");const timer=setTimeout(()=>proc?.kill("SIGKILL"),5000);try{const [code,signal]=await exited;assert.equal(code,0,"non-graceful shutdown "+signal)}finally{clearTimeout(timer)}}proc=null;}
 async function post(route,body,cookie,status=200,origin){const r=await request(route,body,cookie,origin);assert.equal(r.status,status,route+" status");if(status===200)assert.equal(r.headers["cache-control"],"no-store");return r}

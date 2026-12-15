@@ -34,5 +34,7 @@ module.exports=async function fullTerm({files,courses,base,stamp,adopt,fileRevs,
  }
  assert.equal(contexts.length,17);assert.equal(contexts.reduce((n,x)=>n+x.count,0),204);
  times.sort((a,b)=>a-b);const q=p=>Math.round(times[Math.ceil(times.length*p)-1]*100)/100;
- return {scope:"independent contexts, not joint cross-context booking",additionalContexts:contexts.length,additionalScheduledFiles:204,additionalSessions:204,previewSamples:times.length,previewP50Ms:q(.5),previewP95Ms:q(.95),previewP99Ms:q(.99),maxExpansions:Math.max(...contexts.map(x=>x.expansions)),elapsedMs:Math.round(performance.now()-started),serviceBefore:resourcesBefore,serviceAfter:serviceResources()};
+ const resourcesAfter=serviceResources(),serviceCpuTicksDelta=resourcesAfter.cpuTicks-resourcesBefore.cpuTicks;
+ assert.ok(serviceCpuTicksDelta>=0);
+ return {scope:"independent contexts, not joint cross-context booking",additionalContexts:contexts.length,additionalScheduledFiles:204,additionalSessions:204,previewSamples:times.length,previewP50Ms:q(.5),previewP95Ms:q(.95),previewP99Ms:q(.99),maxExpansions:Math.max(...contexts.map(x=>x.expansions)),elapsedMs:Math.round(performance.now()-started),serviceCpuTicksDelta,serviceCpuMsDelta:Math.round(serviceCpuTicksDelta*1000/resourcesAfter.cpuClockTicksPerSecond),serviceRssDeltaKiB:resourcesAfter.rssKiB-resourcesBefore.rssKiB,servicePeakRssKiB:Math.max(resourcesBefore.peakRssKiB,resourcesAfter.peakRssKiB),serviceBefore:resourcesBefore,serviceAfter:resourcesAfter};
 };

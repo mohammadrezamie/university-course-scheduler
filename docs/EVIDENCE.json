@@ -2202,8 +2202,9 @@
     {
       "id": "planner-identity-quality-parity-candidate",
       "decision": "VC-017",
-      "head": "2e0b60f15dfc07d5a8e06d87c87d80899ac11451",
-      "status": "failed",
+      "pr": 135,
+      "head": "9c9795fd1a0f7b1702d69e8b1a8ad9fb5d6cfe89",
+      "status": "pending",
       "runs": [
         {
           "id": "49670234341",
@@ -2234,11 +2235,26 @@
           "id": "49671933950",
           "outcome": "failed",
           "scope": "Locked Rust compile: new test fixture macros captured local IDs declared after macro definition; macro hygiene error"
+        },
+        {
+          "id": "49672693061",
+          "outcome": "passed",
+          "scope": "Exact PR Node 22.24.0 and 26.15.0 synthetic pilot, planner tests, profile and Chromium"
+        },
+        {
+          "id": "49672693063",
+          "outcome": "pending",
+          "scope": "Exact PR locked Rust storage/process/browser qualification in progress"
+        },
+        {
+          "id": "49672693151",
+          "outcome": "failed",
+          "scope": "Documentation consistency: candidate evidence record lacked required PR number 135; now added"
         }
       ],
       "scope": "Unmerged research candidate: file-scoped instructor identity, additive teacher-rule migration 018, direct-measured section-weighted Node/Rust quality objective",
-      "limitations": "Corrected exact-head Node 22/26, locked Rust/process, common-workload parity, full workload and independent review have not passed. No production authorization.",
-      "next": "Run exact-head Node 22/26, locked Rust/process and full workload CI after the fixture, reference and macro-hygiene corrections; inspect common-reference metrics and resource evidence before considering issue #111 complete.",
+      "limitations": "Node 22/26 exact-head pilot passed. Locked Rust/process, corrected docs consistency, actual same-workload resource artifact inspection, full workload acceptance and independent review remain outstanding. No production authorization.",
+      "next": "Finish exact-head locked Rust/process and docs checks; inspect common-reference quality, Node/Rust CPU/RSS/HWM artifact values, 205-file full-term correctness and resource evidence; obtain independent review before considering issue #111 complete.",
       "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
     }
   ]
