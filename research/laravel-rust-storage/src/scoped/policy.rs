@@ -29,7 +29,7 @@ struct Save{space:String,term:String,context:String,expected_revision:i64,expect
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Read{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64}
-pub(super) struct Policy{pub(super) revision:i64,config:Config}
+pub(super) struct Policy{pub(super) revision:i64,config:Config,cohorts:BTreeMap<Course,BTreeMap<String,bool>>}
 #[derive(Clone)]
 pub(super) struct Fact{
  pub(super) offering:String,pub(super) component:String,pub(super) instructor:String,pub(super) day:i64,pub(super) start:i64,pub(super) end:i64,pub(super) credits:i64,pub(super) courses:Vec<Course>
@@ -58,6 +58,11 @@ fn validate(c:&Config)->laravel::Result<()>{
  Ok(())
 }
 impl Policy{
+ fn new(revision:i64,config:Config)->Self{
+  let mut cohorts:BTreeMap<Course,BTreeMap<String,bool>>=BTreeMap::new();
+  for l in &config.cohorts{if matches!(l.mode.as_str(),"hard"|"soft"){cohorts.entry((l.file.clone(),l.course.clone())).or_default().insert(l.cohort.clone(),l.mode=="hard");}}
+  Self{revision,config,cohorts}
+ }
  pub(super) fn template(&self,day:i64,start:i64,end:i64,signature:Option<(i64,i64)>)->Option<&Template>{
   let (t,p)=signature?;self.config.templates.iter().find(|x|(x.day,x.start_minute,x.end_minute,x.theory100,x.practical100)==(day,start,end,t,p))
  }
@@ -65,11 +70,12 @@ impl Policy{
  pub(super) fn credit_cap_ok(&self,cap:Option<i64>,used:i64)->bool{cap.map_or(!self.config.require_known_credit_cap,|v|used<=v)}
  pub(super) fn conflicts(&self,a:&[Course],b:&[Course])->(bool,bool){
   let mut hard=false;let mut soft=false;
-  for x in &self.config.cohorts{
-   if !matches!(x.mode.as_str(),"hard"|"soft")||!a.iter().any(|c|c.0==x.file&&c.1==x.course){continue}
-   for y in &self.config.cohorts{
-    if x.cohort!=y.cohort||(x.file==y.file&&x.course==y.course)||!matches!(y.mode.as_str(),"hard"|"soft")||!b.iter().any(|c|c.0==y.file&&c.1==y.course){continue}
-    if x.mode=="hard"||y.mode=="hard"{hard=true}else{soft=true}
+  for x in a{
+   let Some(xlinks)=self.cohorts.get(x)else{continue};
+   for y in b{
+    if x==y{continue}
+    let Some(ylinks)=self.cohorts.get(y)else{continue};
+    for (cohort,xhard) in xlinks{if let Some(yhard)=ylinks.get(cohort){if *xhard||*yhard{hard=true}else{soft=true}}}
    }
   }
   (hard,soft)
@@ -83,7 +89,7 @@ pub(super) async fn load(tx:&mut db::Transaction<'_>,space:&str,term:&str,contex
  let row=tx.query("SELECT revision,body FROM scoped_teaching_policies WHERE space=? AND term=? AND context=? ORDER BY revision DESC LIMIT 1").bind(space).bind(term).bind(context).select_one().await?;
  if let Some(row)=row{
   let config:Config=serde_json::from_str(&row.try_get::<String>("body")?)?;validate(&config)?;
-  Ok(Some(Policy{revision:row.try_get("revision")?,config}))
+  Ok(Some(Policy::new(row.try_get("revision")?,config)))
  }else{Ok(None)}
 }
 pub(super) async fn save(request:Request)->laravel::Result<Response>{
@@ -95,7 +101,7 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   let tr=teaching::term_revision(tx,&input.term,true).await?;
   laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
   let rows=tx.query("SELECT file FROM scoped_context_files WHERE space=? AND term=? AND context=? ORDER BY file").bind(&input.space).bind(&input.term).bind(&input.context).select().await?;
-  let required=rows.iter().map(|r|r.try_get::<String>("file")).collect::<Result<BTreeSet<_>,_>>()?;
+  let mut required=BTreeSet::new();for row in rows{required.insert(row.try_get::<String>("file")?);}
   laravel::abort_unless(files.keys().eq(required.iter()),422)?;
   let (before_files,after_files)=teaching::check_files(tx,&input.space,&input.term,&files).await?;
   for c in &input.policy.cohorts{
@@ -180,6 +186,6 @@ pub(super) async fn evidence(tx:&mut db::Transaction<'_>,space:&str,term:&str,co
 fn exact_fractional_segments_and_cohort_modes(){
  let config:Config=serde_json::from_value(json!({"evidenceReference":"Synthetic","minutesPerTheoryCredit":50,"minutesPerPracticalCredit":100,"requireKnownCreditCap":true,"minimumDirectQuality":60,"templates":[{"day":0,"startMinute":630,"endMinute":785,"theory100":150,"practical100":50,"segments":[{"startMinute":630,"endMinute":705,"kind":"theory"},{"startMinute":735,"endMinute":785,"kind":"practical"}],"breaks":[{"startMinute":705,"endMinute":735}]}],"cohorts":[{"file":"a","course":"1","cohort":"C","mode":"hard"},{"file":"b","course":"2","cohort":"C","mode":"soft"},{"file":"a","course":"3","cohort":"D","mode":"soft"},{"file":"b","course":"4","cohort":"D","mode":"soft"},{"file":"b","course":"5","cohort":"C","mode":"pending"}]})).unwrap();
  assert!(valid_template(&config.templates[0],&config));let mut invalid=config.templates[0].clone();invalid.theory100=149;assert!(!valid_template(&invalid,&config));invalid=config.templates[0].clone();invalid.breaks.clear();assert!(!valid_template(&invalid,&config));
- let p=Policy{revision:1,config};let c=|f:&str,c:&str|vec![(f.to_owned(),c.to_owned())];
+ let p=Policy::new(1,config);let c=|f:&str,c:&str|vec![(f.to_owned(),c.to_owned())];
  assert_eq!(p.conflicts(&c("a","1"),&c("b","2")),(true,false));assert_eq!(p.conflicts(&c("a","1"),&c("a","1")),(false,false));assert_eq!(p.conflicts(&c("a","3"),&c("b","4")),(false,true));assert_eq!(p.conflicts(&c("a","1"),&c("b","5")),(false,false));assert!(!p.credit_cap_ok(None,0));assert!(p.credit_cap_ok(Some(200),200));assert!(!p.credit_cap_ok(Some(199),200));
 }

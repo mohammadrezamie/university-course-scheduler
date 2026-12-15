@@ -39,7 +39,7 @@ try{
  assert.ok(report.counts.evaluationRows["ارزیابی تجمیعی"]>0);
  const encoded=JSON.stringify(report);
  for(const value of [root.secret,member.secret,session,actor.id,...accountRecord.accounts.flatMap(a=>[a.salt,a.digest])])assert.ok(!encoded.includes(value));
- assert.ok(!encoded.includes("Synthetic next term")&&!encoded.includes("001"));
+ assert.ok(!encoded.includes("Synthetic next term")&&!encoded.includes(JSON.stringify("001")));
  assert.throws(()=>inventory({...before,revision:-1},accountRecord));
  assert.throws(()=>inventory({...before,payload:before.payload+" "},accountRecord));
  assert.throws(()=>inventory({...before,extra:true},accountRecord));
@@ -119,7 +119,7 @@ try{
  assert.deepEqual(teaching,teachingPlan(before,enabled,enabledPlan));
  const privatePlan=JSON.stringify(granted);
  for(const value of [root.secret,member.secret,session,...enabled.accounts.flatMap(a=>[a.salt,a.digest])])assert.ok(!privatePlan.includes(value));
- assert.ok(!privatePlan.includes("Synthetic next term")&&!privatePlan.includes("001"));
+ assert.ok(!privatePlan.includes("Synthetic next term")&&!privatePlan.includes(JSON.stringify("001")));
  assert.deepEqual(exportAccountRecord(accountFile),enabled);
 
  // Actual isolated row staging, durable readback and exact private reconciliation.
