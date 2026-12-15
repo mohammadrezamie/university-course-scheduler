@@ -133,5 +133,8 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Implement bounded authenticated logical backup and atomic independent restore candidate; CI pending.
 - [ ] Verify backup exact-head tests, full schema compatibility and production operator/file/key custody/retention/recovery rehearsal; no live activation.
 
+- [x] Add versioned narrow OpenAPI/JSON Schema and shared 17-case Node/Laravel behavior corpus; exact CI pending.
+- [ ] Verify both runtime lanes, correct observed discrepancies, review schema conformance and expand to account, academic and planner contracts before any importer/client rollout.
+
 - [x] Record initial backup compile failure; replace dynamic SQL with static allowlisted descriptors.
 - [ ] Verify corrected recovery and shared contract CI before integration.
