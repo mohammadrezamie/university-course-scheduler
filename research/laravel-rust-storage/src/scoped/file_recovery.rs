@@ -3,8 +3,9 @@ use super::*;
 use std::io::{Read,Write};
 use std::path::Path;
 const FORMAT:&str="vahedchi-scoped-sqlite-research-v1";
-const MAX_DB:usize=4*1024*1024;
-const MAX_ENVELOPE:usize=32*1024*1024;
+// Bounded synthetic offline rehearsal: shared with the operator; no production quota claim.
+pub(crate) const MAX_DB:usize=8*1024*1024;
+pub(crate) const MAX_ENVELOPE:usize=64*1024*1024;
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Backup {format:String,sha256:String,bytes:Vec<u8>}
@@ -145,4 +146,17 @@ async fn scoped_offline_root_recovery_and_encrypted_stopped_file_restore()->lara
     browser(&reopened,"/scoped/v1/terms").cookie(SESSION_COOKIE,&member).json(json!({"space":b})).await.assert_status(404);
     browser(&reopened,"/scoped/v1/file/create").cookie(SESSION_COOKIE,&member).json(json!({"space":a,"term":term,"expectedRevision":4,"expectedTermRevision":2,"name":"Denied"})).await.assert_status(403);
     db.close().await;Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn scoped_backup_bounds_reject_oversized_raw_before_encryption()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;
+    let path=dir.path().join("scope.sqlite");
+    let mut file=std::fs::File::create(path)?;
+    file.write_all(b"SQLite format 3\0")?;
+    file.set_len((MAX_DB+1) as u64)?;
+    drop(file);
+    assert!(capture_stopped(dir.path(),&[7u8;32]).is_err());
+    Ok(())
 }

@@ -1,7 +1,6 @@
 // Explicit stopped synthetic service commands; no remote recovery or automatic retention deletion.
 use super::*;
-const MAX_ENVELOPE:usize=32*1024*1024;
-const MAX_DB:usize=4*1024*1024;
+use file_recovery::{MAX_DB,MAX_ENVELOPE};
 fn env_path(name:&str)->io::Result<PathBuf>{Ok(PathBuf::from(std::env::var_os(name).ok_or_else(fail)?))}
 fn parent(path:&Path)->io::Result<&Path>{
  require(path.is_absolute()&&path.file_name().is_some())?;

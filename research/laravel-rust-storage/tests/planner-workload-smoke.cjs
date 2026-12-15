@@ -110,12 +110,16 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  const sourceBytes=fs.statSync(path.join(dir,"scope.sqlite")).size;
  const keyDir=path.join(temp,"workload-keys"),backupDir=path.join(temp,"workload-backups"),restored=path.join(temp,"workload-restored");fs.mkdirSync(keyDir,{mode:0o700});fs.mkdirSync(backupDir,{mode:0o700});
  const opts={...env,VAHEDCHI_KEY_PATH:path.join(keyDir,"key.bin"),VAHEDCHI_BACKUP_PATH:path.join(backupDir,"term.vch")};cli(["keygen"],true,opts);
- const withinBackupCap=sourceBytes<=4*1024*1024;
- cli(["backup"],withinBackupCap,opts);
- if(withinBackupCap){cli(["verify-backup"],true,opts);cli(["restore"],true,{...opts,VAHEDCHI_DATA_DIR:restored});await start({VAHEDCHI_DATA_DIR:restored});}
- else {assert.ok(!fs.existsSync(opts.VAHEDCHI_BACKUP_PATH),"oversized backup must not publish a file");await start(env);}
+ // The observed 205-file store exceeded the old 4 MiB limit. Full encrypted
+ // restore is now a required assertion, not an optional fallback to restart.
+ assert.ok(sourceBytes>4*1024*1024&&sourceBytes<=8*1024*1024,"fixture must exercise the expanded bounded backup range");
+ const backupStart=performance.now();cli(["backup"],true,opts);termMetrics.backupMs=Math.round(performance.now()-backupStart);
+ termMetrics.envelopeBytes=fs.statSync(opts.VAHEDCHI_BACKUP_PATH).size;assert.ok(termMetrics.envelopeBytes<=64*1024*1024);
+ const verifyStart=performance.now();cli(["verify-backup"],true,opts);termMetrics.verifyMs=Math.round(performance.now()-verifyStart);
+ const restoreStart=performance.now();cli(["restore"],true,{...opts,VAHEDCHI_DATA_DIR:restored});termMetrics.restoreMs=Math.round(performance.now()-restoreStart);
+ await start({VAHEDCHI_DATA_DIR:restored});
  await post("/scoped/v1/terms",{space:space.id},manager,401);await reconnect([]);assert.deepEqual(await allReports(),termReports);await walk(manager);await stop();
- termMetrics.sourceBytes=sourceBytes;termMetrics.encryptedRestoreVerified=withinBackupCap;termMetrics.exactAllReportReadback=true;termMetrics.totalFiles=files.length;termMetrics.totalContexts=1+termMetrics.additionalContexts;termMetrics.totalSessions=termReports.classCount;
+ termMetrics.sourceBytes=sourceBytes;termMetrics.encryptedRestoreVerified=true;termMetrics.exactAllReportReadback=true;termMetrics.totalFiles=files.length;termMetrics.totalContexts=1+termMetrics.additionalContexts;termMetrics.totalSessions=termReports.classCount;
  samples.sort((a,b)=>a-b);const q=p=>Math.round(samples[Math.ceil(samples.length*p)-1]*100)/100;
  const metrics={syntheticOnly:true,build:"debug",files:205,populatedFiles:205,scheduledContexts:1,activeSessions:6,parallelGroupsForOneCourse:5,editors:5,previewSamples:samples.length,previewP50Ms:q(.5),previewP95Ms:q(.95),previewP99Ms:q(.99),setupMs:Math.round(setupMs),concurrentApplyMs:Math.round(applyMs),previewResponseBytes:Buffer.byteLength(JSON.stringify(p)),expansions:p.expansions,serviceBefore:resourceBefore,serviceAfter:resourceAfter,commonSubsetComparison:comparison,fullTerm:termMetrics};
  const out=process.env.VAHEDCHI_REPORT_ARTIFACTS||"/tmp/vch-scoped-report";fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,"planner-workload-metrics.json"),JSON.stringify(metrics,null,2));console.log("Scoped workload "+JSON.stringify(metrics));
