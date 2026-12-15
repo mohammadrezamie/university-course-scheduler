@@ -5,6 +5,7 @@ use laravel::hash;
 // Bound expensive unauthenticated password work per process, independently of minute quotas.
 // Wait outside database transactions; the server already bounds concurrent connections.
 static PASSWORD_WORK:tokio::sync::Semaphore=tokio::sync::Semaphore::const_new(4);
+const MAX_ACCOUNT_SESSIONS:i64=8;
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
 struct Login{username:String,secret:String}
@@ -105,6 +106,7 @@ pub(super) async fn login(request:Request)->laravel::Result<Response>{
   if let Some(hash)=&upgrade{tx.query("UPDATE members SET token_digest=? WHERE id=?").bind(hash.as_str()).bind(&a.id).update().await?;}
   tx.query("DELETE FROM auth_sessions WHERE expires_at<=unixepoch()").delete().await?;
   if let Some(previous)=&previous{tx.query("DELETE FROM auth_sessions WHERE token_digest=?").bind(previous).delete().await?;}
+  laravel::abort_unless(tx.query("SELECT count(*) FROM auth_sessions WHERE account_id=?").bind(&a.id).scalar::<i64>().await?.unwrap_or(MAX_ACCOUNT_SESSIONS)<MAX_ACCOUNT_SESSIONS,409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?.unwrap_or(500)<500,409)?;
   let token=accounts::random();
   tx.query("INSERT INTO auth_sessions VALUES(?,?,?,unixepoch()+28800)").bind(digest(&token)).bind(&a.id).bind(a.generation).insert().await?;
@@ -179,5 +181,30 @@ async fn scoped_invitation_acceptance_revocation_and_bounded_authentication()->l
  for _ in 0..10{browser(&app,"/research/v1/auth/login").json(json!({"username":unknown,"secret":"Synthetic wrong password"})).await.assert_status(401);}
  browser(&app,"/research/v1/auth/login").json(json!({"username":unknown,"secret":"Synthetic wrong password"})).await.assert_status(429);
  assert!(db.query("SELECT count(*) FROM scoped_auth_limits").scalar::<i64>().await?.unwrap_or(1000)<=257);
+ db.close().await;Ok(())
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn scoped_session_cap_preserves_rotation_and_other_accounts()->laravel::Result<()>{
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
+ let db=connection(&app).await?;let root_secret=accounts::seed(&db,"root-id","root","root").await?;
+ let root=accounts::login_token(&app,"root",&root_secret).await;
+ let space=browser(&app,"/scoped/v1/workspace/create").cookie(SESSION_COOKIE,&root).json(json!({"name":"Synthetic"})).await;space.assert_ok();let space=space.json()["id"].as_str().unwrap().to_owned();
+ let invite=browser(&app,"/scoped/v1/invite").cookie(SESSION_COOKIE,&root).json(json!({"space":space,"expectedRevision":1,"role":"manager","name":"Synthetic"})).await;invite.assert_ok();let invite=invite.json();
+ fixture_accept(&app,&invite).await;
+ db.query("DELETE FROM scoped_auth_limits").delete().await?;
+ let username=invite["username"].as_str().unwrap();let password=fixture_password(&invite);
+ let account=invite["membership"]["actor"].as_str().unwrap();
+ let mut tokens=Vec::new();
+ for _ in 0..MAX_ACCOUNT_SESSIONS{tokens.push(accounts::login_token(&app,username,&password).await);}
+ let body=json!({"username":username,"secret":password});
+ browser(&app,"/research/v1/auth/login").json(body.clone()).await.assert_status(409);
+ browser(&app,"/research/v1/auth/login").cookie(SESSION_COOKIE,&tokens[0]).json(body).await.assert_ok();
+ assert_eq!(db.query("SELECT count(*) FROM auth_sessions WHERE account_id=?").bind(account).scalar::<i64>().await?,Some(MAX_ACCOUNT_SESSIONS));
+ browser(&app,"/scoped/v1/terms").cookie(SESSION_COOKIE,&tokens[0]).json(json!({"space":space})).await.assert_status(401);
+ browser(&app,"/scoped/v1/terms").cookie(SESSION_COOKIE,&tokens[1]).json(json!({"space":space})).await.assert_ok();
+ browser(&app,"/scoped/v1/terms").cookie(SESSION_COOKIE,&root).json(json!({"space":space})).await.assert_ok();
+ assert_eq!(db.query("SELECT count(*) FROM auth_sessions WHERE account_id='root-id'").scalar::<i64>().await?,Some(1));
  db.close().await;Ok(())
 }

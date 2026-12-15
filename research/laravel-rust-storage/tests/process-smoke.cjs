@@ -142,6 +142,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   const acceptFixture=async(invite)=>{const password=require("node:crypto").randomBytes(24).toString("base64url");assert.ok(invite.invitation);await post("/scoped/v1/auth/accept-invitation",{username:invite.username,invitation:invite.invitation,password});return password;};
   await require("./migration-catalog-smoke.cjs")({temp,cli,start,stop,post,login,acceptFixture});
   await require("./catalog-reuse-smoke.cjs")({temp,cli,start,stop,post,login,acceptFixture});
+  await require("./auth-race-smoke.cjs")({temp,cli,start,stop,post,login,request,acceptFixture});
   console.log("Actual scoped process: initialization/migration/bootstrap, health, writer exclusion, HTTP scope/stale denial, graceful restart/session retirement, schema and corruption refusal passed.");
  }finally{if(proc&&proc.exitCode===null&&proc.signalCode===null){proc.kill("SIGKILL");await once(proc,"exit")}fs.rmSync(temp,{recursive:true,force:true})}
 })().catch(error=>{console.error(error.message);process.exitCode=1});

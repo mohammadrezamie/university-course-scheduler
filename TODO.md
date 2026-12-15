@@ -83,3 +83,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 
 - [x] #108 merged and verified; #120: 13/25 closed, 12 open. [Exact integrated CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49622659627).
 - [ ] #105 combined invitation, historical migration and catalog regression; independent security review mandatory.
+
+- [ ] #105: per-account session cap and actual acceptance/revoke/reset race candidate; current-main reconciliation, exact CI and independent security review required.
