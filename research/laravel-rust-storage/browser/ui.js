@@ -56,9 +56,9 @@
   const disabled=!s.file||s.file.archived||s.term.archived||!d;for(const form of [$("new-course"),$("new-teacher"),$("demand")])for(const x of form.elements)x.disabled=disabled;
   if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);
  }
- async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;running=true;status("در حال دریافت…","busy");document.body.setAttribute("aria-busy","true");try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
+ async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;running=true;status("در حال دریافت…","busy");document.body.setAttribute("aria-busy","true");for(const id of ["signin","workspace","details"])$(id).inert=true;try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
  catch(e){render();const saved=$("status").dataset.state==="saved";status(e.status===409?(saved?"ثبت انجام شد؛ اطلاعات تغییر کرده، فضا را دوباره انتخاب کنید":"اطلاعات تغییر کرده؛ فضا را دوباره انتخاب کنید. ثبت خودکار انجام نشد."):e.status===401||e.status===403||e.status===404?"دسترسی برقرار نیست؛ دوباره وارد شوید.":e.status===422?"اطلاعات یا قالب خروجی معتبر نیست؛ ورودی را بررسی کنید.":"عملیات تأیید نشد؛ اطلاعات را بازخوانی کنید.",e.status===409?"stale":"error");}
- finally{running=false;document.body.removeAttribute("aria-busy");}}
+ finally{for(const id of ["signin","workspace","details"])$(id).inert=false;running=false;document.body.removeAttribute("aria-busy");}}
  const submit=(id,fn)=>$(id).addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget,fields=Object.fromEntries(new FormData(form));fn(fields,form);});
  submit("signin",(v,form)=>act(async()=>{try{await c.login(v.username,v.secret);}finally{form.elements.secret.value="";}},"ورود موفق"));
  $("refresh").onclick=()=>act(()=>c.refresh());$("logout").onclick=()=>act(()=>c.logout(),"خروج انجام شد");
@@ -76,7 +76,7 @@
  $("evaluation-read").onclick=()=>act(async()=>{const e=form("evaluation"),v=await c.readEvaluation(e.instructor.value,e.course.value);evalKey=JSON.stringify([e.instructor.value,e.course.value]);for(const k of scoreIds)e[k].value=v.evaluation?.scores[k]??"";},"ارزیابی خوانده شد");
  submit("evaluation",v=>act(()=>c.saveEvaluation(v.instructor,v.course,c.state().evaluation?.evaluation?.revision??0,scoreIds.map(criterion=>({criterion,score:bound(v[criterion],100)}))),"ارزیابی ثبت شد",true));
  submit("new-offering",(v,f)=>act(async()=>{await c.createOffering(v.course,nullableInt(v.capacity),nullableInt(v.seats),v.program,v.cohort);f.reset();},"گروه ثبت شد",true));
- $("offering").onchange=e=>{if(e.target.value)act(()=>c.readOffering(e.target.value),"گروه خوانده شد");else render();};
+ $("offering").onchange=e=>{if(e.target.value)act(()=>c.readOffering(e.target.value),"گروه خوانده شد");else act(()=>c.readOffering(null));};
  $("configure-component").onclick=()=>act(()=>c.configureComponent(c.state().selectedOffering.id),"جزء ثبت شد",true);
  submit("new-context",v=>act(()=>c.createContext(v.name,[{name:v.room,capacity:nullableInt(v.capacity)},...(v.room2.trim()?[{name:v.room2,capacity:nullableInt(v.capacity2)}]:[])]),"محیط ثبت شد",true));
  form("teacher-rule").instructor.onchange=()=>{ruleKey=null;$("rule-save").disabled=true;$("rule-result").textContent="";};
@@ -85,6 +85,7 @@
  submit("teaching-policy",(v,f)=>act(()=>c.savePolicy(v.course,v.reference,bound(v.theory,1440),bound(v.practical,1440),bound(v.gap,1440),[{day:Number(v.day),startMinute:minute(v.start)},...(v.day2!==""?[{day:Number(v.day2),startMinute:minute(v.start2)}]:[])],bound(v.minimum,100),f.elements.knownCap.checked),"الگو ثبت شد",true));
  submit("manual-session",v=>act(()=>c.createSession(c.state().selectedOffering.id,v.component,v.instructor,v.room,v.day,v.start,v.end),"جلسه ثبت شد",true));
  submit("auto-plan",v=>act(()=>c.previewPlan(c.state().selectedOffering.id,nullableInt(v.newGroups)),"پیشنهاد آماده است"));
+ form("auto-plan").newGroups.oninput=()=>{if(!running){c.clearPreview();$("proposals").replaceChildren(new Option("انتخاب کنید",""));$("plan-diagnostics").textContent="";showProposal();}};
  $("proposals").onchange=showProposal;$("apply-plan").onclick=()=>act(()=>c.applyPlan($("proposals").value),"پیشنهاد ثبت شد",true);
  form("edit-session").id.onchange=()=>{const x=sessionChoice(),e=form("edit-session");if(x){e.instructor.value=x.instructor;e.room.value=x.room;e.day.value=String(x.day);e.start.value=clock(x.startMinute);e.end.value=clock(x.endMinute);}sessionButtons();};
  submit("edit-session",v=>act(()=>c.editSession(v.id,v.instructor,v.room,v.day,v.start,v.end),"جلسه ویرایش شد",true));

@@ -374,3 +374,6 @@ Exact preceding `49359a3e187128a89c04d50d85d2be1ee06120a2` [CI 49642912770](http
 
 ### Functional browser pagination candidate — #114
 Revision-pinned independent catalog, demand, offering and session pages now expose first/previous/next navigation, with return-to-first controls for workspace/term/file discovery. Missing demand on a different loaded page is explicitly distinct from unknown demand. Successful page changes clear transient proposal/evaluation/rule/selection state; stale pages fail closed. Added actual HTTPS Chromium regression with 51 synthetic courses, independent demand/catalog navigation and concurrent revision denial. No new dependency or server schema; exact candidate CI pending. Full coordinated multi-file editor, independent security and academic acceptance, and production release remain open. No issue closure claimed.
+
+
+Bind browser evaluation saves to the actually read pair and revision; disable interaction during requests, invalidate old preview when changing offering or group count, and correct UI fixture selection so reading an evaluation/rule is not inadvertently invalidated by reselecting it. Preserve all revision-pinned pagination from exact 97192d49b6b4ed6e1e49fde443c373fe02cb4599; no claim that its head includes these later changes. Exact browser CI required.

@@ -54,14 +54,14 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const teacher=teachers.items[0].id;
   await submit(a,"demand",{course,requested:"2"},"تقاضا ثبت شد");
   await a.locator("#evaluation [name=instructor]").selectOption(teacher);await a.locator("#evaluation [name=course]").selectOption(course);await a.locator("#evaluation-read").click();await wait(a,"ارزیابی خوانده شد");
-  await submit(a,"evaluation",{instructor:teacher,course,K01:"80",K02:"80",K03:"80",K04:"80",K05:"80",K06:"80"},"ارزیابی ثبت شد");
+  await submit(a,"evaluation",{K01:"80",K02:"80",K03:"80",K04:"80",K05:"80",K06:"80"},"ارزیابی ثبت شد");
   await submit(a,"new-offering",{course,capacity:"20",seats:"20",program:"Synthetic program",cohort:"Synthetic cohort"},"گروه ثبت شد");
   const offering=await a.locator("#offering option").nth(1).getAttribute("value");assert.ok(offering);
   const pickOffering=async()=>{await a.locator("#offering").selectOption(offering);await wait(a,"گروه خوانده شد");};
   await pickOffering();await a.locator("#configure-component").click();await wait(a,"جزء ثبت شد");
   await submit(a,"new-context",{name:"Synthetic UI context",room:"Room A",capacity:"20",room2:"Room B",capacity2:"20"},"محیط ثبت شد");
   await a.locator("#teacher-rule [name=instructor]").selectOption(teacher);await a.locator("#rule-read").click();await wait(a,"شرایط خوانده شد");
-  await submit(a,"teacher-rule",{instructor:teacher,course,day:"0",start:"08:00",end:"16:00",day2:"1",cap:"330"},"شرایط ثبت شد");
+  await submit(a,"teacher-rule",{course,day:"0",start:"08:00",end:"16:00",day2:"1",cap:"330"},"شرایط ثبت شد");
   await submit(a,"teaching-policy",{course,reference:"Synthetic explicit minutes",theory:"50",practical:"100",gap:"30",day:"0",start:"08:00",day2:"1",start2:"08:00",minimum:"60"},"الگو ثبت شد");
   await pickOffering();
   const component=await a.locator("#manual-session [name=component] option").nth(1).getAttribute("value"),room=await a.locator("#manual-session [name=room] option").nth(1).getAttribute("value");assert.ok(component&&room);
