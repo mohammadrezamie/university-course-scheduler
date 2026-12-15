@@ -131,4 +131,9 @@ function createStage(dir,workspace,accounts,request,{syntheticOnly=false}={}){
   fail();
  }
 }
-module.exports={createStage,verifyStage};
+// Caller obtains exactly the validated source projection, not arbitrary supplied stage rows.
+function reconciledRows(dir,workspace,accounts,request,options){
+ verifyStage(dir,workspace,accounts,request,options);
+ return expected(workspace,accounts,request);
+}
+module.exports={createStage,verifyStage,reconciledRows};
