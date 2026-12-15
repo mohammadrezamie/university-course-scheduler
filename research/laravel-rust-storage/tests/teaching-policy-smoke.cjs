@@ -64,6 +64,22 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acc
  await call("teaching/session/edit",edit(0,0,0,3),409);
  const movedReport=await reportNow();assert.equal(movedReport.offerings.find(x=>x.id===groups[0].id).sessions[0].day,1);
  const returned=adopt(await call("teaching/session/edit",edit(0,0,0,4))).session;assert.equal(returned.id,first.id);assert.equal(returned.revision,5);assert.equal(returned.policyTiming.occupiedMinutes,155);
+ const ruleKey=()=>({...at(),instructorFile:file,instructor:teachers[0].id});
+ const windows=[{day:0,startMinute:600,endMinute:900},{day:1,startMinute:600,endMinute:900}];
+ const ruleEdit=(availability=windows,maxOccupiedMinutes=420,courses=eligible)=>({...ruleKey(),files:pins(),eligible:courses,availability,maxOccupiedMinutes});
+ const readRules=()=>call("teaching/rules/read",ruleKey());
+ const oldRules=await readRules();assert.equal(oldRules.rules.maxOccupiedMinutes,420);
+ await call("teaching/rules/read",ruleKey(),404,oc);
+ await call("teaching/rules/change",ruleEdit(windows,420),422);
+ await call("teaching/rules/change",ruleEdit(windows.slice(1)),409); // existing day zero
+ await call("teaching/rules/change",ruleEdit(windows,154),409); // occupied 155
+ await call("teaching/rules/change",ruleEdit(windows,null),409); // known-limit history
+ await call("teaching/rules/change",ruleEdit(windows,420,eligible.slice(1)),409);
+ assert.deepEqual(await readRules(),oldRules);
+ const extended=[...windows,{day:2,startMinute:600,endMinute:900}];
+ const changedRules=adopt(await call("teaching/rules/change",ruleEdit(extended,400)));
+ assert.equal(changedRules.rules.maxOccupiedMinutes,400);
+ assert.deepEqual((await readRules()).rules,changedRules.rules);
  await call("teaching/session/create",timing(0,0,0,1,630,785),409); // same component twice
  await call("teaching/session/create",timing(1,1,1,0,630,680),409); // explicit hard cohort, different room/teacher
  await call("teaching/session/create",timing(1,0,0,0,785,835),422); // credit cap reached, occupied cap still available
@@ -110,7 +126,7 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acc
   assert.ok(!JSON.stringify(s).includes("PRIVATE_SYNTHETIC_HEAD")&&!JSON.stringify(s).includes("PRIVATE_SYNTHETIC_REPORT")&&!JSON.stringify(s).includes("Synthetic Family"));
   const workbook=bridge.educationFiles(e),sheet=workbook.workbookParts().get("xl/worksheets/sheet2.xml");
   assert.ok(sheet.includes("PRIVATE_SYNTHETIC_REPORT")&&sheet.includes("Synthetic Family")&&sheet.includes("09:30")&&sheet.includes("10:30–11:45")&&sheet.includes("12:15–13:05")&&sheet.includes('paperSize="9"')&&sheet.includes('mergeCell ref="H6:I6"'));
-  assert.ok(workbook.xlsx().length>0);return {p,e,s,policy:await call("teaching/policy/read",at()),review:await review()};
+  assert.ok(workbook.xlsx().length>0);return {p,e,s,policy:await call("teaching/policy/read",at()),review:await review(),rules:await readRules()};
  };
  const editCap=(max100,expectedRecordRevision)=>call("catalog/instructor/change",{stamp:stamp(),id:teachers[0].id,expectedRecordRevision,name:"Teacher A",appointment:"faculty",department:null,external:false,max100});
  adopt(await editCap(100,1));const overloaded=await review();assert.equal(overloaded.valid,false);assert.deepEqual(overloaded.issues,[{session:first.id,codes:["credit-cap-exceeded"]}]);
@@ -128,7 +144,7 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acc
  }
  await stop();
  const check=new DatabaseSync(path.join(dir,"scope.sqlite"),{readOnly:true});
- try{assert.equal(check.prepare("SELECT count(*) n FROM scoped_teaching_policies").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scoped_session_policy").get().n,5);assert.deepEqual(check.prepare("SELECT evidence_revision n FROM scoped_session_policy WHERE session=? ORDER BY evidence_revision").all(first.id).map(x=>x.n),[1,4,5]);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='editDraftSession'").get().n,2);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveDraftTeachingPolicy'").get().n,1);}finally{check.close();}
+ try{assert.equal(check.prepare("SELECT count(*) n FROM scoped_teaching_policies").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scoped_session_policy").get().n,5);assert.deepEqual(check.prepare("SELECT evidence_revision n FROM scoped_session_policy WHERE session=? ORDER BY evidence_revision").all(first.id).map(x=>x.n),[1,4,5]);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='editDraftSession'").get().n,2);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='changeDraftTeacherRules'").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveDraftTeachingPolicy'").get().n,1);}finally{check.close();}
  await start(env);root=await login("root",secret);assert.deepEqual(await read(),before);await stop();
  const keyDir=path.join(temp,"policy-keys"),backupDir=path.join(temp,"policy-backups");fs.mkdirSync(keyDir,{mode:0o700});fs.mkdirSync(backupDir,{mode:0o700});
  const opts={...env,VAHEDCHI_KEY_PATH:path.join(keyDir,"key"),VAHEDCHI_BACKUP_PATH:path.join(backupDir,"policy.vch")};cli(["keygen"],true,opts);cli(["backup"],true,opts);cli(["verify-backup"],true,opts);

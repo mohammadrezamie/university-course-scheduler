@@ -282,3 +282,6 @@ A stopped-writer backup must never expose an unauthenticated or partially writte
 
 
 Unlocked draft assignment edits must retain stable session and academic identity, validate against the same hard constraints as creation without counting the previous assignment twice, atomically revise the union of affected files and preserve immutable revisioned policy evidence and actor audit.
+
+
+Teaching-rule corrections require exact revisions and may not invalidate active assignments or rewrite historical checked/known-cap status. Preserve complete old/new rule evidence in audit; scope all reads to current authorization.
