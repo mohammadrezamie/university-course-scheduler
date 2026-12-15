@@ -708,6 +708,80 @@
       "limitations": "No recovery assertions executed.",
       "next": "Static allowlisted SQL and exact locked rerun.",
       "rollback": "Keep merged root recovery and Node reference."
+    },
+    {
+      "id": "recovery-44-corrected",
+      "decision": "VC-006",
+      "pr": 44,
+      "head": "c83b68c171ff35f03817d68ad5129aebd1379fd9",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49440521275",
+          "outcome": "passed",
+          "scope": "Locked encrypted snapshot/recovery and documentation"
+        },
+        {
+          "id": "49440521279",
+          "outcome": "passed",
+          "scope": "Locked encrypted snapshot/recovery and documentation"
+        }
+      ],
+      "scope": "Locked encrypted snapshot/recovery and documentation",
+      "limitations": "Synthetic research only; no full migration or runtime adoption.",
+      "next": "Reconcile branches and extend academic scope.",
+      "rollback": "Keep Node reference and no live writes."
+    },
+    {
+      "id": "header-45-combined",
+      "decision": "VC-006",
+      "pr": 45,
+      "head": "14926a968ccc2a57c73850bd2af5e173f77ccc06",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49440489035",
+          "outcome": "passed",
+          "scope": "Shared 17-case contract both runtimes and documentation"
+        },
+        {
+          "id": "49440489081",
+          "outcome": "passed",
+          "scope": "Shared 17-case contract both runtimes and documentation"
+        },
+        {
+          "id": "49440489090",
+          "outcome": "passed",
+          "scope": "Shared 17-case contract both runtimes and documentation"
+        }
+      ],
+      "scope": "Shared 17-case contract both runtimes and documentation",
+      "limitations": "Synthetic research only; no full migration or runtime adoption.",
+      "next": "Reconcile branches and extend academic scope.",
+      "rollback": "Keep Node reference and no live writes."
+    },
+    {
+      "id": "migration-46-initial",
+      "decision": "VC-006",
+      "pr": 46,
+      "head": "fd010597991443d405a23c4b562437f363cf8883",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49440851584",
+          "outcome": "passed",
+          "scope": "Read-only inventory on both Node versions and documentation"
+        },
+        {
+          "id": "49440851469",
+          "outcome": "passed",
+          "scope": "Read-only inventory on both Node versions and documentation"
+        }
+      ],
+      "scope": "Read-only inventory on both Node versions and documentation",
+      "limitations": "Synthetic research only; no full migration or runtime adoption.",
+      "next": "Reconcile branches and extend academic scope.",
+      "rollback": "Keep Node reference and no live writes."
     }
   ]
 }

@@ -138,3 +138,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Record initial backup compile failure; replace dynamic SQL with static allowlisted descriptors.
 - [ ] Verify corrected recovery and shared contract CI before integration.
+
+- [x] #44 corrected recovery and #45 shared contract passed and merged; initial #46 migration inventory passed.
+- [ ] Verify reconciled #46 before merge; expand academic scope without invalidating recovery.
