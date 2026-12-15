@@ -278,7 +278,10 @@ async fn cookie_only_origin_guard_rotation_and_no_store() -> laravel::Result<()>
 // and previously observed generation are preconditions, not substitutes for OS authorization.
 #[cfg(test)]
 pub(super) async fn recover_root_offline(conn: &db::Connection, expected_id: &str, expected_generation: i64) -> laravel::Result<String> {
-    conn.transaction(async |tx| {
+    recover_root_offline_with(conn,expected_id,expected_generation, |_| Ok(())).await
+}
+pub(super) async fn recover_root_offline_with(conn: &db::Connection, expected_id: &str, expected_generation: i64, persist: impl FnOnce(&str)->laravel::Result<()>) -> laravel::Result<String> {
+    conn.transaction(async move |tx| {
         tx.query("UPDATE auth_throttle SET attempts=attempts WHERE id=1").update().await?;
         laravel::abort_unless(!expected_id.is_empty() && (1..MAX_REV).contains(&expected_generation),422)?;
         let root=tx.query("SELECT a.id,a.generation FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND m.active=1").select_one().await?;
@@ -295,6 +298,7 @@ pub(super) async fn recover_root_offline(conn: &db::Connection, expected_id: &st
         // Stopped-service recovery is a maintenance boundary: retire every prior session.
         tx.query("DELETE FROM auth_sessions").delete().await?;
         tx.query("INSERT INTO root_recovery_audit(actor,target,at,before_generation,after_generation) VALUES('offline-operator',?,unixepoch(),?,?)").bind(&id).bind(generation).bind(generation+1).insert().await?;
+        persist(&secret)?;
         Ok(secret)
     }).await
 }

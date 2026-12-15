@@ -17,8 +17,8 @@ function request(route,body,cookie,origin="https://example.invalid"){
   });req.on("error",no);req.on("timeout",()=>req.destroy(new Error("timeout")));req.end(data);
  });
 }
-async function start(){
- port=await freePort();proc=spawn(binary,["serve"],{env:{...env,VAHEDCHI_PORT:String(port)},stdio:"ignore"});
+async function start(overrides={}){
+ port=await freePort();proc=spawn(binary,["serve"],{env:{...env,...overrides,VAHEDCHI_PORT:String(port)},stdio:"ignore"});
  for(let i=0;i<100;i++){assert.equal(proc.exitCode,null,"candidate exited before health");try{const res=await request("/health");if(res.status===200){assert.deepEqual(res.value,{ok:true,syntheticOnly:true,publicationAllowed:false});assert.equal(res.headers["cache-control"],"no-store");return}}catch{}await wait(100);}
  throw Error("candidate did not reach health");
 }
@@ -64,6 +64,64 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   const report=(await post("/scoped/v1/report/snapshot",{space:a.id,term:term.id,file:file.file.id,expectedRevision:course.revision,expectedTermRevision:1,expectedFileRevision:course.fileRevision,audience:"education"},next)).value;
   assert.equal(report.demand[0].theory100,150);assert.equal(report.demand[0].practical100,50);
   await stop();
+  const keyDir=path.join(temp,"keys"),backupDir=path.join(temp,"backups"),restored=path.join(temp,"restored"),badRestore=path.join(temp,"bad-restore");
+  fs.mkdirSync(keyDir,{mode:0o700});fs.mkdirSync(backupDir,{mode:0o700});
+  const key=path.join(keyDir,"key.bin"),wrong=path.join(keyDir,"wrong.bin"),bk=path.join(backupDir,"one.vch"),bk2=path.join(backupDir,"two.vch"),tamper=path.join(backupDir,"tamper.vch");
+  const opts={VAHEDCHI_KEY_PATH:key,VAHEDCHI_BACKUP_PATH:bk};
+  cli(["keygen"],true,opts);cli(["keygen"],false,opts);cli(["keygen"],true,{...opts,VAHEDCHI_KEY_PATH:wrong});
+  assert.equal(fs.statSync(key).size,32);assert.equal(fs.statSync(key).mode&0o777,0o600);
+  cli(["backup"],true,opts);cli(["backup"],false,opts);cli(["verify-backup"],true,opts);
+  cli(["backup"],true,{...opts,VAHEDCHI_BACKUP_PATH:bk2});
+  assert.notDeepEqual(fs.readFileSync(bk),fs.readFileSync(bk2),"fresh authenticated encryption required");
+  cli(["retention-check",bk,bk2],true,opts);cli(["retention-check",bk,bk],false,opts);
+  assert.equal(fs.statSync(bk).mode&0o777,0o600);assert.ok(!fs.readFileSync(bk,"utf8").includes("Synthetic course"));
+  const bytes=fs.readFileSync(bk);const tampered=Buffer.from(bytes);tampered[Math.floor(bytes.length/2)]^=1;fs.writeFileSync(tamper,tampered,{mode:0o600});
+  cli(["verify-backup"],false,{...opts,VAHEDCHI_KEY_PATH:wrong});
+  cli(["retention-check",bk,tamper],false,opts);
+  cli(["restore"],false,{...opts,VAHEDCHI_KEY_PATH:wrong,VAHEDCHI_DATA_DIR:badRestore});assert.ok(!fs.existsSync(badRestore));
+  cli(["restore"],false,{...opts,VAHEDCHI_BACKUP_PATH:tamper,VAHEDCHI_DATA_DIR:badRestore});assert.ok(!fs.existsSync(badRestore));
+  cli(["restore"],true,{...opts,VAHEDCHI_DATA_DIR:restored});cli(["restore"],false,{...opts,VAHEDCHI_DATA_DIR:restored});
+  const restoredDb=new DatabaseSync(path.join(restored,"scope.sqlite"),{readOnly:true});
+  assert.equal(restoredDb.prepare("SELECT count(*) AS n FROM auth_sessions").get().n,0);
+  assert.equal(restoredDb.prepare("SELECT theory100 FROM scoped_courses WHERE id=?").get(course.course.id).theory100,150);
+  assert.equal(restoredDb.prepare("SELECT count(*) AS n FROM scope_spaces").get().n,2);restoredDb.close();
+  await start({VAHEDCHI_DATA_DIR:restored});
+  await post("/scoped/v1/terms",{space:a.id},next,401);
+  const restoredCookie=await login(invited.username,invited.secret);
+  await post("/scoped/v1/file/read",{space:a.id,term:term.id,id:file.file.id},restoredCookie);
+  await post("/scoped/v1/terms",{space:b.id},restoredCookie,404);
+  const restoredReport=(await post("/scoped/v1/report/snapshot",{space:a.id,term:term.id,file:file.file.id,expectedRevision:course.revision,expectedTermRevision:1,expectedFileRevision:course.fileRevision,audience:"education"},restoredCookie)).value;
+  assert.equal(restoredReport.demand[0].theory100,150);
+  cli(["backup"],false,{...opts,VAHEDCHI_DATA_DIR:restored,VAHEDCHI_BACKUP_PATH:path.join(backupDir,"locked.vch")});
+  await stop();
+  cli(["root-info"],true,opts);cli(["root-recover"],false,{...opts,VAHEDCHI_BACKUP_PATH:tamper});
+  assert.ok(!fs.existsSync(path.join(dir,"root-recovery-credential")));
+  const pin=JSON.parse(fs.readFileSync(path.join(dir,"root-identity"),"utf8"));
+  fs.writeFileSync(path.join(dir,"root-identity"),JSON.stringify({...pin,generation:pin.generation+1}));
+  cli(["root-recover"],false,opts);assert.ok(!fs.existsSync(path.join(dir,"root-recovery-credential")));
+  fs.writeFileSync(path.join(dir,"root-identity"),JSON.stringify(pin));
+  const blockedOutput=path.join(dir,"root-recovery-credential");
+  fs.writeFileSync(blockedOutput,"reserved",{mode:0o600});
+  cli(["root-recover"],false,opts);
+  assert.equal(fs.readFileSync(blockedOutput,"utf8"),"reserved");fs.unlinkSync(blockedOutput);
+  cli(["root-recover"],true,opts);
+  const rotated=fs.readFileSync(path.join(dir,"root-recovery-credential"),"utf8");
+  assert.match(rotated,/^[a-f0-9]{64}$/);assert.notEqual(rotated,rootSecret);
+  assert.equal(fs.statSync(path.join(dir,"root-recovery-credential")).mode&0o777,0o600);
+  fs.unlinkSync(path.join(dir,"root-recovery-credential"));
+  cli(["root-recover"],false,opts);
+  await start();
+  cli(["backup"],false,{...opts,VAHEDCHI_BACKUP_PATH:path.join(backupDir,"locked-source.vch")});cli(["root-info"],false,opts);
+  await post("/research/v1/auth/login",{username:"root",secret:rootSecret},undefined,401);
+  const rotatedCookie=await login("root",rotated);
+  await post("/scoped/v1/terms",{space:a.id},next,401);
+  await post("/scoped/v1/file/read",{space:a.id,term:term.id,id:file.file.id},rotatedCookie);
+  await stop();
+  const auditDb=new DatabaseSync(path.join(dir,"scope.sqlite"),{readOnly:true});
+  assert.equal(auditDb.prepare("SELECT count(*) AS n FROM root_recovery_audit").get().n,1);
+  auditDb.close();
+  assert.ok(fs.existsSync(bk)&&fs.existsSync(bk2),"retention rehearsal must not delete backups");
+  console.log("Actual offline operator: exclusive encrypted backups, key/tamper rejection, retention check, isolated restore/session retirement, pinned root rotation and audit passed.");
   const db=new DatabaseSync(path.join(dir,"scope.sqlite"));db.exec("INSERT INTO migrations(migration,batch) VALUES ('unknown_schema',99)");db.close();
   cli(["serve"],false,{VAHEDCHI_PORT:String(await freePort())});cli(["migrate","--force"],false);
   const corrupt=path.join(temp,"corrupt");cli(["init"],true,{VAHEDCHI_DATA_DIR:corrupt});fs.writeFileSync(path.join(corrupt,"scope.sqlite"),"not sqlite");

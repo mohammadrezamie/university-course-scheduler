@@ -1,7 +1,9 @@
 // Explicit local-only synthetic service. Never an authorized production runtime.
 use super::*;
 use std::fs::{self,File,OpenOptions,DirBuilder};
-use std::io::{self,Write};
+use std::io::{self,Read,Write};
+use crate::scoped::file_recovery;
+mod operator;
 use std::os::unix::fs::{DirBuilderExt,MetadataExt,OpenOptionsExt};
 use std::path::{Path,PathBuf};
 use std::process::ExitCode;
@@ -51,7 +53,7 @@ fn lock(dir:&Path)->io::Result<File>{
  private_file(&dir.join("scope.sqlite"))?;private_file(&dir.join("writer.lock"))?;
  let lock=OpenOptions::new().read(true).write(true).open(dir.join("writer.lock"))?;
  lock.try_lock().map_err(io::Error::other)?;
- for side in ["scope.sqlite-wal","scope.sqlite-shm","scope.sqlite-journal","root-credential"]{
+ for side in ["scope.sqlite-wal","scope.sqlite-shm","scope.sqlite-journal","root-credential","root-identity","root-recovery-credential"]{
   let path=dir.join(side);
   match fs::symlink_metadata(&path){Ok(_)=>{private_file(&path)?;},Err(e) if e.kind()==io::ErrorKind::NotFound=>{},Err(e)=>return Err(e)}
  }
@@ -72,16 +74,21 @@ async fn schema(conn:&db::Connection)->laravel::Result<()> {
   Ok(())
  }).await
 }
-async fn start_barrier(app:&Application)->laravel::Result<()> {
- let conn=connection(app).await?;schema(&conn).await?;
+async fn check_store(conn:&db::Connection,retire_sessions:bool)->laravel::Result<()> {
+ schema(conn).await?;
  conn.transaction(async |tx|{
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND m.active=1").scalar::<i64>().await?==Some(1),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts WHERE role='root'").scalar::<i64>().await?==Some(1),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM members m LEFT JOIN auth_accounts a ON m.id=a.id WHERE a.id IS NULL").scalar::<i64>().await?==Some(0),409)?;
   laravel::abort_unless(tx.query("SELECT s.id FROM scope_spaces s LEFT JOIN scope_events e ON e.space=s.id GROUP BY s.id,s.revision HAVING count(e.id)<>s.revision OR min(e.revision)<>1 OR max(e.revision)<>s.revision LIMIT 1").select_one().await?.is_none(),409)?;
-  tx.query("DELETE FROM auth_sessions").delete().await?;
+  laravel::abort_unless(tx.query("SELECT count(*) FROM auth_audit h JOIN auth_accounts a ON a.id=h.actor JOIN auth_accounts t ON t.id=h.target WHERE a.role<>'root' OR t.role<>'member'").scalar::<i64>().await?==Some(0),409)?;
+  laravel::abort_unless(tx.query("SELECT count(*) FROM root_recovery_audit h JOIN auth_accounts a ON a.id=h.target WHERE a.role<>'root'").scalar::<i64>().await?==Some(0),409)?;
+  if retire_sessions{tx.query("DELETE FROM auth_sessions").delete().await?;}
   Ok(())
  }).await
+}
+async fn start_barrier(app:&Application)->laravel::Result<()> {
+ let conn=connection(app).await?;check_store(&conn,true).await
 }
 async fn bootstrap(app:&Application,dir:&Path)->laravel::Result<()> {
  let conn=connection(app).await?;schema(&conn).await?;
@@ -100,10 +107,17 @@ async fn bootstrap(app:&Application,dir:&Path)->laravel::Result<()> {
 fn runtime()->io::Result<tokio::runtime::Runtime>{tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()}
 fn run_inner()->io::Result<ExitCode>{
  require(std::env::var("VAHEDCHI_SYNTHETIC_ONLY").as_deref()==Ok("1"))?;
- let dir=PathBuf::from(std::env::var_os("VAHEDCHI_DATA_DIR").ok_or_else(fail)?);
  let args=std::env::args().skip(1).collect::<Vec<_>>();
+ if args==["keygen"]{operator::keygen()?;return Ok(ExitCode::SUCCESS)}
+ if args==["verify-backup"]{operator::verify()?;return Ok(ExitCode::SUCCESS)}
+ if args.first().is_some_and(|a|a=="retention-check"){operator::retention(&args[1..])?;return Ok(ExitCode::SUCCESS)}
+ let dir=PathBuf::from(std::env::var_os("VAHEDCHI_DATA_DIR").ok_or_else(fail)?);
  if args==["init"]{init(&dir)?;return Ok(ExitCode::SUCCESS)}
+ if args==["restore"]{operator::restore(&dir)?;return Ok(ExitCode::SUCCESS)}
  let _lock=lock(&dir)?;
+ if args==["backup"]{operator::backup(&dir)?;return Ok(ExitCode::SUCCESS)}
+ if args==["root-info"]{operator::root_info(&dir)?;return Ok(ExitCode::SUCCESS)}
+ if args==["root-recover"]{operator::root_recover(&dir)?;return Ok(ExitCode::SUCCESS)}
  // Do not expose framework's destructive CLI or implicitly upgrade a legacy store.
  if args==["migrate","--force"]{
   if fs::metadata(dir.join("scope.sqlite"))?.len()!=0{
