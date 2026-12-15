@@ -227,7 +227,7 @@ pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,r
  let mut used=a.credits;let mut soft=0;
  for b in &base{
   laravel::abort_unless(a.offering!=b.offering||a.component!=b.component,409)?;
-  if a.instructor==b.instructor{used+=b.credits;}
+  if a.instructor_file==b.instructor_file&&a.instructor==b.instructor{used+=b.credits;}
   if overlaps(&a,b){let (hard,warn)=p.conflicts(&a.courses,&b.courses);laravel::abort_unless(!hard,409)?;soft+=usize::from(warn);}
  }
  laravel::abort_unless(p.credit_cap_ok(cap,used),422)?;
