@@ -80,8 +80,12 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Paired v4 recovery and five-page Chromium PDF smoke passed in PR #30.
 - [ ] Physical print/Excel, approved academic policy and host/release gates remain.
 
-- [x] Report completeness indicators and bounded indexed export builder; regression/CI pending.
-- [x] Separate pinned RustSec advisory and license-inventory workflow; result and manual review pending.
+- [x] Report completeness indicators and bounded indexed export builder; PR #32 passed and merged.
+- [x] Separate pinned RustSec advisory and license-inventory workflow passed for candidate lock; manual review and scanner maintenance remain.
 
-- [x] Reclaim revoked sessions and enforce account recovery bounds before mutation; regression source added, CI pending.
-- [ ] Verify lifecycle hardening and integrate with #33 before release; independent account/security and actual operational recovery remain gates.
+- [x] Higher-credit theory slot and timing coverage candidate passed PR #33 CI; integration with #32 and new exact-head tests pending.
+- [ ] Review license expressions/notices, scanner tool-lock yanked warnings and complete Rust runtime qualification; no adoption from audit alone.
+
+- [x] Account lifecycle bounds and retired-session cleanup; #34 passed and merged.
+- [x] Integrated #34 into timing candidate and recorded release-readiness matrix; new combined CI pending.
+- [ ] Resolve remaining repository, academic, operator and owner release gates in docs/RELEASE_READINESS.md. Avoid opening unrelated parallel work while integration is pending.

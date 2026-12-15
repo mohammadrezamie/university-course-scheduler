@@ -102,4 +102,8 @@ Pending education drafts may store term/course defaults for notes and proposed p
 
 Report completeness review must expose counts of unresolved assignments and blank administrative fields without treating optional exam/equivalence information as mandatory or marking approval. Zero capacity is known, not missing. Bound expanded export rows consistently and preserve 15 data columns. Rust candidate advisory and license checks must be reproducible and independent of the working Node product.
 
+Custom provisional theory slots for 4–20 credits may be explicitly authored in synthetic rehearsal, without replacing existing 1–3 credit patterns or historical slots. Expose compatible-slot coverage by credit signature, not scheduling or institutional approval. Keep exact minutes, audit, revision, archive, and backup safeguards.
+
 Account mutations must preserve recoverable audit/generation bounds, reject atomically at limits and revoke affected sessions after durable commit. No automatic history truncation. Read-only account listing remains available at the audit limit.
+
+Use the release-readiness matrix to distinguish synthetic repository evidence, independent acceptance and live authorization; no gate may be waived merely to reach version 1. See docs/RELEASE_READINESS.md.

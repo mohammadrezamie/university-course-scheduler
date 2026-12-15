@@ -196,6 +196,113 @@
       "limitations": "No actual print/Excel signoff, full Rust parity, real policy or host deployment.",
       "next": "Audit dependency lock and improve draft report review.",
       "rollback": "Keep v4-compatible Node reader and protected backups."
+    },
+    {
+      "id": "report-audit-32",
+      "decision": "VC-006",
+      "pr": 32,
+      "head": "2664d3893be66f7d2e1750bd5727917545a868d8",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49431673879",
+          "outcome": "passed",
+          "scope": "Node/build/27 report groups/browser"
+        },
+        {
+          "id": "49431673829",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        },
+        {
+          "id": "49431674001",
+          "outcome": "passed",
+          "scope": "RustSec 356 lock entries zero known vulnerabilities; license metadata inventory"
+        }
+      ],
+      "scope": "Synthetic report and research-only dependency gate, merged",
+      "limitations": "DB e38d1f9528843c0beafa140dfd9f646e74728dec; scanner lock yanked warnings, local package license absent, manual notices review and full runtime security outstanding.",
+      "next": "Record local MIT metadata, rerun and review actual licenses; continue parity.",
+      "rollback": "Keep existing Node runtime, unchanged data schema."
+    },
+    {
+      "id": "timing-33",
+      "decision": "VC-002",
+      "pr": 33,
+      "head": "4f7aea915ae8afc550dd77502a574fcf2cb941ce",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49432120741",
+          "outcome": "passed",
+          "scope": "Node 22/26, six custom-slot checks, browser and generated files"
+        },
+        {
+          "id": "49432120843",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Synthetic higher-credit theory slot candidate",
+      "limitations": "Provisional only, no institutional approval or actual instructor availability.",
+      "next": "Integrated exact-head CI with #32.",
+      "rollback": "Preserve slot and audit identity; verify older reader compatibility."
+    },
+    {
+      "id": "account-34",
+      "decision": "VC-003",
+      "pr": 34,
+      "head": "dba22dd1954a360cac81e57da1cf4a43ecaf6e46",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49432890312",
+          "outcome": "passed",
+          "scope": "Node 22/26, nine account groups, generated bundles and Chromium"
+        },
+        {
+          "id": "49432890243",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Synthetic account lifecycle and recoverable bounds; merged",
+      "limitations": "No live account review, deployment or capacity proof.",
+      "next": "Integrate timing branch and complete independent security/operational review.",
+      "rollback": "No schema change; retain exact audit and compatible backup, never truncate."
+    },
+    {
+      "id": "timing-33-first-integration",
+      "decision": "VC-002",
+      "pr": 33,
+      "head": "3f5f8b1581bdc749944f18b37dba697d51ccfc8e",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49432534238",
+          "outcome": "passed",
+          "scope": "Node 22/26, browser and generated files"
+        },
+        {
+          "id": "49432534363",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49432534746",
+          "outcome": "passed",
+          "scope": "Locked Laravel HTTP"
+        },
+        {
+          "id": "49432534433",
+          "outcome": "passed",
+          "scope": "Independent Rust supply-chain rerun"
+        }
+      ],
+      "scope": "Timing/report integration candidate before #34 merge",
+      "limitations": "Synthetic only; exact updated integration and audit details require verification.",
+      "next": "Combine merged account changes, verify exact new head.",
+      "rollback": "No runtime or backup version change."
     }
   ]
 }

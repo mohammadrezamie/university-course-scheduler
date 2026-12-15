@@ -40,3 +40,5 @@ The existing Apps Script pilot is isolated and synthetic. No public private-sour
 - Education print and recovery acceptance: [Education report](EDUCATION_REPORT.md), [Coordinated recovery](COORDINATED_RECOVERY.md).
 
 - [Rust dependency review](RUST_DEPENDENCY_REVIEW.md): independent research dependency advisory and license evidence.
+
+- [Version 1 release readiness](RELEASE_READINESS.md): current gates, evidence and acceptance boundaries.
