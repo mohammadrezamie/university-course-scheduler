@@ -1,5 +1,7 @@
 # Repository instructions
 
+**Owner directive (VC-017):** Every merged development stage must close at least one real bounded delivery issue. Select or split an open issue with testable acceptance before implementation, use `Closes #N` in the PR body, require exact-head green relevant CI and full issue acceptance, then verify actual closure and update the live dashboard and parent checklists. Keep incomplete preparatory work draft or integrate it into a larger PR. Do not inflate progress with trivial issues or close umbrella/release gates for isolated research. The owner tracks live GitHub issue state rather than PR count. See [live issue dashboard](https://github.com/mohammadrezamie/university-course-scheduler/issues/120).
+
 **Owner clarification (VC-016):** No release deadline, calendar date, countdown, duration estimate or delivery-time promise for V1. Achieve the complete owner-approved V1 scope as quickly as feasible at the highest quality; do not omit required features or waive any acceptance gate for speed. Prior proposed two-day targets are superseded. Report completed, verified work, actual blockers and the next substantial implementation increment, not a projected completion time.
 
 ## Start and scope

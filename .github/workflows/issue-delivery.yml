@@ -1,0 +1,36 @@
+name: Issue-driven delivery
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+jobs:
+  linked-delivery:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Require an open bounded local delivery or governance issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          body="$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH")"
+          mapfile -t ids < <(printf '%s\n' "$body" | grep -Eio '(^|[[:space:]])closes[[:space:]]+#[1-9][0-9]*' | grep -Eo '[1-9][0-9]*' | sort -u || true)
+          if (( ${#ids[@]} == 0 )); then
+            echo "Add Closes #N for a real open delivery or governance issue."
+            exit 1
+          fi
+          for n in "${ids[@]}"; do
+            issue="$(gh api "repos/$GITHUB_REPOSITORY/issues/$n")"
+            if jq -e '.state == "open" and (.pull_request == null) and (.title | startswith("[V1][Delivery]") or startswith("[Governance]"))' <<< "$issue" > /dev/null; then
+              echo "Linked open delivery/governance issue #$n."
+              exit 0
+            fi
+          done
+          echo "No linked open bounded delivery/governance issue found."
+          exit 1
