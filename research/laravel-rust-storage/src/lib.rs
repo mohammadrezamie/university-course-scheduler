@@ -21,6 +21,7 @@ mod tests {
     mod instructors;
     mod aliases;
     mod planning;
+    mod faculty_screen;
     const MAX_REV: i64 = 9_007_199_254_740_991;
     const TERM: &str = "T-1";
     const ARCHIVED: &str = "T-2";
@@ -144,6 +145,7 @@ mod tests {
                     route.post("/research/v1/catalog/aliases/read", aliases::read);
                     route.post("/research/v1/catalog/alias/create", aliases::create);
                     route.post("/research/v1/catalog/course/resolve", aliases::resolve);
+                    route.post("/research/v1/planning/faculty-screen", faculty_screen::screen);
                     route.post("/research/v1/planning/read", planning::read);
                     route.post("/research/v1/planning/eligibility/save", planning::eligibility);
                     route.post("/research/v1/planning/availability/save", planning::availability);
