@@ -48,6 +48,22 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acc
  const first=adopt(await call("teaching/session/create",timing(0,0,0,0,630,785))).session;
  assert.equal(first.policyTiming.teachingMinutes,125);assert.equal(first.policyTiming.occupiedMinutes,155);assert.equal(first.policyTiming.template.theory100,150);assert.equal(first.policyTiming.template.practical100,50);
  assert.equal(first.officialWorkloadChecked,false);assert.equal(first.policyTiming.institutionApproved,false);
+ const edit=(day,teacher=0,room=0,sr=1)=>({id:first.id,expectedSessionRevision:sr,session:timing(0,teacher,room,day,630,785)});
+ const reportNow=()=>call("report/snapshot",{...stamp(),audience:"student"});
+ const beforeEdit=await reportNow();
+ await call("teaching/session/edit",edit(1),404,oc);
+ await call("teaching/session/edit",edit(1,1),422); // quality threshold
+ await call("teaching/session/edit",edit(0),422); // no-op
+ assert.deepEqual(await reportNow(),beforeEdit);
+ const lock=(operation,sr)=>({...at(),id:first.id,expectedSessionRevision:sr,files:pins(),operation});
+ adopt(await call("teaching/session/change",lock("lock",1)));
+ await call("teaching/session/edit",edit(1,0,0,2),409);
+ adopt(await call("teaching/session/change",lock("unlock",2)));
+ const moved=adopt(await call("teaching/session/edit",edit(1,0,1,3))).session;
+ assert.equal(moved.id,first.id);assert.equal(moved.revision,4);assert.equal(moved.day,1);assert.equal(moved.policyTiming.teachingMinutes,125);
+ await call("teaching/session/edit",edit(0,0,0,3),409);
+ const movedReport=await reportNow();assert.equal(movedReport.offerings.find(x=>x.id===groups[0].id).sessions[0].day,1);
+ const returned=adopt(await call("teaching/session/edit",edit(0,0,0,4))).session;assert.equal(returned.id,first.id);assert.equal(returned.revision,5);assert.equal(returned.policyTiming.occupiedMinutes,155);
  await call("teaching/session/create",timing(0,0,0,1,630,785),409); // same component twice
  await call("teaching/session/create",timing(1,1,1,0,630,680),409); // explicit hard cohort, different room/teacher
  await call("teaching/session/create",timing(1,0,0,0,785,835),422); // credit cap reached, occupied cap still available
@@ -107,7 +123,7 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acc
  }
  await stop();
  const check=new DatabaseSync(path.join(dir,"scope.sqlite"),{readOnly:true});
- try{assert.equal(check.prepare("SELECT count(*) n FROM scoped_teaching_policies").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scoped_session_policy").get().n,3);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveDraftTeachingPolicy'").get().n,1);}finally{check.close();}
+ try{assert.equal(check.prepare("SELECT count(*) n FROM scoped_teaching_policies").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scoped_session_policy").get().n,5);assert.deepEqual(check.prepare("SELECT evidence_revision n FROM scoped_session_policy WHERE session=? ORDER BY evidence_revision").all(first.id).map(x=>x.n),[1,4,5]);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='editDraftSession'").get().n,2);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveDraftTeachingPolicy'").get().n,1);}finally{check.close();}
  await start(env);root=await login("root",secret);assert.deepEqual(await read(),before);await stop();
  const keyDir=path.join(temp,"policy-keys"),backupDir=path.join(temp,"policy-backups");fs.mkdirSync(keyDir,{mode:0o700});fs.mkdirSync(backupDir,{mode:0o700});
  const opts={...env,VAHEDCHI_KEY_PATH:path.join(keyDir,"key"),VAHEDCHI_BACKUP_PATH:path.join(backupDir,"policy.vch")};cli(["keygen"],true,opts);cli(["backup"],true,opts);cli(["verify-backup"],true,opts);

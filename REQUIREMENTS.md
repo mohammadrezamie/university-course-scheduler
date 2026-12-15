@@ -279,3 +279,6 @@ Exact candidate `9cbfa24ee0ef3034f593a1105f1be4a961a13f0b`: [actual locked Rust 
 
 
 A stopped-writer backup must never expose an unauthenticated or partially written final pathname; publish only a verified staged inode without replacement and refuse interrupted two-link output.
+
+
+Unlocked draft assignment edits must retain stable session and academic identity, validate against the same hard constraints as creation without counting the previous assignment twice, atomically revise the union of affected files and preserve immutable revisioned policy evidence and actor audit.

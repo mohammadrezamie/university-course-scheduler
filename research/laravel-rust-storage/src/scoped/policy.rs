@@ -136,7 +136,7 @@ pub(super) async fn links(tx:&mut db::Transaction<'_>,space:&str,term:&str,offer
  laravel::abort_unless(!out.is_empty(),409)?;Ok(out)
 }
 pub(super) async fn active(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,p:&Policy)->laravel::Result<Vec<Fact>>{
- let rows=tx.query("SELECT s.id,s.instructor_file,s.offering,s.instructor,s.day,s.start_minute,s.end_minute,e.theory100,e.practical100,e.policy_revision,c.component FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id LEFT JOIN scoped_session_components c ON c.space=s.space AND c.term=s.term AND c.context=s.context AND c.session=s.id WHERE s.space=? AND s.term=? AND s.context=? AND s.cancelled=0 ORDER BY s.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
+ let rows=tx.query("SELECT s.id,s.instructor_file,s.offering,s.instructor,s.day,s.start_minute,s.end_minute,e.theory100,e.practical100,e.policy_revision,c.component FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id AND e.evidence_revision=(SELECT max(v.evidence_revision) FROM scoped_session_policy v WHERE v.space=s.space AND v.term=s.term AND v.context=s.context AND v.session=s.id) LEFT JOIN scoped_session_components c ON c.space=s.space AND c.term=s.term AND c.context=s.context AND c.session=s.id WHERE s.space=? AND s.term=? AND s.context=? AND s.cancelled=0 ORDER BY s.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
  laravel::abort_unless(rows.len()<=1000,422)?;let mut out=Vec::new();
  for row in rows{
   let rr:Option<i64>=row.try_get("policy_revision")?;let c:Option<String>=row.try_get("component")?;
@@ -200,7 +200,7 @@ pub(super) async fn revalidate(request:Request)->laravel::Result<Response>{
   Ok(json!({"revision":rev,"termRevision":tr,"policyRevision":p.revision,"valid":issues.is_empty(),"checkedSessions":facts.len(),"issues":issues,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
 }
-pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,rules_checked:bool)->laravel::Result<Option<(i64,i64,i64,Value)>>{
+pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,rules_checked:bool,excluding:Option<&str>)->laravel::Result<Option<(i64,i64,i64,Value)>>{
  let Some(p)=load(tx,&i.space,&i.term,&i.context).await? else{return Ok(None)};
  laravel::abort_unless(rules_checked&&i.component.is_some(),422)?;
  let component=i.component.as_deref().expect("component");
@@ -221,7 +221,8 @@ pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,r
  }
  let cap=tx.query("SELECT max100 FROM scoped_instructors WHERE space=? AND term=? AND file=? AND id=?").bind(&i.space).bind(&i.term).bind(&i.instructor_file).bind(&i.instructor).select_one().await?.expect("instructor").try_get::<Option<i64>>("max100")?;
  let a=Fact{session:String::new(),instructor_file:i.instructor_file.clone(),offering:i.offering.clone(),component:component.to_owned(),instructor:i.instructor.clone(),day:i.day,start:i.start_minute,end:i.end_minute,credits:t+q,courses};
- let base=active(tx,&i.space,&i.term,&i.context,&p).await?;
+ let mut base=active(tx,&i.space,&i.term,&i.context,&p).await?;
+ if let Some(id)=excluding{base.retain(|f|f.session!=id);}
  laravel::abort_unless(review_active(tx,&i.space,&i.term,&p,&base).await?.is_empty(),409)?;
  let mut used=a.credits;let mut soft=0;
  for b in &base{
@@ -233,7 +234,7 @@ pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,r
  Ok(Some((p.revision,t,q,p.evidence(template,cap.is_some(),soft))))
 }
 pub(super) async fn evidence(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,session:&str)->laravel::Result<Value>{
- let row=tx.query("SELECT body FROM scoped_session_policy WHERE space=? AND term=? AND context=? AND session=?").bind(space).bind(term).bind(context).bind(session).select_one().await?;
+ let row=tx.query("SELECT body FROM scoped_session_policy WHERE space=? AND term=? AND context=? AND session=? ORDER BY evidence_revision DESC LIMIT 1").bind(space).bind(term).bind(context).bind(session).select_one().await?;
  Ok(if let Some(row)=row{serde_json::from_str(&row.try_get::<String>("body")?)?}else{Value::Null})
 }
 #[cfg(test)]

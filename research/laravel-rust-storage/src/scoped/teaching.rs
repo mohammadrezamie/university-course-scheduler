@@ -15,6 +15,9 @@ struct ContextCreate{space:String,term:String,expected_revision:i64,expected_ter
 pub(super) struct SessionCreate{pub(super) space:String,pub(super) term:String,pub(super) context:String,pub(super) expected_revision:i64,pub(super) expected_term_revision:i64,pub(super) files:Vec<FileRevision>,pub(super) offering:String,pub(super) component:Option<String>,pub(super) instructor_file:String,pub(super) instructor:String,pub(super) room:String,pub(super) day:i64,pub(super) start_minute:i64,pub(super) end_minute:i64}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
+struct SessionEdit{id:String,expected_session_revision:i64,session:SessionCreate}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
 struct SessionPage{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,limit:i64,after:Option<String>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
@@ -73,7 +76,7 @@ pub(super) async fn create_rules(request:Request)->laravel::Result<Response>{
   Ok(json!({"revision":next,"files":after,"rules":rules}))
  }).await?;Ok(reply(v))
 }
-async fn teacher_checks(tx:&mut db::Transaction<'_>,input:&SessionCreate)->laravel::Result<(bool,bool)>{
+async fn teacher_checks(tx:&mut db::Transaction<'_>,input:&SessionCreate,excluding:&str)->laravel::Result<(bool,bool)>{
  let row=tx.query("SELECT eligible,availability,max_occupied_minutes FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select_one().await?;
  let Some(row)=row else{return Ok((false,false))};
  let eligible:BTreeSet<(String,String)>=serde_json::from_str(&row.try_get::<String>("eligible")?)?;
@@ -91,7 +94,7 @@ async fn teacher_checks(tx:&mut db::Transaction<'_>,input:&SessionCreate)->larav
  laravel::abort_unless(covers(&windows,input.day,input.start_minute,input.end_minute),422)?;
  let limit:Option<i64>=row.try_get("max_occupied_minutes")?;
  if let Some(cap)=limit{
-  let used=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND instructor=? AND cancelled=0").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor).scalar::<i64>().await?.unwrap_or(0);
+  let used=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND instructor=? AND cancelled=0 AND id<>?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor).bind(excluding).scalar::<i64>().await?.unwrap_or(0);
   laravel::abort_unless(used.checked_add(input.end_minute-input.start_minute).is_some_and(|v|v<=cap),422)?;
  }
  Ok((true,limit.is_some()))
@@ -163,11 +166,29 @@ pub(super) async fn create_session(request:Request)->laravel::Result<Response>{
  Ok(reply(v))
 }
 pub(super) async fn insert_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate)->laravel::Result<Value>{
+ save_session(tx,token,input,None).await
+}
+pub(super) async fn edit_session(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:SessionEdit=request.parse()?;let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{save_session(tx,&token,&input.session,Some((&input.id,input.expected_session_revision))).await}).await?;
+ Ok(reply(v))
+}
+async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate,edit:Option<(&str,i64)>)->laravel::Result<Value>{
  let files=revisions(&input.files)?;
  laravel::abort_unless((0..=6).contains(&input.day)&&(0..1440).contains(&input.start_minute)&&(1..=1440).contains(&input.end_minute)&&input.start_minute<input.end_minute,422)?;
   writer(tx).await?;let (actor,role,rev)=access(tx,token,&input.space).await?;
   context_exists(tx,&input.space,&input.term,&input.context).await?;
   let tr=term_revision(tx,&input.term,true).await?;
+  let prior=if let Some((id,sr))=edit{
+   let old=lifecycle::session_value(tx,&input.space,&input.term,&input.context,id).await?;
+   laravel::abort_unless(old["state"]=="draft",403)?;
+   laravel::abort_unless(old["locked"]==false&&old["revision"]==sr&&sr<MAX_REV,409)?;
+   // Stable academic/physical identity; edits change only assignment fields.
+   laravel::abort_unless(old["offering"]==input.offering&&old["component"]==json!(input.component),422)?;
+   laravel::abort_unless(old["instructorFile"]!=input.instructor_file||old["instructor"]!=input.instructor||old["room"]!=input.room||old["day"]!=input.day||old["startMinute"]!=input.start_minute||old["endMinute"]!=input.end_minute,422)?;
+   old
+  }else{Value::Null};
+  let excluding=edit.map(|(id,_)|id).unwrap_or("");
   let row=tx.query("SELECT capacity,cancelled FROM scoped_offerings WHERE space=? AND term=? AND id=?").bind(&input.space).bind(&input.term).bind(&input.offering).select_one().await?;
   laravel::abort_unless(row.is_some(),404)?;let row=row.expect("offering");laravel::abort_unless(row.try_get::<i64>("cancelled")?==0,403)?;let capacity:Option<i64>=row.try_get("capacity")?;
   let component_count=tx.query("SELECT count(*) FROM scoped_offering_components WHERE space=? AND term=? AND offering=?").bind(&input.space).bind(&input.term).bind(&input.offering).scalar::<i64>().await?.unwrap_or(0);
@@ -179,6 +200,7 @@ pub(super) async fn insert_session(tx:&mut db::Transaction<'_>,token:&str,input:
   let mut required=BTreeSet::new();let mut known=0_i64;let mut unknown=false;
   for row in rows{required.insert(row.try_get::<String>("file")?);let seats:Option<i64>=row.try_get("seats")?;known+=seats.unwrap_or(0);unknown|=seats.is_none();}
   required.insert(input.instructor_file.clone());
+  if let Some(file)=prior["instructorFile"].as_str(){required.insert(file.to_owned());}
   for file in &required{
    laravel::abort_unless(tx.query("SELECT file FROM scoped_context_files WHERE space=? AND term=? AND context=? AND file=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(file).select_one().await?.is_some(),404)?;
   }
@@ -190,21 +212,28 @@ pub(super) async fn insert_session(tx:&mut db::Transaction<'_>,token:&str,input:
   laravel::abort_unless(room_capacity.is_none_or(|c|known<=c&&capacity.is_none_or(|v|v<=c)),422)?;
   laravel::abort_unless(tr==input.expected_term_revision&&rev==input.expected_revision,409)?;
   // Half-open occupied intervals: touching boundaries are allowed. No inferred identity from names.
-  laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND day=? AND cancelled=0 AND start_minute<? AND end_minute>? AND (instructor=? OR room=? OR offering=?) LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.day).bind(input.end_minute).bind(input.start_minute).bind(&input.instructor).bind(&input.room).bind(&input.offering).select_one().await?.is_none(),409)?;
-  let (rules_checked,limit_known)=teacher_checks(tx,input).await?;
-  let policy_evidence=policy::check_session(tx,input,rules_checked).await?;
-  let next=bump(tx,&input.space,rev,input.expected_revision).await?;let id=accounts::random();
-  tx.query("INSERT INTO scoped_draft_sessions(space,term,context,id,offering,instructor_file,instructor,room,day,start_minute,end_minute,rules_checked,occupied_limit_known) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&id).bind(&input.offering).bind(&input.instructor_file).bind(&input.instructor).bind(&input.room).bind(input.day).bind(input.start_minute).bind(input.end_minute).bind(i64::from(rules_checked)).bind(i64::from(limit_known)).insert().await?;
+  laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND day=? AND cancelled=0 AND id<>? AND start_minute<? AND end_minute>? AND (instructor=? OR room=? OR offering=?) LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.day).bind(excluding).bind(input.end_minute).bind(input.start_minute).bind(&input.instructor).bind(&input.room).bind(&input.offering).select_one().await?.is_none(),409)?;
+  let (rules_checked,limit_known)=teacher_checks(tx,input,excluding).await?;
+  let policy_evidence=policy::check_session(tx,input,rules_checked,edit.map(|(id,_)|id)).await?;
+  let next=bump(tx,&input.space,rev,input.expected_revision).await?;
+  let (id,session_revision,operation)=if let Some((id,sr))=edit{
+   let n=tx.query("UPDATE scoped_draft_sessions SET instructor_file=?,instructor=?,room=?,day=?,start_minute=?,end_minute=?,rules_checked=?,occupied_limit_known=?,revision=revision+1 WHERE space=? AND term=? AND context=? AND id=? AND revision=? AND cancelled=0 AND locked=0").bind(&input.instructor_file).bind(&input.instructor).bind(&input.room).bind(input.day).bind(input.start_minute).bind(input.end_minute).bind(i64::from(rules_checked)).bind(i64::from(limit_known)).bind(&input.space).bind(&input.term).bind(&input.context).bind(id).bind(sr).update().await?;
+   laravel::abort_unless(n==1,409)?;(id.to_owned(),sr+1,"editDraftSession")
+  }else{
+   let id=accounts::random();
+   tx.query("INSERT INTO scoped_draft_sessions(space,term,context,id,offering,instructor_file,instructor,room,day,start_minute,end_minute,rules_checked,occupied_limit_known) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&id).bind(&input.offering).bind(&input.instructor_file).bind(&input.instructor).bind(&input.room).bind(input.day).bind(input.start_minute).bind(input.end_minute).bind(i64::from(rules_checked)).bind(i64::from(limit_known)).insert().await?;
   if let Some(component)=&input.component{
    tx.query("INSERT INTO scoped_session_components VALUES(?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&id).bind(&input.offering).bind(component).insert().await?;
   }
+   (id,1,"createDraftSession")
+  };
   if let Some((rr,t,p,body))=&policy_evidence{
-   tx.query("INSERT INTO scoped_session_policy VALUES(?,?,?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&id).bind(*rr).bind(*t).bind(*p).bind(serde_json::to_string(body)?).insert().await?;
+   tx.query("INSERT INTO scoped_session_policy VALUES(?,?,?,?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&id).bind(session_revision).bind(*rr).bind(*t).bind(*p).bind(serde_json::to_string(body)?).insert().await?;
   }
   bump_files(tx,&input.space,&input.term,&files).await?;
-  let mut session=json!({"id":id,"context":input.context,"offering":input.offering,"component":input.component,"instructorFile":input.instructor_file,"instructor":input.instructor,"room":input.room,"day":input.day,"startMinute":input.start_minute,"endMinute":input.end_minute,"occupiedMinutes":input.end_minute-input.start_minute,"capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),"eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,"officialWorkloadChecked":false,"state":"draft","revision":1,"locked":false,"publicationAllowed":false,"resourceBooking":false});
+  let mut session=json!({"id":id,"context":input.context,"offering":input.offering,"component":input.component,"instructorFile":input.instructor_file,"instructor":input.instructor,"room":input.room,"day":input.day,"startMinute":input.start_minute,"endMinute":input.end_minute,"occupiedMinutes":input.end_minute-input.start_minute,"capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),"eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,"officialWorkloadChecked":false,"state":"draft","revision":session_revision,"locked":false,"publicationAllowed":false,"resourceBooking":false});
   session["policyTiming"]=policy_evidence.map(|(_,_,_,body)|body).unwrap_or(Value::Null);
-  event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"createDraftSession",&id,json!({"files":before,"session":null}),json!({"files":after,"session":session})).await?;
+  event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,operation,&id,json!({"files":before,"session":prior}),json!({"files":after,"session":session})).await?;
   Ok(json!({"revision":next,"termRevision":tr,"files":after,"session":session}))
 
 }
