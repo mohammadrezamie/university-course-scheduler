@@ -1696,6 +1696,24 @@
       "limitations": "No approved fulfillment, automatic proposal generation, official workload, production service or recovery qualification.",
       "next": "Integrated scheduling workflow, then durable service and output packages under VC-016.",
       "rollback": "Keep verified isolated schema and Node reference; no live data changes."
+    },
+    {
+      "id": "owner-integrated-delivery-86",
+      "decision": "VC-016",
+      "pr": 86,
+      "head": "21512b575cb27582b34d19580b1f8a83f5a88656",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49559096393",
+          "outcome": "passed",
+          "scope": "Decision and evidence consistency after reconciling #85"
+        }
+      ],
+      "scope": "Owner execution directive merged 08e491ee6e7727d5358c5ed1c8a0065f26fde904",
+      "limitations": "Documentation only; no release or implementation gate closed.",
+      "next": "Integrated scheduling workflow, then durable service and output packages.",
+      "rollback": "Existing code unchanged."
     }
   ]
 }
