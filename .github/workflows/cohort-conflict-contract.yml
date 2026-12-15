@@ -1,0 +1,24 @@
+name: Cohort conflict shared contract (Node reference)
+on:
+  pull_request:
+    paths:
+      - 'contracts/cohort-conflicts/v1/**'
+      - 'src/scheduler.js'
+      - '.github/workflows/cohort-conflict-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.24.0','26.15.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node contracts/cohort-conflicts/v1/check-node.cjs

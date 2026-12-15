@@ -1,0 +1,3 @@
+# Cohort conflict contract v1
+
+16 fictional policy pairs compare Node's actual scheduler with persisted Rust HTTP checks. Hard/soft apply only when both different courses share an explicit cohort and neither is none/pending; pending maps to absent in Node. Same-term whole-term conflicts use occupied half-open intervals. Known rules do not certify complete cohort coverage. Rule changes can invalidate existing drafts; revalidation reports, never silently mutates or approves them. No inferred cohort from course titles, cohort labels or academic program. No real records.

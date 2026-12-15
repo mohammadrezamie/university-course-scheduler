@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "existing": "hard",
+      "candidate": "hard",
+      "hard": true,
+      "soft": false
+    },
+    {
+      "existing": "hard",
+      "candidate": "soft",
+      "hard": true,
+      "soft": false
+    },
+    {
+      "existing": "hard",
+      "candidate": "none",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "hard",
+      "candidate": "pending",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "soft",
+      "candidate": "hard",
+      "hard": true,
+      "soft": false
+    },
+    {
+      "existing": "soft",
+      "candidate": "soft",
+      "hard": false,
+      "soft": true
+    },
+    {
+      "existing": "soft",
+      "candidate": "none",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "soft",
+      "candidate": "pending",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "none",
+      "candidate": "hard",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "none",
+      "candidate": "soft",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "none",
+      "candidate": "none",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "none",
+      "candidate": "pending",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "pending",
+      "candidate": "hard",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "pending",
+      "candidate": "soft",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "pending",
+      "candidate": "none",
+      "hard": false,
+      "soft": false
+    },
+    {
+      "existing": "pending",
+      "candidate": "pending",
+      "hard": false,
+      "soft": false
+    }
+  ]
+}

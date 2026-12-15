@@ -336,6 +336,8 @@ async fn forward_migration_preserves_existing_sections_and_enables_generated_the
     let old=app_schema(dir.path(),true,11);old.command("migrate").await.assert_successful();
     let db=connection(&old).await?;
     assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(11));
+    // Current seed handlers count all audit families; this empty fixture-only table is removed before upgrade.
+    db.query("CREATE TABLE cohort_audit (revision INTEGER PRIMARY KEY)").statement().await?;
     let secret=accounts::seed(&db,"synthetic-root","root","root").await?;let token=accounts::login_token(&old,"root",&secret).await;
     let mut rev=sections::seed_world(&old,&token).await;
     let first="M_R_1_1_660_840_730_760";
@@ -362,6 +364,7 @@ async fn forward_migration_preserves_existing_sections_and_enables_generated_the
     let old_slots=db.query(slots_sql).scalar::<String>().await?;
     let old_sections=db.query(sections_sql).scalar::<String>().await?;
     let old_audit=db.query(audit_sql).scalar::<String>().await?;
+    db.query("DROP TABLE cohort_audit").statement().await?;
     db.close().await;drop(old);
     let intermediate=app_schema(dir.path(),false,12);intermediate.command("migrate").await.assert_successful();
     let db=connection(&intermediate).await?;
@@ -371,7 +374,7 @@ async fn forward_migration_preserves_existing_sections_and_enables_generated_the
     db.close().await;drop(intermediate);
     let new=app(dir.path(),false);new.command("migrate").await.assert_successful();new.command("migrate").await.assert_successful();
     let db=connection(&new).await?;
-    assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(13));
+    assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(14));
     assert_eq!(db.query("SELECT count(*) FROM draft_sections WHERE locked=1").scalar::<i64>().await?,Some(0));
     assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
     assert_eq!(db.query(slots_sql).scalar::<String>().await?,old_slots);
