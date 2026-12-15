@@ -641,27 +641,147 @@
       "rollback": "Keep merged research storage and Node reference."
     },
     {
-      "id": "header-45-node",
+      "id": "browser-42-combined",
+      "decision": "VC-006",
+      "pr": 42,
+      "head": "7546eda209b6957af595b3f09ede8301a303afa2",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49439419389",
+          "outcome": "passed",
+          "scope": "Combined cookie, account and domain integration"
+        },
+        {
+          "id": "49439419061",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production release or actual HTTPS/stop/key custody acceptance.",
+      "next": "Qualify encrypted independent logical recovery and remaining production gates.",
+      "rollback": "Keep Node as reference and independent storage."
+    },
+    {
+      "id": "root-43",
+      "decision": "VC-006",
+      "pr": 43,
+      "head": "c64a3a25309ae97876459fa5ab7fbb48652ae7bf",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49439573457",
+          "outcome": "passed",
+          "scope": "Offline root recovery and prior integration groups"
+        },
+        {
+          "id": "49439573607",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production release or actual HTTPS/stop/key custody acceptance.",
+      "next": "Qualify encrypted independent logical recovery and remaining production gates.",
+      "rollback": "Keep Node as reference and independent storage."
+    },
+    {
+      "id": "recovery-44-initial",
+      "decision": "VC-006",
+      "pr": 44,
+      "head": "772fef1efc7da828d13f8eb7b1d48ee4da2bdab2",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49439995902",
+          "outcome": "failed",
+          "scope": "Compilation E0597 static query constraint; tests not executed"
+        },
+        {
+          "id": "49439995928",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only encrypted recovery candidate",
+      "limitations": "No recovery assertions executed.",
+      "next": "Static allowlisted SQL and exact locked rerun.",
+      "rollback": "Keep merged root recovery and Node reference."
+    },
+    {
+      "id": "recovery-44-corrected",
+      "decision": "VC-006",
+      "pr": 44,
+      "head": "c83b68c171ff35f03817d68ad5129aebd1379fd9",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49440521275",
+          "outcome": "passed",
+          "scope": "Locked encrypted snapshot/recovery and documentation"
+        },
+        {
+          "id": "49440521279",
+          "outcome": "passed",
+          "scope": "Locked encrypted snapshot/recovery and documentation"
+        }
+      ],
+      "scope": "Locked encrypted snapshot/recovery and documentation",
+      "limitations": "Synthetic research only; no full migration or runtime adoption.",
+      "next": "Reconcile branches and extend academic scope.",
+      "rollback": "Keep Node reference and no live writes."
+    },
+    {
+      "id": "header-45-combined",
       "decision": "VC-006",
       "pr": 45,
       "head": "14926a968ccc2a57c73850bd2af5e173f77ccc06",
       "status": "passed",
       "runs": [
         {
+          "id": "49440489035",
+          "outcome": "passed",
+          "scope": "Shared 17-case contract both runtimes and documentation"
+        },
+        {
           "id": "49440489081",
           "outcome": "passed",
-          "scope": "17 shared behavior cases on both Node versions"
+          "scope": "Shared 17-case contract both runtimes and documentation"
         },
         {
           "id": "49440489090",
           "outcome": "passed",
-          "scope": "Documentation"
+          "scope": "Shared 17-case contract both runtimes and documentation"
         }
       ],
-      "scope": "Node reference only",
-      "limitations": "Rust and recovery CI pending; no full contract parity.",
-      "next": "Verify Rust and backup before integration.",
-      "rollback": "Keep Node reference unchanged."
+      "scope": "Shared 17-case contract both runtimes and documentation",
+      "limitations": "Synthetic research only; no full migration or runtime adoption.",
+      "next": "Reconcile branches and extend academic scope.",
+      "rollback": "Keep Node reference and no live writes."
+    },
+    {
+      "id": "migration-46-initial",
+      "decision": "VC-006",
+      "pr": 46,
+      "head": "fd010597991443d405a23c4b562437f363cf8883",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49440851584",
+          "outcome": "passed",
+          "scope": "Read-only inventory on both Node versions and documentation"
+        },
+        {
+          "id": "49440851469",
+          "outcome": "passed",
+          "scope": "Read-only inventory on both Node versions and documentation"
+        }
+      ],
+      "scope": "Read-only inventory on both Node versions and documentation",
+      "limitations": "Synthetic research only; no full migration or runtime adoption.",
+      "next": "Reconcile branches and extend academic scope.",
+      "rollback": "Keep Node reference and no live writes."
     }
   ]
 }

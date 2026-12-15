@@ -129,5 +129,15 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Corrected #41 locked and docs tests passed; reconcile #42 and main. Add isolated offline-root recovery research with exact ID/generation and atomic audit/session retirement.
 - [ ] Verify combined #42 and root recovery exact-head CI, complete operator-only executable/backup/restore design, actual stop barrier and private terminal acceptance.
 
-- [x] Add read-only research migration inventory and explicit no-import gates; exact CI pending.
-- [ ] Verify inventory, corrected backup and shared contract lanes; complete domain mapping and independently reviewed identity/re-invite policy before any importer.
+- [x] #42 integrated accounts/browser and #43 offline recovery tests passed; both merged research-only.
+- [x] Implement bounded authenticated logical backup and atomic independent restore candidate; CI pending.
+- [ ] Verify backup exact-head tests, full schema compatibility and production operator/file/key custody/retention/recovery rehearsal; no live activation.
+
+- [x] Add versioned narrow OpenAPI/JSON Schema and shared 17-case Node/Laravel behavior corpus; exact CI pending.
+- [ ] Verify both runtime lanes, correct observed discrepancies, review schema conformance and expand to account, academic and planner contracts before any importer/client rollout.
+
+- [x] Record initial backup compile failure; replace dynamic SQL with static allowlisted descriptors.
+- [ ] Verify corrected recovery and shared contract CI before integration.
+
+- [x] #44 corrected recovery and #45 shared contract passed and merged; initial #46 migration inventory passed.
+- [ ] Verify reconciled #46 before merge; expand academic scope without invalidating recovery.

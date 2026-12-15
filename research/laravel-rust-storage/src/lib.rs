@@ -14,6 +14,8 @@ mod tests {
 
     db::migrations!(fn storage_migrations = "migrations");
     mod accounts;
+    mod recovery;
+    mod contract;
     const MAX_REV: i64 = 9_007_199_254_740_991;
     const TERM: &str = "T-1";
     const ARCHIVED: &str = "T-2";
