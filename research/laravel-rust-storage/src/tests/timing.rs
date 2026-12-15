@@ -55,6 +55,18 @@ pub(super) async fn load_profile(tx:&mut db::Transaction<'_>,term:&str)->laravel
         Ok(Some(p))
     }else{Ok(None)}
 }
+fn stored_slot_value(term:&str,id:&str,s:&Slot,p:&Profile)->Option<Value>{
+    if s.practical==0&&(1..=3).contains(&s.theory){
+        if s.break_start.is_some()||s.break_end.is_some(){return None;}
+        let mut v=selected_pattern(p,s.theory,id)?;
+        if v["startMinute"]!=s.start||v["endMinute"]!=s.end{return None;}
+        v["term"]=json!(term);v["provisional"]=json!(true);v["source"]=json!("generated");
+        Some(v)
+    }else{
+        let v=slot_value(term,s,p)?;
+        (v["id"].as_str()==Some(id)).then_some(v)
+    }
+}
 async fn audit(tx:&mut db::Transaction<'_>,expected:i64,term:&str,actor:&str,kind:&str,record:&str,after:&Value)->laravel::Result<()>{
     let changed=tx.query("UPDATE workspace_revision SET revision=revision+1 WHERE id=1 AND revision=?").bind(expected).update().await?;
     laravel::abort_unless(changed==1,409)?;
@@ -113,8 +125,9 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
         if let Some(p)=p.as_ref(){
             for row in tx.query("SELECT id,theory,practical,start_minute,end_minute,break_start,break_end FROM timing_slots WHERE term=? ORDER BY id").bind(&input.term).select().await?{
                 let s=Slot{theory:row.try_get("theory")?,practical:row.try_get("practical")?,start:row.try_get("start_minute")?,end:row.try_get("end_minute")?,break_start:row.try_get("break_start")?,break_end:row.try_get("break_end")?};
-                let after=slot_value(&input.term,&s,p);
-                laravel::abort_unless(after.as_ref().and_then(|v|v["id"].as_str())==Some(row.try_get::<String>("id")?.as_str()),409)?;
+                let id=row.try_get::<String>("id")?;
+                let after=stored_slot_value(&input.term,&id,&s,p);
+                laravel::abort_unless(after.is_some(),409)?;
                 slots.push(after.expect("checked"));
             }
         }
@@ -139,8 +152,8 @@ pub(super) fn validate_snapshot(tables:&BTreeMap<String,Vec<Vec<Value>>>)->larav
         let p=profiles.get(term);
         laravel::abort_unless(p.is_some()&&row[2..6].iter().all(|v|v.as_i64().is_some()),409)?;
         let s=Slot{theory:row[2].as_i64().unwrap(),practical:row[3].as_i64().unwrap(),start:row[4].as_i64().unwrap(),end:row[5].as_i64().unwrap(),break_start:serde_json::from_value(row[6].clone())?,break_end:serde_json::from_value(row[7].clone())?};
-        let after=slot_value(term,&s,p.expect("checked"));
-        laravel::abort_unless(after.as_ref().and_then(|v|v["id"].as_str())==Some(id),409)?;
+        let after=stored_slot_value(term,id,&s,p.expect("checked"));
+        laravel::abort_unless(after.is_some(),409)?;
         laravel::abort_unless(expected.insert((term.to_owned(),"slot".to_owned(),id.to_owned()),after.expect("checked")).is_none(),409)?;
         let count=counts.entry(term.to_owned()).or_default();*count+=1;
         laravel::abort_unless(*count<=104,409)?;
@@ -198,24 +211,31 @@ async fn explicit_provisional_timing_and_atomic_denials()->laravel::Result<()> {
 
 // Generate only from an explicit validated profile. At most 1439 teaching minutes per day;
 // linear in the day length, no unbounded candidate cross product.
-fn theory_patterns(p:&Profile,credits:i64)->Vec<Value>{
-    if !valid_profile(p)||!(1..=3).contains(&credits){return Vec::new();}
+fn pattern_minutes(p:&Profile,credits:i64)->Option<(Vec<i64>,usize)>{
+    if !valid_profile(p)||!(1..=3).contains(&credits){return None;}
     let required=(credits*p.theory_minutes_per_credit) as usize;
-    let minutes:Vec<i64>=(p.day_start_minute..p.day_end_minute)
+    let minutes=(p.day_start_minute..p.day_end_minute)
         .filter(|m|!p.breaks.iter().any(|b|b[0]<=*m&&*m<b[1])).collect();
-    let mut result=Vec::new();
-    for chunk in minutes.chunks_exact(required){
-        let start=chunk[0];let end=chunk[chunk.len()-1]+1;
-        let mut segments=Vec::<Vec<i64>>::new();
-        for m in chunk{
-            if let Some(last)=segments.last_mut(){if last[1]==*m{last[1]+=1;continue;}}
-            segments.push(vec![*m,*m+1]);
-        }
-        let id=format!("T{}_{:02}{:02}",credits,start/60,start%60);
-        result.push(json!({"id":id,"theoryCredits":credits,"practicalCredits":0,"startMinute":start,"endMinute":end,
-            "segments":segments,"teachingMinutes":required,"occupiedMinutes":end-start}));
+    Some((minutes,required))
+}
+fn pattern_id(credits:i64,start:i64)->String{format!("T{}_{:02}{:02}",credits,start/60,start%60)}
+fn pattern_value(credits:i64,chunk:&[i64])->Value{
+    let start=chunk[0];let end=chunk[chunk.len()-1]+1;
+    let mut segments=Vec::<Vec<i64>>::new();
+    for m in chunk{
+        if let Some(last)=segments.last_mut(){if last[1]==*m{last[1]+=1;continue;}}
+        segments.push(vec![*m,*m+1]);
     }
-    result
+    json!({"id":pattern_id(credits,start),"theoryCredits":credits,"practicalCredits":0,
+        "startMinute":start,"endMinute":end,"segments":segments,"teachingMinutes":chunk.len(),"occupiedMinutes":end-start})
+}
+fn theory_patterns(p:&Profile,credits:i64)->Vec<Value>{
+    let Some((minutes,required))=pattern_minutes(p,credits)else{return Vec::new();};
+    minutes.chunks_exact(required).map(|c|pattern_value(credits,c)).collect()
+}
+fn selected_pattern(p:&Profile,credits:i64,id:&str)->Option<Value>{
+    let (minutes,required)=pattern_minutes(p,credits)?;
+    minutes.chunks_exact(required).find(|c|pattern_id(credits,c[0])==id).map(|c|pattern_value(credits,c))
 }
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
@@ -280,5 +300,95 @@ async fn theory_preview_is_revision_pinned_and_never_persists()->laravel::Result
     assert_eq!(db.query("SELECT count(*) FROM timing_slots").scalar::<i64>().await?,Some(0));
     assert_eq!(db.query("SELECT count(*) FROM timing_audit").scalar::<i64>().await?,Some(1));
     assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(2));
+    db.close().await;Ok(())
+}
+
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct PersistTheory {expected_revision:i64,term:String,credits:i64,id:String}
+pub(super) async fn persist_theory(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:PersistTheory=request.parse()?;
+    laravel::abort_unless(term_valid(&input.term)&&term_valid(&input.id)&&(1..=3).contains(&input.credits),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        let actor=academic::begin(tx,&token,input.expected_revision).await?;
+        academic::named_active(tx,&input.term).await?;
+        let p=load_profile(tx,&input.term).await?;
+        laravel::abort_unless(p.is_some(),409)?;
+        let p=p.expect("profile");
+        let v=selected_pattern(&p,input.credits,&input.id);
+        laravel::abort_unless(v.is_some(),422)?;
+        let v=v.expect("pattern");
+        let s=Slot{theory:input.credits,practical:0,start:v["startMinute"].as_i64().expect("start"),end:v["endMinute"].as_i64().expect("end"),break_start:None,break_end:None};
+        let after=stored_slot_value(&input.term,&input.id,&s,&p).expect("pattern");
+        laravel::abort_unless(tx.query("SELECT count(*) FROM timing_slots WHERE term=?").bind(&input.term).scalar::<i64>().await?.unwrap_or(104)<104,409)?;
+        laravel::abort_unless(tx.query("SELECT id FROM timing_slots WHERE term=? AND id=?").bind(&input.term).bind(&input.id).select_one().await?.is_none(),409)?;
+        tx.query("INSERT INTO timing_slots VALUES(?,?,?,?,?,?,NULL,NULL)").bind(&input.term).bind(&input.id).bind(s.theory).bind(s.practical).bind(s.start).bind(s.end).insert().await?;
+        audit(tx,input.expected_revision,&input.term,&actor,"slot",&input.id,&after).await?;
+        Ok(json!({"revision":input.expected_revision+1,"result":after}))
+    }).await?;
+    Ok(Json(result).with_header("cache-control","no-store"))
+}
+
+#[tokio::test]
+async fn forward_migration_preserves_existing_sections_and_enables_generated_theory()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;
+    let old=app_schema(dir.path(),true,true);old.command("migrate").await.assert_successful();
+    let db=connection(&old).await?;
+    assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(11));
+    let secret=accounts::seed(&db,"synthetic-root","root","root").await?;let token=accounts::login_token(&old,"root",&secret).await;
+    let mut rev=sections::seed_world(&old,&token).await;
+    let first="M_R_1_1_660_840_730_760";
+    let c=|rev:i64,inst:&str,slot:&str|json!({"expectedRevision":rev,"term":"T-R-1","course":"C","instructor":inst,"day":"Saturday","slot":slot,"room":"R"});
+    let one=format!("S-R-{}",rev+1);
+    browser(&old,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(c(rev,"I",first)).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
+    browser(&old,"/research/v1/sections/cancel").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","id":one})).await.assert_ok();rev+=1;
+    browser(&old,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(c(rev,"I",first)).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
+    let slots_sql="SELECT json_group_array(json(row_json)) FROM (SELECT json_array(term,id,theory,practical,start_minute,end_minute,break_start,break_end) AS row_json FROM timing_slots ORDER BY term,id)";
+    let sections_sql="SELECT json_group_array(json(row_json)) FROM (SELECT json_array(term,id,course,instructor,day,slot,room,state,revision) AS row_json FROM draft_sections ORDER BY term,id)";
+    let audit_sql="SELECT json_group_array(json(row_json)) FROM (SELECT json_array(revision,term,section,actor,operation,before_value,after_value,at) AS row_json FROM section_audit ORDER BY revision)";
+    // Query APIs take static strings; these are fixed local constants.
+    let old_slots=db.query(slots_sql).scalar::<String>().await?;
+    let old_sections=db.query(sections_sql).scalar::<String>().await?;
+    let old_audit=db.query(audit_sql).scalar::<String>().await?;
+    db.close().await;drop(old);
+    let new=app(dir.path(),false);new.command("migrate").await.assert_successful();new.command("migrate").await.assert_successful();
+    let db=connection(&new).await?;
+    assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(12));
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
+    assert_eq!(db.query(slots_sql).scalar::<String>().await?,old_slots);
+    assert_eq!(db.query(sections_sql).scalar::<String>().await?,old_sections);
+    assert_eq!(db.query(audit_sql).scalar::<String>().await?,old_audit);
+    assert!(db.query("PRAGMA foreign_key_check").select_one().await?.is_none());
+    let token=accounts::login_token(&new,"root",&secret).await;
+    let persist="/research/v1/timing/theory-persist";
+    let p=|rev:i64,id:&str|json!({"expectedRevision":rev,"term":"T-R-1","credits":2,"id":id});
+    browser(&new,persist).json(p(rev,"T2_0800")).await.assert_status(401);
+    browser(&new,persist).cookie(SESSION_COOKIE,&token).json(p(rev-1,"T2_0800")).await.assert_status(409);
+    browser(&new,persist).cookie(SESSION_COOKIE,&token).json(p(rev,"T2_0801")).await.assert_status(422);
+    browser(&new,"/research/v1/timing/slot/create").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","theoryCredits":2,"practicalCredits":0,"startMinute":480,"endMinute":580})).await.assert_status(422);
+    db.query("CREATE TRIGGER reject_generated BEFORE INSERT ON timing_audit BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
+    browser(&new,persist).cookie(SESSION_COOKIE,&token).json(p(rev,"T2_0800")).await.assert_status(500);
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
+    assert_eq!(db.query("SELECT count(*) FROM timing_slots WHERE id='T2_0800'").scalar::<i64>().await?,Some(0));
+    db.query("DROP TRIGGER reject_generated").statement().await?;
+    browser(&new,persist).cookie(SESSION_COOKIE,&token).json(p(rev,"T2_0800")).await.assert_ok().assert_json(json!({"result":{"id":"T2_0800","source":"generated","segments":[[480,580]],"provisional":true}}));rev+=1;
+    browser(&new,persist).cookie(SESSION_COOKIE,&token).json(p(rev,"T2_0800")).await.assert_status(409);
+    let mut setup=vec![
+        ("/research/v1/catalog/course/create",json!({"term":"T-R-1","id":"E","name":"Synthetic","theoryCredits":2,"practicalCredits":0})),
+        ("/research/v1/planning/eligibility/save",json!({"term":"T-R-1","course":"E","instructor":"J","status":"تأییدشده"})),
+        ("/research/v1/planning/availability/save",json!({"term":"T-R-1","instructor":"J","day":"Saturday","startMinute":480,"endMinute":580,"status":"تأییدشده"})),
+        ("/research/v1/resources/room/create",json!({"term":"T-R-1","id":"T","name":"Synthetic","kind":"theory","capacity":30})),
+        ("/research/v1/resources/availability/save",json!({"term":"T-R-1","room":"T","day":"Saturday","startMinute":480,"endMinute":580,"status":"تأییدشده"})),
+        ("/research/v1/resources/expected-size/save",json!({"term":"T-R-1","course":"E","expectedSize":20})),
+    ];
+    for (route,input) in &mut setup{
+        input["expectedRevision"]=json!(rev);browser(&new,route).cookie(SESSION_COOKIE,&token).json(input.clone()).await.assert_ok();rev+=1;
+    }
+    browser(&new,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","course":"E","instructor":"J","day":"Saturday","slot":"T2_0800","room":"T"})).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
+    browser(&new,"/research/v1/timing/read").cookie(SESSION_COOKIE,&token).json(json!({"term":"T-R-1"})).await.assert_ok().assert_json(json!({"revision":rev}));
+    assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(3));
+    assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(4));
+    assert!(db.query("PRAGMA foreign_key_check").select_one().await?.is_none());
     db.close().await;Ok(())
 }

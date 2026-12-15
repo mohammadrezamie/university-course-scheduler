@@ -184,3 +184,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Corrected #55 and #56 passed and merged.
 - [x] Add authenticated revision-pinned lower-credit theory preview and 54 shared cases; CI pending.
 - [ ] Persist generated lower-credit slots with a forward-compatible migration and integrate allocation; draft edit/lock and cohort/program constraints; bounded proposals and executable runtime.
+
+- [x] Add forward schema-12 generated theory slot persistence and populated migration test candidate.
+- [ ] Verify parent and exact CI, including actual schema-11 upgrade, generated allocation and semantic recovery; implement draft edit/lock, cohort and bounded proposals.

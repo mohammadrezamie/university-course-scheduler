@@ -217,7 +217,7 @@ pub(super) fn validate_snapshot(tables:&BTreeMap<String,Vec<Vec<Value>>>)->larav
     laravel::abort_unless(current==replay,409)?;
     Ok(())
 }
-async fn seed_world(app:&Application,token:&str)->i64{
+pub(super) async fn seed_world(app:&Application,token:&str)->i64{
     let mut rev=0;
     let mut profile=timing::synthetic_profile();profile["requireRoom"]=json!(true);profile["requireConfirmedRoom"]=json!(true);profile["requireKnownCapacity"]=json!(true);
     let mut setup=vec![
