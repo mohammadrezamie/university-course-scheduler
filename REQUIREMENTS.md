@@ -266,3 +266,6 @@ Scoped executable integration must use explicit invitation acceptance before man
 
 
 Automatic clone planning must reserve remaining requested groups per linked course only for selected new physical offerings, once per group, not per component or skipped template. Competing templates share the same revision-pinned demand budget. Existing-group completion consumes no new-group demand.
+
+
+Full-term synthetic qualification must distinguish scheduled files from merely populated files and independent contexts from cross-context physical booking. Compare common supported constraints against the Node reference, preserve unknowns outside that shared domain, and state incomparable service/solver boundaries. Verify the stopped-store backup limit without publishing a partial backup.

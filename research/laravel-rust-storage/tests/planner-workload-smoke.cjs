@@ -2,7 +2,8 @@
 // Bounded synthetic acceptance: real process, 205 populated files, five editors,
 // deterministic five-group scheduling, concurrent commit and audit rollback.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{performance}=require("node:perf_hooks"),{DatabaseSync}=require("node:sqlite");
-const bridge=require("../../../src/scoped-export-bridge");
+const bridge=require("../../../src/scoped-export-bridge"),{execFileSync}=require("node:child_process"),{createHash}=require("node:crypto");
+const fullTerm=require("./planner-full-term-smoke.cjs");
 module.exports=async function workload({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture}){
  const dir=path.join(temp,"planner-workload"),env={VAHEDCHI_DATA_DIR:dir};
  for(const args of [["init"],["migrate","--force"],["bootstrap"]])cli(args,true,env);
@@ -57,6 +58,18 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
   await Promise.all([root,manager,...reps].map(async cookie=>{const s=performance.now(),x=await call("plan/preview",proposal,cookie);samples.push(performance.now()-s);assert.deepEqual(x,p);}));
  }
  const resourceAfter=serviceResources();
+ // Compare the common supported two-course workload, not unlike end-to-end systems.
+ // Unknown demand is separately covered above; the Node reference cannot represent it.
+ const commonPlan={...proposal,targets:proposal.targets.slice(0,2)},sequential=[];
+ const commonBefore=serviceResources();let common;
+ for(let i=0;i<3;i++){const start=performance.now(),next=await call("plan/preview",commonPlan,manager);sequential.push(performance.now()-start);if(common)assert.deepEqual(next,common);else common=next;}
+ const commonAfter=serviceResources();
+ const clock=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"),day=d=>"D"+d,slotId=s=>"S"+s.day+"-"+s.startMinute;
+ const availability=[0,1].map(d=>({day:day(d),start:"08:00",end:"11:00",confirmed:true}));
+ const workspace={synthetic:true,term:"Synthetic common subset",profile:{days:[day(0),day(1)],start:"08:00",end:"11:00",theoryMinutesPerCredit:50,practicalMinutesPerCredit:100,breaks:[],requireRoom:true,requireConfirmedRoom:true,requireKnownCapacity:true,slots:slots.map(s=>({id:slotId(s),days:[day(s.day)],start:clock(s.startMinute),end:clock(s.endMinute),segments:[[clock(s.startMinute),clock(s.endMinute)]],theoryCredits:1,practicalCredits:0}))},courses:[{id:selected[0],theoryCredits:1,practicalCredits:0,demand:5,expectedSize:20},{id:selected[1],theoryCredits:1,practicalCredits:0,demand:1,expectedSize:20}],instructors:teachers.map(id=>({id,eligible:selected.slice(0,2),availability,maxCredits:3})),rooms:context.rooms.map(r=>({id:r.id,types:["theory"],capacity:r.capacity,availability})),sections:[{id:initial.id,course:selected[0],instructor:initial.instructor,room:initial.room,day:day(initial.day),slot:slotId(initial),state:"draft"}]};
+ const rustProposals=common.proposals.map(v=>v.assignments.map((a,i)=>({id:"RUST_"+i,course:a.template===groups[0].id?selected[0]:selected[1],instructor:a.assignment.instructor,room:a.assignment.room,day:day(a.assignment.slot.day),slot:slotId(a.assignment.slot),state:"draft"})));
+ const comparison=JSON.parse(execFileSync(process.execPath,[path.join(__dirname,"planner-node-reference.cjs")],{input:JSON.stringify({workspace,rustProposals}),encoding:"utf8",timeout:60000,maxBuffer:1024*1024}));
+ sequential.sort((a,b)=>a-b);comparison.rustHttp={samples:sequential.map(x=>Math.round(x*100)/100),medianMs:Math.round(sequential[1]*100)/100,expansions:common.expansions,serviceBefore:commonBefore,serviceAfter:commonAfter};
  const walk=async(cookie)=>{let cursor=null;const ids=[];do{const x=await call("files",{...base(),limit:37,cursor},cookie);ids.push(...x.files.map(f=>f.id));cursor=x.cursor;}while(cursor);assert.equal(ids.length,205);assert.equal(new Set(ids).size,205);assert.deepEqual(ids.slice().sort(),files.slice().sort());};
  await walk(manager);await walk(reps[0]);
  const snapshot=()=>call("report/snapshot",{...stamp(file),audience:"student"},manager);
@@ -79,8 +92,21 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  const student=await snapshot();const model=bridge.studentModel(student);assert.equal(model.days.flatMap(d=>d.classes).length,6);
  const education=await call("report/snapshot",{...stamp(file),audience:"education"},manager);assert.ok(bridge.educationFiles(education).xlsx().length>0);
  const review=await call("teaching/policy/revalidate",at(),manager);assert.equal(review.valid,true);assert.equal(review.checkedSessions,6);
- await call("plan/apply",apply,manager,409);await walk(reps[2]);await stop();await start(env);await reconnect([]);assert.deepEqual(await snapshot(),student);await walk(manager);await stop();
+ await call("plan/apply",apply,manager,409);await walk(reps[2]);await stop();await start(env);await reconnect([]);assert.deepEqual(await snapshot(),student);await walk(manager);
+ const termMetrics=await fullTerm({files,courses,base,stamp,adopt,fileRevs,slots,call,manager:()=>manager,serviceResources});
+ // At one current workspace revision, read every file and validate its complete student projection.
+ const allReports=async()=>{const digest=createHash("sha256");let classCount=0;for(let i=0;i<files.length;i++){const s=await call("report/snapshot",{...stamp(files[i]),audience:"student"},manager);const m=bridge.studentModel(s),count=m.days.flatMap(d=>d.classes).length;assert.equal(count,i===0?6:1);classCount+=count;digest.update(JSON.stringify(s));}return {classCount,hash:digest.digest("hex")};};
+ const termReports=await allReports();assert.equal(termReports.classCount,210);await stop();
+ const sourceBytes=fs.statSync(path.join(dir,"scope.sqlite")).size;
+ const keyDir=path.join(temp,"workload-keys"),backupDir=path.join(temp,"workload-backups"),restored=path.join(temp,"workload-restored");fs.mkdirSync(keyDir,{mode:0o700});fs.mkdirSync(backupDir,{mode:0o700});
+ const opts={...env,VAHEDCHI_KEY_PATH:path.join(keyDir,"key.bin"),VAHEDCHI_BACKUP_PATH:path.join(backupDir,"term.vch")};cli(["keygen"],true,opts);
+ const withinBackupCap=sourceBytes<=4*1024*1024;
+ cli(["backup"],withinBackupCap,opts);
+ if(withinBackupCap){cli(["verify-backup"],true,opts);cli(["restore"],true,{...opts,VAHEDCHI_DATA_DIR:restored});await start({VAHEDCHI_DATA_DIR:restored});}
+ else {assert.ok(!fs.existsSync(opts.VAHEDCHI_BACKUP_PATH),"oversized backup must not publish a file");await start(env);}
+ await post("/scoped/v1/terms",{space:space.id},manager,401);await reconnect([]);assert.deepEqual(await allReports(),termReports);await walk(manager);await stop();
+ termMetrics.sourceBytes=sourceBytes;termMetrics.encryptedRestoreVerified=withinBackupCap;termMetrics.exactAllReportReadback=true;termMetrics.totalFiles=files.length;termMetrics.totalContexts=1+termMetrics.additionalContexts;termMetrics.totalSessions=termReports.classCount;
  samples.sort((a,b)=>a-b);const q=p=>Math.round(samples[Math.ceil(samples.length*p)-1]*100)/100;
- const metrics={syntheticOnly:true,build:"debug",files:205,populatedFiles:205,scheduledContexts:1,activeSessions:6,parallelGroupsForOneCourse:5,editors:5,previewSamples:samples.length,previewP50Ms:q(.5),previewP95Ms:q(.95),previewP99Ms:q(.99),setupMs:Math.round(setupMs),concurrentApplyMs:Math.round(applyMs),previewResponseBytes:Buffer.byteLength(JSON.stringify(p)),expansions:p.expansions,serviceBefore:resourceBefore,serviceAfter:resourceAfter};
+ const metrics={syntheticOnly:true,build:"debug",files:205,populatedFiles:205,scheduledContexts:1,activeSessions:6,parallelGroupsForOneCourse:5,editors:5,previewSamples:samples.length,previewP50Ms:q(.5),previewP95Ms:q(.95),previewP99Ms:q(.99),setupMs:Math.round(setupMs),concurrentApplyMs:Math.round(applyMs),previewResponseBytes:Buffer.byteLength(JSON.stringify(p)),expansions:p.expansions,serviceBefore:resourceBefore,serviceAfter:resourceAfter,commonSubsetComparison:comparison,fullTerm:termMetrics};
  const out=process.env.VAHEDCHI_REPORT_ARTIFACTS||"/tmp/vch-scoped-report";fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,"planner-workload-metrics.json"),JSON.stringify(metrics,null,2));console.log("Scoped workload "+JSON.stringify(metrics));
 };
