@@ -320,6 +320,7 @@ fn scoped_app(path:&std::path::Path,create:bool)->Application{
             route.post("/scoped/v1/offering/read",offerings::read);
             route.post("/scoped/v1/teaching/context/create",teaching::create_context);
             route.post("/scoped/v1/teaching/session/create",teaching::create_session);
+            route.post("/scoped/v1/teaching/rules/create",teaching::create_rules);
             route.post("/scoped/v1/teaching/sessions",teaching::sessions);
         });}).create()
 }
