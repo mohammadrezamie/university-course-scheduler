@@ -20,9 +20,9 @@ function batchBudget(){
  };
 }
 function card(c){return '<b class="time" dir="ltr">'+esc(c.start+" – "+c.end)+'</b><strong>'+esc(c.course)+'</strong><span>'+esc(c.instructor)+'</span><span>'+esc((c.group?"گروه "+c.group+(c.groupProvisional?" (پیشنهادی)":""):"شماره گروه نامشخص")+(credits(c)?" · "+credits(c):""))+'</span><span>'+esc(c.room)+'</span><span>'+esc(c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom,a.entryThrough].filter(Boolean).join(" · ")).join(" / "))+'</span>'+(c.segments.length>1?'<span>بخش‌های تدریس: '+esc(c.segments.map(s=>s.join(" – ")).join(" / "))+'</span>':"");}
-function shell(model,body,title){
+function shell(model,body,title,mobile=false){
  const mark=data("branding/vahedchi-icon.svg","image/svg+xml"),font=data("fonts/estedad/Estedad-variable.woff2","font/woff2");
- return '<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'"><style>@font-face{font-family:Estedad;src:url('+font+') format("woff2");font-weight:100 900}*{box-sizing:border-box}html,body{direction:ltr;margin:0}body{display:flex;justify-content:flex-start;align-items:flex-start;background:#F3F8FA;color:#0F1F5C;font-family:Estedad,Tahoma,sans-serif;font-size:15px;line-height:1.55}.paper{direction:rtl;flex:none;width:max-content;padding:20px;min-width:480px}header{display:flex;align-items:center;gap:14px;background:white;border-radius:12px;padding:14px 20px;margin-bottom:12px}header img{width:48px;height:48px}h1{font-size:23px;margin:0}header p{margin:2px 0;max-width:1000px;overflow-wrap:anywhere}.draft{color:#80520d;font-weight:700}.grid{display:flex;gap:4px;direction:rtl}.axis{width:76px;position:relative;flex:none;margin-top:44px}.axis span{position:absolute;right:4px;transform:translateY(-50%);direction:ltr;font-size:12px}.day{flex:none}.day h2{margin:0;height:44px;text-align:center;padding:8px;background:#A7E9E1;border-radius:7px;font-size:16px}.track{position:relative;background:white;border:1px solid #D0DFE2}.line{position:absolute;left:0;right:0;border-top:1px dashed #D0DFE2}.event{position:absolute;border:1px solid #D2AC6C;background:#FFF6E5;border-radius:7px;padding:6px;overflow:hidden;font-size:13px;overflow-wrap:anywhere;line-height:1.4}.event>*{display:block}.event strong{font-size:15px}.time{font-variant-numeric:tabular-nums}.detail{width:960px}.entry{margin:5px 0;padding:12px;background:white;border:1px solid #C8D8DA;border-radius:7px;display:grid;grid-template-columns:150px 1fr 1fr;gap:6px 12px;overflow-wrap:anywhere}.entry strong{font-size:17px}.entry .time{font-size:15px}.empty{padding:20px;background:white;border-radius:7px}footer{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:20px;background:white;border-radius:10px;padding:12px}footer img{width:64px;height:48px;object-fit:contain}footer .product{width:48px;height:48px}</style></head><body><main class="paper"><header><img alt="واحدچی" src="'+mark+'"><div><h1>واحدچی | '+esc(title)+'</h1><p>'+esc(model.term)+'</p><p>'+esc(model.scope||"")+' <span class="draft">پیش‌نویس</span></p></div></header>'+body+'<footer><img class="product" alt="واحدچی" src="'+mark+'">'+MARKS.map(m=>'<img alt="'+m+'" src="'+data("branding/"+m+".webp","image/webp")+'">').join("")+'</footer></main></body></html>';
+ return '<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'"><style>@font-face{font-family:Estedad;src:url('+font+') format("woff2");font-weight:100 900}*{box-sizing:border-box}html,body{direction:ltr;margin:0}body{display:flex;justify-content:flex-start;align-items:flex-start;background:#F3F8FA;color:#0F1F5C;font-family:Estedad,Tahoma,sans-serif;font-size:15px;line-height:1.55}.paper{direction:rtl;flex:none;width:max-content;padding:20px;min-width:480px}header{display:flex;align-items:center;gap:14px;background:white;border-radius:12px;padding:14px 20px;margin-bottom:12px}header img{width:48px;height:48px}h1{font-size:23px;margin:0}header p{margin:2px 0;max-width:1000px;overflow-wrap:anywhere}.draft{color:#80520d;font-weight:700}.grid{display:flex;gap:4px;direction:rtl}.axis{width:76px;position:relative;flex:none;margin-top:44px}.axis span{position:absolute;right:4px;transform:translateY(-50%);direction:ltr;font-size:12px}.day{flex:none}.day h2{margin:0;height:44px;text-align:center;padding:8px;background:#A7E9E1;border-radius:7px;font-size:16px}.track{position:relative;background:white;border:1px solid #D0DFE2}.line{position:absolute;left:0;right:0;border-top:1px dashed #D0DFE2}.event{position:absolute;border:1px solid #D2AC6C;background:#FFF6E5;border-radius:7px;padding:6px;overflow:hidden;font-size:13px;overflow-wrap:anywhere;line-height:1.4}.event>*{display:block}.event strong{font-size:15px}.time{font-variant-numeric:tabular-nums}.detail{width:960px}.entry{margin:5px 0;padding:12px;background:white;border:1px solid #C8D8DA;border-radius:7px;display:grid;grid-template-columns:150px 1fr 1fr;gap:6px 12px;overflow-wrap:anywhere}.entry strong{font-size:17px}.entry .time{font-size:15px}.empty{padding:20px;background:white;border-radius:7px}footer{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:20px;background:white;border-radius:10px;padding:12px}footer img{width:64px;height:48px;object-fit:contain}footer .product{width:48px;height:48px}.paper.mobile{min-width:0;width:420px;padding:12px;font-size:16px}.paper.mobile .detail{width:100%;min-width:0}.paper.mobile .entry{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px}.paper.mobile .entry>*{min-width:0;overflow-wrap:anywhere}.paper.mobile .entry strong{font-size:18px}.paper.mobile header{padding:12px;gap:10px}.paper.mobile header>div{min-width:0}.paper.mobile header img{flex:none;width:40px;height:40px}.paper.mobile h1{font-size:20px}.paper.mobile footer{flex-wrap:wrap;gap:8px;padding:12px}.paper.mobile footer img{width:44px;height:36px}.paper.mobile footer .product{width:40px;height:36px}</style></head><body><main class="paper'+(mobile?" mobile":"")+'"><header><img alt="واحدچی" src="'+mark+'"><div><h1>واحدچی | '+esc(title)+'</h1><p>'+esc(model.term)+'</p><p>'+esc(model.scope||"")+' <span class="draft">پیش‌نویس</span></p></div></header>'+body+'<footer><img class="product" alt="واحدچی" src="'+mark+'">'+MARKS.map(m=>'<img alt="'+m+'" src="'+data("branding/"+m+".webp","image/webp")+'">').join("")+'</footer></main></body></html>';
 }
 function timeline(model,days){
  const min=Math.min(60,...days.flatMap(d=>d.classes.map(c=>c.duration))),scale=Math.max(1.6,112/min),height=Math.ceil((model.end-model.start)*scale),lane=240;
@@ -32,8 +32,8 @@ function timeline(model,days){
  const body=days.map(d=>{const width=Math.max(1,d.lanes)*lane;return '<section class="day" style="width:'+width+'px"><h2>'+esc(d.label)+'</h2><div class="track" style="height:'+height+'px">'+lines.map(t=>'<div class="line" style="top:'+t.y+'px"></div>').join("")+d.classes.map(c=>{const w=width/Math.max(1,c.clusterLanes||d.lanes);return '<article class="event" style="right:'+(c.lane*w+3)+'px;top:'+(c.offset*scale+2)+'px;width:'+(w-6)+'px;height:'+Math.max(1,c.duration*scale-4)+'px">'+card(c)+'</article>';}).join("")+'</div></section>';}).join("");
  return shell(model,'<div class="grid">'+axis+body+'</div>',days.length===7?"برنامه هفتگی دروس":"برنامه "+days[0].label);
 }
-function detail(model,d,items,index,total){
- return shell(model,'<section class="detail"><h2>'+esc(d.label+" — فهرست کامل، بخش "+index+" از "+total)+'</h2><p>نمای جایگزین برای برنامه متراکم؛ ساعت‌های مشترک نشان‌دهنده هم‌پوشانی هستند.</p>'+(items.length?items.map(c=>'<article class="entry">'+card(c)+'</article>').join(""):'<p class="empty">کلاسی ثبت نشده است.</p>')+'</section>',"برنامه دروس");
+function detail(model,d,items,index,total,mobile=false){
+ return shell(model,'<section class="detail"><h2>'+esc(d.label+" — فهرست کامل، بخش "+index+" از "+total)+'</h2><p>'+(mobile?"نمای روزانه برای مطالعه در گوشی؛ ساعت‌های مشترک نشان‌دهنده هم‌پوشانی هستند.":"نمای جایگزین برای برنامه متراکم؛ ساعت‌های مشترک نشان‌دهنده هم‌پوشانی هستند.")+'</p>'+(items.length?items.map(c=>'<article class="entry">'+card(c)+'</article>').join(""):'<p class="empty">کلاسی ثبت نشده است.</p>')+'</section>',"برنامه دروس",mobile);
 }
 function pngSize(b){if(b.length<24||!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw Error("Invalid PNG");return {width:b.readUInt32BE(16),height:b.readUInt32BE(20)};}
 // Validate actual screenshot pixels at interior points of every weekday header and
@@ -58,7 +58,8 @@ function verifyPixels(bytes,points){
   [prior,row]=[row,prior];
  }
 }
-async function studentPng(browser,snapshot){
+async function studentPng(browser,snapshot,{format="weekly"}={}){
+ if(!["weekly","mobile"].includes(format))throw Error("Unsupported student image format");
  const model=studentModel(snapshot),budget=batchBudget(),context=await browser.newContext({deviceScaleFactor:2,viewport:{width:1440,height:900},javaScriptEnabled:true});
  let page;try{
   page=await context.newPage();await page.route("**/*",route=>route.abort());
@@ -90,16 +91,17 @@ async function studentPng(browser,snapshot){
    return {name,bytes,...size};
   }
   const total=model.days.reduce((n,d)=>n+d.classes.length,0);
-  const whole=await shot(timeline(model,model.days),"weekly.png",total);if(whole)return {mode:"weekly",files:[whole]};
+  if(format==="weekly"){const whole=await shot(timeline(model,model.days),"weekly.png",total);if(whole)return {mode:"weekly",files:[whole]};}
   const files=[];
   for(const [i,d] of model.days.entries()){
-   const single=await shot(timeline(model,[d]),"day-"+i+".png",d.classes.length);if(single){files.push(single);continue;}
-   const batches=[];for(let j=0;j<d.classes.length;j+=20)batches.push(d.classes.slice(j,j+20));if(!batches.length)batches.push([]);
+   if(format==="weekly"){const single=await shot(timeline(model,[d]),"day-"+i+".png",d.classes.length);if(single){files.push(single);continue;}}
+   const pageSize=format==="mobile"?8:20;
+   const batches=[];for(let j=0;j<d.classes.length;j+=pageSize)batches.push(d.classes.slice(j,j+pageSize));if(!batches.length)batches.push([]);
    for(const [j,items] of batches.entries()){
-    const result=await shot(detail(model,d,items,j+1,batches.length),"day-"+i+"-part-"+(j+1)+".png",items.length);if(!result)throw Error("Dense image layout exceeds safe bounds; use complete XLSX/HTML");files.push(result);
+    const result=await shot(detail(model,d,items,j+1,batches.length,format==="mobile"),(format==="mobile"?"mobile-":"")+"day-"+i+"-part-"+(j+1)+".png",items.length);if(!result)throw Error("Dense image layout exceeds safe bounds; use complete XLSX/HTML");files.push(result);
    }
   }
-  return {mode:"daily",files};
+  return {mode:format==="mobile"?"mobile":"daily",files};
  }finally{await context.close();}
 }
 module.exports={studentPng,pngSize,verifyPixels,batchBudget};

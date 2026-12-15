@@ -92,3 +92,7 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [ ] #112/#113: exact prior report artifact inspected; aggregate PNG budget, actual overlapping image and card pixel checks added. New-head CI, private Excel/print and device acceptance and combined teaching-policy integration remain required.
 
 - [ ] #109/#112/#113 combined candidate: both process journeys, report metadata and explicit teaching intervals, actual combined workbook/PNG and backup; exact combined CI and private acceptance required.
+
+
+### Combined delivery: mobile student image option
+The inspected previous weekly PNG is complete, but its seven-column phone preview at 390 CSS pixels needs zoom. The candidate renderer now offers an explicit `format: "mobile"` option: seven day-separated, 420 CSS-pixel-wide (840 physical pixels at 2x) pages, with up to eight complete cards per page, including empty weekdays. Weekly remains the default. Both modes use the same authorized student snapshot, exact event-count and pixel checks, seven footer assets and cumulative output guards. The candidate adds actual overlapping-class mobile rendering and a 390-pixel channel preview regression. This is a supplementary renderer capability, not a connected production download UI or a substitute for private device/print acceptance. New exact-head CI remains required.
