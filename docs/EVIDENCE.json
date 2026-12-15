@@ -565,6 +565,29 @@
       "limitations": "Supply-chain workflow still in progress; no production authorization or full feature parity.",
       "next": "Review both audit lanes and stacked account/session research.",
       "rollback": "Keep Node as reference and independent storage."
+    },
+    {
+      "id": "accounts-41-initial",
+      "decision": "VC-006",
+      "pr": 41,
+      "head": "076b41c723a66a035c0568dfd946c8759e61efb8",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49438583871",
+          "outcome": "failed",
+          "scope": "Account integration fails at list input validation; domain integration passed"
+        },
+        {
+          "id": "49438583714",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Test-only account lifecycle",
+      "limitations": "List username incorrectly required; remaining account assertions after failure not executed.",
+      "next": "Correct optional username, retain denial and rerun locked CI.",
+      "rollback": "Keep merged research storage and Node reference."
     }
   ]
 }

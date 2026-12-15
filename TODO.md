@@ -119,3 +119,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Parent #40 locked storage test passed; add cookie-only research transport with exact Origin/JSON guards, rotation, logout and negative HTTP tests.
 - [ ] Verify parent audit/account tests and browser-session exact-head checks; qualify TLS/proxy and browser behavior, constant-time credential verification, rate controls and offline root recovery before production.
+
+- [x] #40 locked storage and advisory lanes passed; merged. Record #41 list validation failure and correct optional username contract.
+- [ ] Verify corrected account CI; reconcile stacked branches before merging.
