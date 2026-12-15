@@ -76,10 +76,11 @@ async fn validate_store(conn:&db::Connection)->laravel::Result<i64>{
         Ok(tx.query("SELECT count(*) FROM migrations").scalar::<i64>().await?.expect("migration table"))
     }).await
 }
+#[cfg(test)]
 #[tokio::test]
 async fn scoped_offline_root_recovery_and_encrypted_stopped_file_restore()->laravel::Result<()>{
     let dir=tempfile::tempdir()?;
-    let app=scoped_app(dir.path(),true);app.command("migrate").await.assert_successful();
+    let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
     let db=connection(&app).await?;
     let root_secret=accounts::seed(&db,"root-id","root","root").await?;
     let root=accounts::login_token(&app,"root",&root_secret).await;
@@ -122,7 +123,7 @@ async fn scoped_offline_root_recovery_and_encrypted_stopped_file_restore()->lara
     assert!(restore_new(&bad_path,&key,std::str::from_utf8(&tampered).expect("ASCII envelope")).is_err());assert!(!bad_path.exists());
     restore_new(&restored_path,&key,&envelope)?;
     assert!(restore_new(&restored_path,&key,&envelope).is_err());
-    let reopened=scoped_app(&restored_path,false);let db=connection(&reopened).await?;
+    let reopened=scoped_app(&restored_path,false,true);let db=connection(&reopened).await?;
     assert_eq!(validate_store(&db).await?,schema_count);
     assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,events);
     assert_eq!(db.query("SELECT count(*) FROM root_recovery_audit WHERE target='root-id' AND before_generation=1 AND after_generation=2").scalar::<i64>().await?,Some(1));

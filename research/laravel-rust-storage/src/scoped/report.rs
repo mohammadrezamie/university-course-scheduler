@@ -60,9 +60,10 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
   Ok(v)
  }).await?;Ok(reply(value))
 }
+#[cfg(test)]
 #[tokio::test]
 async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
- let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);app.command("migrate").await.assert_successful();
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
  let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
  macro_rules! post {($who:expr,$path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,$who).json($body).await};}
  let a=post!(&root,"/scoped/v1/workspace/create",json!({"name":"A"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();

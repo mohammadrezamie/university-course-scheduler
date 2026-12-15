@@ -96,7 +96,7 @@ fn instructor_json(id:&str,name:&str,appointment:&str,department:&str,external:b
 }
 pub(super) async fn create_course(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:CourseCreate=request.parse()?;
- let code=catalog::text(&input.code,false)?;let name=catalog::text(&input.name,true)?;
+ let code=crate::catalog_text::text(&input.code,false)?;let name=crate::catalog_text::text(&input.name,true)?;
  let t=input.theory100;let p=input.practical100;
  laravel::abort_unless((0..=1000000).contains(&t)&&(0..=1000000).contains(&p)&&t+p>0,422)?;
  let s=&input.stamp;let conn=db::default_connection()?;
@@ -111,7 +111,7 @@ pub(super) async fn create_course(request:Request)->laravel::Result<Response>{
 }
 pub(super) async fn create_instructor(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:InstructorCreate=request.parse()?;
- let name=catalog::text(&input.name,true)?;let department=catalog::text(input.department.as_deref().unwrap_or(""),false)?;
+ let name=crate::catalog_text::text(&input.name,true)?;let department=crate::catalog_text::text(input.department.as_deref().unwrap_or(""),false)?;
  laravel::abort_unless(matches!(input.appointment.as_str(),"faculty"|"visiting"|"assistant"|"unknown")&&input.max100.is_none_or(|v|(0..=1000000).contains(&v))&&(!input.external||!department.is_empty()),422)?;
  let s=&input.stamp;let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
@@ -154,7 +154,7 @@ async fn refs(tx:&mut db::Transaction<'_>,s:&Stamp,instructor:&str,course:&str)-
  Ok(())
 }
 fn manual_score(scores:&BTreeMap<String,Option<i64>>)->laravel::Result<Option<f64>>{
- match crate::tests::faculty_quality::manual_score(scores){Ok(v)=>Ok(v),Err(_)=>{laravel::abort_unless(false,422)?;unreachable!()}}
+ match crate::faculty_quality::manual_score(scores){Ok(v)=>Ok(v),Err(_)=>{laravel::abort_unless(false,422)?;unreachable!()}}
 }
 fn assessment(i:&str,c:&str,rev:i64,scores:&BTreeMap<String,Option<i64>>)->laravel::Result<Value>{
  Ok(json!({"instructor":i,"course":c,"policy":MANUAL_POLICY,"source":"manual-assessment","revision":rev,"scores":scores,"directScore":manual_score(scores)?}))
@@ -207,9 +207,10 @@ pub(super) async fn read_evaluation(request:Request)->laravel::Result<Response>{
  }).await?;Ok(reply(v))
 }
 
+#[cfg(test)]
 #[tokio::test]
 async fn scoped_fractional_catalog_and_private_manual_evaluation()->laravel::Result<()>{
- let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);
  app.command("migrate").await.assert_successful();app.command("migrate").await.assert_successful();
  let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;
  let root=accounts::login_token(&app,"root",&secret).await;
@@ -268,7 +269,7 @@ async fn scoped_fractional_catalog_and_private_manual_evaluation()->laravel::Res
  post!(&manager,"/scoped/v1/evaluation/save",save(archived.clone(),&c1,2,[Some(10);6])).assert_status(403);
  post!(&manager,"/scoped/v1/evaluation/read",read(archived.clone(),&c1)).assert_ok().assert_json(json!({"archived":true,"directScore":0.0}));
  db.close().await;drop(app);
- let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();
+ let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
  let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
  browser(&reopened,"/scoped/v1/evaluation/read").cookie(SESSION_COOKIE,&manager).json(read(archived,&c3)).await.assert_ok().assert_json(json!({"archived":true,"overallScore":50.0,"effectiveScore":50.0}));

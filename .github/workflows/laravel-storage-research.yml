@@ -41,6 +41,10 @@ jobs:
           echo 'e60a783811da4ad7f223949773a3e5d35ecae80a14e1ebdca7bd0a486a80af02  Cargo.lock' | sha256sum --check --strict
       - name: Run actual Laravel migration and HTTP transaction tests
         run: cargo +1.100.1 test --locked --manifest-path research/laravel-rust-storage/Cargo.toml
+      - name: Build and exercise the actual scoped candidate process
+        run: |
+          cargo +1.100.1 build --locked --manifest-path research/laravel-rust-storage/Cargo.toml
+          node research/laravel-rust-storage/tests/process-smoke.cjs research/laravel-rust-storage/target/debug/vahedchi-laravel-storage-research
       - uses: actions/upload-artifact@v4
         if: always()
         with:

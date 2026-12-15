@@ -105,9 +105,10 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
   Ok(json!({"revision":rev,"termRevision":tr,"termArchived":archived,"offering":offering}))
  }).await?;Ok(reply(v))
 }
+#[cfg(test)]
 #[tokio::test]
 async fn consolidated_draft_capacity_scope_and_atomic_file_revisions()->laravel::Result<()>{
- let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);
  app.command("migrate").await.assert_successful();app.command("migrate").await.assert_successful();
  let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;
  let root=accounts::login_token(&app,"root",&secret).await;
@@ -187,7 +188,7 @@ async fn consolidated_draft_capacity_scope_and_atomic_file_revisions()->laravel:
  let before:Value=serde_json::from_str(&audit.try_get::<String>("before_value")?)?;let after:Value=serde_json::from_str(&audit.try_get::<String>("after_value")?)?;
  assert_eq!(before["record"]["requested"],5);assert_eq!(after["record"]["requested"],1);
  db.close().await;drop(app);
- let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();
+ let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
  let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
  let res=browser(&reopened,"/scoped/v1/offering/read").cookie(SESSION_COOKIE,&manager).json(read(&a,&oid,12)).await;res.assert_ok();assert_eq!(res.json()["offering"],offering);

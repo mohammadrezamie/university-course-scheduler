@@ -1,0 +1,135 @@
+// Explicit local-only synthetic service. Never an authorized production runtime.
+use super::*;
+use std::fs::{self,File,OpenOptions,DirBuilder};
+use std::io::{self,Write};
+use std::os::unix::fs::{DirBuilderExt,MetadataExt,OpenOptionsExt};
+use std::path::{Path,PathBuf};
+use std::process::ExitCode;
+
+const MARKER:&str="vahedchi-scoped-synthetic-v1\n";
+const JOURNAL:&[&str]=&[
+ "2026_12_15_000000_create_scoped_storage",
+ "2026_12_15_000001_file_lifecycle",
+ "2026_12_15_000002_create_scoped_academic_intake",
+ "2026_12_15_000003_create_scoped_offerings",
+ "2026_12_15_000004_create_scoped_teaching",
+ "2026_12_15_000005_create_scoped_teacher_rules",
+ "2026_12_15_000006_create_scoped_course_demand",
+ "2026_12_15_000007_draft_lifecycle",
+ "2026_12_15_000008_create_delivery_components",
+ "2026_12_15_000009_protect_global_account_audit",
+ "2026_12_15_000010_scoped_root_recovery",
+ "2026_12_15_000011_bind_draft_session_components",
+];
+const TABLES:&[&str]=&["members","auth_accounts","auth_sessions","auth_audit","auth_throttle","scope_spaces","scope_terms","scope_memberships","scope_files","scope_events","scoped_courses","scoped_instructors","scoped_manual_evaluations","scoped_offerings","scoped_participations","scoped_teaching_contexts","scoped_context_files","scoped_context_rooms","scoped_draft_sessions","scoped_teacher_rules","scoped_course_demand","scoped_offering_components","scoped_component_participations","root_recovery_audit","scoped_session_components","migrations"];
+fn fail()->io::Error{io::Error::other("candidate precondition failed")}
+fn require(ok:bool)->io::Result<()> {if ok{Ok(())}else{Err(fail())}}
+fn owner()->io::Result<u32>{Ok(fs::metadata("/proc/self")?.uid())}
+fn private_file(path:&Path)->io::Result<fs::Metadata>{
+ let m=fs::symlink_metadata(path)?;
+ require(m.is_file()&&m.nlink()==1&&m.uid()==owner()?&&m.mode()&0o777==0o600)?;
+ Ok(m)
+}
+fn exclusive(path:&Path)->io::Result<File>{OpenOptions::new().write(true).create_new(true).mode(0o600).open(path)}
+fn init(dir:&Path)->io::Result<()> {
+ require(dir.is_absolute()&&dir.parent().is_some_and(|p|p.canonicalize().ok().as_deref()==Some(p)))?;
+ let parent=fs::metadata(dir.parent().ok_or_else(fail)?)?;
+ require(parent.is_dir()&&parent.uid()==owner()?&&parent.mode()&0o077==0)?;
+ DirBuilder::new().mode(0o700).create(dir)?;
+ let mut marker=exclusive(&dir.join("candidate.marker"))?;marker.write_all(MARKER.as_bytes())?;marker.sync_all()?;
+ exclusive(&dir.join("scope.sqlite"))?.sync_all()?;
+ exclusive(&dir.join("writer.lock"))?.sync_all()?;
+ File::open(dir)?.sync_all()?;
+ File::open(dir.parent().ok_or_else(fail)?)?.sync_all()?;
+ Ok(())
+}
+fn lock(dir:&Path)->io::Result<File>{
+ let m=fs::symlink_metadata(dir)?;
+ require(m.is_dir()&&m.uid()==owner()?&&m.mode()&0o777==0o700&&dir.canonicalize()?==dir)?;
+ private_file(&dir.join("candidate.marker"))?;
+ require(fs::read_to_string(dir.join("candidate.marker"))?==MARKER)?;
+ private_file(&dir.join("scope.sqlite"))?;private_file(&dir.join("writer.lock"))?;
+ let lock=OpenOptions::new().read(true).write(true).open(dir.join("writer.lock"))?;
+ lock.try_lock().map_err(io::Error::other)?;
+ for side in ["scope.sqlite-wal","scope.sqlite-shm","scope.sqlite-journal","root-credential"]{
+  let path=dir.join(side);
+  match fs::symlink_metadata(&path){Ok(_)=>{private_file(&path)?;},Err(e) if e.kind()==io::ErrorKind::NotFound=>{},Err(e)=>return Err(e)}
+ }
+ Ok(lock)
+}
+async fn schema(conn:&db::Connection)->laravel::Result<()> {
+ conn.transaction(async |tx|{
+  laravel::abort_unless(tx.query("PRAGMA quick_check").scalar::<String>().await?.as_deref()==Some("ok"),409)?;
+  laravel::abort_unless(tx.query("PRAGMA foreign_keys").scalar::<i64>().await?==Some(1),409)?;
+  laravel::abort_unless(tx.query("PRAGMA foreign_key_check").select_one().await?.is_none(),409)?;
+  let rows=tx.query("SELECT migration FROM migrations ORDER BY migration").select().await?;
+  let actual=rows.iter().map(|row|row.try_get::<String>("migration")).collect::<Result<Vec<_>,_>>()?;
+  laravel::abort_unless(actual.iter().map(String::as_str).eq(JOURNAL.iter().copied()),409)?;
+  let rows=tx.query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").select().await?;
+  let actual=rows.iter().map(|row|row.try_get::<String>("name")).collect::<Result<std::collections::BTreeSet<_>,_>>()?;
+  let expected=TABLES.iter().map(|s|s.to_string()).collect::<std::collections::BTreeSet<_>>();
+  laravel::abort_unless(actual==expected,409)?;
+  Ok(())
+ }).await
+}
+async fn start_barrier(app:&Application)->laravel::Result<()> {
+ let conn=connection(app).await?;schema(&conn).await?;
+ conn.transaction(async |tx|{
+  laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND m.active=1").scalar::<i64>().await?==Some(1),409)?;
+  laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts WHERE role='root'").scalar::<i64>().await?==Some(1),409)?;
+  laravel::abort_unless(tx.query("SELECT count(*) FROM members m LEFT JOIN auth_accounts a ON m.id=a.id WHERE a.id IS NULL").scalar::<i64>().await?==Some(0),409)?;
+  laravel::abort_unless(tx.query("SELECT s.id FROM scope_spaces s LEFT JOIN scope_events e ON e.space=s.id GROUP BY s.id,s.revision HAVING count(e.id)<>s.revision OR min(e.revision)<>1 OR max(e.revision)<>s.revision LIMIT 1").select_one().await?.is_none(),409)?;
+  tx.query("DELETE FROM auth_sessions").delete().await?;
+  Ok(())
+ }).await
+}
+async fn bootstrap(app:&Application,dir:&Path)->laravel::Result<()> {
+ let conn=connection(app).await?;schema(&conn).await?;
+ // Refuse an existing account before reserving a credential file. The writer lock
+ // serializes other candidate processes; sync the generated credential before commit.
+ conn.transaction(async |tx|{
+  laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts").scalar::<i64>().await?==Some(0)&&tx.query("SELECT count(*) FROM members").scalar::<i64>().await?==Some(0)&&tx.query("SELECT count(*) FROM scope_spaces").scalar::<i64>().await?==Some(0),409)?;
+  let mut output=exclusive(&dir.join("root-credential"))?;
+  let secret=accounts::add(tx,&accounts::random(),"root","root").await?;
+  output.write_all(secret.as_bytes())?;output.write_all(b"\n")?;output.sync_all()?;
+  File::open(dir)?.sync_all()?;
+  Ok(())
+ }).await?;
+ conn.close().await;Ok(())
+}
+fn runtime()->io::Result<tokio::runtime::Runtime>{tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()}
+fn run_inner()->io::Result<ExitCode>{
+ require(std::env::var("VAHEDCHI_SYNTHETIC_ONLY").as_deref()==Ok("1"))?;
+ let dir=PathBuf::from(std::env::var_os("VAHEDCHI_DATA_DIR").ok_or_else(fail)?);
+ let args=std::env::args().skip(1).collect::<Vec<_>>();
+ if args==["init"]{init(&dir)?;return Ok(ExitCode::SUCCESS)}
+ let _lock=lock(&dir)?;
+ // Do not expose framework's destructive CLI or implicitly upgrade a legacy store.
+ if args==["migrate","--force"]{
+  if fs::metadata(dir.join("scope.sqlite"))?.len()!=0{
+   let rt=runtime()?;let app=scoped::scoped_app(&dir,false,false);
+   rt.block_on(async{let conn=connection(&app).await?;schema(&conn).await?;conn.close().await;Ok::<_,laravel::Error>(())}).map_err(|_|fail())?;
+  }
+  return Ok(scoped::scoped_app(&dir,false,false).run())
+ }
+ if args==["bootstrap"]{
+  require(fs::metadata(dir.join("scope.sqlite"))?.len()>0)?;
+  let app=scoped::scoped_app(&dir,false,false);
+  runtime()?.block_on(async{app.boot().await?;bootstrap(&app,&dir).await}).map_err(|_|fail())?;
+  return Ok(ExitCode::SUCCESS)
+ }
+ require(args==["serve"])?;
+ require(fs::metadata(dir.join("scope.sqlite"))?.len()>0)?;
+ let port=std::env::var("VAHEDCHI_PORT").map_err(|_|fail())?.parse::<u16>().map_err(|_|fail())?;
+ require(port>=1024)?;
+ let app=scoped::scoped_app(&dir,false,false);
+ runtime()?.block_on(async{
+  app.boot().await.map_err(|_|fail())?;
+  start_barrier(&app).await.map_err(|_|fail())?;
+  app.serve(("127.0.0.1",port)).await
+ })?;
+ Ok(ExitCode::SUCCESS)
+}
+pub fn run()->ExitCode{
+ match run_inner(){Ok(code)=>code,Err(_)=>{eprintln!("Synthetic candidate refused operation; check explicit mode, private directory, lock, schema and initialization.");ExitCode::FAILURE}}
+}

@@ -177,7 +177,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
   let mut direct=BTreeMap::new();
   for e in evals{
    let scores:BTreeMap<String,Option<i64>>=serde_json::from_str(&e.try_get::<String>("scores")?)?;
-   let v=crate::tests::faculty_quality::manual_score(&scores);
+   let v=crate::faculty_quality::manual_score(&scores);
    laravel::abort_unless(v.is_ok(),409)?;
    if let Some(v)=v.expect("valid score"){direct.insert(e.try_get::<String>("course")?,(v*1000.0).round() as i64);}
   }
@@ -288,9 +288,10 @@ pub(super) async fn apply(request:Request)->laravel::Result<Response>{
  }).await?;Ok(reply(v))
 }
 
+#[cfg(test)]
 #[tokio::test]
 async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->laravel::Result<()>{
- let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);
  app.command("migrate").await.assert_successful();let db=connection(&app).await?;
  let secret=accounts::seed(&db,"root-id","root","root").await?;
  let root=accounts::login_token(&app,"root",&secret).await;
@@ -430,7 +431,7 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings WHERE cancelled=0").scalar::<i64>().await?,Some(6));
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE cancelled=1").scalar::<i64>().await?,Some(2));
  db.close().await;drop(app);
- let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();
+ let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
  let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
  browser(&reopened,"/scoped/v1/demand/page").cookie(SESSION_COOKIE,&manager).json(page).await.assert_ok();
