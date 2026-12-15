@@ -63,10 +63,12 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  await stop();
  const db=new DatabaseSync(path.join(dir,"scope.sqlite"));
  try{db.exec("CREATE TRIGGER workload_rollback BEFORE INSERT ON scope_events WHEN NEW.operation='createDraftSession' AND (SELECT count(*) FROM scoped_draft_sessions)=3 BEGIN SELECT RAISE(ABORT,'synthetic workload rollback'); END");}finally{db.close();}
- const reconnect=async()=>{root=await login("root",secret);manager=await login(managerGrant.username,managerGrant.secret);reps=await Promise.all(grants.map(g=>login(g.username,g.secret)));};
- await start(env);await reconnect();await call("plan/apply",apply,reps[0],500);assert.deepEqual(await snapshot(),before);await stop();
+ // Only re-authenticate actors needed by the next step. The legacy synthetic
+ // 20-login/minute throttle persists across restart; do not clear or weaken it.
+ const reconnect=async(indices)=>{manager=await login(managerGrant.username,managerGrant.secret);reps=await Promise.all(indices.map(i=>login(grants[i].username,grants[i].secret)));};
+ await start(env);await reconnect([0]);await call("plan/apply",apply,reps[0],500);assert.deepEqual(await snapshot(),before);await stop();
  const clean=new DatabaseSync(path.join(dir,"scope.sqlite"));try{clean.exec("DROP TRIGGER workload_rollback");assert.equal(clean.prepare("SELECT count(*) n FROM scoped_draft_sessions").get().n,1);assert.equal(clean.prepare("SELECT count(*) n FROM scoped_offerings").get().n,3);}finally{clean.close();}
- await start(env);await reconnect();
+ await start(env);await reconnect([0,1,2]);
  const applyStart=performance.now(),race=await Promise.all([manager,reps[0]].map(cookie=>request("/scoped/v1/plan/apply",apply,cookie)));const applyMs=performance.now()-applyStart;
  assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);const win=race.find(r=>r.status===200).value;assert.equal(win.sessions.length,5);assert.equal(win.createdOfferings.length,4);adopt(win);
  const progress=await call("demand/page",{stamp:stamp(file),limit:10},reps[1]);const a=progress.items.find(x=>x.id===selected[0]);assert.equal(a.draftGroups,5);assert.equal(a.groupsWithAllComponentsScheduled,5);assert.equal(a.remainingDraftGroups,0);assert.equal(a.fulfilledGroups,null);
@@ -76,7 +78,7 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  const student=await snapshot();const model=bridge.studentModel(student);assert.equal(model.days.flatMap(d=>d.classes).length,6);
  const education=await call("report/snapshot",{...stamp(file),audience:"education"},manager);assert.ok(bridge.educationFiles(education).xlsx().length>0);
  const review=await call("teaching/policy/revalidate",at(),manager);assert.equal(review.valid,true);assert.equal(review.checkedSessions,6);
- await call("plan/apply",apply,manager,409);await walk(reps[2]);await stop();await start(env);await reconnect();assert.deepEqual(await snapshot(),student);await walk(manager);await stop();
+ await call("plan/apply",apply,manager,409);await walk(reps[2]);await stop();await start(env);await reconnect([]);assert.deepEqual(await snapshot(),student);await walk(manager);await stop();
  samples.sort((a,b)=>a-b);const q=p=>Math.round(samples[Math.ceil(samples.length*p)-1]*100)/100;
  const metrics={syntheticOnly:true,build:"debug",files:205,populatedFiles:205,scheduledContexts:1,activeSessions:6,parallelGroupsForOneCourse:5,editors:5,previewSamples:samples.length,previewP50Ms:q(.5),previewP95Ms:q(.95),previewP99Ms:q(.99),setupMs:Math.round(setupMs),concurrentApplyMs:Math.round(applyMs),previewResponseBytes:Buffer.byteLength(JSON.stringify(p)),expansions:p.expansions,serviceBefore:resourceBefore,serviceAfter:resourceAfter};
  const out=process.env.VAHEDCHI_REPORT_ARTIFACTS||"/tmp/vch-scoped-report";fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,"planner-workload-metrics.json"),JSON.stringify(metrics,null,2));console.log("Scoped workload "+JSON.stringify(metrics));
