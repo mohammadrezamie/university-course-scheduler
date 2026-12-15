@@ -1423,6 +1423,29 @@
       "limitations": "No actual screenshot inspection, physical device, Web Vitals, scoped API/UI or production approval.",
       "next": "Scoped architecture, further premium visual workflows and actual acceptance.",
       "rollback": "Keep prior working reference, no data/schema changes."
+    },
+    {
+      "id": "workspace-scope-73",
+      "decision": "VC-009",
+      "pr": 73,
+      "head": "025518d5e325c1778f64fe114451b4fcfc84bf61",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49545837961",
+          "outcome": "passed",
+          "scope": "Node 22/26: 2 workspaces, 5 principals, 202+2 independent files, scoped cursor, revocation, audit and rollback"
+        },
+        {
+          "id": "49545838037",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated memory-only proof merged 12d20fae780b341ac33486a64f041651bacca36f",
+      "limitations": "Not session authentication, disk persistence/recovery, actual concurrent connections, production schema, migration or consolidated offering qualification.",
+      "next": "Explicit ownership mapping, authenticated scoped Laravel service and persistent audit/recovery.",
+      "rollback": "Keep existing Node and Rust synthetic reference; no store migration."
     }
   ]
 }
