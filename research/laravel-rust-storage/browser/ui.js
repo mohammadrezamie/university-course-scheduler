@@ -103,9 +103,9 @@
   const disabled=!s.file||s.file.archived||s.term.archived||!d;for(const form of [$("new-course"),$("new-teacher"),$("demand")])for(const x of form.elements)x.disabled=disabled;
   if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderReportEditor(s);
  }
- async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;running=true;status("در حال دریافت…","busy");document.body.setAttribute("aria-busy","true");for(const id of ["signin","workspace","details"])$(id).inert=true;try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
+ async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;running=true;status("در حال دریافت…","busy");document.body.setAttribute("aria-busy","true");for(const id of ["signin","workspace","details","education-editor"])$(id).inert=true;try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
  catch(e){render();const saved=$("status").dataset.state==="saved";status(e.status===409?(saved?"ثبت انجام شد؛ اطلاعات تغییر کرده، فضا را دوباره انتخاب کنید":"اطلاعات تغییر کرده؛ فضا را دوباره انتخاب کنید. ثبت خودکار انجام نشد."):e.status===401||e.status===403||e.status===404?"دسترسی برقرار نیست؛ دوباره وارد شوید.":e.status===422?"اطلاعات یا قالب خروجی معتبر نیست؛ ورودی را بررسی کنید.":"عملیات تأیید نشد؛ اطلاعات را بازخوانی کنید.",e.status===409?"stale":"error");}
- finally{for(const id of ["signin","workspace","details"])$(id).inert=false;running=false;document.body.removeAttribute("aria-busy");}}
+ finally{for(const id of ["signin","workspace","details","education-editor"])$(id).inert=false;running=false;document.body.removeAttribute("aria-busy");}}
  const submit=(id,fn)=>$(id).addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget,fields=Object.fromEntries(new FormData(form));fn(fields,form);});
  submit("signin",(v,form)=>act(async()=>{try{await c.login(v.username,v.secret);}finally{form.elements.secret.value="";}},"ورود موفق"));
  $("refresh").onclick=()=>act(()=>c.refresh());$("logout").onclick=()=>act(()=>c.logout(),"خروج انجام شد");

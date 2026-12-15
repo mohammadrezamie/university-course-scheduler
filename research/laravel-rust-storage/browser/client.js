@@ -229,7 +229,7 @@
     if(kind==="session")need(details.sessions.some(x=>x.id===entity&&x.state==="draft")&&details.offerings.some(o=>o.id===details.sessions.find(x=>x.id===entity).offering));
     if(kind==="offering"){activeOffering(entity);const o=pinned(await api("offering/read",{...base(),id:entity}),p).offering;received(o?.id===entity&&Array.isArray(o.participants)&&o.participants.some(x=>x.file===p.file));equivalents=o.participants.filter(x=>x.kind==="equivalent").map(x=>({file:x.file,course:x.course,name:x.name}));}
     const v=pinned(await api("report/details/read",{stamp:p,kind,entity}),p,true);
-    received(typeof v.current==="boolean"&&(v.record===null||rev(v.record.revision)&&v.record.fields&&typeof v.record.fields==="object")&&(!v.current||v.record!==null));
+    received(typeof v.current==="boolean"&&(v.record===null||rev(v.record.revision)&&v.record.fields&&typeof v.record.fields==="object"&&!Array.isArray(v.record.fields))&&(!v.current||v.record!==null));
     reportDetail={kind,entity,record:v.record,current:v.current,equivalents};return copy(reportDetail);
    }),
    saveReportDetail:(kind,entity,fields,confirmStale=false)=>run(async()=>{
