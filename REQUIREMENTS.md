@@ -123,3 +123,9 @@ Keyboard navigation must preserve focus after panel changes, allow direct skip t
 Owner quality-first reaffirmation: do not sacrifice security, maintainability, accessibility, correctness or measured resource use for an earlier v1. Prefer qualified modern shared technologies based on exact evidence; Laravel Rust remains the primary implementation candidate, Node the preserved reference/fallback, not an automatic release choice. Isolated storage qualification must preserve global revision, archived-term guard, server-derived actor and atomic before/after audit; production session, migration and recovery are separate gates.
 
 Every candidate feature-specific Cargo.lock must be committed, checked against its observed qualification digest, and scanned independently for advisories and license inventory. Missing or changed locks fail CI; no silent resolution or acceptance of unreviewed dependencies.
+
+Rust account candidates must deny legacy direct bearer fixtures, require server-issued expiring generation-bound sessions for domain transactions, limit failed login attempts durably, and commit account audit, mutation and revocation atomically. Root is protected; members have equal operational access. No session secret or verifier in account listings or audit. Research bearer transport is not production browser authentication.
+
+Browser session candidate must use opaque host-only Secure HttpOnly SameSite cookies, never return the session token in JSON, enforce a trusted exact origin and JSON POST contract without relying on client-supplied Host, rotate on successful re-login and revoke on logout. Deny bearer fallback; prevent caching successful private responses. Verify CSRF denial and cookie behavior on actual HTTPS before release.
+
+Account list requires authenticated root but no target username; account mutations require a valid target username. Preserve permission and input-denial tests.

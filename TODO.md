@@ -114,5 +114,14 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Initial Laravel SQLite integration test and documentation passed; capture observed lock and add required digest and separate audit matrix lane.
 - [ ] Verify captured digest, locked integration and both advisory/license lanes at new exact head; review findings before merge. Production authentication and recovery remain open.
 
-- [x] #40 locked storage, docs and both advisory/license inventory lanes passed; merged research-only.
-- [ ] Verify corrected #41 and stacked #42; review scanner maintenance and license expressions, root recovery and production session/security before adoption.
+- [x] Add test-only account lifecycle source and versioned session migration, root-only management and revocation integrated with header transactions; exact CI pending.
+- [ ] Verify parent PR #40 and stacked lifecycle CI; review credential comparison, browser session cookies/CSRF, rate controls, startup invalidation and offline recovery before runtime adoption.
+
+- [x] Parent #40 locked storage test passed; add cookie-only research transport with exact Origin/JSON guards, rotation, logout and negative HTTP tests.
+- [ ] Verify parent audit/account tests and browser-session exact-head checks; qualify TLS/proxy and browser behavior, constant-time credential verification, rate controls and offline root recovery before production.
+
+- [x] #40 locked storage and advisory lanes passed; merged. Record #41 list validation failure and correct optional username contract.
+- [ ] Verify corrected account CI; reconcile stacked branches before merging.
+
+- [x] Record initial #42 independent browser and domain test passes and account failure; reconcile corrected #41 and main into combined candidate.
+- [ ] Verify combined exact-head CI before merge; avoid further stacked PRs for the same workstream.
