@@ -76,3 +76,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [x] #107 scoped executable operator recovery: #124 exact process and docs passed; production operator approval remains separate.
 
 - [ ] #105 expiring single-use invitation, independent bcrypt password and scoped authentication candidate awaiting exact CI and independent security/browser review.
+
+- [ ] #105 concurrency qualification: prior exact browser/CI passed; new bounded password work and competing acceptance fixture require exact-head CI and independent security review. No issue closure yet.

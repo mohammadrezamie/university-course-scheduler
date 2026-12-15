@@ -2,6 +2,9 @@
 use super::*;
 use subtle::ConstantTimeEq;
 use laravel::hash;
+// Bound expensive unauthenticated password work per process, independently of minute quotas.
+// Wait outside database transactions; the server already bounds concurrent connections.
+static PASSWORD_WORK:tokio::sync::Semaphore=tokio::sync::Semaphore::const_new(4);
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
 struct Login{username:String,secret:String}
@@ -52,7 +55,9 @@ pub(super) async fn accept(request:Request)->laravel::Result<Response>{
  let pending=conn.transaction(async |tx|{invitation_row(tx,&input.username).await}).await?;
  laravel::abort_unless(pending.as_ref().is_some_and(|(_,d)|equal(d,&wanted)),401)?;
  // Slow bcrypt work is outside the database transaction; recheck every precondition after hashing.
+ let permit=PASSWORD_WORK.acquire().await.expect("password work semaphore remains open");
  let hash=hash::make(&input.password).await?;
+ drop(permit);
  conn.transaction(async |tx|{
   writer(tx).await?;
   let current=invitation_row(tx,&input.username).await?;
@@ -80,6 +85,7 @@ pub(super) async fn login(request:Request)->laravel::Result<Response>{
  laravel::abort_unless(valid_name(&input.username)&&password_valid(&input.secret),401)?;
  let account=conn.transaction(async |tx|{login_row(tx,&input.username).await}).await?;
  let bcrypt=account.as_ref().is_some_and(|a|a.verifier.starts_with("$2y$")||a.verifier.starts_with("$2a$")||a.verifier.starts_with("$2b$"));
+ let permit=PASSWORD_WORK.acquire().await.expect("password work semaphore remains open");
  let matched=if bcrypt{
   hash::check(&input.secret,&account.as_ref().expect("account").verifier).await
  }else{
@@ -91,6 +97,7 @@ pub(super) async fn login(request:Request)->laravel::Result<Response>{
  };
  laravel::abort_unless(matched,401)?;
  let upgrade=if !bcrypt||hash::needs_rehash(&account.as_ref().expect("account").verifier){Some(hash::make(&input.secret).await?)}else{None};
+ drop(permit);
  let token=conn.transaction(async |tx|{
   writer(tx).await?;let current=login_row(tx,&input.username).await?;
   laravel::abort_unless(current==account,401)?;

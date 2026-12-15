@@ -12,7 +12,7 @@ function request(route,body,cookie,origin="https://example.invalid"){
   const data=body===undefined?undefined:JSON.stringify(body),headers={host:"example.invalid",accept:"application/json"};
   if(data!==undefined)Object.assign(headers,{"content-type":"application/json","content-length":Buffer.byteLength(data),origin});
   if(cookie)headers.cookie=cookie;
-  const req=http.request({hostname:"127.0.0.1",port,path:route,method:data===undefined?"GET":"POST",headers,timeout:3000},res=>{
+  const req=http.request({hostname:"127.0.0.1",port,path:route,method:data===undefined?"GET":"POST",headers,timeout:10000},res=>{
    let text="";res.setEncoding("utf8");res.on("data",s=>text+=s);res.on("end",()=>{let value;try{value=JSON.parse(text)}catch{}ok({status:res.statusCode,value,headers:res.headers})});
   });req.on("error",no);req.on("timeout",()=>req.destroy(new Error("timeout")));req.end(data);
  });
@@ -49,10 +49,14 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   const b=(await post("/scoped/v1/workspace/create",{name:"Synthetic B"},root)).value;
   const term=(await post("/scoped/v1/term/publish",{name:"Synthetic term"},root)).value;
   const invited=(await post("/scoped/v1/invite",{space:a.id,expectedRevision:a.revision,role:"manager",name:"Synthetic manager"},root)).value;
-  const password="Synthetic manager password only";
-  await post("/research/v1/auth/login",{username:invited.username,secret:invited.invitation},undefined,401);
-  await post("/scoped/v1/auth/accept-invitation",{username:invited.username,invitation:invited.invitation,password});
-  await post("/scoped/v1/auth/accept-invitation",{username:invited.username,invitation:invited.invitation,password},undefined,401);
+   const passwords=["Synthetic manager password only","Different synthetic contender password"];
+   await post("/research/v1/auth/login",{username:invited.username,secret:invited.invitation},undefined,401);
+   const attempts=await Promise.all(passwords.map(password=>request("/scoped/v1/auth/accept-invitation",{username:invited.username,invitation:invited.invitation,password})));
+   assert.deepEqual(attempts.map(x=>x.status).sort((a,b)=>a-b),[200,401],"concurrent acceptance must have exactly one winner");
+   const winner=attempts.findIndex(x=>x.status===200),password=passwords[winner];
+   assert.equal(attempts[winner].headers["cache-control"],"no-store");
+   await post("/research/v1/auth/login",{username:invited.username,secret:passwords[1-winner]},undefined,401);
+   await post("/scoped/v1/auth/accept-invitation",{username:invited.username,invitation:invited.invitation,password},undefined,401);
   const manager=await login(invited.username,password);
   if(process.env.VAHEDCHI_TEST_BROWSER_AUTH==="1")await require("./browser-auth-smoke.cjs")({port,temp,username:invited.username,password,space:a.id,otherSpace:b.id});
   const file=(await post("/scoped/v1/file/create",{space:a.id,term:term.id,expectedRevision:invited.revision,expectedTermRevision:1,name:"Synthetic program"},manager)).value;
