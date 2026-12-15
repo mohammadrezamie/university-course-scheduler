@@ -148,3 +148,6 @@ Reconcile current `6f02c5a3617df8245478fb7f0bbe85866275de19` with actual main `2
 
 - [x] #113 merged via #133; technical output verified. Private institutional #117 and XLSX #112 remain open.
 - [x] Scaled synthetic offline backup/verify/restore and all-report reconciliation passed at exact c1b8f600; repeat combined CI after reconciliation.
+
+## Functional browser integration candidate — #114
+Add disposable Persian RTL manager/representative browser intake, authorized discovery, file/course/instructor creation, exact decimal credit and nullable demand, revision-pinned report read, stale/revoked scope clearance including unsaved inputs, and actual weekly PNG/XLSX downloads using the existing authenticated attachment handler (not a competing proxy). No persistent browser token storage. Synthetic HTTPS Chromium journey exercises stale concurrent demand write, reselect, actual report/download and revocation/logout. The rest of the teaching UI, evaluation forms, archive/history and mobile UI remain outstanding. Exact successor CI required; no production host or approval claim.

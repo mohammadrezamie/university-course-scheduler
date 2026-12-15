@@ -169,6 +169,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   await require("./student-download-smoke.cjs")({temp,cli,start,stop,post,login});
   await require("./teaching-policy-smoke.cjs")({temp,cli,start,stop,post,login,acceptFixture});
   await require("./planner-workload-smoke.cjs")({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture});
+  if(process.env.VAHEDCHI_TEST_BROWSER_AUTH==="1")await require("./scoped-browser-journey.cjs")({temp,cli,start,stop,post,login,acceptFixture,getPort:()=>port});
   console.log("Actual scoped process: initialization/migration/bootstrap, health, writer exclusion, HTTP scope/stale denial, graceful restart/session retirement, schema and corruption refusal passed.");
  }finally{if(proc&&proc.exitCode===null&&proc.signalCode===null){proc.kill("SIGKILL");await once(proc,"exit")}fs.rmSync(temp,{recursive:true,force:true})}
 })().catch(error=>{console.error(error.message);process.exitCode=1});

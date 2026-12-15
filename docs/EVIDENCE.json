@@ -2113,6 +2113,90 @@
       "limitations": "Synthetic operator boundary, explicit 4 MiB raw and 32 MiB envelope limits, no approved key custody/retention scheduling/production.",
       "next": "#105 scoped secure authentication and #106 forward/legacy migration.",
       "rollback": "Keep verified Node fallback, no live changes or destructive restore."
+    },
+    {
+      "id": "scoped-student-png-133",
+      "decision": "VC-011",
+      "pr": 133,
+      "head": "44a18c1a174e6e56db42974a0ffe1720f78f0b2e",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49639977251",
+          "outcome": "passed",
+          "scope": "43 locked Rust groups; actual HTTP overlapping student groups, PNG/Chromium downloads, audit rollback and restored readback"
+        },
+        {
+          "id": "49639977249",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot"
+        },
+        {
+          "id": "49639977084",
+          "outcome": "passed",
+          "scope": "Docs consistency"
+        },
+        {
+          "id": "49639977284",
+          "outcome": "passed",
+          "scope": "Migration inventory"
+        },
+        {
+          "id": "49639977175",
+          "outcome": "passed",
+          "scope": "Education header contract"
+        },
+        {
+          "id": "49641152757",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Merged 5bbb03b23c36696d3ca52786b75cd6d3c1eebeb0; #113 closed. Artifact 16928270695 independently CRC/hash/dimension checked and visual inspection of weekly/mobile/dense/channel views.",
+      "limitations": "Synthetic only, no private institutional/physical device/Excel print approval, no publication or integrated UI. Weekly requires zoom on phone; mobile supplemental pages.",
+      "next": "Reconcile exact main into combined candidate, retain real download and education recovery tests; satisfy remaining #109/#112/#117 and security/UI gates.",
+      "rollback": "Keep prior safe Node/legacy exporter and protected stores; no live activation."
+    },
+    {
+      "id": "scoped-workload-offline-timeout-132",
+      "decision": "VC-003",
+      "pr": 132,
+      "head": "5de9b7d12a0fbce71eceac921f3a9fb7cecb39ff",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49639069911",
+          "outcome": "failed",
+          "scope": "49 Rust groups and preceding real process journeys passed; actual 205-file backup exceeded 20s debug child watchdog"
+        }
+      ],
+      "scope": "Integrated synthetic recovery qualification",
+      "limitations": "No full-store encrypted restore established; no production resource conclusions.",
+      "next": "Remove redundant decrypt, use bounded offline-specific watchdog and verify exact full-store readback.",
+      "rollback": "Do not activate partially written or unverified recovery artifacts."
+    },
+    {
+      "id": "scoped-workload-offline-corrected-132",
+      "decision": "VC-003",
+      "pr": 132,
+      "head": "c1b8f600a8b0baa23758ec154572eda51256a6dc",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49640703009",
+          "outcome": "passed",
+          "scope": "49 locked Rust groups, actual 205-file/18-context/210-session workload; encrypted backup 13441 ms, verify 6223 ms, restore 6400 ms; exact all-report readback"
+        },
+        {
+          "id": "49640702909",
+          "outcome": "passed",
+          "scope": "Supply-chain checks"
+        }
+      ],
+      "scope": "Synthetic debug service, isolated operator backup and restore, 7364608 source bytes, 39961928 encrypted envelope bytes.",
+      "limitations": "Not a production SLA; independent context scheduling, not joint cross-context booking. Offline-specific watchdog 120s; browser integration successor unverified.",
+      "next": "Reconcile main #133 and run combined functional browser candidate.",
+      "rollback": "Keep prior safe schema, no live data or destructive restore."
     }
   ]
 }
