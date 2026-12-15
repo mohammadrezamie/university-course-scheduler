@@ -11,7 +11,7 @@ struct Login { username: String, secret: String }
 #[serde(deny_unknown_fields)]
 struct Manage { operation: String, username: Option<String> }
 
-fn random() -> String {
+pub(super) fn random() -> String {
     // Exact pinned framework generates a 32-byte OS-random AES-256 key;
     // hash its representation to obtain an independent 64-hex credential.
     digest(&Encrypter::generate_key(Cipher::Aes256Cbc))
@@ -26,7 +26,7 @@ fn valid_name(s: &str) -> bool {
 fn verifier(salt: &str, secret: &str) -> String {
     digest(&format!("vahedchi-research-credential:{salt}:{secret}"))
 }
-async fn add(tx: &mut db::Transaction<'_>, id: &str, username: &str, role: &str) -> laravel::Result<String> {
+pub(super) async fn add(tx: &mut db::Transaction<'_>, id: &str, username: &str, role: &str) -> laravel::Result<String> {
     let secret=random(); let salt=random();
     tx.query("INSERT INTO members(id,token_digest,active) VALUES(?,?,1)")
         .bind(id).bind(verifier(&salt,&secret)).insert().await?;
