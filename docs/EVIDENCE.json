@@ -8,7 +8,10 @@
     "VC-005",
     "VC-006",
     "VC-007",
-    "VC-008"
+    "VC-008",
+    "VC-009",
+    "VC-010",
+    "VC-011"
   ],
   "entries": [
     {
@@ -1300,6 +1303,70 @@
       "limitations": "Bounded explicit additions, no signed preview provenance, full optimizer scaling or production service.",
       "next": "Revision-pinned progress projection and populated stress evidence.",
       "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "workspace-decision-67-initial",
+      "decision": "VC-009",
+      "pr": 67,
+      "head": "f7dd6af005ff6d426c059bae061801491bed0475",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49540943574",
+          "outcome": "failed",
+          "scope": "Documentation consistency: new decision ID not yet listed in ledger"
+        }
+      ],
+      "scope": "Requirements only, no runtime changes",
+      "limitations": "Initial docs check failed; no workspace implementation or isolation qualification.",
+      "next": "Synchronize decision ledger and rerun docs; design scoped authorization and migration.",
+      "rollback": "Keep existing synthetic reference; do not authorize real data."
+    },
+    {
+      "id": "course-progress-65-initial",
+      "decision": "VC-006",
+      "pr": 65,
+      "head": "f374cb3878a6e12d36296918d9705a635d83b6da",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49539875814",
+          "outcome": "passed",
+          "scope": "27 Rust groups including 150-course traversal"
+        },
+        {
+          "id": "49539875665",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Single-workspace synthetic bounded projection",
+      "limitations": "No populated stress or production scope at this head.",
+      "next": "Integrate atomic baseline and populated stress.",
+      "rollback": "Keep existing Node reference."
+    },
+    {
+      "id": "course-progress-65-combined",
+      "decision": "VC-006",
+      "pr": 65,
+      "head": "e29247c1e7f0619b7fa08242895ccd556dd60382",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49540339273",
+          "outcome": "passed",
+          "scope": "30 Rust groups, populated 500-course/500-draft fixture, 20 authenticated reads"
+        },
+        {
+          "id": "49540339219",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Previously tested combined research code; not merged at observation",
+      "limitations": "Successful test output captured, no published measured latency or payload values; single-workspace only; no full optimizer or production qualification.",
+      "next": "Reconcile exact source with latest owner requirements; scope architecture and visual acceptance.",
+      "rollback": "Keep verified atomic baseline and Node reference."
     }
   ]
 }

@@ -5,3 +5,5 @@ Six original WebP images supplied by the project owner. They are required in the
 ## Vahedchi v1 identity
 
 The owner-authorized canonical calendar mark is [vahedchi-icon.svg](vahedchi-icon.svg), copied byte-for-byte from DarsChin PR #506 at 6f0154d812e3b6154b366e5783fb25a9f186dd7e, blob c6bea903427301feb456522339b3c73b4d87c014. The prior vahedchin-mark.svg remains historical. See [DarsChin MIT notice](../../licenses/DarsChin-MIT.txt) and [brand direction](../../docs/BRAND_DESIGN.md). No change to six supplied partner marks. Brand use is owner-authorized, not a transfer of third-party trademark rights.
+
+VC-011: the canonical Vahedchi mark is required in both header and footer, in addition to the six unchanged original footer marks (`aidarc.webp`, `azad-university.webp`, `science-research-branch.webp`, `takin.webp`, `takinpro.webp`, `takintech.webp`). All seven current assets verified present in repository tree. Actual rendered placement and visual acceptance remain required. See [acceptance](../../docs/EXPORT_AND_BRAND_ACCEPTANCE.md).

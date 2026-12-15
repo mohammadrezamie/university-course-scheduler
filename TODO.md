@@ -4,16 +4,20 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 
 ## P0 — safe first usable private release
 
+- [ ] [#68](https://github.com/mohammadrezamie/university-course-scheduler/issues/68) VC-010 consolidated offering foundation: course/chart identity vs physical offering/participation, institution-approved cross-cohort/degree/major sharing, explicit credit/type coverage, exact capacity reconciliation and fractional credits, external requests and instructor group separation, allocation reconciliation, scoped audit/restore and 15-column/weekly export acceptance. Coordinate with #66 before schema/API work. Full advanced curriculum graph remains deferred.
+
+- [ ] [#66](https://github.com/mohammadrezamie/university-course-scheduler/issues/66) Workspace isolation (VC-009; mandatory first): root workspace and membership lifecycle; equal manager/representative file operations; 200-file acceptance; explicit shared offering/independent scenario model; exact private actor audit, scoped authorization, revocation, migration and recovery, RTL workflow. Complete security boundaries before executable service adoption; all dependent release gates remain open.
+
 - [ ] [#1 Transactional storage and versioned migrations](https://github.com/mohammadrezamie/university-course-scheduler/issues/1): extract qualified research into executable single-writer service; atomic apply qualified in research; executable audit, stale/rollback/restart; full synthetic Node→Rust migration with reconciliation and preserved IDs; no live overwrite.
 - [ ] [#2 Invite-only accounts](https://github.com/mohammadrezamie/university-course-scheduler/issues/2): production browser/TLS/proxy/cookie/CSRF behavior, constant-time credential verification and scoped rate controls, startup/session revocation, offline root recovery and independent security review. Keep root-only account management.
 - [ ] [#3 Multi-term planning and intake](https://github.com/mohammadrezamie/university-course-scheduler/issues/3): complete input edits and alias review, program/cohort coverage, exact Unicode/identity mapping, optional catalog reuse, institutional timing/quality policy, private evaluation and full authoritative planner integration. Preserve all prior records; no automatic equivalence inference.
-- [ ] [#4 Education and student outputs](https://github.com/mohammadrezamie/university-course-scheduler/issues/4): port/verify existing 15-column fields, header/pending/per-offering metadata, parallel offerings, continuous weekly outputs; final private Excel/print and student device acceptance; no invented missing values.
-- [ ] [#5 End-to-end and release readiness](https://github.com/mohammadrezamie/university-course-scheduler/issues/5): next qualify course-progress projection with populated 500-course HTTP measurements, scalable planner projection and expanded planner parity, medium/stress and multi-editor measurements, integrated exact-head tests and release artifact. Explicit runtime choice and reviewed non-synthetic guard; no full-term claim from bounded preview.
+- [ ] [#4 Education and student outputs](https://github.com/mohammadrezamie/university-course-scheduler/issues/4): VC-011: reference-matching print-ready editable education XLSX first (15 columns, grouped capacities, private visual/print review), independent high-resolution weekly student PNG by major/degree with parallel groups and true overlaps; direct PDF deferred; no invented missing values.
+- [ ] [#5 End-to-end and release readiness](https://github.com/mohammadrezamie/university-course-scheduler/issues/5): qualify reconciled course-progress read model; expand scoped planner parity, medium/stress and multi-editor measurements, integrated exact-head tests and release artifact. Explicit runtime choice and reviewed non-synthetic guard; no full-term claim from bounded preview.
 - [ ] [#7 Production recovery and release](https://github.com/mohammadrezamie/university-course-scheduler/issues/7): independent protected backup file/operator tools, retention, key custody and stopped-writer restore/root recovery drill; same-workload runtime comparison, isolated host headroom, TLS/DNS/Iran accessibility when authorized; separate owner/institution/operator release decision.
 
 ## P1 — quality alongside P0
 
-- [ ] [#6 Persian UX, branding and performance](https://github.com/mohammadrezamie/university-course-scheduler/issues/6): incremental typed API/domain boundary and accessible RTL React/TS/Vite/Tailwind client, preserve current offline/App Script path and six marks; actual screen review, keyboard/reflow, WCAG 2.2 AA and LCP/INP/CLS targets; measured asset/interaction and service cost. Isolated builds; no host-wide upgrade or new mandatory costs.
+- [ ] [#6 Persian UX, branding and performance](https://github.com/mohammadrezamie/university-course-scheduler/issues/6): incremental typed API/domain boundary and accessible RTL React/TS/Vite/Tailwind client, preserve current offline/App Script path, exact Vahedchi header/footer mark plus all six original footer logos; implement [premium visual journeys](docs/PREMIUM_UI_JOURNEYS.md) in stages with authorized scoped APIs; actual screen review, keyboard/reflow, WCAG 2.2 AA and LCP/INP/CLS targets; measured asset/interaction and service cost. Isolated builds; no host-wide upgrade or new mandatory costs.
 - [ ] Review pinned Rust dependency/license texts/notices and scanner tool-lock warnings; rerun fresh advisories before integration. Compare complete authenticated plan/export service under identical workload against Node reference; SQLite first, PostgreSQL only if measured need. No arbitrary beta upgrade or new dependency.
 
 ## P2 — after MVP
@@ -28,9 +32,6 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 - [x] Previous Node synthetic durability, accounts, education/student outputs, isolated service profile and accessibility checks remain verified in their recorded scope. No production authorization.
 
 - [x] #64: 27 locked tests; atomic explicit additions, second-event rollback, competing sessions, exact recovery and stale replay. Full runtime acceptance remains open.
-
-## Pending verification
-- [ ] #65: qualify read-model scope, 150-course traversal and populated 500-course/500-draft descriptive latency/payload profile. No full optimizer scale claim.
 
 ## Release gate
 

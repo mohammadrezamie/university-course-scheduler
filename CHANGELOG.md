@@ -1,7 +1,17 @@
 # Changelog
 
-## Unreleased — manager progress candidate
-- Bounded revision-pinned course-progress read, stable keyset pagination, null/zero demand and active/locked/cancelled counts. Added 150-course traversal and 500-course/125-instructor/500-draft actual HTTP fixture with 20 timed authenticated reads and response JSON size. Integrated verified atomic apply baseline. Exact-head CI pending; no schema/dependency or live changes.
+## Unreleased — reconcile verified course-progress source and visual acceptance
+- [PR #65](https://github.com/mohammadrezamie/university-course-scheduler/pull/65) combined head `e29247c1e7f0619b7fa08242895ccd556dd60382` passed [30 locked Rust groups](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49540339273) and [documentation](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49540339219). Actual synthetic HTTP setup and traversal: 500 courses, 125 instructors, 500 manual drafts, four complete 100-course-page traversals (20 authenticated reads). The test captured timing/payload internally, but successful test output was captured by the harness; numerical latency/payload values are not visible in the retrieved CI log. No numeric performance claim. The initial head `f374cb3878a6e12d36296918d9705a635d83b6da` separately passed 27 groups and 150-course traversal ([Rust](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539875814), [docs](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539875665)).
+- Preserve exact prior source blobs while merging current owner VC-009/010/011 documentation; exact combined CI pending. Added detailed premium RTL journey/visual acceptance specification; no new UI or production implementation, no private data.
+
+## Unreleased — owner export and brand acceptance
+- VC-011: explicit cross-cohort, cross-degree and cross-major consolidated offerings with institutional approval and exact capacity reconciliation; education-office reference-matching print-ready editable XLSX first, student weekly PNG by major/degree, native PDF deferred; exact Vahedchi header/footer mark plus six original footer logos. Detailed visual and functional acceptance recorded; no code/assets/private records changed.
+
+## Unreleased — consolidated offerings owner clarification
+- VC-010: private historical education report reviewed read-only; distinct academic course/chart identity vs explicitly linked physical delivery across cohorts/programs, differing credit/type coverage, exact fractional credits, external offering responsibility, four instructor groups and scoped audit/export/recovery. Full documentation-first preflight mandated. P0 issue #68; requirements only, no implementation or real data change.
+
+## Unreleased — owner workspace decision
+- VC-009: isolated root-provisioned manager workspaces, flexible academic coverage, equal representative operations, at least 200 planning files per manager in acceptance, explicit shared offerings, precise private actor/before-after audit including root. Supersedes global member scope. Requirements and P0 gate recorded; implementation pending. No schema, code, deployment or real data change.
 
 ## Unreleased — atomic apply qualified
 - [PR #64](https://github.com/mohammadrezamie/university-course-scheduler/pull/64), exact head `3238d6d921b99b6b46fa4528926fbdb3c659afa5`, merge `bfeba6e23764b527aa459bdba93bed56dd4e9955`: [Rust 27/27](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539449621), [Node](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539449647), [docs](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539449533) passed. Initial compile failure retained in evidence; supersedes pending statements below. Research only; no release approval.
