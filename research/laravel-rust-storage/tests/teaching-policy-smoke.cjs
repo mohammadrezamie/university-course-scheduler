@@ -143,7 +143,8 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acc
   }finally{await browser.close();}
  }
  await stop();
- const check=new DatabaseSync(path.join(dir,"scope.sqlite"),{readOnly:true});
+ // Writable only in the stopped, disposable synthetic fixture: install rollback trigger below.
+ const check=new DatabaseSync(path.join(dir,"scope.sqlite"));
  try{assert.equal(check.prepare("SELECT count(*) n FROM scoped_teaching_policies").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scoped_session_policy").get().n,5);assert.deepEqual(check.prepare("SELECT evidence_revision n FROM scoped_session_policy WHERE session=? ORDER BY evidence_revision").all(first.id).map(x=>x.n),[1,4,5]);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='editDraftSession'").get().n,2);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='changeDraftTeacherRules'").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveDraftTeachingPolicy'").get().n,1);
   check.exec("CREATE TRIGGER reject_assignment_edit BEFORE INSERT ON scope_events WHEN NEW.operation IN ('editDraftSession','changeDraftTeacherRules') BEGIN SELECT RAISE(ABORT,'synthetic edit audit rollback'); END");
  }finally{check.close();}

@@ -367,3 +367,6 @@ Build on exact `49359a3e187128a89c04d50d85d2be1ee06120a2` functional synthetic b
 
 
 Actual browser journey candidate now drives evaluation, group/component, context/rules, explicit policy, manual create, lock/unlock/edit, preview/apply clone, weekly/mobile/XLSX downloads, history, cancel and archive via UI rather than direct fixture writes; asserts exact policy evidence, stable ID/revision, complete demand and post-archive read-only report. Full exact CI pending. Single-file editing limitation and institutional/security gates unchanged.
+
+
+Exact preceding `49359a3e187128a89c04d50d85d2be1ee06120a2` [CI 49642912770](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49642912770) passed all 49 Rust groups and actual HTTPS attachments, migration/catalog, external, invitation, report and merged overlap regressions; process stopped before browser/workload due to a test fixture opening the stopped policy database read-only and then attempting CREATE TRIGGER. Fix only that disposable fixture connection, keeping actual runtime read-only protections unchanged. Additional simplified editor safeguards: cannot overwrite existing policy with a narrow two-template form or rewrite complex teacher rules; switching offering invalidates preview. Exact successor CI required. No closure or production claim.
