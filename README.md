@@ -8,7 +8,7 @@
 [![Synthetic pilot checks](https://github.com/mohammadrezamie/university-course-scheduler/actions/workflows/pilot.yml/badge.svg)](https://github.com/mohammadrezamie/university-course-scheduler/actions/workflows/pilot.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-087D79.svg)](LICENSE)
 
-[Try the demo](#try-the-demo) · [Roadmap](TODO.md) · [Documentation](docs/README.md) · [Issues](https://github.com/mohammadrezamie/university-course-scheduler/issues)
+[Try the demo](#try-the-demo) · [Live V1 delivery dashboard](https://github.com/mohammadrezamie/university-course-scheduler/issues/120) · [Roadmap](TODO.md) · [Documentation](docs/README.md) · [Issues](https://github.com/mohammadrezamie/university-course-scheduler/issues)
 
 ## About
 

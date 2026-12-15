@@ -16,7 +16,8 @@
     "VC-013",
     "VC-014",
     "VC-015",
-    "VC-016"
+    "VC-016",
+    "VC-017"
   ],
   "entries": [
     {
@@ -1990,6 +1991,44 @@
       "limitations": "Bounded one occupied interval per component, no official workload or production.",
       "next": "Scoped export integration and executable runtime/security.",
       "rollback": "Keep previous verified reference and schema."
+    },
+    {
+      "id": "scoped-report-bridge-94",
+      "decision": "VC-011",
+      "pr": 94,
+      "head": "bc0351975a59bdde4389a249694cd60329f4530c",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49579364187",
+          "outcome": "passed",
+          "scope": "43 locked Rust groups including actual synthetic scoped HTTP → Node export generators"
+        },
+        {
+          "id": "49579364183",
+          "outcome": "passed",
+          "scope": "Node 22/26, both builds, Chromium smoke"
+        },
+        {
+          "id": "49579364096",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        },
+        {
+          "id": "49579364130",
+          "outcome": "passed",
+          "scope": "Migration preflight inventory"
+        },
+        {
+          "id": "49579364286",
+          "outcome": "passed",
+          "scope": "Shared education header contract"
+        }
+      ],
+      "scope": "Merged 876dd2be33bd5a6a6ee6719800ed704ab02b1c71; bounded delivery #95 closed.",
+      "limitations": "No executable runtime, final print metadata/approval, actual PNG or real-data release.",
+      "next": "Close remaining #104–#119 by their own acceptance.",
+      "rollback": "Keep prior verified runtime reference; no live changes."
     }
   ]
 }
