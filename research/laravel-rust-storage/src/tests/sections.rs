@@ -267,6 +267,7 @@ async fn candidate_axes(tx:&mut db::Transaction<'_>,input:&Candidates)->laravel:
 }
 mod proposals;
 pub(super) async fn propose(request:Request)->laravel::Result<Response>{proposals::preview(request).await}
+pub(super) async fn apply(request:Request)->laravel::Result<Response>{proposals::apply(request).await}
 pub(super) async fn candidates(request:Request)->laravel::Result<Response>{
     let token=session(&request)?;let input:Candidates=request.parse()?;
     laravel::abort_unless(term_valid(&input.term)&&term_valid(&input.course)&&(0..MAX_REV).contains(&input.expected_revision)

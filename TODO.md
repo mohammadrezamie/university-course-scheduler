@@ -27,6 +27,10 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 - [x] #61–#62: bounded single-course candidate pages and selected-course multi-proposal preview, 25 locked groups and two-course shared outcome. Exact evidence in current handoff.
 - [x] Previous Node synthetic durability, accounts, education/student outputs, isolated service profile and accessibility checks remain verified in their recorded scope. No production authorization.
 
+## Pending verification
+
+- [ ] Atomic explicit-additions candidate: qualify exact-head rollback, stale revision, cumulative demand, locked draft preservation and archived rejection; add competing-session and recovery evidence before closing any gate.
+
 ## Release gate
 
 All repository, institutional, operator and owner gates in [RELEASE_READINESS.md](docs/RELEASE_READINESS.md) must be satisfied. Keep missing inputs visibly provisional. Never load real data or change live host before explicit approval. Avoid unrelated parallel work; preserve tested fallback.

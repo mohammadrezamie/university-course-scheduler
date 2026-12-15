@@ -186,6 +186,65 @@ pub(super) async fn preview(request:Request)->laravel::Result<Response>{
     }).await?;Ok(Json(result).with_header("cache-control","no-store"))
 }
 
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Addition {
+    course:String,instructor:String,day:String,slot:String,room:Option<String>,
+}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Apply {
+    expected_revision:i64,term:String,additions:Vec<Addition>,
+}
+
+// Accept explicit draft additions, not a trusted proposal ID or client-supplied diagnostics.
+// Every insert and audit is in the same writer transaction; any error rolls back the batch.
+pub(super) async fn apply(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;
+    let input:Apply=request.parse()?;
+    laravel::abort_unless(term_valid(&input.term)&&(1..=20).contains(&input.additions.len())
+        &&(0..MAX_REV).contains(&input.expected_revision)
+        &&input.expected_revision+(input.additions.len() as i64)<MAX_REV,422)?;
+    let commands:Vec<Command>=input.additions.into_iter().map(|a|Command{
+        expected_revision:input.expected_revision,term:input.term.clone(),
+        course:a.course,instructor:a.instructor,day:a.day,slot:a.slot,room:a.room,
+    }).collect();
+    laravel::abort_unless(commands.iter().all(valid),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        let actor=academic::begin(tx,&token,input.expected_revision).await?;
+        academic::named_active(tx,&input.term).await?;
+        let existing=tx.query("SELECT id,course,instructor,day,slot,room FROM draft_sections WHERE term=? AND state='draft' ORDER BY id LIMIT 101").bind(&input.term).select().await?;
+        laravel::abort_unless(existing.len()<=100,409)?;
+        for row in &existing{
+            let id=row.try_get::<String>("id")?;
+            let c=Command{expected_revision:input.expected_revision,term:input.term.clone(),course:row.try_get("course")?,instructor:row.try_get("instructor")?,day:row.try_get("day")?,slot:row.try_get("slot")?,room:row.try_get("room")?};
+            let (errors,_)=validate(tx,&c,Some(&id)).await?;
+            laravel::abort_unless(errors.is_empty(),409)?;
+        }
+        let count=tx.query("SELECT count(*) FROM draft_sections WHERE term=?").bind(&input.term).scalar::<i64>().await?.expect("count");
+        laravel::abort_unless(count+commands.len() as i64<=10000,409)?;
+        let mut revision=input.expected_revision;
+        let mut sections=Vec::new();
+        for c in &commands{
+            // Recheck the revision and the shared audit ceiling for every staged event.
+            // begin() also confirms the same authenticated actor under the existing writer lock.
+            laravel::abort_unless(academic::begin(tx,&token,revision).await?==actor,409)?;
+            let (errors,warnings)=validate(tx,c,None).await?;
+            laravel::abort_unless(errors.is_empty()&&!warnings.contains(&"DEMAND_UNKNOWN")&&!warnings.contains(&"DEMAND_FILLED"),409)?;
+            let id=format!("S-R-{}",revision+1);
+            let after=value(&c.term,&id,&c.course,&c.instructor,&c.day,&c.slot,c.room.as_deref(),"draft",1);
+            tx.query("INSERT INTO draft_sections(term,id,course,instructor,day,slot,room,state,revision) VALUES(?,?,?,?,?,?,?,'draft',1)").bind(&c.term).bind(&id).bind(&c.course).bind(&c.instructor).bind(&c.day).bind(&c.slot).bind(c.room.as_deref()).insert().await?;
+            event(tx,revision,&c.term,&id,&actor,"create",&Value::Null,&after).await?;
+            revision+=1;
+            sections.push(json!({"section":after,"warnings":warnings}));
+        }
+        Ok(json!({"scope":"provisional-draft-only","committed":true,"baseRevision":input.expected_revision,"revision":revision,"sections":sections}))
+    }).await?;
+    Ok(Json(result).with_header("cache-control","no-store"))
+}
+
 #[tokio::test]
 async fn bounded_multi_course_preview_can_be_revalidated_and_committed_without_virtual_conflicts()->laravel::Result<()>{
     let dir=tempfile::tempdir()?;let app=app(dir.path(),true);
@@ -221,10 +280,27 @@ async fn bounded_multi_course_preview_can_be_revalidated_and_committed_without_v
     browser(&app,route).cookie(SESSION_COOKIE,&token).json(unknown).await.assert_ok().assert_json(json!({"status":"partial","candidateChecks":0,"proposals":[{"unmet":[{"course":"D","requested":null,"remaining":null}]}]}));
     assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
     assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(0));
-    for option in result["proposals"][0]["additions"].as_array().expect("two"){
-        let command=json!({"expectedRevision":rev,"term":"T-R-1","course":option["course"],"instructor":option["instructor"],"day":option["day"],"slot":option["slot"],"room":option["room"]});
-        browser(&app,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(command).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
-    }
+    let additions:Vec<_>=result["proposals"][0]["additions"].as_array().expect("two").iter().map(|option|
+        json!({"course":option["course"],"instructor":option["instructor"],"day":option["day"],"slot":option["slot"],"room":option["room"]})).collect();
+    let apply_route="/research/v1/sections/apply";
+    let batch=json!({"expectedRevision":rev,"term":"T-R-1","additions":additions});
+    browser(&app,apply_route).json(batch.clone()).await.assert_status(401);
+    let mut stale=batch.clone();stale["expectedRevision"]=json!(rev-1);
+    browser(&app,apply_route).cookie(SESSION_COOKIE,&token).json(stale).await.assert_status(409);
+    let mut duplicate=batch.clone();duplicate["additions"][1]=additions[0].clone();
+    browser(&app,apply_route).cookie(SESSION_COOKIE,&token).json(duplicate).await.assert_status(409);
+    assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(0));
+    assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(0));
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
+    db.query("CREATE TRIGGER reject_second_batch_event BEFORE INSERT ON section_audit WHEN (SELECT count(*) FROM section_audit)=1 BEGIN SELECT RAISE(ABORT,'synthetic second event failure'); END").statement().await?;
+    browser(&app,apply_route).cookie(SESSION_COOKIE,&token).json(batch.clone()).await.assert_status(500);
+    assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(0));
+    assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(0));
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
+    db.query("DROP TRIGGER reject_second_batch_event").statement().await?;
+    browser(&app,apply_route).cookie(SESSION_COOKIE,&token).json(batch.clone()).await.assert_ok().assert_json(json!({"committed":true,"baseRevision":rev,"revision":rev+2}));
+    rev+=2;
+    browser(&app,apply_route).cookie(SESSION_COOKIE,&token).json(batch).await.assert_status(409);
     assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(2));
     browser(&app,route).cookie(SESSION_COOKIE,&token).json(p(rev,128,2)).await.assert_ok().assert_json(json!({"status":"complete","candidateChecks":0,"proposals":[{"metrics":{"added":0},"unmet":[]}]}));
     let first=&result["proposals"][0]["additions"][0];let inst=first["instructor"].as_str().expect("inst");
@@ -233,5 +309,34 @@ async fn bounded_multi_course_preview_can_be_revalidated_and_committed_without_v
     }
     browser(&app,route).cookie(SESSION_COOKIE,&token).json(p(rev,128,2)).await.assert_ok().assert_json(json!({"status":"blocked","proposals":[],"conflicts":[{"errors":["NOT_AVAILABLE"]}]}));
     assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(2));
+    db.close().await;Ok(())
+}
+
+#[tokio::test]
+async fn atomic_apply_preserves_locked_drafts_and_rejects_excess_demand_and_archived_terms()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;let app=app(dir.path(),true);
+    app.command("migrate").await.assert_successful();let db=connection(&app).await?;
+    let secret=accounts::seed(&db,"synthetic-root","root","root").await?;let token=accounts::login_token(&app,"root",&secret).await;
+    let mut rev=seed_world(&app,&token).await;
+    let route="/research/v1/sections/apply";
+    let first=json!({"course":"C","instructor":"I","day":"Saturday","slot":"M_R_1_1_660_840_730_760","room":"R"});
+    let second=json!({"course":"C","instructor":"J","day":"Saturday","slot":"M_R_1_1_840_990_-1_-1","room":"R"});
+    let batch=|rev:i64,additions:Value|json!({"expectedRevision":rev,"term":"T-R-1","additions":additions});
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(batch(rev,json!([]))).await.assert_status(422);
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(batch(rev,json!(vec![first.clone();21]))).await.assert_status(422);
+    // Both individually valid, but the second exceeds the known demand after the first staged insert.
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(batch(rev,json!([first.clone(),second.clone()]))).await.assert_status(409);
+    assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(0));
+    let id=format!("S-R-{}",rev+1);
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(batch(rev,json!([first]))).await.assert_ok();rev+=1;
+    browser(&app,"/research/v1/sections/lock").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"expectedSectionRevision":1,"term":"T-R-1","id":id,"locked":true})).await.assert_ok();rev+=1;
+    browser(&app,"/research/v1/planning/demand/save").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","course":"C","requested":2})).await.assert_ok();rev+=1;
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(batch(rev,json!([second.clone()]))).await.assert_ok();rev+=1;
+    assert_eq!(db.query("SELECT count(*) FROM draft_sections WHERE locked=1 AND revision=2").scalar::<i64>().await?,Some(1));
+    browser(&app,"/research/v1/academic/term/archive").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1"})).await.assert_ok();rev+=1;
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(batch(rev,json!([second]))).await.assert_status(403);
+    assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(2));
+    assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(3));
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
     db.close().await;Ok(())
 }

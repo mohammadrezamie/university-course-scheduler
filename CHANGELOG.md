@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased — atomic apply candidate
+- Added bounded research-only transactional explicit draft additions, authoritative staged validation, known-demand enforcement, per-section revision/audit and all-or-nothing rollback. Added regression source for preview apply, duplicate/cumulative demand, second audit failure, stale revision, locked draft and archived term. Exact-head CI pending; no schema/dependency or live changes.
+
 ## Unreleased — repository maintenance
 - Created eight prioritized issues with acceptance criteria. Reorganized README, current handoff, roadmap, documentation index, contributor/security instructions, issue/PR templates and scoped skills. Historical decisions remain in Git history.
 - Reviewed CI failure at run 49410871163. Fixed accessible form names and term selection preservation. Run 49411523368 passed all 285 Node checks, both builds and Chromium browser smoke. No new deployment or production data changes.
