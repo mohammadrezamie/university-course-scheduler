@@ -11,6 +11,8 @@ Updated: 2026-12-15. Technical build **v0.12.0 development**; Vahedchi (واحد
 
 - VC-010 (owner, 2026-12-15): distinguish immutable academic course/chart identity from consolidated physical offering, including changed credit/type, cross-cohort/program and external delivery. Exact fractional credits and reviewed teaching coverage are mandatory before real release; appointment and affiliation independent. Private Word report reviewed read-only. Complete documentation preflight before each code increment. See [consolidated offerings](docs/CONSOLIDATED_OFFERINGS.md), [#68](https://github.com/mohammadrezamie/university-course-scheduler/issues/68).
 
+- VC-011 (owner, 2026-12-15): explicit same-major cross-cohort, cross-degree (undergraduate/graduate), cross-major shared delivery based on institutional equivalence, even differing title/credits; exact capacity reconciliation. Two mandatory V1 outputs: reference-matching print-ready editable education XLSX first, student weekly PNG for channels; native PDF deferred. Exact Vahedchi mark in header and footer plus all six supplied footer logos. See [acceptance](docs/EXPORT_AND_BRAND_ACCEPTANCE.md).
+
 ## What is actually usable
 **Node reference:** synthetic local SQLite workspace with durable revision and invited accounts, term/program/catalog reuse, intake and quality model, scheduling/validation, bounded planner and signed proposal acceptance. Local account/domain paired encrypted recovery, education header/per-class/pending metadata, 15-column HTML/XLSX and Chromium print; student HTML/SVG/XLSX/PNG path and Persian interface. Older private Apps Script pilot was opened; latest bundle is not installed or verified live. Offline demo is in-memory. No real records.
 

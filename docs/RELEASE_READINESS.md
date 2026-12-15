@@ -38,3 +38,6 @@ Use [current roadmap](../TODO.md) and [handoff](../PROJECT_STATE.md) for next wo
 
 ## Mandatory consolidated offering gate — VC-010
 [#68](https://github.com/mohammadrezamie/university-course-scheduler/issues/68) blocks V1 along with #66: distinct chart/course identity, explicit consolidated offering participation, exact fractional credits, reviewed different-credit/type coverage and physical workload, independent external responsibility and appointment, scoped authorization, audit/recovery, actual export parity. Existing integer-credit and single-course research are not sufficient. See [consolidated offerings](CONSOLIDATED_OFFERINGS.md). Complete documentation preflight before coding.
+
+## VC-011 owner output/brand gate
+A1/A2/A3/A5 require explicit cross-cohort/degree/major sharing with approved common substance and seat reconciliation, reference-matching editable print-ready XLSX first, separate readable student weekly PNG by major/degree, exact Vahedchi header/footer plus six original footer marks. Direct PDF deferred; prior synthetic exports are not final visual acceptance. See [full acceptance](EXPORT_AND_BRAND_ACCEPTANCE.md).
