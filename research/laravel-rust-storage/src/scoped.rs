@@ -327,6 +327,10 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/catalog/course/create",domain::create_course);
             route.post("/scoped/v1/catalog/instructor/create",domain::create_instructor);
             route.post("/scoped/v1/catalog/page",domain::catalog_page);
+            route.post("/scoped/v1/catalog/detail",domain::catalog_edit::detail);
+            route.post("/scoped/v1/catalog/course/change",domain::catalog_edit::change_course);
+            route.post("/scoped/v1/catalog/instructor/change",domain::catalog_edit::change_instructor);
+            route.post("/scoped/v1/catalog/copy",domain::catalog_edit::copy);
             route.post("/scoped/v1/demand/save",domain::save_demand);
             route.post("/scoped/v1/demand/page",domain::demand_page);
             route.post("/scoped/v1/evaluation/save",domain::save_evaluation);

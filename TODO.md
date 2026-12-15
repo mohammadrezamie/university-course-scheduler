@@ -73,21 +73,7 @@ VC-012 (owner, 2026-12-15): backend and infrastructure first. Finish and qualify
 
 All repository, institutional, operator and owner gates in [RELEASE_READINESS.md](docs/RELEASE_READINESS.md) must be satisfied. Keep missing inputs visibly provisional. Never load real data or change live host before explicit approval. Avoid unrelated parallel work; preserve tested fallback.
 
-- [ ] #107 scoped executable operator recovery candidate: exact process tests pending; retain production operator approval separately.
-
-- [ ] #106 migration row staging candidate: private isolated SQLite copy and exact readback; actual runtime import, identity/credit reconciliation and rollback qualification remain open.
-
-- [ ] #106 typed catalog/demand mapping and real target process rehearsal; exact CI and remaining full migration acceptance open.
-
-- [ ] #106 historical actor/ID crosswalk, encrypted source-copy/target recovery rehearsal: exact new CI required; runtime historical read integration and remaining semantic mapping open.
-
-
-Exact preceding `bb3abd847a27f1c0f9a7bbfe24f4a88426e492a3`: [43 Rust groups passed but actual process failed](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49616849183) on archived write fixture (HTTP 422 instead of expected 403). Fixture previously used empty course code; change to nonempty valid code to exercise archive authorization, verify unchanged catalog/revisions afterward, and compare every instructor field in target and restored target. This is a diagnosed fixture correction hypothesis, not a confirmed pass; require new exact-head process CI. No relaxation of endpoint behavior or acceptance.
-
-- [ ] #106 teaching/offerings candidate: preserve legacy section states, teacher rules and aggregate evidence; materialize provisional groups only, verify exact CI and remaining runtime session/history/account/quality mapping.
-
-- [ ] #106 validated source-room and active-session mapping: exact process/report/recovery qualification pending; unresolved roomless and historical records remain provisional.
-
-- [ ] #106 reusable synthetic materializer and immutable runtime legacy archive with scoped/root readback and recovery; reconcile invitation schema and remaining account/quality acceptance before merge.
-
-- [ ] #106 archive scope-local cursor and active/disabled legacy account regression; combined secure invitation reconciliation pending.
+- [x] #107 scoped stopped-writer encrypted recovery and root rotation passed and merged; operator approval remains separate.
+- [x] #106 synthetic historical migration on copy: exact source/target readback, scoped archive, stable crosswalk, rollback and encrypted recovery passed; merged and issue closed. See current handoff.
+- [ ] #108 versioned scoped catalog/teacher/alias/metadata and explicit source-to-target copy: isolated exact CI passed, combined main qualification pending.
+- [ ] #105 secure invitation/acceptance: independent review remains outstanding; reconcile after current main.

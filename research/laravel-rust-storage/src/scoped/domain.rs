@@ -1,5 +1,6 @@
 // Synthetic integrated intake inside the isolated scoped HTTP test app.
 use super::*;
+pub(super) mod catalog_edit;
 use std::collections::BTreeMap;
 const MANUAL_POLICY:&str="research-manual-100-v1";
 #[derive(Deserialize,laravel::validation::Validate)]
