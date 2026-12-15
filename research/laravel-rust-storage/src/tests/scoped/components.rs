@@ -159,13 +159,50 @@ async fn scoped_delivery_components_reconcile_shared_and_fractional_credit_exact
  assert_eq!(change.json()["session"]["component"],shared);
  let read=post!(&manager,"/scoped/v1/offering/read",json!({"space":a,"term":term,"id":oid,"expectedRevision":rev,"expectedTermRevision":1}));read.assert_ok();assert_eq!(read.json()["offering"]["unscheduledComponents"],2);
  assert_eq!(db.query("SELECT count(*) FROM scoped_session_components").scalar::<i64>().await?,Some(2));
+ fr1+=1;fr2+=1;
+ for (file,course) in [(&file1,&ca),(&file2,&cb),(&file2,&cc)]{
+  let fr=if file==&file1{&mut fr1}else{&mut fr2};
+  post!(&manager,"/scoped/v1/demand/save",json!({"stamp":{"space":a,"term":term,"file":file,"expectedRevision":rev,"expectedTermRevision":1,"expectedFileRevision":*fr},"course":course,"expectedDemandRevision":0,"requested":2})).assert_ok();rev+=1;*fr+=1;
+ }
+ let ins=post!(&manager,"/scoped/v1/catalog/instructor/create",json!({"stamp":{"space":a,"term":term,"file":file2,"expectedRevision":rev,"expectedTermRevision":1,"expectedFileRevision":fr2},"name":"Synthetic half-credit teacher","appointment":"faculty","department":null,"external":false,"max100":null}));ins.assert_ok();rev+=1;fr2+=1;
+ let half_teacher=ins.json()["instructor"]["id"].as_str().unwrap().to_owned();
+ post!(&manager,"/scoped/v1/teaching/rules/create",json!({"space":a,"term":term,"context":cid,"expectedRevision":rev,"expectedTermRevision":1,"files":files(fr1,fr2),"instructorFile":file2,"instructor":half_teacher,"eligible":[{"file":file2,"course":cc}],"availability":[{"day":0,"startMinute":480,"endMinute":900}],"maxOccupiedMinutes":240})).assert_ok();rev+=1;fr1+=1;fr2+=1;
+ let plan=|r:i64,x:i64,y:i64,new_groups:i64,slots:Vec<Value>|json!({"space":a,"term":term,"context":cid,"expectedRevision":r,"expectedTermRevision":1,"files":files(x,y),"targets":[{"offering":oid,"newGroups":new_groups}],"slots":slots});
+ let slot=|start:i64|json!({"day":0,"startMinute":start,"endMinute":start+60});
+ let too_short=plan(rev,fr1,fr2,0,vec![slot(480)]);
+ let result=post!(&manager,"/scoped/v1/plan/preview",too_short);result.assert_ok();assert_eq!(result.json()["proposals"],json!([]));
+ let existing=plan(rev,fr1,fr2,0,vec![slot(480),slot(720)]);
+ post!(&manager_b,"/scoped/v1/plan/preview",existing.clone()).assert_status(404);
+ let result=post!(&manager,"/scoped/v1/plan/preview",existing.clone());result.assert_ok();let result=result.json();
+ let proposal=&result["proposals"][0];assert_eq!(proposal["rank"][0],1);assert_eq!(proposal["assignments"].as_array().unwrap().len(),2);
+ let apply=json!({"plan":existing,"proposal":proposal["proposal"]});
+ db.query("CREATE TRIGGER reject_second_bundle BEFORE INSERT ON scope_events WHEN NEW.operation='createDraftSession' AND (SELECT count(*) FROM scoped_session_components)=4 BEGIN SELECT RAISE(ABORT,'synthetic bundle audit failure'); END").statement().await?;
+ post!(&manager,"/scoped/v1/plan/apply",apply.clone()).assert_status(500);
+ db.query("DROP TRIGGER reject_second_bundle").statement().await?;
+ assert_eq!(db.query("SELECT count(*) FROM scoped_session_components").scalar::<i64>().await?,Some(2));
+ let result=post!(&manager,"/scoped/v1/plan/apply",apply.clone());result.assert_ok();let result=result.json();
+ assert_eq!(result["createdOfferings"],json!([]));assert_eq!(result["sessions"].as_array().unwrap().len(),2);rev+=2;fr1+=2;fr2+=2;
+ post!(&manager,"/scoped/v1/plan/apply",apply).assert_status(409);
+ let read=post!(&manager,"/scoped/v1/offering/read",json!({"space":a,"term":term,"id":oid,"expectedRevision":rev,"expectedTermRevision":1}));read.assert_ok();assert_eq!(read.json()["offering"]["unscheduledComponents"],0);
+ let impossible=plan(rev,fr1,fr2,1,vec![slot(600),slot(660)]);
+ let result=post!(&manager,"/scoped/v1/plan/preview",impossible);result.assert_ok();assert_eq!(result.json()["proposals"],json!([]));
+ let new_plan=plan(rev,fr1,fr2,1,vec![slot(600),slot(660),slot(780)]);
+ let result=post!(&manager,"/scoped/v1/plan/preview",new_plan.clone());result.assert_ok();let result=result.json();let proposal=&result["proposals"][0];assert_eq!(proposal["rank"][0],1);assert_eq!(proposal["assignments"].as_array().unwrap().len(),3);
+ let result=post!(&manager,"/scoped/v1/plan/apply",json!({"plan":new_plan,"proposal":proposal["proposal"]}));result.assert_ok();let result=result.json();
+ assert_eq!(result["createdOfferings"].as_array().unwrap().len(),1);assert_eq!(result["sessions"].as_array().unwrap().len(),3);
+ let clone=result["createdOfferings"][0].as_str().unwrap();
+ assert!(result["sessions"].as_array().unwrap().iter().all(|s|s["offering"]==clone&&s["component"].is_string()));
+ rev+=4;
+ let read=post!(&manager,"/scoped/v1/offering/read",json!({"space":a,"term":term,"id":clone,"expectedRevision":rev,"expectedTermRevision":1}));read.assert_ok();let read=read.json();assert_eq!(read["offering"]["unscheduledComponents"],0);
+ assert!(read["offering"]["components"].as_array().unwrap().iter().all(|c|c["evidenceReference"].is_null()&&c["activeDraftSessions"]==1));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(2));
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=accounts::login_token(&reopened,ia["username"].as_str().unwrap(),ia["secret"].as_str().unwrap()).await;
  let read=browser(&reopened,"/scoped/v1/offering/read").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":term,"id":oid,"expectedRevision":rev,"expectedTermRevision":1})).await;
  read.assert_ok();assert_eq!(read.json()["offering"]["components"].as_array().unwrap().len(),3);
- assert_eq!(read.json()["offering"]["unscheduledComponents"],2);
- assert_eq!(db.query("SELECT count(*) FROM scoped_session_components").scalar::<i64>().await?,Some(2));
- assert_eq!(db.query("SELECT count(*) FROM scoped_component_participations").scalar::<i64>().await?,Some(4));
+ assert_eq!(read.json()["offering"]["unscheduledComponents"],0);
+ assert_eq!(db.query("SELECT count(*) FROM scoped_session_components").scalar::<i64>().await?,Some(7));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_component_participations").scalar::<i64>().await?,Some(8));
  db.close().await;Ok(())
 }

@@ -1944,6 +1944,29 @@
       "limitations": "Synthetic stopped-file rehearsal only; no operational backup or runtime approval.",
       "next": "Explicit executable startup and restore boundary; qualify component sessions.",
       "rollback": "Preserve verified reference and isolated schema; no live changes."
+    },
+    {
+      "id": "scoped-component-sessions-integrated-92",
+      "decision": "VC-010",
+      "pr": 92,
+      "head": "0fefaf2c85fb83d1933e5abbd5b1b060ab84ce62",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49576609199",
+          "outcome": "passed",
+          "scope": "42 locked Rust groups including component binding, eligibility, cancellation, rollback and recovery"
+        },
+        {
+          "id": "49576609107",
+          "outcome": "passed",
+          "scope": "Docs consistency"
+        }
+      ],
+      "scope": "Merged 8dc5f878cd5121c4aefcd3ab31511fa05812889a",
+      "limitations": "No multi-component auto optimization or approved teaching minutes, workload or publication.",
+      "next": "Complete bounded multi-component draft planning and executable service.",
+      "rollback": "Keep prior verified schema and Node reference; no live changes."
     }
   ]
 }
