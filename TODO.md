@@ -78,3 +78,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Reconcile tested #31 main with #30 candidate, preserve both histories; integrated CI pending.
 - [ ] Verify paired v4 recovery and multi-page Chromium PDF smoke on integrated exact head; physical print/Excel, approved academic policy and host/release gates remain.
+
+- [x] Provisional custom higher-credit theory slot authoring and timing coverage by exact signature; CI pending.
+- [ ] Verify new slot compatibility and browser coverage; reviewed official time/quality policy still required.
