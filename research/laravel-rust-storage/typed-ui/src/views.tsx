@@ -1,6 +1,6 @@
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
-import type { Agenda, AgendaFilter, Day, Overview, Proposal, Session, ViewBridge } from "./contracts";
+import type { Agenda, AgendaFilter, AuditEvent, Day, Overview, Proposal, Session, ViewBridge } from "./contracts";
 import "./theme.css";
 const weekdays=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"] as const;
 const fa=(n:number)=>n.toLocaleString("fa-IR");
@@ -28,11 +28,16 @@ function AgendaList({model,filter}:{model:Agenda;filter:AgendaFilter}){
 function ProposalReview({model}:{model:Proposal}){
  return <><p>جلسات پیشنهادی: {fa(model.rows.length)} · اهداف بدون تخصیص: {model.unassigned===null?"نامشخص":fa(model.unassigned)}</p><ul className="proposal-rows">{model.rows.map(([course,teacher,room,day,time],i)=><li key={i}><strong dir="auto">{course}</strong><span>{day} · <bdi dir="ltr">{time}</bdi> · {teacher} · {room}</span></li>)}</ul></>;
 }
+const roles:Readonly<Record<string,string>>={root:"مدیر سامانه",manager:"مدیر گروه",representative:"نماینده"};
+function AuditRows({rows}:{rows:readonly AuditEvent[]}){
+ return <>{rows.length?rows.map(e=><li key={e.id}><details><summary>{fa(e.revision)} · <bdi dir="ltr">{e.at}</bdi> · {roles[e.role]??e.role} · <bdi dir="auto">{e.operation}</bdi></summary><pre>{JSON.stringify({id:e.id,term:e.term,actor:e.actor,entity:e.entity,changedFields:e.changedFields,before:e.before,after:e.after},null,2)}</pre></details></li>):<li>رویداد منطبق در این صفحه نیست.</li>}</>;
+}
 // Each host has one rendering owner. Clear synchronously before scope/revision transitions.
 const roots=new WeakMap<HTMLElement,Root>();
 function root(host:HTMLElement){let r=roots.get(host);if(!r){r=createRoot(host);roots.set(host,r);}return r;}
 function clear(host:HTMLElement){const r=roots.get(host);if(r){flushSync(()=>r.unmount());roots.delete(host);}host.replaceChildren();delete host.dataset.renderer;}
 const bridge:ViewBridge=Object.freeze({
+ history(host:HTMLElement,rows:readonly AuditEvent[]){flushSync(()=>root(host).render(<AuditRows rows={rows}/>));host.dataset.renderer="react";},
  proposal(host:HTMLElement,model:Proposal){flushSync(()=>root(host).render(<ProposalReview model={model}/>));host.dataset.renderer="react";},
  overview(host:HTMLElement,model:Overview|null){if(!model){clear(host);return;}flushSync(()=>root(host).render(<OverviewCards model={model}/>));host.dataset.renderer="react";},
  agenda(grid:HTMLElement,list:HTMLElement,model:Agenda,filter:AgendaFilter){flushSync(()=>{root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});grid.dataset.renderer="react";list.dataset.renderer="react";},

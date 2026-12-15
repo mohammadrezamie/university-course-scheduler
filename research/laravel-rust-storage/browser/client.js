@@ -52,6 +52,20 @@
   const norm=x=>digits(x).normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u064b-\u065f\u0670\u0640\u200c\u200d]/g,'').replace(/\s+/g,' ').toLowerCase();
   const q=norm(query);return rows.filter(x=>norm(x.name).includes(q));
  }
+ // Read only explicitly scoped history. Search metadata, never silently search private before/after values.
+ function filterHistoryPage(rows,query,role){
+  const q=digits(query).toLowerCase();return rows.filter(e=>(!role||e.role===role)&&[e.operation,e.actor,e.entity,e.term??"",String(e.revision),e.at].some(x=>x.toLowerCase().includes(q)));
+ }
+ function historyPageView(v,p,cursor){
+  received(Array.isArray(v.events)&&v.events.length<=LIMIT);
+  let after=cursor?.after??0;const ids=new Set();
+  for(const e of v.events){
+   received(e&&typeof e.id==="string"&&e.id&&!ids.has(e.id)&&rev(e.revision)&&e.revision>after&&e.revision<=p.expectedRevision&&[e.actor,e.role,e.operation,e.entity,e.at].every(x=>typeof x==="string"&&x.length>0)&&(e.term===null||typeof e.term==="string")&&Array.isArray(e.changedFields)&&e.changedFields.every(x=>typeof x==="string")&&Object.hasOwn(e,"before")&&Object.hasOwn(e,"after"));ids.add(e.id);after=e.revision;
+  }
+  const next=v.cursor??null;
+  received(next===null||typeof next==="object"&&!Array.isArray(next)&&Object.keys(next).sort().join(",")==="after,revision,space"&&next.space===p.space&&next.revision===p.expectedRevision&&next.after===after&&v.events.length===LIMIT);
+  return copy({revision:v.revision,events:v.events,cursor:next});
+ }
  // Read-only, page-local summary. Never turn a partial page or unknown demand into a whole-file total.
  function scopeOverview(s){
   if(!s?.session||s.stale||!s.file||!s.details)return null;
@@ -293,7 +307,11 @@
     for(let i=0;i<v.sessions.length;i++){const s=v.sessions[i],a=candidate.assignments[i],x=a.assignment;received(s&&typeof s.id==="string"&&!seen.has(s.id)&&s.offering===(a.newGroup?cloned.get(x.target):a.template)&&s.instructorFile===x.instructorFile&&s.instructor===x.instructor&&s.room===x.room&&s.day===x.slot.day&&s.startMinute===x.slot.startMinute&&s.endMinute===x.slot.endMinute&&s.state==="draft"&&s.publicationAllowed===false&&(!a.newGroup?s.component===a.sourceComponent:typeof s.component==="string"));seen.add(s.id);}
     received(delta.get(file.id)===steps);for(const f of files)if(Object.hasOwn(v.files,f.id))f.revision=v.files[f.id];return adopt({...v,fileRevision:v.files[file.id]},steps);
    }),
-   history:(cursor=null)=>run(async()=>{const p=base(),v=pinned(await api("history",{space:p.space,expectedRevision:p.expectedRevision,limit:LIMIT,cursor}),p);received(Array.isArray(v.events)&&v.events.length<=LIMIT);return copy(v);}),
+   history:(cursor=null)=>run(async()=>{
+    need(session&&!stale&&workspace&&["root","member"].includes(globalRole));const p={space:workspace.id,expectedRevision:workspace.revision};
+    need(cursor===null||cursor.space===p.space&&cursor.revision===p.expectedRevision&&rev(cursor.after)&&cursor.after<=p.expectedRevision);
+    const v=pinned(await api("history",{...p,limit:LIMIT,cursor}),p);return historyPageView(v,p,cursor);
+   }),
    archiveFile:()=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"archive",name:null});received(v.file?.id===p.file&&v.file.archived===true&&v.file.revision===p.expectedFileRevision+1);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
    readReportDetail:(kind,entity)=>run(async()=>{
     reportDetail=null;const p=stamp();need(details&&["header","offering","session","pending"].includes(kind));
@@ -319,6 +337,6 @@
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&type==="image/png"?"png":kind==="student"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,filterFilePage};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,filterFilePage,filterHistoryPage};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);
