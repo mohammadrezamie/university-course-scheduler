@@ -35,3 +35,31 @@ const review=educationReview(education);assert.equal(review.header[3],"0017");as
  await client.loadDetails();await client.readCatalog("instructor","i");await client.changeCatalog("instructor","i",{name:"Synthetic instructor",appointment:"visiting",department:null,external:false,max100:0});assert.equal(teacher.max100,0);await client.loadDetails();await client.renameFile("Renamed file");assert.equal(client.state().file.id,"f");assert.equal(client.state().file.name,"Renamed file");
  await client.loadDetails();await client.readCatalog("course","c");broken=true;await assert.rejects(client.changeCatalog("course","c",fields),e=>e.transport===true);assert.equal(client.state().stale,true);assert.equal(client.state().catalogDetail,null);broken=false;archived=true;await open();await client.readCatalog("course","c");before=calls;await assert.rejects(client.changeCatalog("course","c",fields));await assert.rejects(client.renameFile("No"));assert.equal(calls,before);console.log("Scoped catalog correction: identity, alias/origin retention, exact credits, zero cap, stale acknowledgement and archive denial passed ("+calls+" mock requests).");
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+(async()=>{
+ const metadata={major:"Synthetic",degree:null,track:null,cohort:null,curriculum:"Chart"},aliases=[{title:"Synthetic alias",curriculum:"Chart",entryFrom:null,entryThrough:null,state:"confirmed",evidence:"Synthetic reference"}];
+ const course={id:"c",name:"Synthetic old course",code:"0007",theory100:150,practical100:50,recordRevision:3,metadata,aliases,origin:null},teacher={id:"i",name:"Synthetic old teacher",appointment:"faculty",department:"",external:false,max100:500,recordRevision:2,origin:null};
+ let revision=10,fr=1,broken=false,denied=false,staleSource=false,calls=0;
+ const target={id:"f",name:"New file",archived:false},source={id:"old",name:"Old file",archived:true,revision:7};
+ const response=(body,status=200)=>({ok:status===200,status,headers:{get:k=>k==="cache-control"?"no-store":"application/json"},text:async()=>JSON.stringify(body)});
+ const client=createScopedBrowserClient(async(path,opt)=>{calls++;const b=JSON.parse(opt.body),q=path.split("/v1/").at(-1),isOld=(b.stamp?.term??b.term)==="old-term",stamp={revision,termRevision:isOld?2:1,fileRevision:isOld?7:fr};
+  if(q==="auth/login")return response({ok:true});if(q==="workspace/page")return response({globalRole:"member",items:[{id:"w",name:"W",revision,role:"manager"}]});if(q==="term/page")return response({revision,items:[{id:"t",name:"T",revision:1,archived:false},{id:"old-term",name:"Old term",revision:2,archived:true}]});
+  if(q==="files")return response({...stamp,files:isOld?[source]:[{...target,revision:fr}],cursor:null});
+  if(q==="file/read")return response({...stamp,termArchived:isOld,file:isOld?source:{...target,revision:fr}});
+  if(q==="catalog/page")return response({...stamp,archived:isOld,items:isOld?[b.kind==="course"?course:teacher]:[]});
+  if(q==="demand/page"||q==="offering/page")return response({...stamp,items:[]});if(q==="teaching/context/read")return response({...stamp,context:null});
+  if(q==="catalog/detail"){if(denied)return response({},404);return response({...stamp,archived:true,publicationAllowed:false,record:b.kind==="course"?course:teacher});}
+  if(q==="catalog/copy"){
+   assert.deepEqual(b.source,{space:"w",term:"old-term",file:"old",expectedRevision:revision,expectedTermRevision:2,expectedFileRevision:7});assert.deepEqual(b.target,{space:"w",term:"t",file:"f",expectedRevision:revision,expectedTermRevision:1,expectedFileRevision:fr});
+   if(staleSource)return response({},409);
+   assert.deepEqual(b.courses,[{id:"c",expectedRecordRevision:3}]);assert.deepEqual(b.instructors,[{id:"i",expectedRecordRevision:2}]);
+   const origin=x=>({term:"old-term",file:"old",id:x.id,recordRevision:x.recordRevision});
+   return response({revision:++revision,fileRevision:++fr,termSpecificDataCopied:false,publicationAllowed:false,courses:[{...course,id:"new-c",recordRevision:1,origin:origin(course),aliases:aliases.map(a=>({...a,state:"pending",evidence:null}))}],instructors:[{...teacher,id:"new-i",recordRevision:1,origin:origin(teacher),max100:broken?500:null}]});
+  }throw Error(q);
+ });
+ const open=async()=>{await client.refresh();await client.chooseWorkspace("w");await client.chooseTerm("t");await client.chooseFile("f");};
+ const select=async()=>{await client.reuseTerms();await client.reuseChooseTerm("old-term");await client.reuseChooseFile("old");};
+ const picks=async()=>{await select();await client.reusePick("c");await client.reuseKind("instructor");await client.reusePick("i");};
+ await client.login("u","p");await open();let before=calls;await assert.rejects(client.reuseCommit());assert.equal(calls,before);await select();assert.equal(client.state().file.id,"f");before=calls;await assert.rejects(client.reusePick("foreign"));assert.equal(calls,before);await client.reusePick("c");before=calls;await assert.rejects(client.reusePick("c"));assert.equal(calls,before);await client.reuseRemove("course","c");assert.equal(client.state().reuse.picks.length,0);await client.reusePick("c");await client.reuseKind("instructor");await client.reusePick("i");await client.reuseCommit();assert.equal(client.state().file.id,"f");assert.equal(client.state().reuse,null);await client.loadDetails();
+ await picks();broken=true;await assert.rejects(client.reuseCommit(),e=>e.transport===true);assert.equal(client.state().stale,true);assert.equal(client.state().reuse,null);broken=false;await open();await picks();staleSource=true;await assert.rejects(client.reuseCommit(),e=>e.status===409);assert.equal(client.state().reuse,null);assert.equal(client.state().stale,true);staleSource=false;await open();await select();denied=true;await assert.rejects(client.reusePick("c"),e=>e.status===404);assert.equal(client.state().session,false);assert.equal(client.state().reuse,null);console.log("Scoped cross-term catalog reuse: archived source, mixed picks, exact pins, fresh origins, reset cap/alias, duplicate/foreign/stale/revoked refusal passed ("+calls+" mock requests).");
+})().catch(e=>{console.error(e);process.exitCode=1;});
