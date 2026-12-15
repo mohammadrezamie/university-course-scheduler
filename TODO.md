@@ -4,6 +4,8 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 
 ## P0 — safe first usable private release
 
+- [ ] [#66](https://github.com/mohammadrezamie/university-course-scheduler/issues/66) Workspace isolation (VC-009; mandatory first): root workspace and membership lifecycle; equal manager/representative file operations; 200-file acceptance; explicit shared offering/independent scenario model; exact private actor audit, scoped authorization, revocation, migration and recovery, RTL workflow. Complete security boundaries before executable service adoption; all dependent release gates remain open.
+
 - [ ] [#1 Transactional storage and versioned migrations](https://github.com/mohammadrezamie/university-course-scheduler/issues/1): extract qualified research into executable single-writer service; atomic apply qualified in research; executable audit, stale/rollback/restart; full synthetic Node→Rust migration with reconciliation and preserved IDs; no live overwrite.
 - [ ] [#2 Invite-only accounts](https://github.com/mohammadrezamie/university-course-scheduler/issues/2): production browser/TLS/proxy/cookie/CSRF behavior, constant-time credential verification and scoped rate controls, startup/session revocation, offline root recovery and independent security review. Keep root-only account management.
 - [ ] [#3 Multi-term planning and intake](https://github.com/mohammadrezamie/university-course-scheduler/issues/3): complete input edits and alias review, program/cohort coverage, exact Unicode/identity mapping, optional catalog reuse, institutional timing/quality policy, private evaluation and full authoritative planner integration. Preserve all prior records; no automatic equivalence inference.

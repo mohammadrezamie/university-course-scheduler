@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased — owner workspace decision
+- VC-009: isolated root-provisioned manager workspaces, flexible academic coverage, equal representative operations, at least 200 planning files per manager in acceptance, explicit shared offerings, precise private actor/before-after audit including root. Supersedes global member scope. Requirements and P0 gate recorded; implementation pending. No schema, code, deployment or real data change.
+
 ## Unreleased — atomic apply qualified
 - [PR #64](https://github.com/mohammadrezamie/university-course-scheduler/pull/64), exact head `3238d6d921b99b6b46fa4528926fbdb3c659afa5`, merge `bfeba6e23764b527aa459bdba93bed56dd4e9955`: [Rust 27/27](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539449621), [Node](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539449647), [docs](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539449533) passed. Initial compile failure retained in evidence; supersedes pending statements below. Research only; no release approval.
 - Added actual simultaneous authenticated root/member batch contention regression (one complete winner, one stale refusal), strict unknown-demand automated refusal versus valid manual check, encrypted snapshot round-trip to fresh store, old-session rejection and stale replay after restore. Exact CI required.
