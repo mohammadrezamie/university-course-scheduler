@@ -35,3 +35,6 @@ All eight repository test scripts (87 checks) executed in a JavaScript runtime u
 
 ## Bounded frontier retention
 Retain only best beamWidth full nodes per depth, inserting after equal-ranked nodes (stable encounter order), plus all distinct signatures encountered at that depth to preserve first occurrence deduplication. Reuse initial demand active counts. Expansion limits, ranking, truncation flag, unmet reasons and final audit unchanged. Exact pinned baseline full-result hash comparison across seven fictional cases and separate child process timings/RSS added; CI pending. Signature storage remains bounded by expansion budget, not beamWidth; no optimality or speed guarantee.
+
+## VC-015 quality objective extension
+Existing direct/overall/estimate semantics in `src/quality.js` and across-course objective in `src/planner.js` are retained as reference. [Faculty evaluation and balance](FACULTY_EVALUATION_AND_BALANCE.md) adds explicit parallel-group distribution and scarce higher-rated eligible capacity across competing courses, with configurable proposed objective subject to approval, unknown/provenance and hard constraints. Future full Vahedchi student aggregates via a versioned private source interface. No new runtime or approved ranking parameters in this increment.

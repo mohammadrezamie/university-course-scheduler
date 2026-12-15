@@ -42,3 +42,5 @@ Initial manager workflow PR #25 passed and merged (49425820266). Practical/mixed
 
 
 PR #26 passed exact-head Node, both builds, artifact consistency and Chromium ([run 49426443028](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49426443028)); merged at bfaea6784902048836d6a9857153bb0ddbc1dbab. Saved draft report headers are a distinct term-scoped entity in domain envelope v3; successor mapping must preserve six fields and private actor history, not conflate report header text with academic-program identity. No target importer or live release.
+
+VC-014: domain target vahedchi.ir, ArvanCloud CDN/server reported ready by owner; actual DNS/host verification and setup after V1 readiness and separate deployment approval. See [target](ARVAN_DEPLOYMENT_TARGET.md). VC-015: manual private faculty course evaluations now, versioned future student aggregate bridge in full Vahedchi; see [quality contract](FACULTY_EVALUATION_AND_BALANCE.md).

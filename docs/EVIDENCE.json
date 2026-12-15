@@ -13,7 +13,9 @@
     "VC-010",
     "VC-011",
     "VC-012",
-    "VC-013"
+    "VC-013",
+    "VC-014",
+    "VC-015"
   ],
   "entries": [
     {
@@ -1494,6 +1496,29 @@
       "limitations": "No production runtime, complete account/invite lifecycle, multi-workspace existing-account grant, full migration/recovery or concurrency/performance qualification.",
       "next": "Scoped file lifecycle/history and existing-account root grant, account/invite lifecycle, recovery, consolidated offerings.",
       "rollback": "Keep isolated legacy research and Node reference; no live schema change."
+    },
+    {
+      "id": "scoped-lifecycle-78",
+      "decision": "VC-013",
+      "pr": 78,
+      "head": "80784079d5b27797030574165683de99c9d9cc9c",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49550872461",
+          "outcome": "passed",
+          "scope": "32 locked tests including scoped file lifecycle, multi-workspace grants and history/reopen"
+        },
+        {
+          "id": "49550872572",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated research merged 6c30af9b4e98f3dbe5c4b634d684ac5c9a5a8b1c",
+      "limitations": "No production runtime, complete account/invite lifecycle, scoped backup/restore, migration or quality integration.",
+      "next": "Scoped account lifecycle, recovery, consolidated offering and quality contracts.",
+      "rollback": "Keep existing isolated verified storage and Node reference; no live changes."
     }
   ]
 }
