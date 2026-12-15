@@ -9,7 +9,7 @@ module.exports=async function verifyReportClient(){
  if(path.endsWith("/auth/login"))return response({ok:true});
  if(q==="workspace/page")return response({globalRole:"member",items:[{id:"w",name:"W",role:"manager",revision}]});
  if(q==="term/page")return response({revision,items:[{id:"t",name:"T",revision:1,archived:false}]});
- if(q==="files")return response({revision,files:[row()]});
+ if(q==="files")return response({revision,termRevision:1,cursor:null,files:[row()]});
  if(q==="file/read")return response({...stamp,termArchived:false,file:row()});
  if(q==="catalog/page")return response({...stamp,items:b.kind==="course"?[{id:"ca",name:"Course"}]:[]});
  if(q==="demand/page")return response({...stamp,items:[]});
