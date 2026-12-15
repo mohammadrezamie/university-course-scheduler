@@ -23,3 +23,6 @@ Review rendered screens at 320/390/768/1440 CSS pixels and long Persian mixed-sc
 ## Sequencing
 
 Scope and consolidated offering contracts first; independently build/review synthetic visual fixtures with no production authority after documentation review. Then integrate typed authorized APIs incrementally, preserve fallback and re-test the whole route and exports. A pretty mockup is not an implemented workflow; record actual artifacts and limitations at exact tested heads. No new dependency or deployment without qualification.
+
+## Motion quality
+[Motion design](MOTION_DESIGN.md) is mandatory alongside visual QA. Use intentional transitions and feedback, not decorative delay. Respect reduced motion, cancel stale transitions on scope change, preserve keyboard focus and actual acknowledgment. No animation may obscure academic data or replace clear status. Actual implementation and visual acceptance remain open.

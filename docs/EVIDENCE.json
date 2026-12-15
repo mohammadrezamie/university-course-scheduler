@@ -1367,6 +1367,29 @@
       "limitations": "Successful test output captured, no published measured latency or payload values; single-workspace only; no full optimizer or production qualification.",
       "next": "Reconcile exact source with latest owner requirements; scope architecture and visual acceptance.",
       "rollback": "Keep verified atomic baseline and Node reference."
+    },
+    {
+      "id": "course-progress-65-reconciled",
+      "decision": "VC-006",
+      "pr": 65,
+      "head": "c7b092c8ad7ce3d2bb24aa1dd1fcf97268b22fcb",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49543093641",
+          "outcome": "passed",
+          "scope": "30 locked groups including populated 500-course traversal"
+        },
+        {
+          "id": "49543093626",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Merged research only 104996c799f15dd40d4a5816bbcec51482836d70",
+      "limitations": "Numeric latency/payload output captured by harness; no full optimizer or multi-workspace qualification.",
+      "next": "Scoped architecture, consolidated offering contracts, measured profiling and premium UI/motion.",
+      "rollback": "Keep verified atomic baseline and Node reference."
     }
   ]
 }
