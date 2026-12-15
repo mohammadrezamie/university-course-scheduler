@@ -301,11 +301,11 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
  let term=post!(&root,"/scoped/v1/term/publish",json!({"name":"Synthetic"}));term.assert_ok();let term=term.json()["id"].as_str().unwrap().to_owned();
  let invite=|space:&str,rev:i64,role:&str|json!({"space":space,"expectedRevision":rev,"role":role,"name":"Synthetic"});
  let m=post!(&root,"/scoped/v1/invite",invite(&a,1,"manager"));m.assert_ok();let m=m.json();
- let manager=accounts::login_token(&app,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
+ let manager=auth::fixture_accept_login(&app,&m).await;
  let rep=post!(&manager,"/scoped/v1/invite",invite(&a,2,"representative"));rep.assert_ok();let rep=rep.json();
- let rep_token=accounts::login_token(&app,rep["username"].as_str().unwrap(),rep["secret"].as_str().unwrap()).await;
+ let rep_token=auth::fixture_accept_login(&app,&rep).await;
  let other=post!(&root,"/scoped/v1/invite",invite(&b,1,"manager"));other.assert_ok();let other=other.json();
- let other_token=accounts::login_token(&app,other["username"].as_str().unwrap(),other["secret"].as_str().unwrap()).await;
+ let other_token=auth::fixture_accept_login(&app,&other).await;
  let file=post!(&manager,"/scoped/v1/file/create",json!({"space":a,"term":term,"expectedRevision":3,"expectedTermRevision":1,"name":"File"}));file.assert_ok();let file=file.json()["file"]["id"].as_str().unwrap().to_owned();
  let mut rev=4;let mut fr=1;
  let stamp=|r:i64,f:i64|json!({"space":a,"term":term,"file":file,"expectedRevision":r,"expectedTermRevision":1,"expectedFileRevision":f});
@@ -433,7 +433,7 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
  let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
- let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
+ let manager=auth::fixture_login(&reopened,&m).await;
  browser(&reopened,"/scoped/v1/demand/page").cookie(SESSION_COOKIE,&manager).json(page).await.assert_ok();
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(6));
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE cancelled=0").scalar::<i64>().await?,Some(4));

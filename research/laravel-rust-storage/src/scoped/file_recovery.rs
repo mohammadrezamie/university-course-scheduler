@@ -95,7 +95,8 @@ async fn scoped_offline_root_recovery_and_encrypted_stopped_file_restore()->lara
     let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
     let term=post!(&root,"/scoped/v1/term/publish",json!({"name":"Synthetic"}));term.assert_ok();let term=term.json()["id"].as_str().unwrap().to_owned();
     let invite=post!(&root,"/scoped/v1/invite",json!({"space":a,"expectedRevision":1,"role":"manager","name":"Manager"}));invite.assert_ok();let invite=invite.json();
-    let username=invite["username"].as_str().unwrap();let secret=invite["secret"].as_str().unwrap();let manager_id=invite["membership"]["actor"].as_str().unwrap();
+    auth::fixture_accept(&app,&invite).await;
+    let username=invite["username"].as_str().unwrap();let password=auth::fixture_password(&invite);let secret=password.as_str();let manager_id=invite["membership"]["actor"].as_str().unwrap();
     let manager=accounts::login_token(&app,username,secret).await;
     let f=post!(&manager,"/scoped/v1/file/create",json!({"space":a,"term":term,"expectedRevision":2,"expectedTermRevision":1,"name":"Fictional file"}));f.assert_ok();let f=f.json()["file"]["id"].as_str().unwrap().to_owned();
     let course=post!(&manager,"/scoped/v1/catalog/course/create",json!({"stamp":{"space":a,"term":term,"file":f,"expectedRevision":3,"expectedTermRevision":1,"expectedFileRevision":1},"code":"TEST","name":"Synthetic fractional","theory100":150,"practical100":50}));course.assert_ok();

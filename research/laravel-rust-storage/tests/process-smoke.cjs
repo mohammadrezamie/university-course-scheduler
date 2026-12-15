@@ -49,7 +49,11 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   const b=(await post("/scoped/v1/workspace/create",{name:"Synthetic B"},root)).value;
   const term=(await post("/scoped/v1/term/publish",{name:"Synthetic term"},root)).value;
   const invited=(await post("/scoped/v1/invite",{space:a.id,expectedRevision:a.revision,role:"manager",name:"Synthetic manager"},root)).value;
-  const manager=await login(invited.username,invited.secret);
+  const password="Synthetic manager password only";
+  await post("/research/v1/auth/login",{username:invited.username,secret:invited.invitation},undefined,401);
+  await post("/scoped/v1/auth/accept-invitation",{username:invited.username,invitation:invited.invitation,password});
+  await post("/scoped/v1/auth/accept-invitation",{username:invited.username,invitation:invited.invitation,password},undefined,401);
+  const manager=await login(invited.username,password);
   const file=(await post("/scoped/v1/file/create",{space:a.id,term:term.id,expectedRevision:invited.revision,expectedTermRevision:1,name:"Synthetic program"},manager)).value;
   const stamp={space:a.id,term:term.id,file:file.file.id,expectedRevision:file.revision,expectedTermRevision:1,expectedFileRevision:1};
   const course=(await post("/scoped/v1/catalog/course/create",{stamp,code:"001",name:"Synthetic course",theory100:150,practical100:50},manager)).value;
@@ -58,7 +62,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   await post("/research/v1/header/read",{term:term.id},root,404);
   await stop();await start();
   await post("/scoped/v1/terms",{space:a.id},root,401);await post("/scoped/v1/terms",{space:a.id},manager,401);
-  const next=await login(invited.username,invited.secret);
+  const next=await login(invited.username,password);
   const read=(await post("/scoped/v1/file/read",{space:a.id,term:term.id,id:file.file.id},next)).value;
   assert.equal(read.file.id,file.file.id);assert.equal(read.file.revision,course.fileRevision);assert.equal(read.revision,course.revision);
   const report=(await post("/scoped/v1/report/snapshot",{space:a.id,term:term.id,file:file.file.id,expectedRevision:course.revision,expectedTermRevision:1,expectedFileRevision:course.fileRevision,audience:"education"},next)).value;
@@ -87,7 +91,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   assert.equal(restoredDb.prepare("SELECT count(*) AS n FROM scope_spaces").get().n,2);restoredDb.close();
   await start({VAHEDCHI_DATA_DIR:restored});
   await post("/scoped/v1/terms",{space:a.id},next,401);
-  const restoredCookie=await login(invited.username,invited.secret);
+  const restoredCookie=await login(invited.username,password);
   await post("/scoped/v1/file/read",{space:a.id,term:term.id,id:file.file.id},restoredCookie);
   await post("/scoped/v1/terms",{space:b.id},restoredCookie,404);
   const restoredReport=(await post("/scoped/v1/report/snapshot",{space:a.id,term:term.id,file:file.file.id,expectedRevision:course.revision,expectedTermRevision:1,expectedFileRevision:course.fileRevision,audience:"education"},restoredCookie)).value;

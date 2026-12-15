@@ -61,7 +61,7 @@ async fn checkpoint_close(conn:db::Connection)->laravel::Result<()> {
 }
 fn stopped_check(dir:&Path,retire:bool)->io::Result<()>{
  let app=checked_app(dir)?;
- runtime()?.block_on(async{app.boot().await?;let conn=connection(&app).await?;check_store(&conn,retire).await?;checkpoint_close(conn).await}).map_err(|_|fail())
+ runtime()?.block_on(async{app.boot().await?;let conn=connection(&app).await?;check_store(&conn,retire).await?;if retire{conn.query("UPDATE scoped_invitations SET cancelled_at=unixepoch() WHERE accepted_at IS NULL AND cancelled_at IS NULL").update().await?;}checkpoint_close(conn).await}).map_err(|_|fail())
 }
 pub(super) fn backup(dir:&Path)->io::Result<()>{
  let path=env_path("VAHEDCHI_BACKUP_PATH")?;let key=key_for(&path,Some(dir))?;
