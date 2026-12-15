@@ -60,7 +60,7 @@
   received(Array.isArray(v.events)&&v.events.length<=LIMIT);
   let after=cursor?.after??0;const ids=new Set();
   for(const e of v.events){
-   received(e&&typeof e.id==="string"&&e.id&&!ids.has(e.id)&&rev(e.revision)&&e.revision>after&&e.revision<=p.expectedRevision&&[e.actor,e.role,e.operation,e.entity,e.at].every(x=>typeof x==="string"&&x.length>0)&&(e.term===null||typeof e.term==="string")&&Array.isArray(e.changedFields)&&e.changedFields.every(x=>typeof x==="string")&&Object.hasOwn(e,"before")&&Object.hasOwn(e,"after"));ids.add(e.id);after=e.revision;
+   received(e&&typeof e.id==="string"&&e.id&&!ids.has(e.id)&&rev(e.revision)&&e.revision>after&&e.revision<=p.expectedRevision&&[e.actor,e.role,e.operation,e.at].every(x=>typeof x==="string"&&x.length>0)&&typeof e.entity==="string"&&(e.entity.length>0||e.operation==="saveReportDetails"&&e.after?.kind==="header"&&typeof e.after.file==="string"&&e.after.file.length>0&&e.before?.kind==="header"&&e.before.file===e.after.file)&&(e.term===null||typeof e.term==="string")&&Array.isArray(e.changedFields)&&e.changedFields.every(x=>typeof x==="string")&&Object.hasOwn(e,"before")&&Object.hasOwn(e,"after"));ids.add(e.id);after=e.revision;
   }
   const next=v.cursor??null;
   received(next===null||typeof next==="object"&&!Array.isArray(next)&&Object.keys(next).sort().join(",")==="after,revision,space"&&next.space===p.space&&next.revision===p.expectedRevision&&next.after===after&&v.events.length===LIMIT);
