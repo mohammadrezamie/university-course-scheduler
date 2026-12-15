@@ -2197,13 +2197,12 @@
       "limitations": "Not a production SLA; independent context scheduling, not joint cross-context booking. Offline-specific watchdog 120s; browser integration successor unverified.",
       "next": "Reconcile main #133 and run combined functional browser candidate.",
       "rollback": "Keep prior safe schema, no live data or destructive restore."
-    }
-,
+    },
     {
       "id": "planner-identity-quality-parity-candidate",
       "decision": "VC-017",
       "pr": 135,
-      "head": "5fa17ebc130a97862ad24c4a3e78239d676dc01b",
+      "head": "e88aac56af9019c01494d0eb3f065aaaa3187ff7",
       "status": "pending",
       "runs": [
         {
@@ -2265,11 +2264,26 @@
           "id": "49673284896",
           "outcome": "failed",
           "scope": "Locked Rust integration: regression attempted a duplicate globally unique instructor ID across files; test/model corrected to preserve global identity"
+        },
+        {
+          "id": "49675632755",
+          "outcome": "passed",
+          "scope": "Exact-head decision/evidence documentation consistency"
+        },
+        {
+          "id": "49675632877",
+          "outcome": "passed",
+          "scope": "Exact-head Node 22.24.0/26.15.0 synthetic pilot, planner tests, profile and Chromium"
+        },
+        {
+          "id": "49675632812",
+          "outcome": "failed",
+          "scope": "Exact-head Rust qualification: compile error at optimizer.rs:256 because teacher map keyed by global instructor ID received file/ID tuple; lookup corrected, rerun required"
         }
       ],
       "scope": "Unmerged research candidate: globally unique instructor identity across eligible files, direct-measured section-weighted and weighted-manual-policy Node/Rust quality objective",
-      "limitations": "Node 22/26 and documentation consistency passed on head 5fa17eb. Locked Rust/process must rerun after correcting the global-instructor identity assumption; non-uniform weighted Node/Rust parity, same-workload resource artifact inspection, full workload acceptance and independent review remain outstanding. No production authorization.",
-      "next": "Rerun exact-head locked Rust/process with one globally unique instructor eligible across both files; verify the cross-file credit cap, non-uniform manual-weight parity, Node/Rust CPU/RSS/HWM artifact values and 205-file full-term correctness; obtain independent review before considering issue #111 complete.",
+      "limitations": "Exact-head Node 22/26 and documentation consistency passed on e88aac. Rust/process failed to compile because a global-ID teacher map lookup retained a file/ID tuple; corrected but not yet rerun. Weighted manual parity, common-workload resource artifact inspection, full 205-file workload acceptance and independent review remain outstanding. No production authorization.",
+      "next": "Run exact-head Rust/process after the global-ID lookup correction; verify global cross-file credit and occupied-minute constraints, non-uniform manual-weight parity, common-workload Node/Rust quality and CPU/RSS/HWM evidence, then full 205-file/18-context/five-editor acceptance and independent review before #111 can close.",
       "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
     }
   ]

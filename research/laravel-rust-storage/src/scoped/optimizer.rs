@@ -253,14 +253,14 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
    let mut links_out=Vec::new();for link in links{links_out.push((link.try_get::<String>("file")?,link.try_get::<String>("course")?));}links_out
   };
   let key=(instructor_file.clone(),instructor.clone());
-  let direct=if let Some(teacher)=teachers.get(&key){teacher.direct.clone()}else if let Some(scores)=base_scores.get(&key){scores.clone()}else{
+  let direct=if let Some(teacher)=teachers.get(&instructor){teacher.direct.clone()}else if let Some(scores)=base_scores.get(&key){scores.clone()}else{
    let scores=direct_scores(tx,&p.space,&p.term,&instructor_file,&instructor).await?;
    base_scores.insert(key.clone(),scores.clone());scores
   };
   let quality=courses.iter().map(|(file,course)|if file==&instructor_file{direct.get(course).copied()}else{None}).collect::<Vec<_>>();
   base.push(Occupied{offering,instructor_file,instructor,room:row.try_get("room")?,slot:Slot{day:row.try_get("day")?,start_minute:row.try_get("start_minute")?,end_minute:row.try_get("end_minute")?},courses,quality});
  }
- // Do not generate against an already conflicting base; identity is the explicit file/id pair.
+ // Do not generate against an already conflicting base; instructor IDs are globally unique across eligible files.
  for (i,x) in base.iter().enumerate(){for y in base.iter().skip(i+1){
   let same_teacher=x.instructor==y.instructor;
   laravel::abort_unless(!overlap(&x.slot,&y.slot)||(!same_teacher&&x.room!=y.room&&x.offering!=y.offering),409)?;
