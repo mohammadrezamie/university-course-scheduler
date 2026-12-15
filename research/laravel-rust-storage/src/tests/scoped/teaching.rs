@@ -285,10 +285,17 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  post!(&manager,"/scoped/v1/teaching/sessions",page(aid,Value::Null)).assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":90}));
  post!(&other_token,"/scoped/v1/teaching/sessions",page(cid,Value::Null)).assert_status(404);
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(3));
+ let progress=|file:&str,r:i64,fr:i64|json!({"stamp":stamp(file,r,fr),"limit":10});
+ post!(&manager,"/scoped/v1/demand/page",progress(f1,rev,10)).assert_ok().assert_json(json!({"items":[{"id":cs[0],"draftGroups":1,"groupsWithDraftSession":1,"fulfilledGroups":null}]}));
+ post!(&manager,"/scoped/v1/demand/page",progress(f2,rev,9)).assert_ok().assert_json(json!({"items":[{"id":cs[1],"draftGroups":2,"groupsWithDraftSession":2,"fulfilledGroups":null}]}));
+ post!(&manager,"/scoped/v1/teaching/session/create",session(rev,aid,&three,f3,&teachers[2],altroom,570,630,vec![fr(f3,6)])).assert_ok();
+ let final_rev=rev+1;
+ post!(&manager,"/scoped/v1/demand/page",progress(f3,final_rev,7)).assert_ok().assert_json(json!({"items":[{"id":cs[2],"draftGroups":1,"groupsWithDraftSession":1,"groupsWithoutDraftSession":0,"fulfilledGroups":null}]}));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(4));
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
- browser(&reopened,"/scoped/v1/teaching/sessions").cookie(SESSION_COOKIE,&manager).json(page(cid,Value::Null)).await.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150}));
+ browser(&reopened,"/scoped/v1/teaching/sessions").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"limit":1})).await.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150}));
  db.close().await;Ok(())
 }
 

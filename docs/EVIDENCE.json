@@ -1649,6 +1649,29 @@
       "limitations": "No approved eligibility/availability, canonical identity, actual workload/demand, backup/restore or publication qualification.",
       "next": "Scoped teacher rules; approved component/load, demand and planner integration.",
       "rollback": "Keep existing isolated verified schema and Node reference; no live store change."
+    },
+    {
+      "id": "scoped-teacher-rules-84",
+      "decision": "VC-010",
+      "pr": 84,
+      "head": "2e1a7d22a28a1faa5cd2ed6dd5df0f9007c38755",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49557112252",
+          "outcome": "passed",
+          "scope": "38 locked groups including scoped teacher rules and interval coverage"
+        },
+        {
+          "id": "49557112622",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated teacher-rule experiment merged 6fc14f86268cb40c65bf2853d829c786f9192301",
+      "limitations": "No institutional teaching policy, official workload, production runtime, full recovery or planner.",
+      "next": "Scoped demand/progress then validated component/workload and automatic proposal generation.",
+      "rollback": "Keep existing isolated verified schema and Node reference; no live store change."
     }
   ]
 }
