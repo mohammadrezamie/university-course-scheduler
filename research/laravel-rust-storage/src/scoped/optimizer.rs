@@ -18,13 +18,13 @@ struct Plan{space:String,term:String,context:String,expected_revision:i64,expect
 #[serde(deny_unknown_fields)]
 struct Apply{plan:Plan,proposal:String}
 #[derive(Clone)]
-struct ComponentTask{source:Option<String>,courses:Vec<Course>}
+struct ComponentTask{source:Option<String>,courses:Vec<Course>,signature:Option<(i64,i64)>}
 #[derive(Clone)]
 struct Target{template:String,new_group:bool,capacity:Option<i64>,courses:Vec<Course>,files:BTreeSet<String>,blocked:Option<&'static str>,coverage_pending:bool,component_count:i64,parts:Vec<ComponentTask>}
-struct Teacher{file:String,id:String,eligible:BTreeSet<Course>,windows:Vec<(i64,i64,i64)>,cap:i64,direct:BTreeMap<String,i64>,overall:Option<i64>}
+struct Teacher{file:String,id:String,eligible:BTreeSet<Course>,windows:Vec<(i64,i64,i64)>,cap:i64,credit_cap:Option<i64>,direct:BTreeMap<String,i64>,overall:Option<i64>}
 #[derive(Clone,Serialize)]
 #[serde(rename_all="camelCase")]
-struct Candidate{target:usize,part:usize,instructor_file:String,instructor:String,room:String,slot:Slot,quality:Vec<Option<i64>>,estimated:Vec<bool>}
+struct Candidate{target:usize,part:usize,instructor_file:String,instructor:String,room:String,slot:Slot,quality:Vec<Option<i64>>,estimated:Vec<bool>,#[serde(skip_serializing_if="Option::is_none")] policy_timing:Option<Value>}
 struct Occupied{offering:String,instructor:String,room:String,slot:Slot}
 #[derive(Clone,Default)]
 struct Node{chosen:Vec<Candidate>}
@@ -32,7 +32,7 @@ struct Search{targets:Vec<Target>,proposals:Vec<Node>,quality_enabled:bool,prune
 fn overlap(a:&Slot,b:&Slot)->bool{a.day==b.day&&a.start_minute<b.end_minute&&b.start_minute<a.end_minute}
 fn duration(s:&Slot)->i64{s.end_minute-s.start_minute}
 fn valid_slot(s:&Slot)->bool{(0..=6).contains(&s.day)&&(0..1440).contains(&s.start_minute)&&(1..=1440).contains(&s.end_minute)&&s.start_minute<s.end_minute}
-fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target])->bool{
+fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target],configured:Option<&policy::Policy>,facts:&[policy::Fact])->bool{
  let target=&targets[c.target];
  let mut used=duration(&c.slot);
  for b in base{
@@ -43,7 +43,23 @@ fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target]
   if b.instructor==c.instructor{used+=duration(&b.slot);}
   if overlap(&c.slot,&b.slot)&&(b.instructor==c.instructor||b.room==c.room||b.target==c.target){return false}
  }
- used<=t.cap
+ if used>t.cap{return false}
+ if let Some(p)=configured{
+  let task=&target.parts[c.part];let Some((theory,practical))=task.signature else{return false};
+  let mut credits=theory+practical;
+  for b in facts{
+   if b.instructor==c.instructor{credits+=b.credits;}
+   if !target.new_group&&b.offering==target.template&&task.source.as_deref()==Some(b.component.as_str()){return false}
+   if c.slot.day==b.day&&c.slot.start_minute<b.end&&b.start<c.slot.end_minute&&p.conflicts(&task.courses,&b.courses).0{return false}
+  }
+  for b in &n.chosen{
+   let other=&targets[b.target].parts[b.part];
+   if b.instructor==c.instructor{let Some((t,p))=other.signature else{return false};credits+=t+p;}
+   if overlap(&c.slot,&b.slot)&&p.conflicts(&task.courses,&other.courses).0{return false}
+  }
+  if !p.credit_cap_ok(t.credit_cap,credits){return false}
+ }
+ true
 }
 // Scores use thousandths of a normalized point for deterministic ranking only.
 // No evidence is imputed; the objective is disabled if any eligible candidate has unknown evidence.
@@ -80,7 +96,7 @@ fn trim(nodes:&mut Vec<Node>,targets:&[Target],quality:bool,pruned:&mut bool){
  nodes.sort_by_cached_key(|n|std::cmp::Reverse(metrics(n,targets,quality)));
  if nodes.len()>WIDTH{*pruned=true;nodes.truncate(WIDTH);}
 }
-fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<String,Teacher>,base:&[Occupied],quality:bool)->(Vec<Node>,bool,usize){
+fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<String,Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact])->(Vec<Node>,bool,usize){
  let mut frontier=vec![Node::default()];let mut pruned=false;let mut expansions=0;
  for lists in candidates{
   if lists.is_empty()||lists.iter().any(Vec::is_empty){continue}
@@ -92,7 +108,7 @@ fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<S
     for c in list{
      if expansions>=MAX_EXPANSIONS{pruned=true;break}
      expansions+=1;
-     if compatible(c,n,&teachers[&c.instructor],base,targets){let mut v=n.clone();v.chosen.push(c.clone());next.push(v);}
+     if compatible(c,n,&teachers[&c.instructor],base,targets,configured,facts){let mut v=n.clone();v.chosen.push(c.clone());next.push(v);}
     }
    }
    trim(&mut next,targets,quality,&mut pruned);
@@ -114,6 +130,8 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
  let mut context_files=BTreeSet::new();for row in rows{context_files.insert(row.try_get::<String>("file")?);}
  laravel::abort_unless(files.keys().eq(context_files.iter()),422)?;
  teaching::check_files(tx,&p.space,&p.term,&files).await?;
+ let configured=policy::load(tx,&p.space,&p.term,&p.context).await?;
+ let facts=if let Some(c)=&configured{policy::active(tx,&p.space,&p.term,&p.context,c).await?}else{Vec::new()};
  laravel::abort_unless((1..=12).contains(&p.targets.len())&&(1..=32).contains(&p.slots.len()),422)?;
  let slots=p.slots.iter().cloned().collect::<BTreeSet<_>>();
  laravel::abort_unless(slots.len()==p.slots.len()&&slots.iter().all(valid_slot),422)?;
@@ -148,12 +166,12 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
    if t.new_groups==0&&c["activeDraftSessions"].as_i64().unwrap_or(0)>0{continue}
    let linked=c["participants"].as_array().expect("component participants").iter().map(|l|(l["file"].as_str().expect("file").to_owned(),l["course"].as_str().expect("course").to_owned())).collect::<Vec<_>>();
    laravel::abort_unless(!linked.is_empty()&&linked.iter().all(|l|courses.contains(l)),409)?;
-   parts.push(ComponentTask{source:Some(c["id"].as_str().expect("component").to_owned()),courses:linked});
+   parts.push(ComponentTask{source:Some(c["id"].as_str().expect("component").to_owned()),courses:linked,signature:Some((c["theory100"].as_i64().expect("theory"),c["practical100"].as_i64().expect("practical")))});
   }
-  if component_count==0{parts.push(ComponentTask{source:None,courses:courses.clone()});}
+  if component_count==0{parts.push(ComponentTask{source:None,courses:courses.clone(),signature:None});}
   for _ in 0..t.new_groups.max(1){
    laravel::abort_unless(targets.len()<12,422)?;
-   let blocked=if cancelled{Some("offering-cancelled")}else if t.new_groups==0&&component_count>0&&unbound>0{Some("unbound-existing-session")}else if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&((component_count==0&&has_session)||parts.is_empty()){Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|remaining[k].is_none_or(|n|n<=0)){Some("no-remaining-demand")}else{None};
+   let blocked=if cancelled{Some("offering-cancelled")}else if configured.is_some()&&component_count==0{Some("policy-requires-components")}else if t.new_groups==0&&component_count>0&&unbound>0{Some("unbound-existing-session")}else if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&((component_count==0&&has_session)||parts.is_empty()){Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|remaining[k].is_none_or(|n|n<=0)){Some("no-remaining-demand")}else{None};
    if blocked.is_none()&&t.new_groups>0{for k in &courses{if let Some(n)=remaining.get_mut(k).and_then(Option::as_mut){*n-=1;}}}
    targets.push(Target{template:t.offering.clone(),new_group:t.new_groups>0,capacity,courses:courses.clone(),files:target_files.clone(),blocked,coverage_pending:true,component_count,parts:parts.clone()});
   }
@@ -162,7 +180,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
  laravel::abort_unless(rows.len()<=100,422)?;
  let mut rooms=Vec::new();
  for row in rows{if let Some(cap)=row.try_get::<Option<i64>>("capacity")?{rooms.push((row.try_get::<String>("id")?,cap));}}
- let rows=tx.query("SELECT instructor_file,instructor,eligible,availability,max_occupied_minutes FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? ORDER BY instructor LIMIT 101").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
+ let rows=tx.query("SELECT r.instructor_file,r.instructor,r.eligible,r.availability,r.max_occupied_minutes,i.max100 FROM scoped_teacher_rules r JOIN scoped_instructors i ON i.space=r.space AND i.term=r.term AND i.file=r.instructor_file AND i.id=r.instructor WHERE r.space=? AND r.term=? AND r.context=? ORDER BY r.instructor LIMIT 101").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
  laravel::abort_unless(rows.len()<=100,422)?;
  let task_count=targets.iter().map(|t|t.parts.len()).sum::<usize>();
  laravel::abort_unless(task_count<=32&&task_count.saturating_mul(rows.len()).saturating_mul(rooms.len()).saturating_mul(slots.len())<=50_000,422)?;
@@ -182,7 +200,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
    if let Some(v)=v.expect("valid score"){direct.insert(e.try_get::<String>("course")?,(v*1000.0).round() as i64);}
   }
   let overall=if direct.is_empty(){None}else{Some(direct.values().sum::<i64>()/direct.len() as i64)};
-  teachers.insert(id.clone(),Teacher{file,id,eligible,windows,cap,direct,overall});
+  teachers.insert(id.clone(),Teacher{file,id,eligible,windows,cap,credit_cap:row.try_get("max100")?,direct,overall});
  }
  let rows=tx.query("SELECT offering,instructor,room,day,start_minute,end_minute FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0 ORDER BY id LIMIT 1001").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
  laravel::abort_unless(rows.len()<=1000,422)?;
@@ -202,12 +220,18 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
       let measured=if f==&teacher.file{teacher.direct.get(c).copied()}else{None};
       let v=measured.or(teacher.overall);quality.push(v);estimated.push(measured.is_none()&&v.is_some());
      }
+     if configured.as_ref().and_then(|p|p.threshold()).is_some_and(|min|quality.iter().zip(&estimated).any(|(q,e)|*e||q.is_none_or(|v|v<min))){continue}
      for (room,cap) in &rooms{
       if t.capacity.is_none_or(|c|c>*cap){continue}
       for slot in &slots{
        if !teaching::covers(&teacher.windows,slot.day,slot.start_minute,slot.end_minute){continue}
-       let c=Candidate{target:i,part,instructor_file:teacher.file.clone(),instructor:teacher.id.clone(),room:room.clone(),slot:slot.clone(),quality:quality.clone(),estimated:estimated.clone()};
-       if compatible(&c,&Node::default(),teacher,&base,&targets){quality_enabled&=c.quality.iter().all(Option::is_some);list.push(c);}
+       let timing=if let Some(p)=&configured{
+        let Some(t)=p.template(slot.day,slot.start_minute,slot.end_minute,task.signature)else{continue};
+        let soft=facts.iter().filter(|b|slot.day==b.day&&slot.start_minute<b.end&&b.start<slot.end_minute&&p.conflicts(&task.courses,&b.courses).1).count();
+        Some(p.evidence(t,teacher.credit_cap.is_some(),soft))
+       }else{None};
+       let c=Candidate{target:i,part,instructor_file:teacher.file.clone(),instructor:teacher.id.clone(),room:room.clone(),slot:slot.clone(),quality:quality.clone(),estimated:estimated.clone(),policy_timing:timing};
+       if compatible(&c,&Node::default(),teacher,&base,&targets,configured.as_ref(),&facts){quality_enabled&=c.quality.iter().all(Option::is_some);list.push(c);}
       }
      }
     }
@@ -220,7 +244,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
   diagnostics.push(json!({"target":i,"template":t.template,"newGroup":t.new_group,"candidates":candidate_count,"reason":t.blocked.or(if no_candidate{Some("no-feasible-candidate")}else{None}),"requiredDraftSessions":t.parts.len(),"components":part_diagnostics,"coveragePending":t.coverage_pending,"componentCount":t.component_count,"componentPlanStatus":if t.component_count==0{"missing"}else{"pending"},"institutionApproved":false,"officialWorkloadChecked":false}));
   candidates.push(lists);
  }
- let (proposals,pruned,expansions)=beam(&targets,&candidates,&teachers,&base,quality_enabled);
+ let (proposals,pruned,expansions)=beam(&targets,&candidates,&teachers,&base,quality_enabled,configured.as_ref(),&facts);
  Ok(Search{targets,proposals,quality_enabled,pruned,expansions,diagnostics})
 }
 fn proposal_value(p:&Plan,s:&Search,n:&Node)->laravel::Result<Value>{

@@ -4,6 +4,7 @@ mod domain;
 mod offerings;
 mod components;
 mod teaching;
+mod policy;
 mod optimizer;
 mod lifecycle;
 mod account_lifecycle;
@@ -341,6 +342,8 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/teaching/context/create",teaching::create_context);
             route.post("/scoped/v1/teaching/session/create",teaching::create_session);
             route.post("/scoped/v1/teaching/rules/create",teaching::create_rules);
+            route.post("/scoped/v1/teaching/policy/save",policy::save);
+            route.post("/scoped/v1/teaching/policy/read",policy::read);
             route.post("/scoped/v1/teaching/sessions",teaching::sessions);
             route.post("/scoped/v1/report/snapshot",report::snapshot);
             route.post("/scoped/v1/plan/preview",optimizer::preview);
