@@ -44,3 +44,4 @@ The existing Apps Script pilot is isolated and synthetic. No public private-sour
 - [Version 1 release readiness](RELEASE_READINESS.md): current gates, evidence and acceptance boundaries.
 
 - [Laravel Rust storage research](LARAVEL_STORAGE_RESEARCH.md): first isolated transactional vertical slice and qualification gates.
+- [Historical handoff index](HANDOFF_HISTORY.md): immutable full prior status/task/readiness notes; current handoff supersedes older pending entries.

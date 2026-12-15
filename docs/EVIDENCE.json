@@ -1216,6 +1216,34 @@
       "limitations": "No production runtime or complete policy/planner parity.",
       "next": "Bounded multi-course proposals and full release acceptance.",
       "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "proposals-62",
+      "decision": "VC-006",
+      "pr": 62,
+      "head": "ca91dad08857c4021940deb46a7642d179de37bc",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49449979251",
+          "outcome": "passed",
+          "scope": "25 locked integration groups, returned proposals committed separately"
+        },
+        {
+          "id": "49449979417",
+          "outcome": "passed",
+          "scope": "Selected two-course outcome and feasibility on Node 22/26"
+        },
+        {
+          "id": "49449979170",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Bounded selected-course preview, research-only merged",
+      "limitations": "No full-term-scale or optimizer parity, atomic batch apply, quality rank or production runtime.",
+      "next": "Atomic proposal apply, scalable projection, full runtime and release gates.",
+      "rollback": "Keep Node reference and original paired recovery."
     }
   ]
 }

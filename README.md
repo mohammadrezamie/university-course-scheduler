@@ -28,6 +28,8 @@ Vahedchi (واحدچی) Version 1 helps academic departments turn course demand,
 | Independent accounts | Local generated credentials and revocable sessions; production identity/recovery gates open |
 | Protected backup of account and domain stores | Coordinated recovery still a release blocker |
 
+**Laravel Rust engineering candidate:** 25 locked integration test groups passed in [PR #62](https://github.com/mohammadrezamie/university-course-scheduler/pull/62), including schema-14 recovery, transactional draft editing/locking, cohort constraints, and bounded selected-course proposal preview. This is test-only research, not a deployed replacement for the Node reference. See the [current handoff](PROJECT_STATE.md) and [release gates](docs/RELEASE_READINESS.md).
+
 ## Try the demo
 
 Download the repository and open [web/Landing.html](web/Landing.html), [examples/pilot-demo.html](examples/pilot-demo.html) or the [fictional education report](examples/education-report-demo.html) locally. The demo uses fictional records only; changes are in memory unless explicitly exported and restored. No account is needed for the demo. **Do not enter real information.**
