@@ -1,12 +1,16 @@
-// Test-only account lifecycle. Cookie-only research browser transport; fixed fictional origin.
+// Shared scoped account transport; legacy account routes remain test-only.
 use super::*;
+#[cfg(test)]
+use crate::tests::{app,body,expected};
 
+#[cfg(test)]
 const AUTH_SQL: &str = "SELECT m.id AS id,a.role AS role FROM members m JOIN auth_accounts a ON a.id=m.id JOIN auth_sessions s ON s.account_id=m.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()";
 
 #[derive(Deserialize, laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
 struct Login { username: String, secret: String }
 
+#[cfg(test)]
 #[derive(Deserialize, laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
 struct Manage { operation: String, username: Option<String> }
@@ -85,6 +89,7 @@ pub(super) async fn logout(request: Request) -> laravel::Result<Response> {
     Ok(Json(json!({"ok":true})).without_cookie(session_cookie("")).with_header("cache-control","no-store"))
 }
 
+#[cfg(test)]
 pub(super) async fn manage(request: Request) -> laravel::Result<Response> {
     let token=session(&request)?;
     let input: Manage=request.parse()?;
@@ -139,6 +144,7 @@ pub(super) async fn manage(request: Request) -> laravel::Result<Response> {
     Ok(Json(result).with_header("cache-control","no-store"))
 }
 
+#[cfg(test)]
 pub(super) async fn login_token(app:&Application,name:&str,secret:&str)->String {
     let response=browser(app,"/research/v1/auth/login").json(json!({"username":name,"secret":secret})).await;
     response.assert_ok();
@@ -146,6 +152,7 @@ pub(super) async fn login_token(app:&Application,name:&str,secret:&str)->String 
     response.cookie(SESSION_COOKIE).expect("session cookie")
 }
 
+#[cfg(test)]
 #[tokio::test]
 async fn invite_login_reset_revoke_and_atomic_account_audit() -> laravel::Result<()> {
     let dir=tempfile::tempdir()?; let app=app(dir.path(),true);
@@ -215,6 +222,7 @@ async fn invite_login_reset_revoke_and_atomic_account_audit() -> laravel::Result
     Ok(())
 }
 
+#[cfg(test)]
 #[tokio::test]
 async fn cookie_only_origin_guard_rotation_and_no_store() -> laravel::Result<()> {
     let dir=tempfile::tempdir()?; let app=app(dir.path(),true);
@@ -268,6 +276,7 @@ async fn cookie_only_origin_guard_rotation_and_no_store() -> laravel::Result<()>
 // Offline synthetic rehearsal only: caller must stop all writers and independently verify
 // a paired backup first. No HTTP route or CLI exposes this function. The exact stable ID
 // and previously observed generation are preconditions, not substitutes for OS authorization.
+#[cfg(test)]
 pub(super) async fn recover_root_offline(conn: &db::Connection, expected_id: &str, expected_generation: i64) -> laravel::Result<String> {
     conn.transaction(async |tx| {
         tx.query("UPDATE auth_throttle SET attempts=attempts WHERE id=1").update().await?;
@@ -290,6 +299,7 @@ pub(super) async fn recover_root_offline(conn: &db::Connection, expected_id: &st
     }).await
 }
 
+#[cfg(test)]
 #[tokio::test]
 async fn offline_root_recovery_exact_identity_atomic_and_restart() -> laravel::Result<()> {
     let dir=tempfile::tempdir()?;

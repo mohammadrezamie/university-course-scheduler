@@ -1,22 +1,67 @@
 #![forbid(unsafe_code)]
-// Test-only Laravel SQLite qualification. No executable, production credential or listener.
+// Shared scoped candidate and retained isolated legacy reference tests.
+use laravel::{Application, db};
+use laravel::config::{Env, database::ConnectionConfig};
+use laravel::crypt::{Cipher, Encrypter};
+use laravel::http::{IntoResponse, Json, Request, Response};
+use laravel::cookie::{Cookie, SameSite};
+#[cfg(test)]
+use laravel::testing::{MakesHttpRequests, MakesConsoleRequests};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+
+mod accounts;
+mod scoped;
+mod faculty_quality;
+mod runtime;
+pub use runtime::run;
+const MAX_REV:i64=9_007_199_254_740_991;
+#[cfg(test)]
+const TERM:&str="T-1";
+fn digest(token: &str) -> String { hex::encode(Sha256::digest(token.as_bytes())) }
+// Fixed fictional origin, not derived from untrusted Host or forwarded headers.
+const ORIGIN: &str = "https://example.invalid";
+const SESSION_COOKIE: &str = "__Host-vahedchi-research";
+fn browser_guard(request: &Request) -> laravel::Result<()> {
+    laravel::abort_unless(request.headers().get_all("origin").iter().count()==1
+        && request.header("origin")==Some(ORIGIN),403)?;
+    laravel::abort_unless(request.header("content-type").and_then(|v|v.split(';').next()).is_some_and(|v|v.trim().eq_ignore_ascii_case("application/json")),415)?;
+    laravel::abort_unless(!request.headers().contains_key("authorization"),401)?;
+    Ok(())
+}
+fn session_cookie(token: &str) -> Cookie {
+    Cookie::new(SESSION_COOKIE,token).path("/").secure(true).http_only(true).same_site(SameSite::Strict)
+}
+fn session(request: &Request) -> laravel::Result<String> {
+    browser_guard(request)?;
+    let token = request.cookie(SESSION_COOKIE).unwrap_or_default();
+    laravel::abort_unless(token.len() == 64 && token.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),401)?;
+    Ok(digest(&token))
+}
+fn term_valid(term: &str) -> bool {
+    !term.is_empty() && term.len() <= 100 && term.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+// Match JavaScript trim, UTF-16 length and control character rejection, not Rust's broader trim.
+fn js_space(c: char) -> bool {
+    matches!(c, '\u{0009}'..='\u{000D}' | '\u{0020}' | '\u{00A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}')
+}
+async fn connection(app: &Application) -> laravel::Result<db::Connection> {
+    app.resolve::<db::DatabaseManager>().await.default_connection()
+}
+#[cfg(test)]
+fn browser(app: &Application,path: &str) -> laravel::testing::TestRequest {
+    app.post(path).header("origin",ORIGIN)
+}
+
 #[cfg(test)]
 mod tests {
-    use laravel::{Application, db};
-    use laravel::config::{Env, database::ConnectionConfig};
-    use laravel::crypt::{Cipher, Encrypter};
-    use laravel::http::{IntoResponse, Json, Request, Response};
-    use laravel::cookie::{Cookie, SameSite};
-    use laravel::testing::{MakesHttpRequests, MakesConsoleRequests};
-    use serde::{Deserialize, Serialize};
-    use serde_json::{json, Value};
-    use sha2::{Digest, Sha256};
+    use super::*;
 
     db::migrations!(fn storage_migrations = "migrations");
     db::migrations!(fn generated_slot_migrations = "migrations-v12");
     db::migrations!(fn section_edit_migrations = "migrations-v13");
     db::migrations!(fn cohort_migrations = "migrations-v14");
-    mod accounts;
     mod recovery;
     mod contract;
     mod academic;
@@ -30,10 +75,7 @@ mod tests {
     mod sections;
     mod cohorts;
     mod projection;
-    mod scoped;
     mod faculty_quality;
-    const MAX_REV: i64 = 9_007_199_254_740_991;
-    const TERM: &str = "T-1";
     const ARCHIVED: &str = "T-2";
 
     #[derive(Deserialize, Serialize, Default, laravel::validation::Validate)]
@@ -49,33 +91,6 @@ mod tests {
     #[serde(deny_unknown_fields, rename_all = "camelCase")]
     struct Write { term: String, expected_revision: i64, header: Header }
 
-    fn digest(token: &str) -> String { hex::encode(Sha256::digest(token.as_bytes())) }
-    // Fixed fictional origin, not derived from untrusted Host or forwarded headers.
-    const ORIGIN: &str = "https://example.invalid";
-    const SESSION_COOKIE: &str = "__Host-vahedchi-research";
-    fn browser_guard(request: &Request) -> laravel::Result<()> {
-        laravel::abort_unless(request.headers().get_all("origin").iter().count()==1
-            && request.header("origin")==Some(ORIGIN),403)?;
-        laravel::abort_unless(request.header("content-type").and_then(|v|v.split(';').next()).is_some_and(|v|v.trim().eq_ignore_ascii_case("application/json")),415)?;
-        laravel::abort_unless(!request.headers().contains_key("authorization"),401)?;
-        Ok(())
-    }
-    fn session_cookie(token: &str) -> Cookie {
-        Cookie::new(SESSION_COOKIE,token).path("/").secure(true).http_only(true).same_site(SameSite::Strict)
-    }
-    fn session(request: &Request) -> laravel::Result<String> {
-        browser_guard(request)?;
-        let token = request.cookie(SESSION_COOKIE).unwrap_or_default();
-        laravel::abort_unless(token.len() == 64 && token.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),401)?;
-        Ok(digest(&token))
-    }
-    fn term_valid(term: &str) -> bool {
-        !term.is_empty() && term.len() <= 100 && term.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-    }
-    // Match JavaScript trim, UTF-16 length and control character rejection, not Rust's broader trim.
-    fn js_space(c: char) -> bool {
-        matches!(c, '\u{0009}'..='\u{000D}' | '\u{0020}' | '\u{00A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}')
-    }
     fn normalize(mut h: Header) -> laravel::Result<Header> {
         for s in [&mut h.major, &mut h.degree, &mut h.track, &mut h.program_code, &mut h.head_name, &mut h.version] {
             laravel::abort_unless(s.encode_utf16().count() <= 120 && !s.chars().any(|c| c <= '\u{001f}' || c == '\u{007f}'), 422)?;
@@ -131,7 +146,7 @@ mod tests {
         Ok(Json(json!({"revision":revision,"result":{"ok":true}})).with_header("cache-control","no-store"))
     }
 
-    fn app(path: &std::path::Path, create: bool) -> Application {
+    pub(super) fn app(path: &std::path::Path, create: bool) -> Application {
         app_schema(path,create,14)
     }
     // Legacy selection exists only for isolated forward-migration regression tests.
@@ -202,16 +217,10 @@ mod tests {
                 });
             }).create()
     }
-    async fn connection(app: &Application) -> laravel::Result<db::Connection> {
-        app.resolve::<db::DatabaseManager>().await.default_connection()
-    }
-    fn browser(app: &Application,path: &str) -> laravel::testing::TestRequest {
-        app.post(path).header("origin",ORIGIN)
-    }
-    fn body(term: &str, rev: i64, major: &str) -> Value {
+    pub(super) fn body(term: &str, rev: i64, major: &str) -> Value {
         json!({"term":term,"expectedRevision":rev,"header":{"major":major,"programCode":"001"}})
     }
-    fn expected(major: &str) -> Value {
+    pub(super) fn expected(major: &str) -> Value {
         json!({"major":major,"degree":"","track":"","programCode":"001","headName":"","version":""})
     }
 

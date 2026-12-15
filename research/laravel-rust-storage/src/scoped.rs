@@ -1,4 +1,4 @@
-// Separate test-only database and route graph. No global legacy planner routes.
+// Shared scoped domain and route graph. No global legacy planner routes.
 use super::*;
 mod domain;
 mod offerings;
@@ -7,6 +7,7 @@ mod teaching;
 mod optimizer;
 mod lifecycle;
 mod account_lifecycle;
+#[cfg(test)]
 mod file_recovery;
 mod report;
 db::migrations!(fn scope_migrations = "migrations-scoped");
@@ -294,15 +295,16 @@ async fn history(request:Request)->laravel::Result<Response>{
     }).await?;Ok(reply(v))
 }
 
-fn scoped_app(path:&std::path::Path,create:bool)->Application{
+pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Application{
     let base=path.to_owned();
-    Application::configure().replace_env(Env::from_iter([("APP_ENV","testing")]))
+    Application::configure().replace_env(Env::from_iter([("APP_ENV",if testing{"testing"}else{"local"}),("APP_DEBUG","false")]))
         .with_config(move |config,_|{
-            config.app.url=ORIGIN.to_owned();config.app.base_path=base.clone();
+            config.app.url=ORIGIN.to_owned();config.app.debug=false;config.server.max_connections=64;config.app.base_path=base.clone();
             config.app.key=Some(Encrypter::generate_key(Cipher::Aes256Cbc));config.database.default="primary".into();
             let mut connection=ConnectionConfig::new(if create{"sqlite://scope.sqlite?mode=rwc&journal_mode=wal&synchronous=full&busy_timeout=5000"}else{"sqlite://scope.sqlite?mode=rw&journal_mode=wal&synchronous=full&busy_timeout=5000"}).initialize("PRAGMA foreign_keys=ON");
             connection.max_connections=1;config.database.connections.insert("primary".into(),connection);
         }).with_migrations(scope_migrations()).with_routing(|routing,_|{routing.routes(|route|{
+            route.get("/health",health);
             route.post("/research/v1/auth/login",accounts::login);
             route.post("/research/v1/auth/logout",accounts::logout);
             route.post("/scoped/v1/workspace/create",create_space);
@@ -341,9 +343,11 @@ fn scoped_app(path:&std::path::Path,create:bool)->Application{
             route.post("/scoped/v1/offering/cancel",lifecycle::cancel_offering);
         });}).create()
 }
+async fn health()->Response{reply(json!({"ok":true,"syntheticOnly":true,"publicationAllowed":false}))}
+#[cfg(test)]
 #[tokio::test]
 async fn global_terms_scoped_invites_205_files_and_restart()->laravel::Result<()>{
-    let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);
+    let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);
     app.command("migrate").await.assert_successful();app.command("migrate").await.assert_successful();
     let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;
     let root=accounts::login_token(&app,"root",&secret).await;
@@ -408,7 +412,7 @@ async fn global_terms_scoped_invites_205_files_and_restart()->laravel::Result<()
     assert_eq!(serde_json::from_str::<Value>(&event.try_get::<String>("changed_fields")?)?,json!(["active"]));
     assert!(db.query("DELETE FROM scope_events").delete().await.is_err());
     db.close().await;drop(app);
-    let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();
+    let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
     let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
     browser(&reopened,"/scoped/v1/terms").cookie(SESSION_COOKIE,&manager).json(json!({"space":a})).await.assert_status(401);
     let manager=accounts::login_token(&reopened,ma["username"].as_str().unwrap(),ma["secret"].as_str().unwrap()).await;
@@ -417,9 +421,10 @@ async fn global_terms_scoped_invites_205_files_and_restart()->laravel::Result<()
     db.close().await;Ok(())
 }
 
+#[cfg(test)]
 #[tokio::test]
 async fn scoped_file_lifecycle_multi_workspace_grant_and_private_history()->laravel::Result<()>{
-    let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);
+    let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);
     app.command("migrate").await.assert_successful();
     let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;
     let root=accounts::login_token(&app,"root",&secret).await;
@@ -483,7 +488,7 @@ async fn scoped_file_lifecycle_multi_workspace_grant_and_private_history()->lara
     post!(&representative,"/scoped/v1/file/read",key(&a,&f)).assert_ok().assert_json(json!({"revision":8,"file":{"archived":true,"revision":3}}));
     assert_eq!(db.query("SELECT count(*) FROM auth_accounts").scalar::<i64>().await?,Some(3));
     db.close().await;drop(app);
-    let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();
+    let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
     let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
     let representative=accounts::login_token(&reopened,rep["username"].as_str().unwrap(),rep["secret"].as_str().unwrap()).await;
     browser(&reopened,"/scoped/v1/file/read").cookie(SESSION_COOKIE,&representative).json(key(&a,&f)).await.assert_ok().assert_json(json!({"revision":8,"file":{"archived":true,"revision":3}}));

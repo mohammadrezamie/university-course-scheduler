@@ -77,9 +77,10 @@ pub(super) async fn configure(request:Request)->laravel::Result<Response>{
   Ok(json!({"revision":next,"termRevision":tr,"files":after_files,"componentIds":component_ids,"offering":after,"institutionApproved":false,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
 }
+#[cfg(test)]
 #[tokio::test]
 async fn scoped_delivery_components_reconcile_shared_and_fractional_credit_exactly()->laravel::Result<()>{
- let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);app.command("migrate").await.assert_successful();
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
  let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
  macro_rules! post {($who:expr,$path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,$who).json($body).await};}
  let wa=post!(&root,"/scoped/v1/workspace/create",json!({"name":"A"}));wa.assert_ok();let wa=wa.json();let a=wa["id"].as_str().unwrap().to_owned();let mut rev=wa["revision"].as_i64().unwrap();
@@ -197,7 +198,7 @@ async fn scoped_delivery_components_reconcile_shared_and_fractional_credit_exact
  assert!(read["offering"]["components"].as_array().unwrap().iter().all(|c|c["evidenceReference"].is_null()&&c["activeDraftSessions"]==1));
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(2));
  db.close().await;drop(app);
- let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
+ let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=accounts::login_token(&reopened,ia["username"].as_str().unwrap(),ia["secret"].as_str().unwrap()).await;
  let read=browser(&reopened,"/scoped/v1/offering/read").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":term,"id":oid,"expectedRevision":rev,"expectedTermRevision":1})).await;
  read.assert_ok();assert_eq!(read.json()["offering"]["components"].as_array().unwrap().len(),3);

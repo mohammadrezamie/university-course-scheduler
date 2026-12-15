@@ -73,9 +73,10 @@ pub(super) async fn change(request:Request)->laravel::Result<Response>{
         Ok(response)
     }).await?;Ok(reply(result))
 }
+#[cfg(test)]
 #[tokio::test]
 async fn global_root_account_lifecycle_is_atomic_across_scoped_memberships()->laravel::Result<()>{
-    let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);
+    let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);
     app.command("migrate").await.assert_successful();
     let db=connection(&app).await?;
     let root_secret=accounts::seed(&db,"root-id","root","root").await?;
@@ -140,7 +141,7 @@ async fn global_root_account_lifecycle_is_atomic_across_scoped_memberships()->la
     }
     assert!(db.query("DELETE FROM auth_audit").delete().await.is_err());
     db.close().await;drop(app);
-    let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();
+    let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
     let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
     let active=accounts::login_token(&reopened,username,fresh).await;
     browser(&reopened,"/scoped/v1/terms").cookie(SESSION_COOKIE,&active).json(json!({"space":a})).await.assert_status(404);

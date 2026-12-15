@@ -223,9 +223,10 @@ pub(super) async fn sessions(request:Request)->laravel::Result<Response>{
  }).await?;Ok(reply(v))
 }
 
+#[cfg(test)]
 #[tokio::test]
 async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->laravel::Result<()>{
- let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);
  app.command("migrate").await.assert_successful();app.command("migrate").await.assert_successful();
  let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;
  let root=accounts::login_token(&app,"root",&secret).await;
@@ -309,12 +310,13 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  post!(&manager,"/scoped/v1/demand/page",progress(f3,final_rev,7)).assert_ok().assert_json(json!({"items":[{"id":cs[2],"draftGroups":1,"groupsWithDraftSession":1,"groupsWithoutDraftSession":0,"fulfilledGroups":null}]}));
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(4));
  db.close().await;drop(app);
- let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
+ let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
  browser(&reopened,"/scoped/v1/teaching/sessions").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"limit":1})).await.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150}));
  db.close().await;Ok(())
 }
 
+#[cfg(test)]
 #[test]
 fn availability_covers_entire_interval_without_bridging_gaps(){
  assert!(covers(&[(0,540,600),(0,480,540)],0,480,600));
