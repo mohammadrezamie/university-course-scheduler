@@ -1737,6 +1737,29 @@
       "limitations": "Bounded selected additions only, no official workload or approved component coverage, full-term optimization, full constraint parity, executable service, security/recovery or publication.",
       "next": "Integrated lock/cancel/replanning candidate; complete approved component/workload and runtime/outputs packages.",
       "rollback": "Keep existing verified isolated schema/Node reference, no live store change."
+    },
+    {
+      "id": "scoped-global-account-lifecycle-90",
+      "decision": "VC-013",
+      "pr": 90,
+      "head": "086fe0dd5d7243927fac318198a622ddce022807",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49573405565",
+          "outcome": "passed",
+          "scope": "40 locked Rust groups including global account lifecycle, independent grants, audit rollback and reopen"
+        },
+        {
+          "id": "49573405595",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated research merged 6948e8d5709a913d42f5dac64c87e601e6678031",
+      "limitations": "No production service, expiring invitations, credential/throttle qualification or backup recovery.",
+      "next": "Scoped root recovery and encrypted stopped-file restore; integrate executable service.",
+      "rollback": "Keep existing Node reference and isolated schema; no live changes."
     }
   ]
 }
