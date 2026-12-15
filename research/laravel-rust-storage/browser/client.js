@@ -82,7 +82,7 @@
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null;
-  const clearTransient=()=>{selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;};
+  const clearTransient=()=>{membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};

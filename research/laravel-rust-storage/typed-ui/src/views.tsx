@@ -32,6 +32,7 @@ function clear(host:HTMLElement){const r=roots.get(host);if(r){flushSync(()=>r.u
 const bridge:ViewBridge=Object.freeze({
  overview(host,model){if(!model){clear(host);return;}flushSync(()=>root(host).render(<OverviewCards model={model}/>));host.dataset.renderer="react";},
  agenda(grid,list,model,filter){flushSync(()=>{root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});grid.dataset.renderer="react";list.dataset.renderer="react";},
+ table(host,rows){if(!rows.length){clear(host);return;}flushSync(()=>root(host).render(<>{rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</>));host.dataset.renderer="react";},
  clear
 });
 window.VahedchiTypedViews=bridge;
