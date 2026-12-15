@@ -80,3 +80,6 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [ ] #106 typed catalog/demand mapping and real target process rehearsal; exact CI and remaining full migration acceptance open.
 
 - [ ] #106 historical actor/ID crosswalk, encrypted source-copy/target recovery rehearsal: exact new CI required; runtime historical read integration and remaining semantic mapping open.
+
+
+Exact preceding `bb3abd847a27f1c0f9a7bbfe24f4a88426e492a3`: [43 Rust groups passed but actual process failed](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49616849183) on archived write fixture (HTTP 422 instead of expected 403). Fixture previously used empty course code; change to nonempty valid code to exercise archive authorization, verify unchanged catalog/revisions afterward, and compare every instructor field in target and restored target. This is a diagnosed fixture correction hypothesis, not a confirmed pass; require new exact-head process CI. No relaxation of endpoint behavior or acceptance.

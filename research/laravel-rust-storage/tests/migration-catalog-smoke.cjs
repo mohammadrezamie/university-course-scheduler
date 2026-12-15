@@ -93,7 +93,16 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
   for(const x of c.items){const p=plan.courses.find(y=>y.id===x.id);assert.ok(p&&p.file===f.file);for(const k of ["code","name","theory100","practical100"])assert.equal(x[k],p[k]);}
   const demand=(await post("/scoped/v1/demand/page",{stamp,limit:100,after:null},token)).value;
   for(const x of demand.items)assert.equal(x.requested,plan.demand.find(y=>y.course===x.id).requested);
-  if(f.archived)await post("/scoped/v1/catalog/course/create",{stamp,code:"",name:"Denied",theory100:100,practical100:0},token,403);
+  for(const x of i.items){
+   const p=plan.instructors.find(y=>y.id===x.id);assert.ok(p&&p.file===f.file);
+   for(const k of ["name","appointment","department","external","max100"])assert.equal(x[k],p[k]);
+  }
+  if(f.archived){
+   // Nonempty code is required by request validation; use a valid payload to reach archive authorization.
+   await post("/scoped/v1/catalog/course/create",{stamp,code:"999",name:"Denied",theory100:100,practical100:0},token,403);
+   const unchanged=(await post("/scoped/v1/catalog/page",{stamp,kind:"course",limit:100,after:null},token)).value;
+   assert.deepEqual(unchanged,c);
+  }
  }
  await stop();
  return token;
