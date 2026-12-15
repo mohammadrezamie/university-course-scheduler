@@ -1,6 +1,6 @@
 # Local durable synthetic workspace
 
-This zero-hosting-cost integration runs the existing Persian UI against the local Node/SQLite reference, not a deployed or shared service. Use fictional records only. Node 22.13+ is required; no new runtime packages.
+This zero-hosting-cost integration runs the existing Persian UI against the local Node/SQLite reference, not a deployed or shared service. Use fictional records only. Use pinned Node 26.15.0 LTS candidate or patched Node 22.24.0 compatibility lane, subject to CI and security review; no new runtime packages.
 
 From the repository, create a private directory outside the checkout, then explicitly initialize once:
 

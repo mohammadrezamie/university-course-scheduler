@@ -12,3 +12,5 @@ description: Apply Vahedchin product scope, repository hygiene, privacy and evid
 - Follow the data/release and UI/report skills when relevant. Update handoff and changelog in the same coherent batch; preserve user decisions and do not request repeated installation steps.
 
 - Shared Vahedchi v1/successor direction: read docs/VAHEDCHI_V1_TRANSITION.md; preserve stable IDs and exact approved mark, record reciprocal decisions only when explicitly authorized. Review successor source and mapping, never copy auth secrets, private data or unverified academic policy. No actual cutover before reconciliation and backup recovery.
+
+- For technology changes read docs/TECHNOLOGY_STRATEGY.md; verify supported upstream releases and advisories, distinguish runtime/dev dependencies and installed vs declared versions, prefer exact candidate CI and reproducible baseline over speculative speed claims. Keep deployment and data recovery gates; no new mandatory cost or host-wide upgrade.

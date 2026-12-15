@@ -15,10 +15,11 @@
     "deploy:health": "node deploy/check-health.cjs",
     "deploy:preflight": "node deploy/preflight.cjs",
     "recovery": "node scripts/recovery.js",
-    "local:init-empty": "node scripts/local-workspace.js init-empty"
+    "local:init-empty": "node scripts/local-workspace.js init-empty",
+    "perf:baseline": "node scripts/performance-baseline.cjs"
   },
   "engines": {
-    "node": ">=22.13.0"
+    "node": "^22.24.0 || ^26.15.0"
   },
   "license": "MIT"
 }

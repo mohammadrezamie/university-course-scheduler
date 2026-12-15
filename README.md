@@ -38,7 +38,7 @@ Run the existing Persian UI with local SQLite persistence (no hosting, no new pa
 
 ## Development
 
-Use Node.js 22.13 or later in the Node 22 series for development and CI. The portable core currently has no npm runtime dependencies.
+Node.js 26.15.0 LTS is the pinned development candidate (.node-version); patched Node 22.24.0 is the compatibility lane. Both are gated in CI. The portable core has no npm runtime dependencies. See [technology strategy](docs/TECHNOLOGY_STRATEGY.md) and run `npm run perf:baseline` for a fictional local adapter timing sample. Host activation remains separately gated.
 
 ```sh
 npm test

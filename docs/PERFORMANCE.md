@@ -56,3 +56,6 @@ If quota or latency still prevents acceptable operation, document evidence and c
 - [Client/server communication](https://developers.google.com/apps-script/guides/html/communication)
 
 Initial call-count improvement: Apps Script startup now makes one authorized schedulerBootstrap call instead of schedulerPilotTerms + schedulerSession + schedulerIntakeRead; refresh one instead of two. It reuses the current locked intake snapshot; no shared confidential cache, no bypass of authorization. Mocked browser coverage checks initial RPC count. This is not a measured live speedup. Continue with batched Sheets reads, profiling and durable write correctness before wider changes.
+
+## Modern runtime baseline
+Run `npm run perf:baseline` on a disposable checkout. It opens a temporary seeded synthetic SQLite workspace and reports first timed call, 20 repeat samples, p50/p95 and serialized first-response bytes for bootstrap, manual candidate read, student SVG and education XLSX. Includes Node/V8/SQLite/fixture inventory and does not issue writes or network traffic. It is an in-process small-fixture sample, not a browser, concurrency or real host benchmark. CI compares patched Node 22 and 26 with no hard timing gate. Medium/stress fixtures, write/worker profiling and browser Web Vitals remain required. See [technology strategy](TECHNOLOGY_STRATEGY.md).
