@@ -1,0 +1,41 @@
+"use strict";
+// Fast isolated HTTP boundary test; real Rust/Chromium scope and image tests run separately.
+const http=require("node:http"),assert=require("node:assert/strict"),{once}=require("node:events"),bridge=require("../src/scoped-export-bridge"),{createScopedExportHandler}=require("../src/scoped-export-http.cjs");
+const stamp={space:"a".repeat(64),term:"b".repeat(64),file:"c".repeat(64),expectedRevision:12,expectedTermRevision:1,expectedFileRevision:8};
+const base={schema:"scoped-report-v1",space:stamp.space,term:stamp.term,file:stamp.file,revision:12,termRevision:1,fileRevision:8,termLabel:"Synthetic",fileLabel:"Synthetic file",archived:false,publicationAllowed:false,audience:"education",offerings:[],demand:[]};
+const cookie="__Host-vahedchi-research="+"d".repeat(64),route="/scoped/v1/download/education";
+async function listen(server){server.listen(0,"127.0.0.1");await once(server,"listening");return server.address().port;}
+async function close(server){if(server?.listening){server.closeAllConnections();await new Promise(ok=>server.close(ok));}}
+(async()=>{
+ let backend,gateway,calls=0,mode="ok";
+ try{
+  backend=http.createServer(async(req,res)=>{
+   assert.equal(req.url,"/scoped/v1/report/snapshot");assert.equal(req.headers.cookie,cookie);assert.equal(req.headers.origin,"https://example.invalid");
+   let text="";for await(const b of req)text+=b;
+   assert.deepEqual(JSON.parse(text),{...stamp,audience:"education"});calls++;
+   if(mode==="revoked"&&calls===2){res.writeHead(404);res.end();return;}
+   res.writeHead(200,{"content-type":"application/json","cache-control":mode==="cache"?"public":"no-store"});
+   res.end(JSON.stringify(mode==="changed"&&calls===2?{...base,fileLabel:"Changed"}:mode==="scope"?{...base,space:"e".repeat(64)}:base));
+  });
+  const port=await listen(backend);
+  assert.throws(()=>createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:false}));
+  const handle=createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:true});
+  gateway=http.createServer(async(req,res)=>{if(!await handle(req,res)){res.writeHead(404);res.end();}});const gp=await listen(gateway);
+  const post=(body=stamp,overrides={},path=route)=>new Promise((resolve,reject)=>{
+   const data=JSON.stringify(body),headers={host:"example.invalid",origin:"https://example.invalid","content-type":"application/json","content-length":Buffer.byteLength(data),cookie,...overrides};
+   for(const k of Object.keys(headers))if(headers[k]==null)delete headers[k];
+   const req=http.request({hostname:"127.0.0.1",port:gp,path,method:"POST",headers,timeout:5000},res=>{
+    const chunks=[];res.on("data",b=>chunks.push(b));res.on("end",()=>resolve({status:res.statusCode,headers:res.headers,bytes:Buffer.concat(chunks)}));
+   });req.on("error",reject);req.on("timeout",()=>req.destroy(new Error("timeout")));req.end(data);
+  });
+  for(const [body,headers,status] of [[stamp,{cookie:null},401],[stamp,{origin:"https://other.invalid"},403],[stamp,{authorization:"Bearer bogus"},401],[stamp,{cookie:cookie+"; "+cookie},401],[stamp,{"content-type":"text/plain"},415],[{...stamp,audience:"student"},{},422],[{...stamp,file:"invalid"},{},422],[{...stamp,padding:"a".repeat(5000)},{},413]]){
+   const x=await post(body,headers);assert.equal(x.status,status);assert.equal(x.headers["content-disposition"],undefined);assert.equal(x.headers["cache-control"],"no-store");
+  }
+  assert.equal(calls,0);
+  const success=await post();assert.equal(success.status,200);assert.equal(calls,2);assert.equal(success.headers["content-disposition"],'attachment; filename="vahedchi-education-r12.xlsx"');assert.equal(success.headers["content-length"],String(success.bytes.length));assert.deepEqual(success.bytes,Buffer.from(bridge.educationFiles(base).xlsx()));
+  for(const [next,status,count] of [["scope",502,1],["cache",502,1],["changed",409,2],["revoked",404,2]]){
+   mode=next;calls=0;const x=await post();assert.equal(x.status,status);assert.equal(calls,count);assert.equal(x.headers["content-disposition"],undefined);assert.equal(x.headers["cache-control"],"no-store");
+  }
+  console.log("Scoped attachment boundary: bounded request, exact workbook, second-snapshot change/revocation refusal passed.");
+ }finally{await close(gateway);await close(backend);}
+})().catch(error=>{console.error(error.message);process.exitCode=1;});

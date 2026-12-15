@@ -3,8 +3,9 @@ use super::*;
 use std::io::{Read,Write};
 use std::path::Path;
 const FORMAT:&str="vahedchi-scoped-sqlite-research-v1";
-const MAX_DB:usize=4*1024*1024;
-const MAX_ENVELOPE:usize=32*1024*1024;
+// Bounded synthetic offline rehearsal: shared with the operator; no production quota claim.
+pub(crate) const MAX_DB:usize=8*1024*1024;
+pub(crate) const MAX_ENVELOPE:usize=64*1024*1024;
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Backup {format:String,sha256:String,bytes:Vec<u8>}
@@ -95,7 +96,8 @@ async fn scoped_offline_root_recovery_and_encrypted_stopped_file_restore()->lara
     let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
     let term=post!(&root,"/scoped/v1/term/publish",json!({"name":"Synthetic"}));term.assert_ok();let term=term.json()["id"].as_str().unwrap().to_owned();
     let invite=post!(&root,"/scoped/v1/invite",json!({"space":a,"expectedRevision":1,"role":"manager","name":"Manager"}));invite.assert_ok();let invite=invite.json();
-    let username=invite["username"].as_str().unwrap();let secret=invite["secret"].as_str().unwrap();let manager_id=invite["membership"]["actor"].as_str().unwrap();
+    auth::fixture_accept(&app,&invite).await;
+    let username=invite["username"].as_str().unwrap();let password=auth::fixture_password(&invite);let secret=password.as_str();let manager_id=invite["membership"]["actor"].as_str().unwrap();
     let manager=accounts::login_token(&app,username,secret).await;
     let f=post!(&manager,"/scoped/v1/file/create",json!({"space":a,"term":term,"expectedRevision":2,"expectedTermRevision":1,"name":"Fictional file"}));f.assert_ok();let f=f.json()["file"]["id"].as_str().unwrap().to_owned();
     let course=post!(&manager,"/scoped/v1/catalog/course/create",json!({"stamp":{"space":a,"term":term,"file":f,"expectedRevision":3,"expectedTermRevision":1,"expectedFileRevision":1},"code":"TEST","name":"Synthetic fractional","theory100":150,"practical100":50}));course.assert_ok();
@@ -144,4 +146,17 @@ async fn scoped_offline_root_recovery_and_encrypted_stopped_file_restore()->lara
     browser(&reopened,"/scoped/v1/terms").cookie(SESSION_COOKIE,&member).json(json!({"space":b})).await.assert_status(404);
     browser(&reopened,"/scoped/v1/file/create").cookie(SESSION_COOKIE,&member).json(json!({"space":a,"term":term,"expectedRevision":4,"expectedTermRevision":2,"name":"Denied"})).await.assert_status(403);
     db.close().await;Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn scoped_backup_bounds_reject_oversized_raw_before_encryption()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;
+    let path=dir.path().join("scope.sqlite");
+    let mut file=std::fs::File::create(path)?;
+    file.write_all(b"SQLite format 3\0")?;
+    file.set_len((MAX_DB+1) as u64)?;
+    drop(file);
+    assert!(capture_stopped(dir.path(),&[7u8;32]).is_err());
+    Ok(())
 }

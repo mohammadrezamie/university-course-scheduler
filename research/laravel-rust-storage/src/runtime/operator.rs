@@ -1,7 +1,6 @@
 // Explicit stopped synthetic service commands; no remote recovery or automatic retention deletion.
 use super::*;
-const MAX_ENVELOPE:usize=32*1024*1024;
-const MAX_DB:usize=4*1024*1024;
+use file_recovery::{MAX_DB,MAX_ENVELOPE};
 fn env_path(name:&str)->io::Result<PathBuf>{Ok(PathBuf::from(std::env::var_os(name).ok_or_else(fail)?))}
 fn parent(path:&Path)->io::Result<&Path>{
  require(path.is_absolute()&&path.file_name().is_some())?;
@@ -61,19 +60,34 @@ async fn checkpoint_close(conn:db::Connection)->laravel::Result<()> {
 }
 fn stopped_check(dir:&Path,retire:bool)->io::Result<()>{
  let app=checked_app(dir)?;
- runtime()?.block_on(async{app.boot().await?;let conn=connection(&app).await?;check_store(&conn,retire).await?;checkpoint_close(conn).await}).map_err(|_|fail())
+ runtime()?.block_on(async{app.boot().await?;let conn=connection(&app).await?;check_store(&conn,retire).await?;if retire{conn.query("UPDATE scoped_invitations SET cancelled_at=unixepoch() WHERE accepted_at IS NULL AND cancelled_at IS NULL").update().await?;}checkpoint_close(conn).await}).map_err(|_|fail())
+}
+// Publish only an authenticated, fsynced staging inode. Hard link is an atomic
+// no-replace operation on this same private filesystem; no final partial file.
+// If interrupted between link and unlink, private_file rejects the two links.
+fn publish_backup(path:&Path,encrypted:&str,key:&[u8;32],bytes:&[u8])->io::Result<()>{
+ let par=parent(path)?;let stage=par.join(format!(".vch-backup-{}.pending",accounts::random()));
+ let mut output=exclusive(&stage)?;
+ let published=(||->io::Result<()>{
+  output.write_all(encrypted.as_bytes())?;output.sync_all()?;drop(output);
+  require(file_recovery::verified_bytes(key,&envelope(&stage)?).map_err(|_|fail())?==bytes)?;
+  fs::hard_link(&stage,path)?;
+  Ok(())
+ })();
+ let cleanup=fs::remove_file(&stage);let sync=File::open(par).and_then(|d|d.sync_all());
+ published?;cleanup?;sync?;private_file(path)?;Ok(())
 }
 pub(super) fn backup(dir:&Path)->io::Result<()>{
  let path=env_path("VAHEDCHI_BACKUP_PATH")?;let key=key_for(&path,Some(dir))?;
  require(!path.exists())?;
  stopped_check(dir,false)?;
  let encrypted=file_recovery::capture_stopped(dir,&key).map_err(|_|fail())?;
- // Authenticate and compare before publishing the exclusive file.
- let bytes=file_recovery::verified_bytes(&key,&encrypted).map_err(|_|fail())?;
- require(bytes==read_bounded(&dir.join("scope.sqlite"),MAX_DB)?)?;
- write_new(&path,encrypted.as_bytes())?;
- require(file_recovery::verified_bytes(&key,&envelope(&path)?).map_err(|_|fail())?==bytes)?;
- Ok(())
+ // Compare authenticated staged readback directly with the independently
+ // reread stopped source. publish_backup decrypts and validates the fsynced
+ // staging inode before any final link. A second in-memory decrypt of the
+ // same envelope is redundant; do not retain another raw DB allocation.
+ let source=read_bounded(&dir.join("scope.sqlite"),MAX_DB)?;
+ publish_backup(&path,&encrypted,&key,&source)
 }
 pub(super) fn restore(dir:&Path)->io::Result<()>{
  parent(dir)?;
@@ -120,4 +134,27 @@ pub(super) fn root_recover(dir:&Path)->io::Result<()>{
   }).await?;
   checkpoint_close(conn).await
  }).map_err(|_|fail())
+}
+
+#[cfg(test)]
+#[test]
+fn authenticated_staging_never_publishes_invalid_or_overwrites_existing()->io::Result<()>{
+ use std::os::unix::fs::PermissionsExt;
+ let tmp=tempfile::tempdir()?;fs::set_permissions(tmp.path(),fs::Permissions::from_mode(0o700))?;
+ let source=tmp.path().join("source");fs::create_dir(&source)?;
+ let bytes=b"SQLite format 3\0synthetic staging test";fs::write(source.join("scope.sqlite"),bytes)?;
+ let key=[31u8;32];let wrong=[32u8;32];
+ let encrypted=file_recovery::capture_stopped(&source,&key).map_err(|_|fail())?;
+ let target=tmp.path().join("backup.vch");
+ let clean=||->io::Result<()>{require(fs::read_dir(tmp.path())?.all(|entry|entry.is_ok_and(|e|!e.file_name().to_string_lossy().ends_with(".pending"))))};
+ assert!(publish_backup(&target,&encrypted,&wrong,bytes).is_err());assert!(!target.exists());clean()?;
+ assert!(publish_backup(&target,&encrypted,&key,b"incorrect source").is_err());assert!(!target.exists());clean()?;
+ publish_backup(&target,&encrypted,&key,bytes)?;assert_eq!(private_file(&target)?.nlink(),1);clean()?;
+ let saved=fs::read(&target)?;
+ assert!(publish_backup(&target,&encrypted,&key,bytes).is_err());assert_eq!(fs::read(&target)?,saved);clean()?;
+ // A two-link interrupted publication is intentionally not accepted by verification.
+ let alias=tmp.path().join("interrupted.pending");fs::hard_link(&target,&alias)?;
+ assert!(envelope(&target).is_err());fs::remove_file(alias)?;
+ assert_eq!(file_recovery::verified_bytes(&key,&envelope(&target)?).map_err(|_|fail())?,bytes);
+ Ok(())
 }

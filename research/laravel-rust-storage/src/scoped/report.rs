@@ -32,7 +32,7 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
     public_parts.push(v);
    }
    total_parts+=public_parts.len();laravel::abort_unless(total_parts<=3000,422)?;
-   let rows=tx.query("SELECT s.id,s.revision,s.instructor AS instructor_id,s.instructor_file,s.day,s.start_minute,s.end_minute,i.name AS instructor,r.name AS room,l.component FROM scoped_draft_sessions s JOIN scoped_instructors i ON i.space=s.space AND i.term=s.term AND i.file=s.instructor_file AND i.id=s.instructor JOIN scoped_context_rooms r ON r.space=s.space AND r.term=s.term AND r.context=s.context AND r.id=s.room LEFT JOIN scoped_session_components l ON l.space=s.space AND l.term=s.term AND l.context=s.context AND l.session=s.id WHERE s.space=? AND s.term=? AND s.offering=? AND s.cancelled=0 ORDER BY s.day,s.start_minute,s.id LIMIT 3001").bind(&input.space).bind(&input.term).bind(&id).select().await?;
+   let rows=tx.query("SELECT s.id,s.context,s.revision,s.instructor AS instructor_id,s.instructor_file,s.day,s.start_minute,s.end_minute,i.name AS instructor,r.name AS room,l.component FROM scoped_draft_sessions s JOIN scoped_instructors i ON i.space=s.space AND i.term=s.term AND i.file=s.instructor_file AND i.id=s.instructor JOIN scoped_context_rooms r ON r.space=s.space AND r.term=s.term AND r.context=s.context AND r.id=s.room LEFT JOIN scoped_session_components l ON l.space=s.space AND l.term=s.term AND l.context=s.context AND l.session=s.id WHERE s.space=? AND s.term=? AND s.offering=? AND s.cancelled=0 ORDER BY s.day,s.start_minute,s.id LIMIT 3001").bind(&input.space).bind(&input.term).bind(&id).select().await?;
    total_sessions+=rows.len();laravel::abort_unless(total_sessions<=3000,422)?;
    let mut sessions=Vec::new();
    for s in rows{
@@ -43,8 +43,9 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
      public_parts.iter().map(|l|json!({"file":l["file"],"course":l["course"]})).collect()
     };
     if links.is_empty(){continue}
-    let sid:String=s.try_get("id")?;
-    let mut session=json!({"id":sid,"day":s.try_get::<i64>("day")?,"startMinute":s.try_get::<i64>("start_minute")?,"endMinute":s.try_get::<i64>("end_minute")?,"instructor":s.try_get::<String>("instructor")?,"room":s.try_get::<String>("room")?,"component":component,"courses":links,"coverageUnknown":component.is_none()});
+    let sid:String=s.try_get("id")?;let context:String=s.try_get("context")?;
+    let timing=policy::evidence(tx,&input.space,&input.term,&context,&sid).await?;
+    let mut session=json!({"id":sid,"day":s.try_get::<i64>("day")?,"startMinute":s.try_get::<i64>("start_minute")?,"endMinute":s.try_get::<i64>("end_minute")?,"instructor":s.try_get::<String>("instructor")?,"room":s.try_get::<String>("room")?,"component":component,"courses":links,"coverageUnknown":component.is_none(),"teachingSegments":timing["template"]["segments"],"teachingMinutes":timing["teachingMinutes"]});
     if education{session["details"]=domain::report_meta::projected(tx,&input.space,&input.term,&input.file,"session",&sid,json!({"sessionRevision":s.try_get::<i64>("revision")?,"offeringRevision":o["revision"],"instructor":s.try_get::<String>("instructor_id")?,"instructorFile":s.try_get::<String>("instructor_file")?})).await?;}
     sessions.push(session);
    }
@@ -79,7 +80,7 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  let a=post!(&root,"/scoped/v1/workspace/create",json!({"name":"A"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
  let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
  let t=post!(&root,"/scoped/v1/term/publish",json!({"name":"Synthetic"}));t.assert_ok();let t=t.json()["id"].as_str().unwrap().to_owned();
- let invite=post!(&root,"/scoped/v1/invite",json!({"space":b,"expectedRevision":1,"role":"manager","name":"Other"}));invite.assert_ok();let invite=invite.json();let other=accounts::login_token(&app,invite["username"].as_str().unwrap(),invite["secret"].as_str().unwrap()).await;
+ let invite=post!(&root,"/scoped/v1/invite",json!({"space":b,"expectedRevision":1,"role":"manager","name":"Other"}));invite.assert_ok();let invite=invite.json();let other=auth::fixture_accept_login(&app,&invite).await;
  let mut rev=1;
  let mut files=Vec::new();
  for name in ["Program A","Program B"]{

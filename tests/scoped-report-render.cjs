@@ -4,9 +4,9 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
  const limit=batchBudget();for(let i=0;i<5;i++)limit.accept(6000,4000,1024);assert.deepEqual(limit.summary(),{pixels:120000000,bytes:5120,files:5});assert.throws(()=>limit.before(1,1),/safe limits/);
  const bytesLimit=batchBudget();bytesLimit.accept(1,1,64*1024*1024);assert.throws(()=>bytesLimit.accept(1,1,1),/safe limits/);assert.equal(bytesLimit.summary().files,1);
  const pageLimit=batchBudget();for(let i=0;i<64;i++)pageLimit.accept(1,1,1);assert.throws(()=>pageLimit.before(1,1),/safe limits/);
- const {student,student2}=JSON.parse(fs.readFileSync(0,"utf8"));
+ const {education,student,student2}=JSON.parse(fs.readFileSync(0,"utf8"));
  const out=process.env.VAHEDCHI_REPORT_ARTIFACTS||"/tmp/vch-scoped-report";fs.mkdirSync(out,{recursive:true});
-
+ fs.writeFileSync(path.join(out,"education.xlsx"),bridge.educationFiles(education).xlsx());
  const browser=await chromium.launch({headless:true});
  try{
   for(const [name,s] of [["program-a",student],["program-b",student2]]){

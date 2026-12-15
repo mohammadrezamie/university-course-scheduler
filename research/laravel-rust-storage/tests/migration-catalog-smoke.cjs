@@ -11,7 +11,7 @@ const {createStage,verifyStage}=require("../../migration-preflight/staging.cjs")
 const {historyPlan}=require("../../migration-preflight/history-plan.cjs");
 const {teachingPlan}=require("../../migration-preflight/teaching-plan.cjs");
 const {createCoordinatedBackup,restoreCoordinatedBackup}=require("../../../src/encrypted-backup");
-module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
+module.exports=async function rehearsal({temp,cli,start,stop,post,login,acceptFixture}){
  const sourceDir=path.join(temp,"migration-source");fs.mkdirSync(sourceDir,{mode:0o700});
  const source=path.join(sourceDir,"legacy.sqlite"),account=path.join(sourceDir,"account.sqlite");
  initializeLocalWorkspace(source);const legacyRoot=initializeAccounts(account,"root");
@@ -182,7 +182,7 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
  await start(restoredTarget);
  const restoredRoot=await login("root",secret),f=plan.files[0],foreign=plan.files[1];
  const invited=(await post("/scoped/v1/invite",{space:f.space,expectedRevision:revision.get(f.space),role:"manager",name:"Synthetic archive reader"},restoredRoot)).value;
- const member=await login(invited.username,invited.secret);
+ const member=await login(invited.username,await acceptFixture(invited));
  const memberPage=(await post("/scoped/v1/legacy/file/page",{space:f.space,term:f.term,file:f.file,expectedRevision:invited.revision,limit:10,after:null},member)).value;
  assert.equal(memberPage.items[0].ordinal,0);assert.ok(!Object.hasOwn(memberPage,"manifest"));
  await post("/scoped/v1/legacy/global/page",{limit:10,after:null},member,403);

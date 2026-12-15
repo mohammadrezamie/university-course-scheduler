@@ -1,0 +1,31 @@
+"use strict";
+// Independent bounded STORE ZIP reader for synthetic workbook acceptance, not a production parser.
+const assert=require("node:assert/strict");
+const crc32=b=>{let c=0xffffffff;for(const x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};
+function workbookEntries(bytes){
+ assert.ok(Buffer.isBuffer(bytes)&&bytes.length>=22&&bytes.length<=16_100_000);
+ const end=bytes.length-22;assert.equal(bytes.readUInt32LE(end),0x06054b50);assert.equal(bytes.readUInt16LE(end+20),0);
+ assert.equal(bytes.readUInt16LE(end+4),0);assert.equal(bytes.readUInt16LE(end+6),0);
+ const count=bytes.readUInt16LE(end+10),central=bytes.readUInt32LE(end+16);assert.ok(count>0&&count<=32);assert.equal(bytes.readUInt16LE(end+8),count);assert.equal(central+bytes.readUInt32LE(end+12),end);
+ const result=new Map();let at=central,localEnd=0;
+ for(let i=0;i<count;i++){
+  assert.ok(at+46<=end);assert.equal(bytes.readUInt32LE(at),0x02014b50);assert.equal(bytes.readUInt16LE(at+8),0);assert.equal(bytes.readUInt16LE(at+10),0);
+  const crc=bytes.readUInt32LE(at+16),length=bytes.readUInt32LE(at+24),n=bytes.readUInt16LE(at+28),extra=bytes.readUInt16LE(at+30),comment=bytes.readUInt16LE(at+32),loc=bytes.readUInt32LE(at+42);
+  assert.equal(bytes.readUInt32LE(at+20),length);assert.ok(n>0&&n<=255&&extra===0&&comment===0&&length<=4_000_000&&at+46+n<=end);
+  const name=bytes.subarray(at+46,at+46+n).toString("utf8");assert.match(name,/^[A-Za-z0-9_./\[\]-]+$/);assert.ok(!name.startsWith("/")&&!name.split("/").includes("..")&&!result.has(name));
+  assert.equal(loc,localEnd);assert.ok(loc+30+n+length<=central);assert.equal(bytes.readUInt32LE(loc),0x04034b50);assert.equal(bytes.readUInt16LE(loc+6),0);assert.equal(bytes.readUInt16LE(loc+8),0);
+  assert.equal(bytes.readUInt32LE(loc+14),crc);assert.equal(bytes.readUInt32LE(loc+18),length);assert.equal(bytes.readUInt32LE(loc+22),length);assert.equal(bytes.readUInt16LE(loc+26),n);assert.equal(bytes.readUInt16LE(loc+28),0);assert.equal(bytes.subarray(loc+30,loc+30+n).toString("utf8"),name);
+  const data=bytes.subarray(loc+30+n,loc+30+n+length);assert.equal(crc32(data),crc,"part CRC: "+name);
+  result.set(name,data.toString("utf8"));localEnd=loc+30+n+length;at+=46+n;
+ }
+ assert.equal(at,end);assert.equal(localEnd,central);return result;
+}
+function verifyEducationDownload(bytes,expected){
+ const parts=workbookEntries(bytes),model=workbookEntries(Buffer.from(expected));
+ assert.deepEqual(parts,model,"Downloaded workbook must equal independently generated pinned report parts");
+ const sheet=parts.get("xl/worksheets/sheet2.xml"),book=parts.get("xl/workbook.xml");
+ assert.ok(sheet&&book);assert.match(sheet,/rightToLeft="1"/);assert.match(sheet,/mergeCell ref="H6:I6"/);assert.match(sheet,/paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/);assert.match(sheet,/&amp;P/);assert.match(book,/_xlnm.Print_Titles/);assert.match(book,/_xlnm.Print_Area/);
+ assert.ok(![...parts.values()].some(s=>/<f(?:\s|>)/.test(s)||s.includes("PRIVATE_APPROVAL")||s.includes("PRIVATE_EVIDENCE")));
+ return sheet;
+}
+module.exports={workbookEntries,verifyEducationDownload};

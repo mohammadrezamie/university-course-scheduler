@@ -1,0 +1,247 @@
+// Synthetic policy candidate: exact weekly teaching segments, workload and explicit cohort links.
+use super::*;
+use std::collections::{BTreeMap,BTreeSet};
+use teaching::{FileRevision,SessionCreate};
+pub(super) type Course=(String,String);
+#[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Segment{start_minute:i64,end_minute:i64,kind:String}
+#[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Break{start_minute:i64,end_minute:i64}
+#[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+pub(super) struct Template{
+ day:i64,start_minute:i64,end_minute:i64,theory100:i64,practical100:i64,segments:Vec<Segment>,breaks:Vec<Break>
+}
+#[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
+#[serde(deny_unknown_fields)]
+struct Cohort{file:String,course:String,cohort:String,mode:String}
+#[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Config{
+ evidence_reference:String,minutes_per_theory_credit:i64,minutes_per_practical_credit:i64,
+ require_known_credit_cap:bool,minimum_direct_quality:Option<i64>,templates:Vec<Template>,cohorts:Vec<Cohort>
+}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Save{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,expected_policy_revision:i64,files:Vec<FileRevision>,policy:Config}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Read{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64}
+pub(super) struct Policy{pub(super) revision:i64,config:Config,cohorts:BTreeMap<Course,BTreeMap<String,bool>>}
+#[derive(Clone)]
+pub(super) struct Fact{
+ pub(super) session:String,pub(super) instructor_file:String,pub(super) offering:String,pub(super) component:String,pub(super) instructor:String,pub(super) day:i64,pub(super) start:i64,pub(super) end:i64,pub(super) credits:i64,pub(super) courses:Vec<Course>
+}
+fn valid_template(t:&Template,c:&Config)->bool{
+ if !(0..=6).contains(&t.day)||t.start_minute<0||t.end_minute>1440||t.start_minute>=t.end_minute||
+ !(0..=1_000_000).contains(&t.theory100)||!(0..=1_000_000).contains(&t.practical100)||t.theory100+t.practical100==0||
+ t.segments.is_empty()||t.segments.len()>20||t.breaks.len()>19{return false}
+ let mut theory=0;let mut practical=0;let mut at=t.start_minute;let mut gaps=Vec::new();
+ for s in &t.segments{
+  if s.start_minute<at||s.end_minute<=s.start_minute||s.end_minute>t.end_minute{return false}
+  if s.start_minute>at{gaps.push(Break{start_minute:at,end_minute:s.start_minute});}
+  match s.kind.as_str(){"theory"=>theory+=s.end_minute-s.start_minute,"practical"=>practical+=s.end_minute-s.start_minute,_=>return false}
+  at=s.end_minute;
+ }
+ t.segments[0].start_minute==t.start_minute&&at==t.end_minute&&gaps==t.breaks&&
+ theory*100==t.theory100*c.minutes_per_theory_credit&&practical*100==t.practical100*c.minutes_per_practical_credit
+}
+fn validate(c:&Config)->laravel::Result<()>{
+ label(&c.evidence_reference)?;
+ laravel::abort_unless((1..=1440).contains(&c.minutes_per_theory_credit)&&(1..=1440).contains(&c.minutes_per_practical_credit)&&c.minimum_direct_quality.is_none_or(|q|(0..=100).contains(&q))&&(1..=200).contains(&c.templates.len())&&c.cohorts.len()<=1000,422)?;
+ let mut keys=BTreeSet::new();
+ for t in &c.templates{laravel::abort_unless(valid_template(t,c)&&keys.insert((t.day,t.start_minute,t.end_minute,t.theory100,t.practical100)),422)?;}
+ let mut keys=BTreeSet::new();
+ for l in &c.cohorts{label(&l.cohort)?;laravel::abort_unless(matches!(l.mode.as_str(),"hard"|"soft"|"none"|"pending")&&keys.insert((&l.file,&l.course,&l.cohort)),422)?;}
+ Ok(())
+}
+impl Policy{
+ fn new(revision:i64,config:Config)->Self{
+  let mut cohorts:BTreeMap<Course,BTreeMap<String,bool>>=BTreeMap::new();
+  for l in &config.cohorts{if matches!(l.mode.as_str(),"hard"|"soft"){cohorts.entry((l.file.clone(),l.course.clone())).or_default().insert(l.cohort.clone(),l.mode=="hard");}}
+  Self{revision,config,cohorts}
+ }
+ pub(super) fn template(&self,day:i64,start:i64,end:i64,signature:Option<(i64,i64)>)->Option<&Template>{
+  let (t,p)=signature?;self.config.templates.iter().find(|x|(x.day,x.start_minute,x.end_minute,x.theory100,x.practical100)==(day,start,end,t,p))
+ }
+ pub(super) fn threshold(&self)->Option<i64>{self.config.minimum_direct_quality.map(|v|v*1000)}
+ pub(super) fn credit_cap_ok(&self,cap:Option<i64>,used:i64)->bool{cap.map_or(!self.config.require_known_credit_cap,|v|used<=v)}
+ pub(super) fn conflicts(&self,a:&[Course],b:&[Course])->(bool,bool){
+  let mut hard=false;let mut soft=false;
+  for x in a{
+   let Some(xlinks)=self.cohorts.get(x)else{continue};
+   for y in b{
+    if x==y{continue}
+    let Some(ylinks)=self.cohorts.get(y)else{continue};
+    for (cohort,xhard) in xlinks{if let Some(yhard)=ylinks.get(cohort){if *xhard||*yhard{hard=true}else{soft=true}}}
+   }
+  }
+  (hard,soft)
+ }
+ pub(super) fn evidence(&self,t:&Template,cap_known:bool,soft:usize)->Value{
+  json!({"policyRevision":self.revision,"template":t,"teachingMinutes":t.segments.iter().map(|s|s.end_minute-s.start_minute).sum::<i64>(),"occupiedMinutes":t.end_minute-t.start_minute,"creditCapKnown":cap_known,"softCohortConflicts":soft,"syntheticOnly":true,"institutionApproved":false,"officialWorkloadChecked":false,"publicationAllowed":false})
+ }
+}
+pub(super) fn overlaps(a:&Fact,b:&Fact)->bool{a.day==b.day&&a.start<b.end&&b.start<a.end}
+pub(super) async fn load(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str)->laravel::Result<Option<Policy>>{
+ let row=tx.query("SELECT revision,body FROM scoped_teaching_policies WHERE space=? AND term=? AND context=? ORDER BY revision DESC LIMIT 1").bind(space).bind(term).bind(context).select_one().await?;
+ if let Some(row)=row{
+  let config:Config=serde_json::from_str(&row.try_get::<String>("body")?)?;validate(&config)?;
+  Ok(Some(Policy::new(row.try_get("revision")?,config)))
+ }else{Ok(None)}
+}
+pub(super) async fn save(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:Save=request.parse()?;validate(&input.policy)?;
+ let files=teaching::revisions(&input.files)?;let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{
+  writer(tx).await?;let (actor,role,rev)=access(tx,&token,&input.space).await?;
+  teaching::context_exists(tx,&input.space,&input.term,&input.context).await?;
+  let tr=teaching::term_revision(tx,&input.term,true).await?;
+  laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
+  let rows=tx.query("SELECT file FROM scoped_context_files WHERE space=? AND term=? AND context=? ORDER BY file").bind(&input.space).bind(&input.term).bind(&input.context).select().await?;
+  let mut required=BTreeSet::new();for row in rows{required.insert(row.try_get::<String>("file")?);}
+  laravel::abort_unless(files.keys().eq(required.iter()),422)?;
+  let (before_files,after_files)=teaching::check_files(tx,&input.space,&input.term,&files).await?;
+  for c in &input.policy.cohorts{
+   laravel::abort_unless(required.contains(&c.file)&&tx.query("SELECT id FROM scoped_courses WHERE space=? AND term=? AND file=? AND id=?").bind(&input.space).bind(&input.term).bind(&c.file).bind(&c.course).select_one().await?.is_some(),404)?;
+  }
+  let old=load(tx,&input.space,&input.term,&input.context).await?;let rr=old.as_ref().map_or(0,|p|p.revision);
+  laravel::abort_unless(rr==input.expected_policy_revision&&rr<MAX_REV,409)?;
+  laravel::abort_unless(old.as_ref().is_none_or(|p|p.config!=input.policy),422)?;
+  // Never retroactively certify or silently reinterpret active historical drafts.
+  laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0 LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).select_one().await?.is_none(),409)?;
+  tx.query("INSERT INTO scoped_teaching_policies VALUES(?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(rr+1).bind(serde_json::to_string(&input.policy)?).insert().await?;
+  let next=bump(tx,&input.space,rev,input.expected_revision).await?;teaching::bump_files(tx,&input.space,&input.term,&files).await?;
+  let before=old.map(|p|json!({"revision":p.revision,"policy":p.config}));let after=json!({"revision":rr+1,"policy":input.policy,"institutionApproved":false});
+  event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"saveDraftTeachingPolicy",&input.context,json!({"files":before_files,"record":before}),json!({"files":after_files,"record":after})).await?;
+  Ok(json!({"revision":next,"termRevision":tr,"files":after_files,"record":after,"publicationAllowed":false}))
+ }).await?;Ok(reply(v))
+}
+pub(super) async fn read(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:Read=request.parse()?;let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{
+  let (_,_,rev)=access(tx,&token,&input.space).await?;
+  teaching::context_exists(tx,&input.space,&input.term,&input.context).await?;
+  let tr=teaching::term_revision(tx,&input.term,false).await?;
+  laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
+  let p=load(tx,&input.space,&input.term,&input.context).await?;
+  Ok(json!({"revision":rev,"termRevision":tr,"record":p.map(|p|json!({"revision":p.revision,"policy":p.config,"institutionApproved":false})),"publicationAllowed":false}))
+ }).await?;Ok(reply(v))
+}
+pub(super) async fn links(tx:&mut db::Transaction<'_>,space:&str,term:&str,offering:&str,component:&str)->laravel::Result<Vec<Course>>{
+ let rows=tx.query("SELECT file,course FROM scoped_component_participations WHERE space=? AND term=? AND offering=? AND component=? ORDER BY file,course").bind(space).bind(term).bind(offering).bind(component).select().await?;
+ let mut out=Vec::new();for row in rows{out.push((row.try_get("file")?,row.try_get("course")?));}
+ laravel::abort_unless(!out.is_empty(),409)?;Ok(out)
+}
+pub(super) async fn active(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,p:&Policy)->laravel::Result<Vec<Fact>>{
+ let rows=tx.query("SELECT s.id,s.instructor_file,s.offering,s.instructor,s.day,s.start_minute,s.end_minute,e.theory100,e.practical100,e.policy_revision,c.component FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id AND e.evidence_revision=(SELECT max(v.evidence_revision) FROM scoped_session_policy v WHERE v.space=s.space AND v.term=s.term AND v.context=s.context AND v.session=s.id) LEFT JOIN scoped_session_components c ON c.space=s.space AND c.term=s.term AND c.context=s.context AND c.session=s.id WHERE s.space=? AND s.term=? AND s.context=? AND s.cancelled=0 ORDER BY s.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
+ laravel::abort_unless(rows.len()<=1000,422)?;let mut out=Vec::new();
+ for row in rows{
+  let rr:Option<i64>=row.try_get("policy_revision")?;let c:Option<String>=row.try_get("component")?;
+  laravel::abort_unless(rr==Some(p.revision)&&c.is_some(),409)?;
+  let offering:String=row.try_get("offering")?;let component=c.expect("component");
+  let courses=links(tx,space,term,&offering,&component).await?;
+  out.push(Fact{session:row.try_get("id")?,instructor_file:row.try_get("instructor_file")?,offering,component,instructor:row.try_get("instructor")?,day:row.try_get("day")?,start:row.try_get("start_minute")?,end:row.try_get("end_minute")?,credits:row.try_get::<i64>("theory100")?+row.try_get::<i64>("practical100")?,courses});
+ }
+ Ok(out)
+}
+// Recheck mutable evidence against active physical facts; do not rewrite historical session evidence.
+pub(super) async fn review_active(tx:&mut db::Transaction<'_>,space:&str,term:&str,p:&Policy,facts:&[Fact])->laravel::Result<Vec<Value>>{
+ let mut used=BTreeMap::<(String,String),i64>::new();
+ for f in facts{*used.entry((f.instructor_file.clone(),f.instructor.clone())).or_default()+=f.credits;}
+ let mut caps=BTreeMap::new();
+ for key in used.keys(){
+  let row=tx.query("SELECT max100 FROM scoped_instructors WHERE space=? AND term=? AND file=? AND id=?").bind(space).bind(term).bind(&key.0).bind(&key.1).select_one().await?;
+  laravel::abort_unless(row.is_some(),409)?;
+  caps.insert(key.clone(),row.expect("instructor").try_get::<Option<i64>>("max100")?);
+ }
+ let mut direct=BTreeMap::<(String,String,String),Option<i64>>::new();
+ let mut issues=Vec::new();
+ for (index,f) in facts.iter().enumerate(){
+  let key=(f.instructor_file.clone(),f.instructor.clone());let mut codes=BTreeSet::new();
+  if !p.credit_cap_ok(caps[&key],used[&key]){codes.insert(if caps[&key].is_none(){"credit-cap-unknown"}else{"credit-cap-exceeded"});}
+  if let Some(min)=p.threshold(){
+   for (file,course) in &f.courses{
+    if file!=&f.instructor_file{codes.insert("direct-quality-unknown");continue}
+    let key=(file.clone(),f.instructor.clone(),course.clone());
+    if !direct.contains_key(&key){
+     let row=tx.query("SELECT scores FROM scoped_manual_evaluations WHERE space=? AND term=? AND file=? AND instructor=? AND course=? AND policy='research-manual-100-v1'").bind(space).bind(term).bind(file).bind(&f.instructor).bind(course).select_one().await?;
+     let score=if let Some(row)=row{
+      let scores:BTreeMap<String,Option<i64>>=serde_json::from_str(&row.try_get::<String>("scores")?)?;
+      let v=crate::faculty_quality::manual_score(&scores);laravel::abort_unless(v.is_ok(),409)?;
+      v.expect("score").map(|v|(v*1000.0).round() as i64)
+     }else{None};
+     direct.insert(key.clone(),score);
+    }
+    match direct[&key]{None=>{codes.insert("direct-quality-unknown");},Some(v) if v<min=>{codes.insert("direct-quality-below-threshold");},_=>{}}
+   }
+  }
+  for (j,b) in facts.iter().enumerate(){
+   if index==j{continue}
+   if f.offering==b.offering&&f.component==b.component{codes.insert("duplicate-component");}
+   if overlaps(f,b)&&p.conflicts(&f.courses,&b.courses).0{codes.insert("hard-cohort-overlap");}
+  }
+  if !codes.is_empty(){issues.push(json!({"session":f.session,"codes":codes}));}
+ }
+ Ok(issues)
+}
+pub(super) async fn revalidate(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:Read=request.parse()?;let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{
+  let (_,_,rev)=access(tx,&token,&input.space).await?;
+  teaching::context_exists(tx,&input.space,&input.term,&input.context).await?;
+  let tr=teaching::term_revision(tx,&input.term,false).await?;
+  laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
+  let Some(p)=load(tx,&input.space,&input.term,&input.context).await? else{return Ok(json!({"revision":rev,"termRevision":tr,"policyRevision":null,"valid":null,"checkedSessions":0,"issues":[],"publicationAllowed":false}))};
+  let facts=active(tx,&input.space,&input.term,&input.context,&p).await?;
+  let issues=review_active(tx,&input.space,&input.term,&p,&facts).await?;
+  Ok(json!({"revision":rev,"termRevision":tr,"policyRevision":p.revision,"valid":issues.is_empty(),"checkedSessions":facts.len(),"issues":issues,"publicationAllowed":false}))
+ }).await?;Ok(reply(v))
+}
+pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,rules_checked:bool,excluding:Option<&str>)->laravel::Result<Option<(i64,i64,i64,Value)>>{
+ let Some(p)=load(tx,&i.space,&i.term,&i.context).await? else{return Ok(None)};
+ laravel::abort_unless(rules_checked&&i.component.is_some(),422)?;
+ let component=i.component.as_deref().expect("component");
+ let row=tx.query("SELECT theory100,practical100 FROM scoped_offering_components WHERE space=? AND term=? AND offering=? AND id=?").bind(&i.space).bind(&i.term).bind(&i.offering).bind(component).select_one().await?;
+ laravel::abort_unless(row.is_some(),404)?;let row=row.expect("component");let t:i64=row.try_get("theory100")?;let q:i64=row.try_get("practical100")?;
+ let template=p.template(i.day,i.start_minute,i.end_minute,Some((t,q)));
+ laravel::abort_unless(template.is_some(),422)?;let template=template.expect("template");
+ let courses=links(tx,&i.space,&i.term,&i.offering,component).await?;
+ if let Some(threshold)=p.threshold(){
+  for (file,course) in &courses{
+   laravel::abort_unless(file==&i.instructor_file,422)?;
+   let row=tx.query("SELECT scores FROM scoped_manual_evaluations WHERE space=? AND term=? AND file=? AND instructor=? AND course=? AND policy='research-manual-100-v1'").bind(&i.space).bind(&i.term).bind(file).bind(&i.instructor).bind(course).select_one().await?;
+   laravel::abort_unless(row.is_some(),422)?;
+   let scores:BTreeMap<String,Option<i64>>=serde_json::from_str(&row.expect("score").try_get::<String>("scores")?)?;
+   let score=crate::faculty_quality::manual_score(&scores);
+   laravel::abort_unless(score.ok().flatten().is_some_and(|v|(v*1000.0).round() as i64>=threshold),422)?;
+  }
+ }
+ let cap=tx.query("SELECT max100 FROM scoped_instructors WHERE space=? AND term=? AND file=? AND id=?").bind(&i.space).bind(&i.term).bind(&i.instructor_file).bind(&i.instructor).select_one().await?.expect("instructor").try_get::<Option<i64>>("max100")?;
+ let a=Fact{session:String::new(),instructor_file:i.instructor_file.clone(),offering:i.offering.clone(),component:component.to_owned(),instructor:i.instructor.clone(),day:i.day,start:i.start_minute,end:i.end_minute,credits:t+q,courses};
+ let mut base=active(tx,&i.space,&i.term,&i.context,&p).await?;
+ if let Some(id)=excluding{base.retain(|f|f.session!=id);}
+ laravel::abort_unless(review_active(tx,&i.space,&i.term,&p,&base).await?.is_empty(),409)?;
+ let mut used=a.credits;let mut soft=0;
+ for b in &base{
+  laravel::abort_unless(a.offering!=b.offering||a.component!=b.component,409)?;
+  if a.instructor==b.instructor{used+=b.credits;}
+  if overlaps(&a,b){let (hard,warn)=p.conflicts(&a.courses,&b.courses);laravel::abort_unless(!hard,409)?;soft+=usize::from(warn);}
+ }
+ laravel::abort_unless(p.credit_cap_ok(cap,used),422)?;
+ Ok(Some((p.revision,t,q,p.evidence(template,cap.is_some(),soft))))
+}
+pub(super) async fn evidence(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,session:&str)->laravel::Result<Value>{
+ let row=tx.query("SELECT body FROM scoped_session_policy WHERE space=? AND term=? AND context=? AND session=? ORDER BY evidence_revision DESC LIMIT 1").bind(space).bind(term).bind(context).bind(session).select_one().await?;
+ Ok(if let Some(row)=row{serde_json::from_str(&row.try_get::<String>("body")?)?}else{Value::Null})
+}
+#[cfg(test)]
+#[test]
+fn exact_fractional_segments_and_cohort_modes(){
+ let config:Config=serde_json::from_value(json!({"evidenceReference":"Synthetic","minutesPerTheoryCredit":50,"minutesPerPracticalCredit":100,"requireKnownCreditCap":true,"minimumDirectQuality":60,"templates":[{"day":0,"startMinute":630,"endMinute":785,"theory100":150,"practical100":50,"segments":[{"startMinute":630,"endMinute":705,"kind":"theory"},{"startMinute":735,"endMinute":785,"kind":"practical"}],"breaks":[{"startMinute":705,"endMinute":735}]}],"cohorts":[{"file":"a","course":"1","cohort":"C","mode":"hard"},{"file":"b","course":"2","cohort":"C","mode":"soft"},{"file":"a","course":"3","cohort":"D","mode":"soft"},{"file":"b","course":"4","cohort":"D","mode":"soft"},{"file":"b","course":"5","cohort":"C","mode":"pending"}]})).unwrap();
+ assert!(valid_template(&config.templates[0],&config));let mut invalid=config.templates[0].clone();invalid.theory100=149;assert!(!valid_template(&invalid,&config));invalid=config.templates[0].clone();invalid.breaks.clear();assert!(!valid_template(&invalid,&config));
+ let p=Policy::new(1,config);let c=|f:&str,c:&str|vec![(f.to_owned(),c.to_owned())];
+ assert_eq!(p.conflicts(&c("a","1"),&c("b","2")),(true,false));assert_eq!(p.conflicts(&c("a","1"),&c("a","1")),(false,false));assert_eq!(p.conflicts(&c("a","3"),&c("b","4")),(false,true));assert_eq!(p.conflicts(&c("a","1"),&c("b","5")),(false,false));assert!(!p.credit_cap_ok(None,0));assert!(p.credit_cap_ok(Some(200),200));assert!(!p.credit_cap_ok(Some(199),200));
+}

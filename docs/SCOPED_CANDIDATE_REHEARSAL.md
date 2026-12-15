@@ -1,0 +1,24 @@
+# Scoped executable candidate — synthetic rehearsal only
+
+The package is a qualification artifact, not a production installer. It runs the existing real service and Chromium browser journey against fresh disposable storage on Linux x86-64. It contains no database, account, credential, TLS key, environment file or runtime configuration. No real academic data, public deployment or institution approval is authorized.
+
+## Provenance and verification
+
+Download the archive and checksum only from the reviewed successful GitHub Actions run. Compare its checked-out commit with the approved pull-request head. Both the fast contract and storage jobs check out that exact commit. The latter must pass native HTTP tests, all process journeys, packaging, extraction, manifest verification and a second real browser journey before uploading the executable candidate.
+
+Verify the archive against the published digest **before extracting or executing anything**. The per-file manifest checks corruption and completeness, not publisher identity or a digital signature. Review the trusted source and CI provenance; never execute an untrusted archive merely because its own manifest agrees.
+
+On a clean isolated Linux x86-64 environment with the existing pinned Node 26.15.0, Playwright 1.66.0 and compatible Chromium/system libraries:
+
+```sh
+sha256sum -c vahedchi-scoped-candidate.tar.gz.sha256
+mkdir rehearsal
+tar -C rehearsal -xzf vahedchi-scoped-candidate.tar.gz
+cd rehearsal/vahedchi-scoped-candidate
+node scripts/scoped-candidate-artifact.cjs verify .
+NODE_PATH=/absolute/path/to/reviewed/node_modules node research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs
+```
+
+The runner uses loopback only, a temporary HTTPS certificate and temporary synthetic storage, initializes synthetic accounts and runs the same authenticated workflow as CI. It removes its temporary storage on completion. It does not expose a persistent public application or import real data. No dependency installation or server changes are performed by the runner. Do not copy secrets into the package directory; unexpected files, symlinks, hashes or modes fail verification.
+
+The technical candidate is a debug build; this is not a production latency, portability, dependency-license, independent security or signed-release qualification. Keep #105, #109, #111, #112, #115–#119 acceptance gates separate. Never count the candidate as officially approved or deployed.

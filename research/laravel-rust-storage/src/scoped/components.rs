@@ -87,9 +87,9 @@ async fn scoped_delivery_components_reconcile_shared_and_fractional_credit_exact
  let wb=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));wb.assert_ok();let wb=wb.json();let b=wb["id"].as_str().unwrap().to_owned();let rev_b=wb["revision"].as_i64().unwrap();
  let term=post!(&root,"/scoped/v1/term/publish",json!({"name":"Synthetic"}));term.assert_ok();let term=term.json()["id"].as_str().unwrap().to_owned();
  let ia=post!(&root,"/scoped/v1/invite",json!({"space":a,"expectedRevision":rev,"role":"manager","name":"Manager A"}));ia.assert_ok();let ia=ia.json();rev=ia["revision"].as_i64().unwrap();
- let manager=accounts::login_token(&app,ia["username"].as_str().unwrap(),ia["secret"].as_str().unwrap()).await;
+ let manager=auth::fixture_accept_login(&app,&ia).await;
  let ib=post!(&root,"/scoped/v1/invite",json!({"space":b,"expectedRevision":rev_b,"role":"manager","name":"Manager B"}));ib.assert_ok();let ib=ib.json();
- let manager_b=accounts::login_token(&app,ib["username"].as_str().unwrap(),ib["secret"].as_str().unwrap()).await;
+ let manager_b=auth::fixture_accept_login(&app,&ib).await;
  let f1=post!(&manager,"/scoped/v1/file/create",json!({"space":a,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"name":"Program A"}));f1.assert_ok();let f1=f1.json();rev=f1["revision"].as_i64().unwrap();let file1=f1["file"]["id"].as_str().unwrap().to_owned();let mut fr1=1;
  let f2=post!(&manager,"/scoped/v1/file/create",json!({"space":a,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"name":"Program B"}));f2.assert_ok();let f2=f2.json();rev=f2["revision"].as_i64().unwrap();let file2=f2["file"]["id"].as_str().unwrap().to_owned();let mut fr2=1;
  let course=|file:&str,fr:i64,code:&str,t:i64,p:i64,revision:i64|json!({"stamp":{"space":a,"term":term,"file":file,"expectedRevision":revision,"expectedTermRevision":1,"expectedFileRevision":fr},"code":code,"name":"Physics","theory100":t,"practical100":p});
@@ -199,7 +199,7 @@ async fn scoped_delivery_components_reconcile_shared_and_fractional_credit_exact
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(2));
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
- let manager=accounts::login_token(&reopened,ia["username"].as_str().unwrap(),ia["secret"].as_str().unwrap()).await;
+ let manager=auth::fixture_login(&reopened,&ia).await;
  let read=browser(&reopened,"/scoped/v1/offering/read").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":term,"id":oid,"expectedRevision":rev,"expectedTermRevision":1})).await;
  read.assert_ok();assert_eq!(read.json()["offering"]["components"].as_array().unwrap().len(),3);
  assert_eq!(read.json()["offering"]["unscheduledComponents"],0);

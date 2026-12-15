@@ -3,6 +3,7 @@ use super::*;
 pub(super) mod catalog_edit;
 pub(super) mod report_meta;
 pub(super) mod external;
+pub(super) mod discovery;
 use std::collections::BTreeMap;
 const MANUAL_POLICY:&str="research-manual-100-v1";
 #[derive(Deserialize,laravel::validation::Validate)]
@@ -223,11 +224,11 @@ async fn scoped_fractional_catalog_and_private_manual_evaluation()->laravel::Res
  let t=post!(&root,"/scoped/v1/term/publish",json!({"name":"Term"}));t.assert_ok();let t=t.json()["id"].as_str().unwrap().to_owned();
  let invite=|space:&str,rev:i64,role:&str|json!({"space":space,"expectedRevision":rev,"role":role,"name":"Synthetic"});
  let m=post!(&root,"/scoped/v1/invite",invite(&a,1,"manager"));m.assert_ok();let m=m.json();
- let manager=accounts::login_token(&app,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
+ let manager=auth::fixture_accept_login(&app,&m).await;
  let rep=post!(&manager,"/scoped/v1/invite",invite(&a,2,"representative"));rep.assert_ok();let rep=rep.json();
- let rep_token=accounts::login_token(&app,rep["username"].as_str().unwrap(),rep["secret"].as_str().unwrap()).await;
+ let rep_token=auth::fixture_accept_login(&app,&rep).await;
  let other=post!(&root,"/scoped/v1/invite",invite(&b,1,"manager"));other.assert_ok();let other=other.json();
- let other_token=accounts::login_token(&app,other["username"].as_str().unwrap(),other["secret"].as_str().unwrap()).await;
+ let other_token=auth::fixture_accept_login(&app,&other).await;
  let file=post!(&manager,"/scoped/v1/file/create",json!({"space":a,"term":t,"expectedRevision":3,"expectedTermRevision":1,"name":"F"}));file.assert_ok();let file=file.json()["file"]["id"].as_str().unwrap().to_owned();
  let foreign=post!(&other_token,"/scoped/v1/file/create",json!({"space":b,"term":t,"expectedRevision":2,"expectedTermRevision":1,"name":"F"}));foreign.assert_ok();let foreign=foreign.json()["file"]["id"].as_str().unwrap().to_owned();
  let stamp=|space:&str,file:&str,rev:i64,fr:i64|json!({"space":space,"term":t,"file":file,"expectedRevision":rev,"expectedTermRevision":1,"expectedFileRevision":fr});
@@ -274,7 +275,7 @@ async fn scoped_fractional_catalog_and_private_manual_evaluation()->laravel::Res
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
  let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
- let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
+ let manager=auth::fixture_login(&reopened,&m).await;
  browser(&reopened,"/scoped/v1/evaluation/read").cookie(SESSION_COOKIE,&manager).json(read(archived,&c3)).await.assert_ok().assert_json(json!({"archived":true,"overallScore":50.0,"effectiveScore":50.0}));
  db.close().await;Ok(())
 }

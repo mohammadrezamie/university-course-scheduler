@@ -1,0 +1,101 @@
+"use strict";
+// Explicit synthetic-only HTTP attachment boundary; the Rust service owns all
+// authorization and projections. No public student URL or arbitrary input HTML.
+const http=require("node:http"),{educationFiles}=require("./scoped-export-bridge"),{studentPng}=require("./scoped-student-png.cjs"),{zipScopedParts}=require("./scoped-print-workbook");
+const ORIGIN="https://example.invalid",COOKIE="__Host-vahedchi-research",MAX_REQUEST=4096,MAX_SNAPSHOT=8*1024*1024,MAX_OUTPUT=64*1024*1024+64*512;
+const ROUTES=new Map([["/scoped/v1/download/education","education"],["/scoped/v1/download/student","student"]]);
+class HttpError extends Error{constructor(status){super("Synthetic export refused");this.status=status;}}
+const requireStatus=(ok,status)=>{if(!ok)throw new HttpError(status);};
+const oneHeader=(req,name)=>req.rawHeaders.filter((_,i)=>i%2===0&&req.rawHeaders[i].toLowerCase()===name).length===1;
+function stamp(body,audience){
+ const keys=["space","term","file","expectedRevision","expectedTermRevision","expectedFileRevision",...(audience==="student"?["format"]:[])];
+ requireStatus(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).length===keys.length&&keys.every(k=>Object.hasOwn(body,k)),422);
+ for(const k of keys.slice(0,3))requireStatus(typeof body[k]==="string"&&/^[a-f0-9]{64}$/.test(body[k]),422);
+ for(const k of keys.slice(3,6))requireStatus(Number.isSafeInteger(body[k])&&body[k]>=1,422);
+ if(audience==="student")requireStatus(["weekly","mobile"].includes(body.format),422);
+ const {format,...rest}=body;return {format,query:{...rest,audience}};
+}
+async function boundedBody(req){
+ requireStatus(oneHeader(req,"content-length")&&!req.headers["transfer-encoding"]&&/^[0-9]{1,6}$/.test(req.headers["content-length"]||""),400);
+ const length=Number(req.headers["content-length"]);requireStatus(length>0&&length<=MAX_REQUEST,413);
+ const chunks=[];let total=0;for await(const chunk of req){total+=chunk.length;requireStatus(total<=length,400);chunks.push(chunk);}
+ requireStatus(total===length&&req.complete,400);
+ try{return JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{throw new HttpError(400);}
+}
+function snapshot(port,cookie,query,signal){
+ return new Promise((resolve,reject)=>{
+  const data=JSON.stringify(query);
+  const req=http.request({hostname:"127.0.0.1",port,path:"/scoped/v1/report/snapshot",method:"POST",signal,headers:{host:"example.invalid",origin:ORIGIN,cookie,"content-type":"application/json","content-length":Buffer.byteLength(data),accept:"application/json"}},res=>{
+   if(res.statusCode!==200){res.resume();return reject(new HttpError([401,403,404,409,422,429].includes(res.statusCode)?res.statusCode:502));}
+   if(res.headers["cache-control"]!=="no-store"||!String(res.headers["content-type"]).startsWith("application/json")){res.destroy();return reject(new HttpError(502));}
+   const chunks=[];let total=0;
+   res.on("data",chunk=>{total+=chunk.length;if(total>MAX_SNAPSHOT){res.destroy();reject(new HttpError(413));}else chunks.push(chunk);});
+   res.on("error",reject);res.on("end",()=>{try{
+    const x=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    requireStatus(x.schema==="scoped-report-v1"&&x.publicationAllowed===false&&x.audience===query.audience&&x.space===query.space&&x.term===query.term&&x.file===query.file&&x.revision===query.expectedRevision&&x.termRevision===query.expectedTermRevision&&x.fileRevision===query.expectedFileRevision,502);
+    resolve(x);
+   }catch(e){reject(e instanceof HttpError?e:new HttpError(502));}});
+  });req.on("error",reject);req.end(data);
+ });
+}
+function attachment(audience,body,rev){
+ if(audience==="education"){
+  const bytes=educationFiles(body).xlsx();return {bytes:Buffer.from(bytes),type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",name:"vahedchi-education-r"+rev+".xlsx"};
+ }
+ throw new Error("Unsupported synchronous attachment");
+}
+function createScopedExportHandler({backendPort,browser,syntheticOnly}){
+ if(syntheticOnly!==true||!Number.isInteger(backendPort)||backendPort<1024||backendPort>65535||!browser)throw Error("Explicit disposable export boundary required");
+ let busy=false;
+ return async function handle(req,res){
+  const audience=ROUTES.get(req.url);if(!audience)return false;
+  const headers={"cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY"};
+  const fail=status=>{if(!res.headersSent&&!res.destroyed){res.writeHead(status,{...headers,"content-type":"application/json; charset=utf-8"});res.end('{"error":"Export refused"}');}};
+  let owns=false,timer,closed,controller,abortSocket;
+  try{
+   requireStatus(req.method==="POST",405);
+   requireStatus(oneHeader(req,"host")&&req.headers.host==="example.invalid"&&oneHeader(req,"origin")&&req.headers.origin===ORIGIN,403);
+   requireStatus(!req.headers.authorization,401);
+   requireStatus(oneHeader(req,"content-type")&&String(req.headers["content-type"]).split(";")[0].trim().toLowerCase()==="application/json",415);
+   requireStatus(oneHeader(req,"cookie"),401);
+   const cookies=String(req.headers.cookie).split(";").map(x=>x.trim()).filter(x=>x.startsWith(COOKIE+"="));
+   requireStatus(cookies.length===1&&new RegExp("^"+COOKIE+"=[a-f0-9]{64}$").test(cookies[0]),401);
+   requireStatus(!busy,503);busy=true;owns=true;
+   controller=new AbortController();closed=()=>{if(!res.writableEnded)controller.abort();};res.once("close",closed);
+   abortSocket=()=>{if(!req.complete||res.headersSent)res.destroy();};controller.signal.addEventListener("abort",abortSocket,{once:true});
+   timer=setTimeout(()=>controller.abort(),60000);
+   // The containing server must set a finite request timeout as well.
+   req.setTimeout(10000,()=>req.destroy());
+   const {format,query}=stamp(await boundedBody(req),audience);req.setTimeout(0);
+   const first=await snapshot(backendPort,cookies[0],query,controller.signal);
+   let out;
+   if(audience==="education")out=attachment(audience,first,query.expectedRevision);
+   else{
+    const result=await studentPng(browser,first,{format,signal:controller.signal});
+    if(result.files.length===1)out={bytes:result.files[0].bytes,type:"image/png",name:"vahedchi-student-r"+query.expectedRevision+".png"};
+    else{
+     const parts=new Map();for(const x of result.files){requireStatus(/^(?:mobile-)?day-[0-6](?:-part-[1-9][0-9]*)?\.png$/.test(x.name)&&!parts.has(x.name),422);parts.set(x.name,x.bytes);}
+     out={bytes:zipScopedParts(parts,{maxEntryBytes:25_000_000,maxTotalBytes:MAX_OUTPUT,maxEntries:64}),type:"application/zip",name:"vahedchi-student-r"+query.expectedRevision+".zip"};
+    }
+   }
+   controller.signal.throwIfAborted();
+   requireStatus(Buffer.isBuffer(out.bytes)&&out.bytes.length>0&&out.bytes.length<=MAX_OUTPUT,422);
+   // A render can be slow. Reauthorize the exact pinned projection just before
+   // sending any attachment, so a change/revocation during rendering fails closed.
+   const last=await snapshot(backendPort,cookies[0],query,controller.signal);
+   requireStatus(JSON.stringify(first)===JSON.stringify(last),409);
+   controller.signal.throwIfAborted();
+   if(!res.destroyed)await new Promise(resolve=>{
+    // Retain the single bounded export slot until the socket hands off the
+    // attachment or disconnects; a slow reader cannot queue many large files.
+    const done=()=>{res.off("finish",done);res.off("close",done);resolve();};
+    res.once("finish",done);res.once("close",done);
+    res.writeHead(200,{...headers,"content-type":out.type,"content-length":out.bytes.length,"content-disposition":'attachment; filename="'+out.name+'"'});
+    res.end(out.bytes);
+   });
+  }catch(e){fail(controller?.signal.aborted?504:e instanceof HttpError?e.status:422);}
+  finally{clearTimeout(timer);if(closed)res.off("close",closed);if(abortSocket)controller.signal.removeEventListener("abort",abortSocket);if(owns)busy=false;}
+  return true;
+ };
+}
+module.exports={createScopedExportHandler};

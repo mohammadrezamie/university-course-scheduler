@@ -1,7 +1,7 @@
 "use strict";
 // Actual disposable process journey for the scoped catalog delivery.
 const assert=require("node:assert/strict"),path=require("node:path"),fs=require("node:fs"),{DatabaseSync}=require("node:sqlite");
-module.exports=async function catalogReuse({temp,cli,start,stop,post,login}){
+module.exports=async function catalogReuse({temp,cli,start,stop,post,login,acceptFixture}){
  const dir=path.join(temp,"catalog-journey"),env={VAHEDCHI_DATA_DIR:dir};
  for(const args of [["init"],["migrate","--force"],["bootstrap"]])cli(args,true,env);
  const secret=fs.readFileSync(path.join(dir,"root-credential"),"utf8").trim();fs.unlinkSync(path.join(dir,"root-credential"));
@@ -11,9 +11,9 @@ module.exports=async function catalogReuse({temp,cli,start,stop,post,login}){
  const old=await call("term/publish",{name:"Old catalog term"}),next=await call("term/publish",{name:"New catalog term"});
  let rev=a.revision;
  const manager=await call("invite",{space:a.id,expectedRevision:rev,role:"manager",name:"Manager"});rev=manager.revision;
- const mc=await login(manager.username,manager.secret);
+ const mc=await login(manager.username,await acceptFixture(manager));
  const rep=await call("invite",{space:a.id,expectedRevision:rev,role:"representative",name:"Representative"},mc);rev=rep.revision;
- const rc=await login(rep.username,rep.secret);
+ const rc=await login(rep.username,await acceptFixture(rep));
  const source=(await call("file/create",{space:a.id,term:old.id,expectedRevision:rev,expectedTermRevision:1,name:"Source"},mc));rev=source.revision;
  const target=(await call("file/create",{space:a.id,term:next.id,expectedRevision:rev,expectedTermRevision:1,name:"Target"},rc));rev=target.revision;
  const third=(await call("file/create",{space:a.id,term:next.id,expectedRevision:rev,expectedTermRevision:1,name:"Rollback target"},rc));rev=third.revision;

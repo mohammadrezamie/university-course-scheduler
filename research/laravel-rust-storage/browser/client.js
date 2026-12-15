@@ -1,0 +1,250 @@
+"use strict";
+// Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
+(function (global) {
+ const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
+ const ROUTES=new Set(["workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
+ class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
+ const rev=n=>Number.isSafeInteger(n)&&n>=1;
+ const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
+ const copy=v=>structuredClone(v);
+ function minute(value){const s=digits(value);need(/^\d{1,2}:\d{2}$/.test(s),"Invalid clock");const [h,m]=s.split(":").map(Number);need(h>=0&&h<=24&&m<60&&(h<24||m===0),"Invalid clock");return h*60+m;}
+ const clock=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+ const received=(condition,message="Invalid service response; refresh required")=>{if(!condition){const e=Error(message);e.transport=true;throw e;}};
+ const digits=value=>String(value).trim().replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/٫/g,".");
+ function credits100(value){const s=digits(value);need(/^\d{1,5}(\.\d{1,2})?$/.test(s),"Invalid exact credits");const [a,b=""]=s.split(".");const n=Number(a)*100+Number(b.padEnd(2,"0"));need(n<=1000000);return n;}
+ function nullableInt(value){const s=digits(value);if(!s)return null;need(/^\d{1,7}$/.test(s),"Invalid integer");const n=Number(s);need(n<=1000000);return n;}
+ // The user explicitly supplies the shared credit signature; residuals are arithmetic only.
+ function splitComponents(participants,theory100,practical100){
+  need(Array.isArray(participants)&&participants.length===2&&Number.isSafeInteger(theory100)&&Number.isSafeInteger(practical100)&&theory100>=0&&practical100>=0&&theory100+practical100>0,"Explicit positive common credit required");
+  need(participants.every(x=>Number.isSafeInteger(x.theory100)&&Number.isSafeInteger(x.practical100)&&x.theory100>=theory100&&x.practical100>=practical100),"Common credit exceeds a participant");
+  const link=x=>({file:x.file,course:x.course}),components=[{theory100,practical100,participants:participants.map(link),evidenceRef:null}];
+  for(const x of participants){const t=x.theory100-theory100,p=x.practical100-practical100;if(t||p)components.push({theory100:t,practical100:p,participants:[link(x)],evidenceRef:null});}
+  return components;
+ }
+ // Reconcile exactly the revisions touched by each physical group clone and session.
+ function planDeltas(pins,targets,assignments){
+  const delta=new Map(pins.map(p=>[p.file,0])),byTarget=new Map(),groups=new Set(),parts=new Set();
+  received(Array.isArray(assignments)&&assignments.length>0&&assignments.length<=32);
+  const add=ids=>{for(const id of new Set(ids)){received(delta.has(id));delta.set(id,delta.get(id)+1);}};
+  for(const a of assignments){const t=targets.find(t=>t.offering===a.template),x=a.assignment;
+   received(t&&x&&Number.isSafeInteger(x.target)&&x.target>=0&&Number.isSafeInteger(x.part)&&x.part>=0&&typeof a.newGroup==="boolean"&&a.newGroup===(t.newGroups>0)&&typeof x.instructorFile==="string"&&x.slot&&Number.isSafeInteger(x.slot.day)&&Number.isSafeInteger(x.slot.startMinute)&&Number.isSafeInteger(x.slot.endMinute));
+   const previous=byTarget.get(x.target);received(!previous||previous===a.template);byTarget.set(x.target,a.template);
+   const part=x.target+":"+x.part;received(!parts.has(part));parts.add(part);
+   if(a.newGroup&&!groups.has(x.target)){groups.add(x.target);add(t.files);}
+   add([...t.files,x.instructorFile]);
+  }
+  for(const t of targets){const count=[...byTarget.values()].filter(id=>id===t.offering).length;received(count<=Math.max(1,t.newGroups));}
+  return {delta,groups:[...groups]};
+ }
+ function parseRuleWindows(value){
+  const lines=digits(value).split(/\r?\n/).map(x=>x.trim()).filter(Boolean);need(lines.length>=1&&lines.length<=200,"Enter 1–200 explicit availability windows");
+  const result=lines.map(line=>{const m=/^([0-6])\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})$/.exec(line);need(m,"Use day start end");const startMinute=minute(m[2]),endMinute=minute(m[3]);need(startMinute<endMinute);return {day:Number(m[1]),startMinute,endMinute};});
+  need(new Set(result.map(x=>JSON.stringify(x))).size===result.length,"Duplicate window");return result;
+ }
+ function shiftTemplate(source,day,startMinute){
+  need(source&&Number.isSafeInteger(day)&&day>=0&&day<=6&&Number.isSafeInteger(startMinute)&&startMinute>=0&&startMinute<1440);const delta=startMinute-source.startMinute,endMinute=source.endMinute+delta;
+  need(endMinute<=1440&&endMinute>startMinute,"Slot exceeds day");
+  const shift=x=>({...x,startMinute:x.startMinute+delta,endMinute:x.endMinute+delta});
+  return {...copy(source),day,startMinute,endMinute,segments:source.segments.map(shift),breaks:source.breaks.map(shift)};
+ }
+ function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
+  let session=false,busy=false,stale=false,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null;
+  const clearTransient=()=>{selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;};
+  const clear=()=>{clearTransient();workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;details=null;};
+  const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;details=null;};
+  const clearFile=()=>{clearTransient();file=null;details=null;};
+  const invalid=e=>{if(e.status===401||e.status===403||e.status===404){session=false;clear();stale=false;}else if(e.status===409){clear();stale=true;}else if(e.status===undefined||e.status>=500){clear();stale=true;}};
+  async function run(fn){need(!busy,"Operation already running");busy=true;try{return await fn();}catch(e){if(e instanceof ApiError||e.transport)invalid(e);throw e;}finally{busy=false;}}
+  async function send(path,body,binary=false){
+   let res;try{res=await fetcher(path,{method:"POST",credentials:"same-origin",mode:"same-origin",cache:"no-store",redirect:"error",headers:{"content-type":"application/json","accept":binary?"application/octet-stream":"application/json"},body:JSON.stringify(body)});}
+   catch{const e=Error("Connection failed; refresh required");e.transport=true;throw e;}
+   if(!res.ok)throw new ApiError(res.status);
+   if(res.headers.get("cache-control")!=="no-store"){const e=Error("Unsafe response cache policy");e.transport=true;throw e;}
+   if(binary)return res;
+   let v;try{need((res.headers.get("content-type")||"").startsWith("application/json"));const text=await res.text();need(text.length<=8*1024*1024);v=JSON.parse(text);need(v&&typeof v==="object"&&!Array.isArray(v));}catch{const e=Error("Invalid service response; refresh required");e.transport=true;throw e;}return v;
+  }
+  const api=(route,body)=>{need(session,"Sign in required");need(ROUTES.has(route));return send(SCOPE+route,body);};
+  const page=(items,max=LIMIT)=>{received(Array.isArray(items)&&items.length<=max);const seen=new Set();for(const x of items){received(x&&typeof x.id==="string"&&x.id&&!seen.has(x.id)&&typeof x.name==="string");seen.add(x.id);}return items;};
+  const base=()=>{need(session&&workspace&&term&&!stale);return {space:workspace.id,term:term.id,expectedRevision:workspace.revision,expectedTermRevision:term.revision};};
+  const stamp=()=>{need(file);return {...base(),file:file.id,expectedFileRevision:file.revision};};
+  const writable=()=>{need(file&&!file.archived&&!term.archived,"Archived or unselected file");return stamp();};
+  function pinned(v,p,hasFile=false){if(v.revision!==p.expectedRevision||(Object.hasOwn(v,"termRevision")&&v.termRevision!==p.expectedTermRevision)||(hasFile&&v.fileRevision!==p.expectedFileRevision))throw new ApiError(409);return v;}
+  async function loadWorkspaces(after=null){const v=await api("workspace/page",{limit:LIMIT,after});workspaces=page(v.items);received(workspaces.every(x=>rev(x.revision)&&["root","manager","representative"].includes(x.role)));workspaceAfter=v.nextAfter??null;workspace=null;terms=[];termAfter=null;clearTerm();stale=false;return copy(workspaces);}
+  async function loadTerms(after=null){need(workspace);const v=await api("term/page",{space:workspace.id,expectedRevision:workspace.revision,limit:LIMIT,after});if(v.revision!==workspace.revision)throw new ApiError(409);terms=page(v.items);received(terms.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));termAfter=v.nextAfter??null;clearTerm();return copy(terms);}
+  async function loadFiles(cursor=null){const p=base(),v=pinned(await api("files",{...p,limit:LIMIT,cursor}),p);files=page(v.files);received(files.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));fileCursor=v.cursor??null;clearFile();return copy(files);}
+  async function loadDetails(){clearTransient();const p=stamp();const [courses,instructors,demand,context,offerings]=await Promise.all([api("catalog/page",{stamp:p,kind:"course",limit:LIMIT,after:null}),api("catalog/page",{stamp:p,kind:"instructor",limit:LIMIT,after:null}),api("demand/page",{stamp:p,limit:LIMIT,after:null}),api("teaching/context/read",{stamp:p}),api("offering/page",{stamp:p,limit:LIMIT,after:null})]);for(const x of [courses,instructors,demand,context,offerings])pinned(x,p,true);const ctx=context.context;received(ctx===null||typeof ctx.id==="string"&&Array.isArray(ctx.files)&&ctx.files.some(x=>x.file===p.file&&x.revision===p.expectedFileRevision)&&Array.isArray(ctx.rooms));
+   received(Array.isArray(offerings.items)&&offerings.items.length<=LIMIT&&offerings.items.every(x=>typeof x.id==="string"&&rev(x.revision)&&Array.isArray(x.courses)));
+   let sessions=[],policy=null,sessionAfter=null;
+   if(ctx){const at={...base(),context:ctx.id};const [s,r]=await Promise.all([api("teaching/sessions",{...at,limit:LIMIT,after:null}),api("teaching/policy/read",at)]);pinned(s,p);pinned(r,p);received(Array.isArray(s.items)&&s.items.length<=LIMIT);sessions=s.items;sessionAfter=s.nextAfter??null;policy=r.record;}
+   details={pages:{courses:[null],instructors:[null],demand:[null],offerings:[null],sessions:[null]},courses:page(courses.items),instructors:page(instructors.items),demand:page(demand.items),context:ctx,offerings:offerings.items,sessions,policy,more:{courses:courses.nextAfter??null,instructors:instructors.nextAfter??null,demand:demand.nextAfter??null,offerings:offerings.nextAfter??null,sessions:sessionAfter}};return copy(details);}
+  // Independent, revision-pinned pages; previous cursors are bounded by the visited pages.
+  const detailKeys=["courses","instructors","demand","offerings","sessions"];
+  function checkedCursor(v,prior){received(v==null||typeof v==="string"&&v.length>0&&v!==prior);return v??null;}
+  async function detailPage(kind,direction){
+   need(details&&detailKeys.includes(kind)&&["next","previous","first"].includes(direction));
+   const p=stamp(), stack=details.pages[kind];
+   const after=direction==="next"?details.more[kind]:direction==="first"?null:stack[stack.length-2];
+   need(direction==="next"?!!after:stack.length>1);
+   const request={stamp:p,limit:LIMIT,after};let v;
+   if(kind==="courses"||kind==="instructors")v=pinned(await api("catalog/page",{...request,kind:kind==="courses"?"course":"instructor"}),p,true);
+   else if(kind==="demand"||kind==="offerings")v=pinned(await api(kind==="demand"?"demand/page":"offering/page",request),p,true);
+   else {need(details.context);v=pinned(await api("teaching/sessions",{...base(),context:details.context.id,limit:LIMIT,after}),p);}
+   let items;
+   if(kind==="offerings"||kind==="sessions"){received(Array.isArray(v.items)&&v.items.length<=LIMIT&&new Set(v.items.map(x=>x?.id)).size===v.items.length&&v.items.every(x=>typeof x?.id==="string"&&rev(x.revision)&&(kind!=="offerings"||Array.isArray(x.courses))));items=v.items;}
+   else items=page(v.items);
+   const next=checkedCursor(v.nextAfter,after);
+   received(direction!=="next"||!stack.includes(after)&&(next===null||!stack.includes(next)));
+   clearTransient();details[kind]=items;details.more[kind]=next;
+   details.pages[kind]=direction==="next"?[...stack,after]:direction==="first"?[null]:stack.slice(0,-1);
+   return copy(details);
+  }
+  // A second file is explicitly discovered and read at the same authorized scope revision.
+  async function peerFiles(cursor=null){const p=writable(),v=pinned(await api("files",{...base(),limit:LIMIT,cursor}),p);const rows=page(v.files);received(rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));coord={files:rows.filter(x=>x.id!==file.id&&!x.archived),cursor:v.cursor??null,peer:null};return copy(coord);}
+  async function peerRead(id,after=null){need(coord?.files.some(x=>x.id===id));const p=base(),row=coord.files.find(x=>x.id===id);if(after!==null)need(coord.peer?.file.id===id&&coord.peer.next===after);
+   const v=pinned(await api("file/read",{space:p.space,term:p.term,id}),p);if(v.file?.id!==id||v.file.revision!==row.revision||v.file.archived||v.termArchived)throw new ApiError(409);
+   const stamp={...p,file:id,expectedFileRevision:row.revision};const [cat,ctx]=await Promise.all([api("catalog/page",{stamp,kind:"course",limit:LIMIT,after}),api("teaching/context/read",{stamp})]);pinned(cat,stamp,true);pinned(ctx,stamp,true);
+   const next=checkedCursor(cat.nextAfter,after);coord.peer={file:copy(v.file),courses:page(cat.items),next,context:ctx.context};return copy(coord.peer);
+  }
+  function peerPins(){writable();need(coord?.peer&&!coord.peer.file.archived);return [...localPins(),{file:coord.peer.file.id,expectedFileRevision:coord.peer.file.revision}];}
+  function contextPins(ids){writable();need(details?.context&&ids.includes(file.id));const unique=[...new Set(ids)];return unique.map(id=>{const x=details.context.files.find(f=>f.file===id);need(x&&!x.archived&&rev(x.revision),"Every affected file must be active in the context");return {file:id,expectedFileRevision:x.revision};});}
+  function adoptMany(v,pins){received(Array.isArray(v.files)&&v.files.length===pins.length&&new Set(v.files.map(x=>x.file)).size===pins.length&&v.revision===workspace.revision+1&&v.termRevision===term.revision&&pins.every(p=>v.files.some(x=>x.file===p.file&&x.revision===p.expectedFileRevision+1)));
+   for(const f of files){const x=v.files.find(y=>y.file===f.id);if(x)f.revision=x.revision;}
+   return adopt({...v,fileRevision:v.files.find(x=>x.file===file.id).revision});}
+  function activeOffering(id){const o=details?.offerings.find(x=>x.id===id);need(o&&o.state==="draft");return o;}
+  function sharedPins(o){need(o?.participants?.some(x=>x.file===file.id));const ids=[...new Set(o.participants.map(x=>x.file))];if(ids.length===1)return localPins();if(details.context&&ids.every(id=>details.context.files.some(x=>x.file===id)))return contextPins(ids);const pins=peerPins();need(ids.length===2&&pins.every(p=>ids.includes(p.file)),"Read the other participating file first");return pins;}
+  function fullContext(){writable();need(details?.context);return {...base(),context:details.context.id};}
+  function fullPins(){return contextPins(details.context.files.map(x=>x.file));}
+  function selectedShared(id){activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.participants.length===2&&new Set(o.participants.map(x=>x.file)).size===2);const pins=fullPins();need(pins.length===2&&o.participants.every(x=>pins.some(p=>p.file===x.file)),"Select a group covering the whole two-file context");return {o,pins};}
+  async function previewTargets(requested){
+   preview=null;const at=fullContext(),pins=fullPins();need(details.policy&&Array.isArray(requested)&&requested.length>=1&&requested.length<=12);
+   need(new Set(requested.map(t=>t.offering)).size===requested.length&&requested.every(t=>typeof t.offering==="string"&&Number.isSafeInteger(t.newGroups)&&t.newGroups>=0&&t.newGroups<=12));
+   const targets=[];
+   for(const t of requested){activeOffering(t.offering);const v=pinned(await api("offering/read",{...base(),id:t.offering}),at),o=v.offering;
+    received(o?.id===t.offering&&o.state==="draft"&&o.publicationAllowed===false&&Array.isArray(o.participants)&&o.participants.length>0&&Array.isArray(o.components));
+    const ids=[...new Set(o.participants.map(x=>x.file))];need(ids.includes(file.id)&&ids.every(id=>pins.some(p=>p.file===id)),"Every participant must be active in the context");
+    need(o.components.length>0,"Configure delivery components first");targets.push({...t,files:ids});
+   }
+   const slots=[...new Map(details.policy.policy.templates.map(({day,startMinute,endMinute})=>[day+":"+startMinute+":"+endMinute,{day,startMinute,endMinute}])).values()];
+   need(slots.length>=1&&slots.length<=32,"Too many distinct policy slots for one bounded run");
+   const plan={...at,files:pins,targets:requested.map(({offering,newGroups})=>({offering,newGroups})),slots};
+   const value=pinned(await api("plan/preview",plan),plan);received(value.publicationAllowed===false&&Array.isArray(value.proposals));
+   for(const candidate of value.proposals){received(typeof candidate.proposal==="string"&&Array.isArray(candidate.assignments));if(candidate.assignments.length)planDeltas(pins,targets,candidate.assignments);}
+   preview={plan,value,targets};return copy(value);
+  }
+  function localContext(){need(details?.context?.files.length===1&&details.context.files[0].file===file.id,"Use a complete coordinated-file editor for shared contexts");return {...base(),context:details.context.id};}
+  function localPins(){writable();return [{file:file.id,expectedFileRevision:file.revision}];}
+  function localOffering(id){const o=details?.offerings.find(x=>x.id===id);need(o&&!o.shared&&o.state==="draft","Select a local active offering");return o;}
+  function adoptLocal(v,steps=1){received(Number.isSafeInteger(steps)&&steps>0);const map=Array.isArray(v.files)?Object.fromEntries(v.files.map(x=>[x.file,x.revision])):v.files;
+   received(map&&Object.keys(map).length===1&&map[file.id]===file.revision+steps&&v.revision===workspace.revision+steps);return adopt({...v,fileRevision:map[file.id]},steps);}
+  async function getOffering(id){preview=null;selectedOffering=null;need(details?.offerings.some(o=>o.id===id));const p=base(),v=pinned(await api("offering/read",{...p,id}),p);received(v.offering?.id===id&&v.offering.publicationAllowed===false&&Array.isArray(v.offering.participants)&&Array.isArray(v.offering.components));selectedOffering=v.offering;return copy(selectedOffering);}
+  function sessionInput(o,component,instructor,room,slot){activeOffering(o);need(details.instructors.some(i=>i.id===instructor)&&details.context?.rooms.some(r=>r.id===room));need(selectedOffering?.id===o&&selectedOffering.components.some(x=>x.id===component));const pins=contextPins([file.id,...selectedOffering.participants.map(x=>x.file)]);return {...base(),context:details.context.id,files:pins,offering:o,component,instructorFile:file.id,instructor,room,...slot};}
+  function slot(day,start,end){const d=Number(day),a=minute(start),b=minute(end);need(Number.isInteger(d)&&d>=0&&d<=6&&a<b);return {day:d,startMinute:a,endMinute:b};}
+  function adopt(v,steps=1){if(v.revision!==workspace.revision+steps||v.fileRevision!==file.revision+steps){const e=Error("Invalid write acknowledgement; refresh required");e.transport=true;throw e;}workspace.revision=v.revision;file.revision=v.fileRevision;const x=files.find(y=>y.id===file.id);if(x)x.revision=file.revision;fileCursor=null;details=null;clearTransient();return copy(v);}
+  const state=()=>copy({session,stale,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,details,selectedOffering,evaluation,rule,coord,reportDetail,preview:preview?.value??null});
+  return {
+   state,
+   login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
+   logout:()=>run(async()=>{try{if(session)await send(AUTH+"logout",{});}finally{session=false;stale=false;clear();}}),
+   refresh:()=>run(()=>loadWorkspaces()),
+   nextWorkspaces:()=>run(()=>{need(workspaceAfter);return loadWorkspaces(workspaceAfter);}),
+   chooseWorkspace:id=>run(async()=>{const x=workspaces.find(w=>w.id===id);need(x);workspace=copy(x);terms=[];termAfter=null;clearTerm();return loadTerms();}),
+   nextTerms:()=>run(()=>{need(termAfter);return loadTerms(termAfter);}),
+   chooseTerm:id=>run(async()=>{const x=terms.find(t=>t.id===id);need(x);term=copy(x);files=[];fileCursor=null;clearFile();return loadFiles();}),
+   nextFiles:()=>run(()=>{need(fileCursor);return loadFiles(fileCursor);}),
+   chooseFile:id=>run(async()=>{const x=files.find(f=>f.id===id);need(x);const p=base(),v=pinned(await api("file/read",{space:p.space,term:p.term,id}),p);if(v.file?.id!==id||v.file.revision!==x.revision||v.termArchived!==term.archived)throw new ApiError(409);file=copy(v.file);details=null;return loadDetails();}),
+   createFile:name=>run(async()=>{const p=base();need(!term.archived);const v=await api("file/create",{...p,name});if(v.revision!==p.expectedRevision+1||!v.file?.id||v.file.revision!==1){const e=Error("Invalid create acknowledgement");e.transport=true;throw e;}workspace.revision=v.revision;file=copy(v.file);files=[copy(file)];fileCursor=null;details=null;return copy(file);}),
+   loadDetails:()=>run(loadDetails),
+   detailPage:(kind,direction)=>run(()=>detailPage(kind,direction)),
+   firstFiles:()=>run(()=>loadFiles(null)),
+   firstTerms:()=>run(()=>loadTerms(null)),
+   firstWorkspaces:()=>run(()=>loadWorkspaces(null)),
+   createCourse:(code,name,theory100,practical100)=>run(async()=>adopt(await api("catalog/course/create",{stamp:writable(),code,name,theory100,practical100}))),
+   createInstructor:(name,appointment,max100)=>run(async()=>adopt(await api("catalog/instructor/create",{stamp:writable(),name,appointment,max100,external:false,department:null}))),
+   saveDemand:(course,requested)=>run(async()=>{const row=details?.demand.find(x=>x.id===course);need(row);return adopt(await api("demand/save",{stamp:writable(),course,expectedDemandRevision:row.demandRevision??0,requested}));}),
+   readEvaluation:(instructor,course)=>run(async()=>{need(details?.instructors.some(i=>i.id===instructor)&&details?.courses.some(c=>c.id===course));const p=stamp();evaluation=null;evaluation={...copy(pinned(await api("evaluation/read",{stamp:p,instructor,course}),p,true)),instructor,course};return copy(evaluation);}),
+   saveEvaluation:(instructor,course,expectedEvaluationRevision,scores)=>run(async()=>{need(evaluation?.instructor===instructor&&evaluation.course===course&&expectedEvaluationRevision===(evaluation.evaluation?.revision??0),"Read the exact evaluation first");need(details?.instructors.some(i=>i.id===instructor)&&details?.courses.some(c=>c.id===course));return adopt(await api("evaluation/save",{stamp:writable(),instructor,course,expectedEvaluationRevision,scores}));}),
+   readOffering:id=>run(async()=>{if(id===null){selectedOffering=null;preview=null;return null;}return getOffering(id);}),
+   clearPreview:()=>{need(!busy);preview=null;},
+   peerFiles:()=>run(()=>peerFiles()),
+   peerNextFiles:()=>run(()=>{need(coord?.cursor);return peerFiles(coord.cursor);}),
+   peerRead:id=>run(()=>peerRead(id)),
+   peerNextCourses:()=>run(()=>{need(coord?.peer?.next);return peerRead(coord.peer.file.id,coord.peer.next);}),
+   createSharedOffering:(main,other,capacity,seats,otherSeats,program,cohort,otherProgram,otherCohort)=>run(async()=>{
+    const pins=peerPins();need(details?.courses.some(x=>x.id===main)&&coord.peer.courses.some(x=>x.id===other));
+    const part=(pin,course,kind,seats,programLabel,cohortLabel)=>({...pin,course,kind,seats,coverage:"pending",approvalRef:null,approver:null,programLabel,cohortLabel});
+    const v=await api("offering/create",{...base(),capacity,participants:[part(pins[0],main,"main",seats,program,cohort),part(pins[1],other,"equivalent",otherSeats,otherProgram,otherCohort)]});return adoptMany(v,pins);
+   }),
+   createSharedContext:(name,rooms)=>run(async()=>{need(details&&!details.context&&coord?.peer&&coord.peer.context===null);const pins=peerPins();return adoptMany(await api("teaching/context/create",{...base(),name,files:pins,rooms}),pins);}),
+   configureSplitComponent:(id,theory100,practical100)=>run(async()=>{activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.components.length===0);const components=splitComponents(o.participants,theory100,practical100),pins=sharedPins(o);return adoptMany(await api("offering/components",{...base(),offering:id,expectedOfferingRevision:o.revision,files:pins,components}),pins);}),
+   readSharedRule:instructor=>run(async()=>{need(details?.instructors.some(i=>i.id===instructor));const p=fullContext();rule=null;rule={instructor,record:pinned(await api("teaching/rules/read",{...p,instructorFile:file.id,instructor}),p).rules};return copy(rule);}),
+   editContextRule:(instructor,remove,includeOffering,availability,maxOccupiedMinutes)=>run(async()=>{
+    const p=fullContext(),pins=fullPins();need(rule?.instructor===instructor&&rule.record&&rule.record.instructorFile===file.id&&rule.record.context===p.context&&details.instructors.some(i=>i.id===instructor),"Read the exact existing rule");
+    const prior=rule.record.eligible.map(([file,course])=>({file,course})),key=x=>JSON.stringify([x.file,x.course]);
+    need(Array.isArray(remove)&&new Set(remove).size===remove.length&&remove.every(k=>prior.some(x=>key(x)===k)),"Remove only displayed existing links");
+    const eligible=new Map(prior.filter(x=>!remove.includes(key(x))).map(x=>[key(x),x]));
+    if(includeOffering){activeOffering(includeOffering);need(selectedOffering?.id===includeOffering);for(const x of selectedOffering.participants){need(pins.some(p=>p.file===x.file));eligible.set(key(x),{file:x.file,course:x.course});}}
+    need(eligible.size<=1000&&Array.isArray(availability)&&availability.length>=1&&availability.length<=200&& (maxOccupiedMinutes===null||Number.isSafeInteger(maxOccupiedMinutes)&&maxOccupiedMinutes>=0&&maxOccupiedMinutes<=10080));
+    return adoptMany(await api("teaching/rules/change",{...p,files:pins,instructorFile:file.id,instructor,eligible:[...eligible.values()],availability,maxOccupiedMinutes}),pins);
+   }),
+   appendPolicySlot:(expectedPolicyRevision,sourceIndex,day,startMinute)=>run(async()=>{
+    const p=fullContext(),pins=fullPins(),record=details.policy;need(record&&record.revision===expectedPolicyRevision&&Number.isSafeInteger(sourceIndex)&&sourceIndex>=0&&sourceIndex<record.policy.templates.length,"Read the exact policy first");
+    const policy=copy(record.policy),extra=shiftTemplate(policy.templates[sourceIndex],day,startMinute);
+    need(policy.templates.length<200&&!policy.templates.some(t=>t.day===extra.day&&t.startMinute===extra.startMinute&&t.endMinute===extra.endMinute&&t.theory100===extra.theory100&&t.practical100===extra.practical100),"Duplicate or excessive templates");
+    policy.templates.push(extra);
+    return adoptMany(await api("teaching/policy/save",{...p,files:pins,expectedPolicyRevision,policy}),pins);
+   }),
+   createSharedRule:(id,instructor,availability,maxOccupiedMinutes)=>run(async()=>{const {o,pins}=selectedShared(id);need(rule?.instructor===instructor&&rule.record===null,"Existing rules require complete editor");return adoptMany(await api("teaching/rules/create",{...fullContext(),files:pins,instructorFile:file.id,instructor,eligible:o.participants.map(x=>({file:x.file,course:x.course})),availability,maxOccupiedMinutes}),pins);}),
+   createSharedPolicy:(id,reference,theoryMinutes,practicalMinutes,gap,slots,minimumDirectQuality,requireKnownCreditCap)=>run(async()=>{const {o,pins}=selectedShared(id);need(!details.policy&&o.components.length>0&&Number.isSafeInteger(theoryMinutes)&&theoryMinutes>0&&Number.isSafeInteger(practicalMinutes)&&practicalMinutes>0&&Number.isSafeInteger(gap)&&gap>=0);
+    const signatures=[...new Map(o.components.map(x=>[x.theory100+":"+x.practical100,x])).values()],templates=[];
+    for(const sig of signatures){const t=sig.theory100*theoryMinutes/100,p=sig.practical100*practicalMinutes/100;need(Number.isInteger(t)&&Number.isInteger(p)&&t+p>0,"Fractional minutes require explicit policy");for(const {day,startMinute} of slots){let at=startMinute;const segments=[],breaks=[];if(t){segments.push({startMinute:at,endMinute:at+t,kind:"theory"});at+=t;}if(t&&p&&gap){breaks.push({startMinute:at,endMinute:at+gap});at+=gap;}if(p){segments.push({startMinute:at,endMinute:at+p,kind:"practical"});at+=p;}need(at<=1440);templates.push({day,startMinute,endMinute:at,theory100:sig.theory100,practical100:sig.practical100,segments,breaks});}}
+    return adoptMany(await api("teaching/policy/save",{...fullContext(),files:pins,expectedPolicyRevision:0,policy:{evidenceReference:reference,minutesPerTheoryCredit:theoryMinutes,minutesPerPracticalCredit:practicalMinutes,requireKnownCreditCap,minimumDirectQuality,templates,cohorts:[]}}),pins);
+   }),
+   configureSharedComponent:id=>run(async()=>{activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.components.length===0&&o.participants.length>=2);const a=o.participants[0];need(o.participants.every(x=>x.theory100===a.theory100&&x.practical100===a.practical100),"Different credits require explicit additional components");const pins=sharedPins(o);return adoptMany(await api("offering/components",{...base(),offering:id,expectedOfferingRevision:o.revision,files:pins,components:[{theory100:a.theory100,practical100:a.practical100,participants:o.participants.map(x=>({file:x.file,course:x.course})),evidenceRef:null}]}),pins);}),
+   createOffering:(course,capacity,seats,programLabel,cohortLabel)=>run(async()=>{need(details?.courses.some(x=>x.id===course));const p=writable(),v=await api("offering/create",{...base(),capacity,participants:[{file:p.file,course,expectedFileRevision:p.expectedFileRevision,kind:"main",seats,coverage:"pending",approvalRef:null,approver:null,programLabel,cohortLabel}]});return adoptLocal(v);}),
+   configureComponent:id=>run(async()=>{localOffering(id);need(selectedOffering?.id===id&&selectedOffering.components.length===0&&selectedOffering.participants.length===1);const a=selectedOffering.participants[0];need(a.file===file.id);return adoptLocal(await api("offering/components",{...base(),offering:id,expectedOfferingRevision:selectedOffering.revision,files:localPins(),components:[{theory100:a.theory100,practical100:a.practical100,participants:[{file:a.file,course:a.course}],evidenceRef:null}]}));}),
+   createContext:(name,rooms)=>run(async()=>{need(details&&!details.context);return adoptLocal(await api("teaching/context/create",{...base(),name,files:localPins(),rooms}));}),
+   readRule:instructor=>run(async()=>{need(details?.instructors.some(i=>i.id===instructor));const p=localContext();rule=null;rule={instructor,record:pinned(await api("teaching/rules/read",{...p,instructorFile:file.id,instructor}),p).rules};return copy(rule);}),
+   saveRule:(instructor,course,availability,maxOccupiedMinutes)=>run(async()=>{need(rule?.instructor===instructor&&details.courses.some(x=>x.id===course));if(rule.record){const a=rule.record.availability;need(rule.record.eligible.length===1&&a.length>=1&&a.length<=2&&(a.length===1||a[0][1]===a[1][1]&&a[0][2]===a[1][2]),"Use complete rule editor");}return adoptLocal(await api(rule.record?"teaching/rules/change":"teaching/rules/create",{...localContext(),files:localPins(),instructorFile:file.id,instructor,eligible:[{file:file.id,course}],availability,maxOccupiedMinutes}));}),
+   savePolicy:(course,reference,theoryMinutes,practicalMinutes,gap,slots,minimumDirectQuality,requireKnownCreditCap)=>run(async()=>{const x=details?.courses.find(x=>x.id===course);need(!details?.policy,"Existing policy is read-only in this limited editor");need(x&&theoryMinutes>0&&practicalMinutes>0&&gap!==null);const t=x.theory100*theoryMinutes/100,p=x.practical100*practicalMinutes/100;need(Number.isInteger(t)&&Number.isInteger(p)&&(gap===0||t>0&&p>0));const templates=slots.map(({day,startMinute})=>{let at=startMinute;const segments=[],breaks=[];if(t){segments.push({startMinute:at,endMinute:at+t,kind:"theory"});at+=t;}if(gap){breaks.push({startMinute:at,endMinute:at+gap});at+=gap;}if(p){segments.push({startMinute:at,endMinute:at+p,kind:"practical"});at+=p;}need(at<=1440);return {day,startMinute,endMinute:at,theory100:x.theory100,practical100:x.practical100,segments,breaks};});return adoptLocal(await api("teaching/policy/save",{...localContext(),files:localPins(),expectedPolicyRevision:details.policy?.revision??0,policy:{evidenceReference:reference,minutesPerTheoryCredit:theoryMinutes,minutesPerPracticalCredit:practicalMinutes,requireKnownCreditCap,minimumDirectQuality,templates,cohorts:[]}}));}),
+   createSession:(o,component,instructor,room,day,start,end)=>run(async()=>{const input=sessionInput(o,component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/create",input),input.files);}),
+   editSession:(id,instructor,room,day,start,end)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&!x.locked&&x.instructorFile===file.id);await getOffering(x.offering);const input=sessionInput(x.offering,x.component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/edit",{id,expectedSessionRevision:x.revision,session:input}),input.files);}),
+   changeSession:(id,operation)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&x.instructorFile===file.id&&["lock","unlock","cancel"].includes(operation));const o=await getOffering(x.offering),pins=contextPins([file.id,...o.participants.map(p=>p.file)]);return adoptMany(await api("teaching/session/change",{...base(),context:details.context.id,files:pins,id,expectedSessionRevision:x.revision,operation}),pins);}),
+   previewPlan:(offering,newGroups)=>run(()=>previewTargets([{offering,newGroups}])),
+   previewBatch:targets=>run(()=>previewTargets(targets)),
+   applyPlan:id=>run(async()=>{need(preview?.value.proposals.some(p=>p.proposal===id&&p.assignments.length>0));
+    const {plan,targets}=preview,candidate=preview.value.proposals.find(p=>p.proposal===id),{delta,groups}=planDeltas(plan.files,targets,candidate.assignments);
+    const v=await api("plan/apply",{plan,proposal:id}),steps=candidate.assignments.length+groups.length;
+    received(v.proposal===id&&v.publicationAllowed===false&&v.termRevision===term.revision&&v.revision===workspace.revision+steps&&Array.isArray(v.sessions)&&v.sessions.length===candidate.assignments.length&&Array.isArray(v.createdOfferings)&&v.createdOfferings.length===groups.length&&new Set(v.createdOfferings).size===groups.length&&v.files&&!Array.isArray(v.files)&&Object.keys(v.files).length===plan.files.length&&plan.files.every(p=>v.files[p.file]===p.expectedFileRevision+delta.get(p.file)));
+    const cloned=new Map(groups.map((g,i)=>[g,v.createdOfferings[i]])),seen=new Set();
+    for(let i=0;i<v.sessions.length;i++){const s=v.sessions[i],a=candidate.assignments[i],x=a.assignment;received(s&&typeof s.id==="string"&&!seen.has(s.id)&&s.offering===(a.newGroup?cloned.get(x.target):a.template)&&s.instructorFile===x.instructorFile&&s.instructor===x.instructor&&s.room===x.room&&s.day===x.slot.day&&s.startMinute===x.slot.startMinute&&s.endMinute===x.slot.endMinute&&s.state==="draft"&&s.publicationAllowed===false&&(!a.newGroup?s.component===a.sourceComponent:typeof s.component==="string"));seen.add(s.id);}
+    received(delta.get(file.id)===steps);for(const f of files)if(Object.hasOwn(v.files,f.id))f.revision=v.files[f.id];return adopt({...v,fileRevision:v.files[file.id]},steps);
+   }),
+   history:(cursor=null)=>run(async()=>{const p=base(),v=pinned(await api("history",{space:p.space,expectedRevision:p.expectedRevision,limit:LIMIT,cursor}),p);received(Array.isArray(v.events)&&v.events.length<=LIMIT);return copy(v);}),
+   archiveFile:()=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"archive",name:null});received(v.file?.id===p.file&&v.file.archived===true&&v.file.revision===p.expectedFileRevision+1);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
+   readReportDetail:(kind,entity)=>run(async()=>{
+    reportDetail=null;const p=stamp();need(details&&["header","offering","session","pending"].includes(kind));
+    let equivalents=[];
+    if(kind==="header"){need(entity===null);}
+    if(kind==="pending")need(details.courses.some(x=>x.id===entity));
+    if(kind==="session")need(details.sessions.some(x=>x.id===entity&&x.state==="draft")&&details.offerings.some(o=>o.id===details.sessions.find(x=>x.id===entity).offering));
+    if(kind==="offering"){activeOffering(entity);const o=pinned(await api("offering/read",{...base(),id:entity}),p).offering;received(o?.id===entity&&Array.isArray(o.participants)&&o.participants.some(x=>x.file===p.file));equivalents=o.participants.filter(x=>x.kind==="equivalent").map(x=>({file:x.file,course:x.course,name:x.name}));}
+    const v=pinned(await api("report/details/read",{stamp:p,kind,entity}),p,true);
+    received(typeof v.current==="boolean"&&(v.record===null||rev(v.record.revision)&&v.record.fields&&typeof v.record.fields==="object"&&!Array.isArray(v.record.fields))&&(!v.current||v.record!==null));
+    reportDetail={kind,entity,record:v.record,current:v.current,equivalents};return copy(reportDetail);
+   }),
+   saveReportDetail:(kind,entity,fields,confirmStale=false)=>run(async()=>{
+    const d=reportDetail;need(d?.kind===kind&&d.entity===entity&&(!d.record||d.current||confirmStale),"Read the exact record and explicitly review stale fields");
+    const keys={header:["major","degree","track","programCode","headName"],pending:["notes","capacity"],session:["givenName","familyName"],offering:["notes","examDate","examTime","groupNumber","equivalents"]}[kind];
+    need(keys&&fields&&Object.keys(fields).length===keys.length&&keys.every(k=>Object.hasOwn(fields,k)));
+    if(kind==="offering"){need(Array.isArray(fields.equivalents)&&fields.equivalents.length===d.equivalents.length);const key=x=>JSON.stringify([x.file,x.course]);need(new Set(fields.equivalents.map(key)).size===d.equivalents.length&&fields.equivalents.every(e=>d.equivalents.some(x=>key(x)===key(e))&&Object.keys(e).length===4&&Object.hasOwn(e,"type")&&Object.hasOwn(e,"programCode")));}
+    const expectedRecordRevision=d.record?.revision??0,v=await api("report/details/save",{stamp:writable(),kind,entity,expectedRecordRevision,fields});
+    received(v.publicationAllowed===false&&v.record?.revision===expectedRecordRevision+1);
+    return adopt(v);
+   }),
+   report:audience=>run(async()=>{need(["student","education"].includes(audience));const p=stamp(),v=pinned(await api("report/snapshot",{...p,audience}),p,true);received(v.schema==="scoped-report-v1"&&v.space===p.space&&v.term===p.term&&v.file===p.file&&v.audience===audience&&v.publicationAllowed===false);return copy(v);}),
+   download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&type==="image/png"?"png":kind==="student"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
+  };
+ }
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate};
+ if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
+})(globalThis);

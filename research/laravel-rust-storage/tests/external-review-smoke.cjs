@@ -1,7 +1,7 @@
 "use strict";
 // Complete disposable shared-review and external-delivery journey, with real service restart.
 const assert=require("node:assert/strict"),path=require("node:path"),fs=require("node:fs"),{DatabaseSync}=require("node:sqlite"),bridge=require("../../../src/scoped-export-bridge");
-module.exports=async function externalReview({temp,cli,start,stop,post,login}){
+module.exports=async function externalReview({temp,cli,start,stop,post,login,acceptFixture}){
  const dir=path.join(temp,"external-review"),env={VAHEDCHI_DATA_DIR:dir};
  for(const args of [["init"],["migrate","--force"],["bootstrap"]])cli(args,true,env);
  const secret=fs.readFileSync(path.join(dir,"root-credential"),"utf8").trim();fs.unlinkSync(path.join(dir,"root-credential"));
@@ -10,11 +10,11 @@ module.exports=async function externalReview({temp,cli,start,stop,post,login}){
  const a=await call("workspace/create",{name:"Synthetic shared A"}),b=await call("workspace/create",{name:"Synthetic foreign B"});
  const term=await call("term/publish",{name:"Synthetic term"});let rev=a.revision;
  const manager=await call("invite",{space:a.id,expectedRevision:rev,role:"manager",name:"Synthetic manager"});rev=manager.revision;
- const mc=await login(manager.username,manager.secret);
+ const mc=await login(manager.username,await acceptFixture(manager));
  const representative=await call("invite",{space:a.id,expectedRevision:rev,role:"representative",name:"Synthetic representative"},mc);rev=representative.revision;
- const rc=await login(representative.username,representative.secret);
+ const rc=await login(representative.username,await acceptFixture(representative));
  const other=await call("invite",{space:b.id,expectedRevision:b.revision,role:"manager",name:"Synthetic foreign manager"});
- const oc=await login(other.username,other.secret);
+ const oc=await login(other.username,await acceptFixture(other));
  const file=async(name)=>{const x=await call("file/create",{space:a.id,term:term.id,expectedRevision:rev,expectedTermRevision:1,name},mc);rev=x.revision;return x.file.id;};
  const f1=await file("Program A"),f2=await file("Program B"),fr=new Map([[f1,1],[f2,1]]);
  let tr=1;
