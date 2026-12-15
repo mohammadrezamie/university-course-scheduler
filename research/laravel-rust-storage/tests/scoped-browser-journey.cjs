@@ -53,9 +53,15 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
      await page.setViewportSize({width,height:900});await page.locator(selector).scrollIntoViewIfNeeded();
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),stage+" document overflow at "+width);
      assert.equal(await page.locator("#one-time-secret").isVisible(),false);assert.equal(await page.locator("#one-time-value").inputValue(),"");assert.equal(await page.locator("#signin input[name=secret]").inputValue(),"");
-     const ctrl=page.locator(action);assert.ok(await ctrl.isVisible());assert.ok(await ctrl.isEnabled());await ctrl.focus();assert.equal(await ctrl.evaluate(e=>document.activeElement===e),true);
-     const metrics=await ctrl.evaluate(e=>{const s=getComputedStyle(e),lum=v=>{const a=v.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*a[0]+.7152*a[1]+.0722*a[2];};const a=lum(s.color),b=lum(s.backgroundColor);return {ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),height:e.getBoundingClientRect().height,outline:s.outlineStyle};});
-     assert.ok(metrics.ratio>=4.5,stage+" contrast at "+width);assert.ok(metrics.height>=44,stage+" target height at "+width);assert.notEqual(metrics.outline,"none");
+     const ctrl=page.locator(action);assert.ok(await ctrl.isVisible());assert.ok(await ctrl.isEnabled());
+     // Reach the target with real sequential keyboard navigation. Programmatic focus after a
+     // pointer click does not necessarily trigger Chromium's :focus-visible modality.
+     await page.locator("#main").focus();let reached=false;
+     for(let step=0;step<500;step++){await page.keyboard.press("Tab");if(await ctrl.evaluate(e=>document.activeElement===e)){reached=true;break;}}
+     assert.ok(reached,stage+" keyboard target unreachable at "+width);
+     assert.equal(await ctrl.evaluate(e=>e.matches(":focus-visible")),true,stage+" keyboard modality at "+width);
+     const metrics=await ctrl.evaluate(e=>{const s=getComputedStyle(e),lum=v=>{const a=v.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*a[0]+.7152*a[1]+.0722*a[2];};const a=lum(s.color),b=lum(s.backgroundColor);return {ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),height:e.getBoundingClientRect().height,outline:s.outlineStyle,outlineWidth:parseFloat(s.outlineWidth),outlineColor:s.outlineColor};});
+     assert.ok(metrics.ratio>=4.5,stage+" contrast at "+width);assert.ok(metrics.height>=44,stage+" target height at "+width);assert.notEqual(metrics.outline,"none",stage+" focus outline missing at "+width);assert.ok(metrics.outlineWidth>=2,stage+" focus outline too thin at "+width);
      if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,"workspace-"+stage+"-"+width+".png"),animations:"disabled"});}
     }
    }finally{if(old)await page.setViewportSize(old);}

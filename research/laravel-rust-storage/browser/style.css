@@ -24,3 +24,6 @@
 
 /* Keep new catalog fields responsive; keyboard disclosure and explicit selection remain native. */
 #catalog-editor,#reuse-editor{border:1px solid var(--line);border-radius:10px;padding:12px;margin-block:12px;min-width:0}#catalog-editor>summary,#reuse-editor>summary{cursor:pointer;min-height:44px;font-weight:600;color:var(--action);overflow-wrap:anywhere}#catalog-edit-fields{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;min-width:0}#catalog-edit-fields p{grid-column:1/-1}#reuse-editor select{width:100%;min-width:0}#reuse-editor>label{margin-block:8px}#reuse-editor>.actions{align-items:center}#reuse-picks button{max-width:100%;overflow-wrap:anywhere}
+
+/* Explicit keyboard focus ring across native and typed views; do not rely on browser defaults. */
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outline-offset:3px}button:focus-visible{box-shadow:0 0 0 2px var(--surface)}
