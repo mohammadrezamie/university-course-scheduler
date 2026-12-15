@@ -37,11 +37,11 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const a=await managerContext.newPage(),b=await repContext.newPage();const wait=async(page,txt)=>page.locator("#status").filter({hasText:txt}).waitFor();
   async function loginUI(page,user,pass){await page.goto("https://example.invalid/");await page.locator("#signin input[name=username]").fill(user);await page.locator("#signin input[name=secret]").fill(pass);await page.locator("#signin button").click();await wait(page,"ورود موفق");assert.equal(await page.locator("#spaces option").count(),2);assert.ok(!(await page.locator("#spaces").textContent()).includes(other.name));assert.equal(await page.locator("#signin input[name=secret]").inputValue(),"");}
   async function select(page,id){await page.locator("#spaces").selectOption(space.id);await page.locator("#terms option[value='"+term.id+"']").waitFor({state:"attached"});await page.locator("#terms").selectOption(term.id);if(id){await page.locator("#files option[value='"+id+"']").waitFor({state:"attached"});await page.locator("#files").selectOption(id);await page.locator("#details").waitFor();await wait(page,"انجام شد");}else await wait(page,"انجام شد");}
-  const submit=async(page,form,values,msg)=>{for(const [name,value] of Object.entries(values)){const input=page.locator("#"+form+" [name="+name+"]");if(await input.evaluate(e=>e.tagName==="SELECT"))await input.selectOption(value);else await input.fill(value);}await page.locator("#"+form+" button").click();await wait(page,msg);};
+  const submit=async(page,form,values,msg)=>{for(const [name,value] of Object.entries(values)){const input=page.locator("#"+form+" [name="+name+"]");if(await input.evaluate(e=>e.tagName==="SELECT"))await input.selectOption(value);else await input.fill(value);}await page.locator("#"+form+" button:not([type=button])").click();await wait(page,msg);};
   await loginUI(a,g.username,password);await select(a);
   await submit(a,"new-file",{name:"Synthetic UI file"},"پرونده ثبت شد");const id=await a.locator("#files").inputValue();assert.ok(id);
   await submit(a,"new-course",{code:"001",name:"Synthetic UI mixed course",theory:"۱٫۵",practical:"۰٫۵"},"درس ثبت شد");
-  await submit(a,"new-teacher",{name:"Synthetic UI teacher",cap:"3"},"استاد ثبت شد");const course=await a.locator("#demand select option").nth(1).getAttribute("value");assert.ok(course);
+  await submit(a,"new-teacher",{name:"Synthetic UI teacher",cap:"5"},"استاد ثبت شد");const course=await a.locator("#demand select option").nth(1).getAttribute("value");assert.ok(course);
   await submit(a,"demand",{course,requested:"2"},"تقاضا ثبت شد");
   await loginUI(b,rep.username,repPassword);await select(b,id);assert.ok((await b.locator("#courses").textContent()).includes("Synthetic UI mixed course"));
   await submit(b,"demand",{course,requested:"۰"},"تقاضا ثبت شد");
@@ -50,13 +50,41 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a,id);assert.match(await a.locator("#courses tr").textContent(),/0/);
   const read=await call("file/read",{space:space.id,term:term.id,id},mgr),stamp={space:space.id,term:term.id,file:id,expectedRevision:read.revision,expectedTermRevision:read.termRevision,expectedFileRevision:read.file.revision};
   const teachers=await call("catalog/page",{stamp,kind:"instructor",limit:10,after:null},mgr);assert.equal(teachers.items.length,1);const demand=await call("demand/page",{stamp,limit:10,after:null},mgr);assert.equal(demand.items[0].requested,0);assert.equal(demand.items[0].demandRevision,2);
-  // Create a real draft with the existing backend; UI scheduling controls remain separate work.
-  let rev=stamp.expectedRevision,fr=stamp.expectedFileRevision;const base=()=>({space:space.id,term:term.id,expectedRevision:rev,expectedTermRevision:stamp.expectedTermRevision}),pins=()=>[{file:id,expectedFileRevision:fr}];
-  const off=await call("offering/create",{...base(),capacity:20,participants:[{file:id,course,expectedFileRevision:fr,kind:"main",seats:20,coverage:"pending",approvalRef:null,approver:null,programLabel:"Synthetic",cohortLabel:"Synthetic cohort"}]},mgr);rev=off.revision;fr++;
-  const ctx=await call("teaching/context/create",{...base(),name:"Synthetic UI context",files:pins(),rooms:[{name:"Room",capacity:20}]},mgr);rev=ctx.revision;fr++;
-  const session=await call("teaching/session/create",{...base(),context:ctx.context.id,files:pins(),offering:off.offering.id,instructorFile:id,instructor:teachers.items[0].id,room:ctx.context.rooms[0].id,day:0,startMinute:480,endMinute:600},mgr);rev=session.revision;fr++;
-  await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a,id);await a.locator("#report").click();await wait(a,"گزارش پیش‌نویس دریافت شد");await a.locator("#report-summary").filter({hasText:"1 جلسه"}).waitFor();
-  for(const [button,name] of [["png","vahedchi-student-r"+rev+".png"],["xlsx","vahedchi-education-r"+rev+".xlsx"]]){const event=a.waitForEvent("download");await a.locator("#"+button).click();const d=await event;assert.equal(d.suggestedFilename(),name);assert.equal(await d.failure(),null);const bytes=fs.readFileSync(await d.path());if(button==="png")assert.ok(pngSize(bytes).width>=1800);else assert.deepEqual([...bytes.slice(0,4)],[80,75,3,4]);await wait(a,"فایل دریافت شد");}
+  // All remaining local operational writes go through the actual browser controls.
+  const teacher=teachers.items[0].id;
+  await submit(a,"demand",{course,requested:"2"},"تقاضا ثبت شد");
+  await a.locator("#evaluation [name=instructor]").selectOption(teacher);await a.locator("#evaluation [name=course]").selectOption(course);await a.locator("#evaluation-read").click();await wait(a,"ارزیابی خوانده شد");
+  await submit(a,"evaluation",{instructor:teacher,course,K01:"80",K02:"80",K03:"80",K04:"80",K05:"80",K06:"80"},"ارزیابی ثبت شد");
+  await submit(a,"new-offering",{course,capacity:"20",seats:"20",program:"Synthetic program",cohort:"Synthetic cohort"},"گروه ثبت شد");
+  const offering=await a.locator("#offering option").nth(1).getAttribute("value");assert.ok(offering);
+  const pickOffering=async()=>{await a.locator("#offering").selectOption(offering);await wait(a,"گروه خوانده شد");};
+  await pickOffering();await a.locator("#configure-component").click();await wait(a,"جزء ثبت شد");
+  await submit(a,"new-context",{name:"Synthetic UI context",room:"Room A",capacity:"20",room2:"Room B",capacity2:"20"},"محیط ثبت شد");
+  await a.locator("#teacher-rule [name=instructor]").selectOption(teacher);await a.locator("#rule-read").click();await wait(a,"شرایط خوانده شد");
+  await submit(a,"teacher-rule",{instructor:teacher,course,day:"0",start:"08:00",end:"16:00",day2:"1",cap:"330"},"شرایط ثبت شد");
+  await submit(a,"teaching-policy",{course,reference:"Synthetic explicit minutes",theory:"50",practical:"100",gap:"30",day:"0",start:"08:00",day2:"1",start2:"08:00",minimum:"60"},"الگو ثبت شد");
+  await pickOffering();
+  const component=await a.locator("#manual-session [name=component] option").nth(1).getAttribute("value"),room=await a.locator("#manual-session [name=room] option").nth(1).getAttribute("value");assert.ok(component&&room);
+  await submit(a,"manual-session",{component,instructor:teacher,room,day:"0",start:"08:00",end:"10:35"},"جلسه ثبت شد");
+  const sessionId=await a.locator("#edit-session [name=id] option").nth(1).getAttribute("value");assert.ok(sessionId);
+  const pickSession=async(id=sessionId)=>{await a.locator("#edit-session [name=id]").selectOption(id);};
+  await pickSession();await a.locator("#session-lock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();assert.equal(await a.locator("#session-edit").isDisabled(),true);
+  await a.locator("#session-unlock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();
+  await submit(a,"edit-session",{id:sessionId,instructor:teacher,room,day:"1",start:"08:00",end:"10:35"},"جلسه ویرایش شد");
+  await pickOffering();await submit(a,"auto-plan",{newGroups:"1"},"پیشنهاد آماده است");const proposal=await a.locator("#proposals option").nth(1).getAttribute("value");assert.ok(proposal);await a.locator("#proposals").selectOption(proposal);await a.locator("#apply-plan").click();await wait(a,"پیشنهاد ثبت شد");
+  assert.equal(await a.locator("#sessions tr").count(),2);
+  const latest=await call("file/read",{space:space.id,term:term.id,id},mgr),pin={space:space.id,term:term.id,file:id,expectedRevision:latest.revision,expectedTermRevision:latest.termRevision,expectedFileRevision:latest.file.revision};
+  const ctx=await call("teaching/context/read",{stamp:pin},mgr),at={space:space.id,term:term.id,context:ctx.context.id,expectedRevision:latest.revision,expectedTermRevision:latest.termRevision};
+  const sessions=await call("teaching/sessions",{...at,limit:10,after:null},mgr);assert.equal(sessions.items.length,2);assert.equal(sessions.totalPhysicalOccupiedMinutes,310);
+  const original=sessions.items.find(x=>x.id===sessionId),clone=sessions.items.find(x=>x.id!==sessionId);assert.equal(original.day,1);assert.equal(original.revision,4);assert.equal(clone.day,0);assert.ok(sessions.items.every(x=>x.policyTiming.teachingMinutes===125&&x.policyTiming.occupiedMinutes===155));
+  const readback=await call("evaluation/read",{stamp:pin,instructor:teacher,course},mgr);assert.equal(readback.directScore,80);const progress=await call("demand/page",{stamp:pin,limit:10,after:null},mgr);assert.equal(progress.items[0].draftGroups,2);assert.equal(progress.items[0].remainingDraftGroups,0);
+  await a.locator("#report").click();await wait(a,"گزارش پیش‌نویس دریافت شد");await a.locator("#report-summary").filter({hasText:"2 جلسه"}).waitFor();
+  for(const [button,name] of [["png","vahedchi-student-r"+latest.revision+".png"],["mobile-png","vahedchi-student-r"+latest.revision+".zip"],["xlsx","vahedchi-education-r"+latest.revision+".xlsx"]]){const event=a.waitForEvent("download");await a.locator("#"+button).click();const d=await event;assert.equal(d.suggestedFilename(),name);assert.equal(await d.failure(),null);const bytes=fs.readFileSync(await d.path());if(button==="png")assert.ok(pngSize(bytes).width>=1800);else assert.deepEqual([...bytes.slice(0,4)],[80,75,3,4]);await wait(a,"فایل دریافت شد");}
+  await pickSession(clone.id);a.once("dialog",d=>d.accept());await a.locator("#session-cancel").click();await wait(a,"وضعیت جلسه ثبت شد");
+  await a.locator("#history").click();await wait(a,"تاریخچه خوانده شد");assert.match(await a.locator("#history-list").textContent(),/editDraftSession/);assert.match(await a.locator("#history-list").textContent(),/cancelDraftSession/);
+  a.once("dialog",d=>d.accept());await a.locator("#archive").click();await wait(a,"پرونده بایگانی شد");assert.equal(await a.locator("#new-course button").isDisabled(),true);
+  await a.locator("#report").click();await wait(a,"گزارش پیش‌نویس دریافت شد");await a.locator("#report-summary").filter({hasText:"1 جلسه"}).waitFor();
+  const archived=await call("file/read",{space:space.id,term:term.id,id},mgr);assert.equal(archived.file.archived,true);const rev=archived.revision;
   await call("revoke",{space:space.id,target:rep.membership.actor,expectedRevision:rev},mgr);
   await b.locator("#new-course input[name=name]").fill("Synthetic unsaved private input");await b.locator("#report").click();await wait(b,"دسترسی برقرار نیست");assert.equal(await b.locator("#details").isVisible(),false);assert.equal(await b.locator("#courses tr").count(),0);assert.equal(await b.locator("#new-course input[name=name]").inputValue(),"");
   assert.equal(await a.evaluate(()=>localStorage.length+sessionStorage.length),0);assert.equal(await a.evaluate(()=>document.cookie.includes("__Host-vahedchi-research")),false);
