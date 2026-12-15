@@ -1603,6 +1603,29 @@
       "limitations": "Same-file identity/average only; no production approval, cross-file identity, full migration, recovery or planner qualification.",
       "next": "Scoped draft participation/capacity, actual teaching context and planner integration.",
       "rollback": "Keep existing isolated verified schema and Node reference; no live store change."
+    },
+    {
+      "id": "scoped-consolidated-draft-82",
+      "decision": "VC-010",
+      "pr": 82,
+      "head": "f673abccd2af34b1887f34afbdd8e1c88c936171",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49555089761",
+          "outcome": "passed",
+          "scope": "36 locked groups including scoped consolidated capacity, all-file revisions, denial, rollback/reopen"
+        },
+        {
+          "id": "49555089824",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated draft offering experiment merged 35246fa6c61197850299e697b38e18a4da045c77",
+      "limitations": "No actual session, resource conflict, demand/official workload, full migration/recovery or publication qualification.",
+      "next": "Scoped draft teaching context and intervals; actual reviewed identity, timing and planner integration.",
+      "rollback": "Keep existing isolated verified schema and Node reference; no live store change."
     }
   ]
 }
