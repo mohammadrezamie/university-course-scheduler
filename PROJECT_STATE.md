@@ -341,3 +341,6 @@ Add an explicitly synthetic-only same-origin HTTP attachment handler that accept
 
 
 Attachment hardening follow-up: retain the one-export slot through response finish/close, abort stalled body or already-started attachment at absolute deadline, clear idle upload timeout after complete bounded input, verify every downloaded multi-PNG archive entry CRC. Extend actual browser test to hold a real render after the first authorized snapshot, refuse a concurrent export (503), revoke the active manager grant via the real scoped service during rendering, require second authorization to refuse any attachment (404), and reconcile post-revocation report revision before restart/restore. Exact CI required. This is a local synthetic boundary; independent production gateway and resource review remain open.
+
+
+Add a dependency-free fast Node HTTP boundary regression to both existing Node lanes: exact XLSX bytes, bounded malformed/oversize/header/cookie denial before upstream, wrong scope/cache response refusal and second-snapshot revision-change/revocation denial. Mock upstream only in this fast test; actual Rust/HTTPS Chromium attachment integration remains a separate required CI journey.
