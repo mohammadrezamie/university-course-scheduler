@@ -1,0 +1,27 @@
+name: Workspace scope contract (research only)
+on:
+  push:
+    paths:
+      - 'research/workspace-scope/**'
+      - '.github/workflows/workspace-scope.yml'
+  pull_request:
+    paths:
+      - 'research/workspace-scope/**'
+      - '.github/workflows/workspace-scope.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.24.0', '26.15.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node research/workspace-scope/test.cjs

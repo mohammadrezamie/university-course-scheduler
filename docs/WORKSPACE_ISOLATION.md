@@ -39,3 +39,6 @@ No actual production data, deployment or domain action is authorized by this dec
 
 ## VC-010 consolidated offering extension
 Shared offering participation may reference distinct official course identities across chart versions and programs, including changed credit/type, with explicitly reviewed coverage and separate allocation. Never collapse identities or imply equal workload/teaching time. External responsibility does not confer access. See [consolidated offerings](CONSOLIDATED_OFFERINGS.md), [#68](https://github.com/mohammadrezamie/university-course-scheduler/issues/68).
+
+## First isolated executable contract candidate
+See [scope experiment](../research/workspace-scope/README.md). Separate synthetic in-memory SQLite proof of memberships, per-workspace/file CAS, scoped bounded pagination, archive, audit and rollback. Exact-head tests pending; this is not authenticated Laravel integration, scoped recovery, real migration or shared-offering qualification. Existing global routes remain synthetic.

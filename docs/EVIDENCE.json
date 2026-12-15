@@ -1390,6 +1390,39 @@
       "limitations": "Numeric latency/payload output captured by harness; no full optimizer or multi-workspace qualification.",
       "next": "Scoped architecture, consolidated offering contracts, measured profiling and premium UI/motion.",
       "rollback": "Keep verified atomic baseline and Node reference."
+    },
+    {
+      "id": "native-motion-footer-72",
+      "decision": "VC-011",
+      "pr": 72,
+      "head": "4a11802e2a3dd0d79866c7d08e1288f6dcab8bd0",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49544804203",
+          "outcome": "passed",
+          "scope": "Node 22/26, generated consistency, Chromium normal/reduced motion, rapid navigation, seven marks, 20 screenshots"
+        },
+        {
+          "id": "49544804031",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49544804018",
+          "outcome": "passed",
+          "scope": "Education header contract"
+        },
+        {
+          "id": "49544804019",
+          "outcome": "passed",
+          "scope": "Migration inventory"
+        }
+      ],
+      "scope": "Native synthetic reference visual increment merged deffdb4b36717d9fb9f12afd67576a5e074c329f",
+      "limitations": "No actual screenshot inspection, physical device, Web Vitals, scoped API/UI or production approval.",
+      "next": "Scoped architecture, further premium visual workflows and actual acceptance.",
+      "rollback": "Keep prior working reference, no data/schema changes."
     }
   ]
 }
