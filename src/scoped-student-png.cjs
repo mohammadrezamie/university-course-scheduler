@@ -1,0 +1,107 @@
+"use strict";
+// Isolated, offline browser renderer. Accepts only the student projection and fixed checked-in assets.
+const fs=require("node:fs"),path=require("node:path"),{inflateSync}=require("node:zlib"),{studentModel}=require("./scoped-export-bridge");
+const ASSETS=path.resolve(__dirname,"../assets"),MARKS=["aidarc","azad-university","science-research-branch","takin","takinpro","takintech"];
+const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const data=(name,mime)=>"data:"+mime+";base64,"+fs.readFileSync(path.join(ASSETS,name)).toString("base64");
+const fmt=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+const credits=c=>[c.theoryCredits!=null?c.theoryCredits+" نظری":"",c.practicalCredits!=null?c.practicalCredits+" عملی":""].filter(Boolean).join(" / ");
+// Per-export limits, in addition to the per-image limits. A dense result is
+// all-or-nothing: never return a partially generated timetable or accumulate
+// hundreds of large buffers. These are conservative synthetic rehearsal limits.
+const MAX_BATCH_PIXELS=120_000_000,MAX_BATCH_BYTES=64*1024*1024,MAX_BATCH_FILES=64;
+function batchBudget(){
+ let pixels=0,bytes=0,files=0;
+ const fail=()=>{throw Error("Student image batch exceeds safe limits; use complete XLSX/HTML");};
+ return {
+  before(width,height){const n=width*height;if(!Number.isSafeInteger(n)||width<1||height<1||files>=MAX_BATCH_FILES||pixels+n>MAX_BATCH_PIXELS)fail();},
+  accept(width,height,length){this.before(width,height);if(!Number.isSafeInteger(length)||length<1||bytes+length>MAX_BATCH_BYTES)fail();pixels+=width*height;bytes+=length;files++;},
+  summary(){return {pixels,bytes,files};}
+ };
+}
+function card(c){return '<b class="time" dir="ltr">'+esc(c.start+" – "+c.end)+'</b><strong>'+esc(c.course)+'</strong><span>'+esc(c.instructor)+'</span><span>'+esc((c.group?"گروه "+c.group+(c.groupProvisional?" (پیشنهادی)":""):"شماره گروه نامشخص")+(credits(c)?" · "+credits(c):""))+'</span><span>'+esc(c.room)+'</span><span>'+esc(c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom,a.entryThrough].filter(Boolean).join(" · ")).join(" / "))+'</span>'+(c.segments.length>1?'<span>بخش‌های تدریس: '+esc(c.segments.map(s=>s.join(" – ")).join(" / "))+'</span>':"");}
+function shell(model,body,title,mobile=false){
+ const mark=data("branding/vahedchi-icon.svg","image/svg+xml"),font=data("fonts/estedad/Estedad-variable.woff2","font/woff2");
+ return '<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'"><style>@font-face{font-family:Estedad;src:url('+font+') format("woff2");font-weight:100 900}*{box-sizing:border-box}html,body{direction:ltr;margin:0}body{display:flex;justify-content:flex-start;align-items:flex-start;background:#F3F8FA;color:#0F1F5C;font-family:Estedad,Tahoma,sans-serif;font-size:15px;line-height:1.55}.paper{direction:rtl;flex:none;width:max-content;padding:20px;min-width:480px}header{display:flex;align-items:center;gap:14px;background:white;border-radius:12px;padding:14px 20px;margin-bottom:12px}header img{width:48px;height:48px}h1{font-size:23px;margin:0}header p{margin:2px 0;max-width:1000px;overflow-wrap:anywhere}.draft{color:#80520d;font-weight:700}.grid{display:flex;gap:4px;direction:rtl}.axis{width:76px;position:relative;flex:none;margin-top:44px}.axis span{position:absolute;right:4px;transform:translateY(-50%);direction:ltr;font-size:12px}.day{flex:none}.day h2{margin:0;height:44px;text-align:center;padding:8px;background:#A7E9E1;border-radius:7px;font-size:16px}.track{position:relative;background:white;border:1px solid #D0DFE2}.line{position:absolute;left:0;right:0;border-top:1px dashed #D0DFE2}.event{position:absolute;border:1px solid #D2AC6C;background:#FFF6E5;border-radius:7px;padding:6px;overflow:hidden;font-size:13px;overflow-wrap:anywhere;line-height:1.4}.event>*{display:block}.event strong{font-size:15px}.time{font-variant-numeric:tabular-nums}.detail{width:960px}.entry{margin:5px 0;padding:12px;background:white;border:1px solid #C8D8DA;border-radius:7px;display:grid;grid-template-columns:150px 1fr 1fr;gap:6px 12px;overflow-wrap:anywhere}.entry strong{font-size:17px}.entry .time{font-size:15px}.empty{padding:20px;background:white;border-radius:7px}footer{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:20px;background:white;border-radius:10px;padding:12px}footer img{width:64px;height:48px;object-fit:contain}footer .product{width:48px;height:48px}.paper.mobile{min-width:0;width:420px;padding:12px;font-size:16px}.paper.mobile .detail{width:100%;min-width:0}.paper.mobile .entry{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px}.paper.mobile .entry>*{min-width:0;overflow-wrap:anywhere}.paper.mobile .entry strong{font-size:18px}.paper.mobile header{padding:12px;gap:10px}.paper.mobile header>div{min-width:0}.paper.mobile header img{flex:none;width:40px;height:40px}.paper.mobile h1{font-size:20px}.paper.mobile footer{flex-wrap:wrap;gap:8px;padding:12px}.paper.mobile footer img{width:44px;height:36px}.paper.mobile footer .product{width:40px;height:36px}</style></head><body><main class="paper'+(mobile?" mobile":"")+'"><header><img alt="واحدچی" src="'+mark+'"><div><h1>واحدچی | '+esc(title)+'</h1><p>'+esc(model.term)+'</p><p>'+esc(model.scope||"")+' <span class="draft">پیش‌نویس</span></p></div></header>'+body+'<footer><img class="product" alt="واحدچی" src="'+mark+'">'+MARKS.map(m=>'<img alt="'+m+'" src="'+data("branding/"+m+".webp","image/webp")+'">').join("")+'</footer></main></body></html>';
+}
+function timeline(model,days){
+ const min=Math.min(60,...days.flatMap(d=>d.classes.map(c=>c.duration))),scale=Math.max(1.6,112/min),height=Math.ceil((model.end-model.start)*scale),lane=240;
+ const lines=[];for(let t=model.start;t<=model.end;t+=60)lines.push({t,y:(t-model.start)*scale});
+ if(lines.at(-1)?.t!==model.end)lines.push({t:model.end,y:height});
+ const axis='<div class="axis" style="height:'+height+'px">'+lines.map(t=>'<span style="top:'+t.y+'px">'+fmt(t.t)+'</span>').join("")+'</div>';
+ const body=days.map(d=>{const width=Math.max(1,d.lanes)*lane;return '<section class="day" style="width:'+width+'px"><h2>'+esc(d.label)+'</h2><div class="track" style="height:'+height+'px">'+lines.map(t=>'<div class="line" style="top:'+t.y+'px"></div>').join("")+d.classes.map(c=>{const w=width/Math.max(1,c.clusterLanes||d.lanes);return '<article class="event" style="right:'+(c.lane*w+3)+'px;top:'+(c.offset*scale+2)+'px;width:'+(w-6)+'px;height:'+Math.max(1,c.duration*scale-4)+'px">'+card(c)+'</article>';}).join("")+'</div></section>';}).join("");
+ return shell(model,'<div class="grid">'+axis+body+'</div>',days.length===7?"برنامه هفتگی دروس":"برنامه "+days[0].label);
+}
+function detail(model,d,items,index,total,mobile=false){
+ return shell(model,'<section class="detail"><h2>'+esc(d.label+" — فهرست کامل، بخش "+index+" از "+total)+'</h2><p>'+(mobile?"نمای روزانه برای مطالعه در گوشی؛ ساعت‌های مشترک نشان‌دهنده هم‌پوشانی هستند.":"نمای جایگزین برای برنامه متراکم؛ ساعت‌های مشترک نشان‌دهنده هم‌پوشانی هستند.")+'</p>'+(items.length?items.map(c=>'<article class="entry">'+card(c)+'</article>').join(""):'<p class="empty">کلاسی ثبت نشده است.</p>')+'</section>',"برنامه دروس",mobile);
+}
+function pngSize(b){if(b.length<24||!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw Error("Invalid PNG");return {width:b.readUInt32BE(16),height:b.readUInt32BE(20)};}
+// Validate actual screenshot pixels at interior points of every weekday header and
+// the far edges of the white header/footer. Geometry alone missed a Chromium RTL
+// wide-element capture bug. Decode only bounded 8-bit RGB/RGBA scanlines.
+function verifyPixels(bytes,points){
+ const {width,height}=pngSize(bytes);if(width*height>24_000_000)throw Error("PNG pixel bound");
+ const chunks=[];let channels=0;
+ for(let p=8;p+12<=bytes.length;){const n=bytes.readUInt32BE(p),type=bytes.toString("ascii",p+4,p+8);if(p+12+n>bytes.length)throw Error("Truncated PNG");
+  if(type==="IHDR"){if(n!==13||bytes[p+16]!==8||bytes[p+20]!==0)throw Error("Unsupported PNG scanline");channels=bytes[p+17]===2?3:bytes[p+17]===6?4:0;}
+  if(type==="IDAT")chunks.push(bytes.subarray(p+8,p+8+n));p+=n+12;if(type==="IEND")break;
+ }
+ if(!channels||!chunks.length)throw Error("Unsupported PNG color type");
+ const stride=width*channels,raw=inflateSync(Buffer.concat(chunks),{maxOutputLength:(stride+1)*height});if(raw.length!==(stride+1)*height)throw Error("PNG scanline length");
+ const wanted=new Map();for(const q of points){const x=Math.floor(q.x*2),y=Math.floor(q.y*2);if(x<0||y<0||x>=width||y>=height)throw Error("Screenshot point outside PNG");if(!wanted.has(y))wanted.set(y,[]);wanted.get(y).push({...q,x});}
+ let prior=Buffer.alloc(stride),row=Buffer.alloc(stride);const last=Math.max(...wanted.keys());
+ const paeth=(a,b,c)=>{const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;};
+ for(let y=0;y<=last;y++){
+  const pos=y*(stride+1),filter=raw[pos];if(filter>4)throw Error("PNG filter");
+  for(let i=0;i<stride;i++){const a=i>=channels?row[i-channels]:0,b=prior[i],c=i>=channels?prior[i-channels]:0;row[i]=(raw[pos+1+i]+(filter===0?0:filter===1?a:filter===2?b:filter===3?Math.floor((a+b)/2):paeth(a,b,c)))&255;}
+  for(const q of wanted.get(y)||[]){const i=q.x*channels;for(let k=0;k<3;k++)if(Math.abs(row[i+k]-q.rgb[k])>3)throw Error("Screenshot pixel mismatch: "+q.label);}
+  [prior,row]=[row,prior];
+ }
+}
+async function studentPng(browser,snapshot,{format="weekly"}={}){
+ if(!["weekly","mobile"].includes(format))throw Error("Unsupported student image format");
+ const model=studentModel(snapshot),budget=batchBudget(),context=await browser.newContext({deviceScaleFactor:2,viewport:{width:1440,height:900},javaScriptEnabled:true});
+ let page;try{
+  page=await context.newPage();await page.route("**/*",route=>route.abort());
+  async function shot(html,name,expectedEvents){
+   await page.setContent(html,{waitUntil:"load"});
+   const metrics=await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));const p=document.querySelector(".paper"),b=p.getBoundingClientRect();return {w:Math.ceil(b.width),h:Math.ceil(b.height),marks:document.querySelectorAll("footer img").length,events:document.querySelectorAll(".event,.entry").length,font:document.fonts.check("15px Estedad"),overflow:[...document.querySelectorAll(".event,.entry")].some(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1)};});
+   if(metrics.marks!==7||!metrics.font)throw Error("Required local brand assets unavailable");
+   if(metrics.events!==expectedEvents)throw Error("Student image event count mismatch");
+   if(metrics.overflow||metrics.w*2>12000||metrics.h*2>12000||metrics.w*metrics.h*4>24_000_000)return null;
+   // Expand viewport to the entire intrinsic RTL paper, but anchor it physically
+   // at x=0 using a left-to-right outer shell. Avoid element screenshots whose
+   // crop rectangle can be wrong for wide RTL content.
+   budget.before(metrics.w*2,metrics.h*2);
+   await page.setViewportSize({width:metrics.w,height:metrics.h});
+   const layout=await page.evaluate(()=>{
+    const paper=document.querySelector(".paper"),b=paper.getBoundingClientRect();
+    const nodes=[...document.querySelectorAll("header,footer,.day,.track,.event,.entry,footer img")];
+    const inside=nodes.every(n=>{const r=n.getBoundingClientRect();return r.left>=b.left-.5&&r.right<=b.right+.5&&r.top>=b.top-.5&&r.bottom<=b.bottom+.5;});
+    const points=[...document.querySelectorAll(".day h2")].map((e,i)=>{const r=e.getBoundingClientRect();return {x:r.left+12,y:r.top+8,rgb:[167,233,225],label:"weekday "+i};});
+    for(const [i,e] of [...document.querySelectorAll(".event,.entry")].entries()){const r=e.getBoundingClientRect();points.push({x:r.left+3,y:r.top+Math.min(12,r.height/2),rgb:e.classList.contains("event")?[255,246,229]:[255,255,255],label:"class "+i});}
+    for(const selector of ["header","footer"]){const r=document.querySelector(selector).getBoundingClientRect();for(const [x,side] of [[r.left+10,"left"],[r.right-10,"right"]])points.push({x,y:r.top+12,rgb:[255,255,255],label:selector+" "+side});}
+    return {x:b.x,y:b.y,w:Math.ceil(b.width),h:Math.ceil(b.height),inside,points,scrollW:document.documentElement.scrollWidth,scrollH:document.documentElement.scrollHeight};
+   });
+   if(layout.x!==0||layout.y!==0||layout.w!==metrics.w||layout.h!==metrics.h||!layout.inside||layout.scrollW!==metrics.w||layout.scrollH!==metrics.h)throw Error("Full-paper capture geometry mismatch");
+   const bytes=await page.screenshot({type:"png",fullPage:true,scale:"device",animations:"disabled",timeout:15000});
+   const size=pngSize(bytes);if(size.width!==metrics.w*2||size.height!==metrics.h*2||size.width<800||bytes.length>25_000_000)throw Error("PNG size guard");
+   verifyPixels(bytes,layout.points);
+   budget.accept(size.width,size.height,bytes.length);
+   return {name,bytes,...size};
+  }
+  const total=model.days.reduce((n,d)=>n+d.classes.length,0);
+  if(format==="weekly"){const whole=await shot(timeline(model,model.days),"weekly.png",total);if(whole)return {mode:"weekly",files:[whole]};}
+  const files=[];
+  for(const [i,d] of model.days.entries()){
+   if(format==="weekly"){const single=await shot(timeline(model,[d]),"day-"+i+".png",d.classes.length);if(single){files.push(single);continue;}}
+   const pageSize=format==="mobile"?8:20;
+   const batches=[];for(let j=0;j<d.classes.length;j+=pageSize)batches.push(d.classes.slice(j,j+pageSize));if(!batches.length)batches.push([]);
+   for(const [j,items] of batches.entries()){
+    const result=await shot(detail(model,d,items,j+1,batches.length,format==="mobile"),(format==="mobile"?"mobile-":"")+"day-"+i+"-part-"+(j+1)+".png",items.length);if(!result)throw Error("Dense image layout exceeds safe bounds; use complete XLSX/HTML");files.push(result);
+   }
+  }
+  return {mode:format==="mobile"?"mobile":"daily",files};
+ }finally{await context.close();}
+}
+module.exports={studentPng,pngSize,verifyPixels,batchBudget};

@@ -4,6 +4,8 @@ on:
     paths:
       - 'research/laravel-rust-storage/**'
       - 'src/scoped-export-bridge.js'
+      - 'src/scoped-student-png.cjs'
+      - 'tests/scoped-report-render.cjs'
       - 'src/education-report.js'
       - 'src/export-files.js'
       - 'tests/scoped-export-bridge.test.js'
@@ -29,6 +31,8 @@ jobs:
     env:
       CARGO_BUILD_JOBS: '2'
       VAHEDCHI_TEST_EXPORT_BRIDGE: '1'
+      VAHEDCHI_TEST_REPORT_RENDER: '1'
+      VAHEDCHI_REPORT_ARTIFACTS: /tmp/vch-scoped-report
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,12 +43,21 @@ jobs:
         working-directory: research/laravel-rust-storage
         run: |
           echo 'e60a783811da4ad7f223949773a3e5d35ecae80a14e1ebdca7bd0a486a80af02  Cargo.lock' | sha256sum --check --strict
+      - run: npm install --no-save --package-lock=false playwright@1.66.0
+      - run: npx playwright install --with-deps chromium
       - name: Run actual Laravel migration and HTTP transaction tests
         run: cargo +1.100.1 test --locked --manifest-path research/laravel-rust-storage/Cargo.toml
       - name: Build and exercise the actual scoped candidate process
         run: |
           cargo +1.100.1 build --locked --manifest-path research/laravel-rust-storage/Cargo.toml
           node research/laravel-rust-storage/tests/process-smoke.cjs research/laravel-rust-storage/target/debug/vahedchi-laravel-storage-research
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-synthetic-report-visuals
+          path: /tmp/vch-scoped-report/
+          retention-days: 7
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
         with:

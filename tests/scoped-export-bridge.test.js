@@ -13,9 +13,10 @@ const report=bridge.educationModel(education);assert.equal(report.rows.length,2)
 const edu=bridge.educationFiles(education),sheet=edu.workbookParts().get("xl/worksheets/sheet2.xml");
 assert.ok(sheet.includes('O1')&&sheet.includes('rightToLeft="1"')&&sheet.includes('=Main &lt;course&gt;')&&sheet.includes('r="H2"><v>0</v>')&&!sheet.includes("<f>"));assert.deepEqual([...edu.xlsx().slice(0,4)],[80,75,3,4]);
 const st=bridge.studentModel(student),st2=bridge.studentModel(student2);assert.equal(st.days.length,7);assert.equal(st.days[0].classes.length,1);assert.equal(st2.days[0].classes.length,2);assert.equal(st2.days[0].classes[0].group,st2.days[0].classes[1].group);assert.equal(st2.days[0].classes[0].theoryCredits,1.5);assert.equal(st2.days[0].classes[0].segments.length,0);
+if(http){assert.equal(st.scope,"Engineering · Bachelor · Systems");assert.equal(st.days[0].classes[0].group,"007");assert.equal(st.days[0].classes[0].groupProvisional,false);assert.equal(st2.days[0].classes[0].groupProvisional,true);}
 const studentFile=bridge.studentFiles(student),svg=studentFile.svg();assert.ok(svg.includes("=Main &lt;course&gt;")&&!svg.includes("Equivalent course"));assert.deepEqual([...studentFile.xlsx().slice(0,4)],[80,75,3,4]);
 assert.ok(![...edu.workbookParts().values(),...studentFile.workbookParts().values(),svg].some(s=>s.includes("PRIVATE_")));
-assert.throws(()=>bridge.studentModel({...student,publicationAllowed:true}));
+assert.throws(()=>bridge.studentModel({...student,publicationAllowed:true}));assert.throws(()=>bridge.studentModel(education));
 const overlap=structuredClone(student);const other=structuredClone(overlap.offerings[0]);other.id+="x";other.sessions[0].id+="x";overlap.offerings.push(other);const model=bridge.studentModel(overlap);assert.equal(model.days[0].lanes,2);assert.notEqual(model.days[0].classes[0].lane,model.days[0].classes[1].lane);
 const midnight=structuredClone(student);midnight.offerings[0].sessions[0].startMinute=1320;midnight.offerings[0].sessions[0].endMinute=1440;assert.equal(bridge.studentModel(midnight).days[0].classes[0].end,"24:00");
 const unknown=structuredClone(education);unknown.demand[0].requested=null;assert.match(bridge.educationModel(unknown).rows[1].notes,/تقاضا نامشخص/);

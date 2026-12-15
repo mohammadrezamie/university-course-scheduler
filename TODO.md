@@ -80,4 +80,6 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 
 - [ ] #110 shared review and external coordination; exact process and report parity required.
 
-- [ ] #110 exact actual external review/aggregate-reservation, report, rollback and restart regression pending.
+- [x] #110 merged via PR #131 (`ad134b9c84b28ce7aafa9d802c136b965ae01e11`); verified issue state.
+
+- [ ] #113 independent technical student PNG delivery: exact CI, downloaded image inspection and merge required; #112/#117 remain separate acceptance gates.
