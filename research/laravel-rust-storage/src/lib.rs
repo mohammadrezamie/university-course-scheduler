@@ -12,12 +12,10 @@ mod tests {
     use sha2::{Digest, Sha256};
 
     db::migrations!(fn storage_migrations = "migrations");
+    mod accounts;
     const MAX_REV: i64 = 9_007_199_254_740_991;
     const TERM: &str = "T-1";
     const ARCHIVED: &str = "T-2";
-    // Deliberately public synthetic fixtures. NOT usable production credentials.
-    const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
     #[derive(Deserialize, Serialize, Default, laravel::validation::Validate)]
     #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
@@ -59,7 +57,7 @@ mod tests {
         let conn = db::default_connection()?;
         // One serialized read transaction for current membership, revision and header.
         let result = conn.transaction(async |tx| {
-            let actor = tx.query("SELECT id FROM members WHERE token_digest=? AND active=1").bind(&token).select_one().await?;
+            let actor = tx.query("SELECT m.id AS id FROM members m JOIN auth_accounts a ON a.id=m.id JOIN auth_sessions s ON s.account_id=m.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()").bind(&token).select_one().await?;
             laravel::abort_unless(actor.is_some(), 401)?;
             let row = tx.query("SELECT archived, COALESCE(header,'null') AS header FROM terms WHERE id=?").bind(&input.term).select_one().await?;
             laravel::abort_unless(row.is_some(), 404)?;
@@ -79,9 +77,9 @@ mod tests {
         let conn = db::default_connection()?;
         let revision = conn.transaction(async |tx| {
             // Acquire the write lock with an authenticated conditional CAS before other reads.
-            let changed = tx.query("UPDATE workspace_revision SET revision=revision+1 WHERE id=1 AND revision=? AND EXISTS(SELECT 1 FROM members WHERE token_digest=? AND active=1) AND EXISTS(SELECT 1 FROM terms WHERE id=? AND archived=0) AND (SELECT count(*) FROM header_audit)<100000")
+            let changed = tx.query("UPDATE workspace_revision SET revision=revision+1 WHERE id=1 AND revision=? AND EXISTS(SELECT m.id AS id FROM members m JOIN auth_accounts a ON a.id=m.id JOIN auth_sessions s ON s.account_id=m.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()) AND EXISTS(SELECT 1 FROM terms WHERE id=? AND archived=0) AND (SELECT count(*) FROM header_audit)<100000")
                 .bind(input.expected_revision).bind(&token).bind(&input.term).update().await?;
-            let actor = tx.query("SELECT id FROM members WHERE token_digest=? AND active=1").bind(&token).select_one().await?;
+            let actor = tx.query("SELECT m.id AS id FROM members m JOIN auth_accounts a ON a.id=m.id JOIN auth_sessions s ON s.account_id=m.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()").bind(&token).select_one().await?;
             laravel::abort_unless(actor.is_some(), 401)?;
             let actor: String = actor.expect("checked").try_get("id")?;
             let row = tx.query("SELECT archived, COALESCE(header,'null') AS header FROM terms WHERE id=?").bind(&input.term).select_one().await?;
@@ -116,6 +114,9 @@ mod tests {
             .with_migrations(storage_migrations())
             .with_routing(|routing, _| {
                 routing.routes(|route| {
+                    route.post("/research/v1/auth/login", accounts::login);
+                    route.post("/research/v1/auth/logout", accounts::logout);
+                    route.post("/research/v1/auth/manage", accounts::manage);
                     route.post("/research/v1/header/read", read);
                     route.post("/research/v1/header/write", write);
                 });
@@ -139,13 +140,14 @@ mod tests {
         first.command("migrate").await.assert_successful();
         first.command("migrate").await.assert_successful();
         let db = connection(&first).await?;
-        for (actor, token) in [("synthetic-a",A),("synthetic-b",B)] {
-            db.query("INSERT INTO members VALUES(?,?,1)").bind(actor).bind(digest(token)).insert().await?;
-        }
+        let a_secret = accounts::seed(&db,"synthetic-a","root","root").await?;
+        let b_secret = accounts::seed(&db,"synthetic-b","member","member").await?;
+        let a_token = accounts::login_token(&first,"root",&a_secret).await;
+        let b_token = accounts::login_token(&first,"member",&b_secret).await;
         db.query("INSERT INTO terms VALUES (?,0,NULL),(?,1,NULL)").bind(TERM).bind(ARCHIVED).insert().await?;
         let read_body = json!({"term":TERM});
         first.post("/research/v1/header/read").json(read_body.clone()).await.assert_status(401);
-        first.post("/research/v1/header/read").header("authorization",auth(A)).json(read_body.clone()).await.assert_ok()
+        first.post("/research/v1/header/read").header("authorization",auth(&a_token)).json(read_body.clone()).await.assert_ok()
             .assert_json(json!({"revision":0,"term":TERM,"archived":false,"header":null}));
         for invalid in [
             json!({"term":TERM,"expectedRevision":0,"header":{"major":null}}),
@@ -154,20 +156,20 @@ mod tests {
             json!({"term":TERM,"expectedRevision":0,"header":{"major":"x\u{0000}y"}}),
             json!({"term":TERM,"expectedRevision":0,"header":{},"actor":"synthetic-b"}),
         ] {
-            first.post("/research/v1/header/write").header("authorization",auth(A)).json(invalid).await.assert_status(422);
+            first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(invalid).await.assert_status(422);
         }
-        first.post("/research/v1/header/write").header("authorization",auth(A)).json(body(ARCHIVED,0,"Denied")).await.assert_status(403);
-        first.post("/research/v1/header/write").header("authorization",auth(A)).json(body("missing",0,"Denied")).await.assert_status(404);
+        first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(body(ARCHIVED,0,"Denied")).await.assert_status(403);
+        first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(body("missing",0,"Denied")).await.assert_status(404);
         first.post("/research/v1/header/write").header("authorization",auth("cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc")).json(body(TERM,0,"Denied")).await.assert_status(401);
-        first.post("/research/v1/header/write").header("authorization",auth(A)).json(body(TERM,0,"\u{FEFF} رشته آزمایشی \u{00A0}")).await.assert_ok()
+        first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(body(TERM,0,"\u{FEFF} رشته آزمایشی \u{00A0}")).await.assert_ok()
             .assert_json(json!({"revision":1,"result":{"ok":true}}));
-        first.post("/research/v1/header/read").header("authorization",auth(B)).json(read_body.clone()).await.assert_ok()
+        first.post("/research/v1/header/read").header("authorization",auth(&b_token)).json(read_body.clone()).await.assert_ok()
             .assert_json(json!({"revision":1,"term":TERM,"archived":false,"header":expected("رشته آزمایشی")}));
-        first.post("/research/v1/header/write").header("authorization",auth(B)).json(body(TERM,0,"Stale")).await.assert_status(409);
+        first.post("/research/v1/header/write").header("authorization",auth(&b_token)).json(body(TERM,0,"Stale")).await.assert_status(409);
         // Two independent authenticated HTTP contenders with the same revision; one writer pool.
         let (a,b) = tokio::join!(
-            first.post("/research/v1/header/write").header("authorization",auth(A)).json(body(TERM,1,"Synthetic A")),
-            first.post("/research/v1/header/write").header("authorization",auth(B)).json(body(TERM,1,"Synthetic B"))
+            first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(body(TERM,1,"Synthetic A")),
+            first.post("/research/v1/header/write").header("authorization",auth(&b_token)).json(body(TERM,1,"Synthetic B"))
         );
         // Determine the winner from durable revision/actor rather than completion order.
         let rows = db.query("SELECT revision,actor,before_header,after_header FROM header_audit ORDER BY revision").select().await?;
@@ -181,22 +183,26 @@ mod tests {
         assert_eq!(serde_json::from_str::<Value>(&rows[1].try_get::<String>("after_header")?)?,expected(major));
         // A DB-level audit failure after the revision and header update must roll back both.
         db.query("CREATE TRIGGER reject_audit BEFORE INSERT ON header_audit BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
-        first.post("/research/v1/header/write").header("authorization",auth(A)).json(body(TERM,2,"Must roll back")).await.assert_status(500);
+        first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(body(TERM,2,"Must roll back")).await.assert_status(500);
         db.query("DROP TRIGGER reject_audit").statement().await?;
         assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(2));
         assert_eq!(db.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?,Some(2));
         db.query("UPDATE members SET active=0 WHERE id='synthetic-b'").update().await?;
-        first.post("/research/v1/header/read").header("authorization",auth(B)).json(read_body.clone()).await.assert_status(401);
-        first.post("/research/v1/header/write").header("authorization",auth(B)).json(body(TERM,2,"Revoked")).await.assert_status(401);
+        first.post("/research/v1/header/read").header("authorization",auth(&b_token)).json(read_body.clone()).await.assert_status(401);
+        first.post("/research/v1/header/write").header("authorization",auth(&b_token)).json(body(TERM,2,"Revoked")).await.assert_status(401);
         db.close().await;
         drop(first);
         let reopened = app(dir.path(),false);
         reopened.command("migrate").await.assert_successful();
-        reopened.post("/research/v1/header/read").header("authorization",auth(A)).json(read_body).await.assert_ok()
+        let reopened_db = connection(&reopened).await?;
+        accounts::clear_sessions(&reopened_db).await?;
+        reopened.post("/research/v1/header/read").header("authorization",auth(&a_token)).json(read_body.clone()).await.assert_status(401);
+        let a_token = accounts::login_token(&reopened,"root",&a_secret).await;
+        reopened.post("/research/v1/header/read").header("authorization",auth(&a_token)).json(read_body).await.assert_ok()
             .assert_json(json!({"revision":2,"term":TERM,"archived":false,"header":expected(major)}));
         let db = connection(&reopened).await?;
         assert_eq!(db.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?,Some(2));
-        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(1));
+        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(2));
         db.close().await;
         Ok(())
     }

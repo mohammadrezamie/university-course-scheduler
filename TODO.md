@@ -113,3 +113,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Initial Laravel SQLite integration test and documentation passed; capture observed lock and add required digest and separate audit matrix lane.
 - [ ] Verify captured digest, locked integration and both advisory/license lanes at new exact head; review findings before merge. Production authentication and recovery remain open.
+
+- [x] Add test-only account lifecycle source and versioned session migration, root-only management and revocation integrated with header transactions; exact CI pending.
+- [ ] Verify parent PR #40 and stacked lifecycle CI; review credential comparison, browser session cookies/CSRF, rate controls, startup invalidation and offline recovery before runtime adoption.
