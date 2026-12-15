@@ -107,7 +107,7 @@ pub(super) async fn manage(request: Request) -> laravel::Result<Response> {
         }
         let username=input.username.as_deref().unwrap_or("");
         laravel::abort_unless(valid_name(username),422)?;
-        laravel::abort_unless(tx.query("SELECT count(*) FROM auth_audit").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
+        laravel::abort_unless(tx.query("SELECT (SELECT count(*) FROM auth_audit)+(SELECT count(*) FROM root_recovery_audit)").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
         let (target,before_active,before_gen,after_active,after_gen,result)=if input.operation=="create" {
             laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts").scalar::<i64>().await?.unwrap_or(100)<100,409)?;
             laravel::abort_unless(tx.query("SELECT id FROM auth_accounts WHERE username=?").bind(username).select_one().await?.is_none(),409)?;
@@ -261,6 +261,85 @@ async fn cookie_only_origin_guard_rotation_and_no_store() -> laravel::Result<()>
     browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&new_token).json(read).await.assert_status(401);
     assert_eq!(db.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?,Some(0));
     assert_eq!(db.query("SELECT count(*) FROM auth_audit").scalar::<i64>().await?,Some(0));
+    db.close().await;
+    Ok(())
+}
+
+// Offline synthetic rehearsal only: caller must stop all writers and independently verify
+// a paired backup first. No HTTP route or CLI exposes this function. The exact stable ID
+// and previously observed generation are preconditions, not substitutes for OS authorization.
+async fn recover_root_offline(conn: &db::Connection, expected_id: &str, expected_generation: i64) -> laravel::Result<String> {
+    conn.transaction(async |tx| {
+        tx.query("UPDATE auth_throttle SET attempts=attempts WHERE id=1").update().await?;
+        laravel::abort_unless(!expected_id.is_empty() && (1..MAX_REV).contains(&expected_generation),422)?;
+        let root=tx.query("SELECT a.id,a.generation FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND m.active=1").select_one().await?;
+        laravel::abort_unless(root.is_some(),409)?;
+        let root=root.expect("checked");
+        let id:String=root.try_get("id")?; let generation:i64=root.try_get("generation")?;
+        laravel::abort_unless(id==expected_id && generation==expected_generation,409)?;
+        laravel::abort_unless(tx.query("SELECT (SELECT count(*) FROM auth_audit)+(SELECT count(*) FROM root_recovery_audit)").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
+        let secret=random(); let salt=random();
+        let changed=tx.query("UPDATE auth_accounts SET salt=?,generation=generation+1 WHERE id=? AND role='root' AND generation=?").bind(&salt).bind(&id).bind(generation).update().await?;
+        laravel::abort_unless(changed==1,409)?;
+        let changed=tx.query("UPDATE members SET token_digest=? WHERE id=? AND active=1").bind(verifier(&salt,&secret)).bind(&id).update().await?;
+        laravel::abort_unless(changed==1,409)?;
+        // Stopped-service recovery is a maintenance boundary: retire every prior session.
+        tx.query("DELETE FROM auth_sessions").delete().await?;
+        tx.query("INSERT INTO root_recovery_audit(actor,target,at,before_generation,after_generation) VALUES('offline-operator',?,unixepoch(),?,?)").bind(&id).bind(generation).bind(generation+1).insert().await?;
+        Ok(secret)
+    }).await
+}
+
+#[tokio::test]
+async fn offline_root_recovery_exact_identity_atomic_and_restart() -> laravel::Result<()> {
+    let dir=tempfile::tempdir()?;
+    let first=app(dir.path(),true);
+    first.command("migrate").await.assert_successful();
+    let db=connection(&first).await?;
+    let root_secret=seed(&db,"synthetic-root","root","root").await?;
+    let member_secret=seed(&db,"synthetic-member","member","member").await?;
+    let root=login_token(&first,"root",&root_secret).await;
+    let member=login_token(&first,"member",&member_secret).await;
+    db.query("INSERT INTO terms VALUES (?,0,NULL)").bind(TERM).insert().await?;
+    browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,&member).json(body(TERM,0,"Preserved")).await.assert_ok();
+    // An online operation cannot invoke offline recovery, even as root.
+    browser(&first,"/research/v1/auth/manage").cookie(SESSION_COOKIE,&root).json(json!({"operation":"recover-root","username":"root"})).await.assert_status(422);
+    assert!(recover_root_offline(&db,"synthetic-member",1).await.is_err());
+    assert!(recover_root_offline(&db,"synthetic-root",2).await.is_err());
+    assert!(recover_root_offline(&db,"synthetic-root",MAX_REV).await.is_err());
+    assert_eq!(db.query("SELECT count(*) FROM root_recovery_audit").scalar::<i64>().await?,Some(0));
+    // Inject DB audit failure after all changes; verify complete rollback.
+    db.query("CREATE TRIGGER reject_root_recovery BEFORE INSERT ON root_recovery_audit BEGIN SELECT RAISE(ABORT,'synthetic recovery audit failure'); END").statement().await?;
+    assert!(recover_root_offline(&db,"synthetic-root",1).await.is_err());
+    assert_eq!(db.query("SELECT generation FROM auth_accounts WHERE role='root'").scalar::<i64>().await?,Some(1));
+    assert_eq!(db.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?,Some(2));
+    browser(&first,"/research/v1/header/read").cookie(SESSION_COOKIE,&root).json(json!({"term":TERM})).await.assert_ok();
+    let extra=login_token(&first,"root",&root_secret).await;
+    db.query("DROP TRIGGER reject_root_recovery").statement().await?;
+    let new_secret=recover_root_offline(&db,"synthetic-root",1).await?;
+    assert_ne!(new_secret,root_secret);
+    assert!(recover_root_offline(&db,"synthetic-root",1).await.is_err());
+    assert_eq!(db.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?,Some(0));
+    assert_eq!(db.query("SELECT count(*) FROM auth_accounts").scalar::<i64>().await?,Some(2));
+    assert_eq!(db.query("SELECT generation FROM auth_accounts WHERE role='member'").scalar::<i64>().await?,Some(1));
+    assert_eq!(db.query("SELECT generation FROM auth_accounts WHERE role='root'").scalar::<i64>().await?,Some(2));
+    assert_eq!(db.query("SELECT count(*) FROM root_recovery_audit WHERE actor='offline-operator' AND target='synthetic-root' AND before_generation=1 AND after_generation=2").scalar::<i64>().await?,Some(1));
+    db.close().await;
+    drop(first);
+    let reopened=app(dir.path(),false);
+    reopened.command("migrate").await.assert_successful();
+    for retired in [&root,&member,&extra] {
+        browser(&reopened,"/research/v1/header/read").cookie(SESSION_COOKIE,retired).json(json!({"term":TERM})).await.assert_status(401);
+    }
+    browser(&reopened,"/research/v1/auth/login").json(json!({"username":"root","secret":root_secret})).await.assert_status(401);
+    let fresh=login_token(&reopened,"root",&new_secret).await;
+    let member_fresh=login_token(&reopened,"member",&member_secret).await;
+    for token in [&fresh,&member_fresh] {
+        browser(&reopened,"/research/v1/header/read").cookie(SESSION_COOKIE,token).json(json!({"term":TERM})).await.assert_ok().assert_json(json!({"revision":1,"header":expected("Preserved")}));
+    }
+    let db=connection(&reopened).await?;
+    assert_eq!(db.query("SELECT count(*) FROM root_recovery_audit").scalar::<i64>().await?,Some(1));
+    assert_eq!(db.query("SELECT count(*) FROM header_audit WHERE actor='synthetic-member'").scalar::<i64>().await?,Some(1));
     db.close().await;
     Ok(())
 }

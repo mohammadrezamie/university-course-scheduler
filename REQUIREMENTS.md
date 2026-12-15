@@ -129,3 +129,5 @@ Rust account candidates must deny legacy direct bearer fixtures, require server-
 Browser session candidate must use opaque host-only Secure HttpOnly SameSite cookies, never return the session token in JSON, enforce a trusted exact origin and JSON POST contract without relying on client-supplied Host, rotate on successful re-login and revoke on logout. Deny bearer fallback; prevent caching successful private responses. Verify CSRF denial and cookie behavior on actual HTTPS before release.
 
 Account list requires authenticated root but no target username; account mutations require a valid target username. Preserve permission and input-denial tests.
+
+Offline protected-root recovery must require exact existing active root ID and previously observed generation, never create/promote an account, preserve domain and member credentials, atomically rotate root verifier, increment generation, retire all sessions and record distinct offline-operator audit within shared bounds. No online recovery endpoint; production requires verified paired backup, stopped writers and private OS operator authorization.

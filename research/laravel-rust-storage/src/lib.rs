@@ -219,7 +219,7 @@ mod tests {
             .assert_json(json!({"revision":2,"term":TERM,"archived":false,"header":expected(major)}));
         let db = connection(&reopened).await?;
         assert_eq!(db.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?,Some(2));
-        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(2));
+        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(3));
         db.close().await;
         Ok(())
     }
