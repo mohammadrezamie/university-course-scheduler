@@ -6,7 +6,8 @@ const bytes=Buffer.from(read("assets/branding/vahedchi-icon.svg")),hash=createHa
 assert.equal(hash,"c6bea903427301feb456522339b3c73b4d87c014");
 const icon=bytes.toString("utf8").trim();
 for(const p of ["web/Index.html","web/Landing.html","examples/pilot-demo.html"]){const html=read(p);assert.ok(html.includes(icon),p);assert.ok(html.includes("VAHEDCHI"),p);assert.ok(html.includes("واحدچی"),p);assert.ok(html.includes(encodeURIComponent(icon)),p);assert.equal((html.match(/class="brand-partner"/g)||[]).length,6,p);}
-for(const admin of [false,true]){const html=accountPage("synthetic-token",admin);assert.ok(html.includes(icon));assert.ok(html.includes("واحدچی"));assert.ok(html.includes("VAHEDCHI"));}
+const footer=read("web/Index.html").match(/<footer class="identity-footer"[\s\S]*?<\/footer>/)[0];
+for(const admin of [false,true]){const html=accountPage("synthetic-token",admin,"",footer);assert.equal((html.match(/class="brand-partner"/g)||[]).length,6);assert.ok(html.includes(icon));assert.ok(html.includes("واحدچی"));assert.ok(html.includes("VAHEDCHI"));}
 assert.ok(read("src/demo-backup.js").includes('format:"vahedchin-synthetic"'));
 assert.ok(read("src/apps-script-backend.js").includes('format:"vahedchin-private-pilot"'));
 assert.ok(read("src/local-server.js").includes("X-Vahedchin-Local"));

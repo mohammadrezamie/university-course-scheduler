@@ -96,15 +96,22 @@ function normalizeEducationDetails(value){
  return result;
 }
 
-function createMultiTermDemoApi(deps,backup=null){
+function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
  const clone=x=>JSON.parse(JSON.stringify(x));
  if(backup&&(!backup.registry||!Array.isArray(backup.registry.terms)||!Array.isArray(backup.registry.programs)||!Array.isArray(backup.registry.links)||!Array.isArray(backup.stores)||!Array.isArray(backup.events)||!Number.isSafeInteger(backup.seq)||backup.seq<0||backup.events.length>100000))throw Error("پشتیبان نامعتبر است.");
  const registry=deps.createAcademicRegistry(),stores=new Map(),events=[],education=new Map();let seq=0;
  const actor=deps.actorId||"synthetic-admin",now=()=>new Date().toISOString();
  function apply(cmd){const e=registry.apply(cmd,actor,now());events.push(e);return e}
+ if(backup&&initialTermName!==null)throw Error("Cannot initialize an existing workspace.");
  if(!backup){
-  apply({action:"createTerm",id:"T-DEMO",name:"ترم ساختگی"});
-  stores.set("T-DEMO",createSyntheticPilotApi(deps));
+  if(initialTermName===null){
+   apply({action:"createTerm",id:"T-DEMO",name:"ترم ساختگی"});
+   stores.set("T-DEMO",createSyntheticPilotApi(deps));
+  }else{
+   if(typeof initialTermName!=="string"||!initialTermName.trim())throw Error("عنوان ترم ضروری است.");
+   const id="T-"+(++seq),e=apply({action:"createTerm",id,name:initialTermName});
+   stores.set(id,createSyntheticPilotApi(deps,{termId:id,termName:e.after.name,seed:false}));
+  }
  }else{
   const {terms,programs,links}=backup.registry;
   if(terms.length<1||terms.length>20||programs.length>2000||links.length>20000||backup.stores.length!==terms.length||!terms.some(t=>t.archived===false))throw Error("محدوده پشتیبان نامعتبر است.");
