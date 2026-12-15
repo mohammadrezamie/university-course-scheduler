@@ -1542,6 +1542,39 @@
       "limitations": "No new quality implementation, provider verification or live action at that head.",
       "next": "Shared weighted scoring contract; then scoped evaluation intake and planner balance.",
       "rollback": "Existing reference unchanged; no deployment."
+    },
+    {
+      "id": "weighted-quality-80",
+      "decision": "VC-015",
+      "pr": 80,
+      "head": "fe87ff311417f2f80c356fff1e2f33af33a168ef",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49552916315",
+          "outcome": "passed",
+          "scope": "33 locked Rust tests including shared weighted score corpus"
+        },
+        {
+          "id": "49552916591",
+          "outcome": "passed",
+          "scope": "Node 22/26 shared 15 cases, 13 score queries"
+        },
+        {
+          "id": "49552916512",
+          "outcome": "passed",
+          "scope": "Synthetic pilot"
+        },
+        {
+          "id": "49552916325",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Pure scoring contract merged 30c38955d7b3264f3ac2bbf7199090eb4dc97a99",
+      "limitations": "No persisted scoped evaluation, approved policy, quality planner or student integration at verified head.",
+      "next": "Scoped academic intake/manual evidence persistence, then approved policy and planning integration.",
+      "rollback": "Existing Node model and isolated verified Rust reference remain unchanged."
     }
   ]
 }

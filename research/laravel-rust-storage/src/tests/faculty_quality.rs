@@ -58,6 +58,38 @@ impl<'a> Model<'a>{
   if self.policy.allow_estimates&&v.is_some(){Effective{score:v,status:"estimated"}}else{Effective{score:None,status:"unknown"}}
  }
 }
+// Immutable manual assessment policy; editable defaults must not retroactively alter scores.
+pub(super) fn manual_score(scores:&std::collections::BTreeMap<String,Option<i64>>)->Result<Option<f64>,&'static str>{
+ let policy:Value=serde_json::from_str(include_str!("../../../../contracts/faculty-quality/v1/manual-policy.json")).map_err(|_|"policy")?;
+ if policy["id"]!="research-manual-100-v1"||policy["scale"]!=json!({"min":0,"max":100,"step":1}){return Err("policy")}
+ let criteria=policy["criteria"].as_array().ok_or("criteria")?;
+ if scores.len()!=criteria.len(){return Err("criteria")}
+ let mut total=0_i64;let mut weighted=0_i64;let mut complete=true;
+ for c in criteria{
+  let id=c["id"].as_str().ok_or("criterion")?;let weight=c["weight"].as_i64().ok_or("weight")?;
+  total+=weight;
+  match scores.get(id).ok_or("missing criterion")?{
+   Some(v) if (0..=100).contains(v)=>weighted+=v*weight,
+   Some(_)=>return Err("score outside normalized scale"),
+   None=>complete=false,
+  }
+ }
+ if total!=100{return Err("weights")}
+ Ok(if complete{Some(weighted as f64/total as f64)}else{None})
+}
+#[test]
+fn immutable_manual_policy_exact_defaults(){
+ let policy:Value=serde_json::from_str(include_str!("../../../../contracts/faculty-quality/v1/manual-policy.json")).unwrap();
+ assert_eq!(policy["criteria"],json!([{"id":"K01","weight":30},{"id":"K02","weight":25},{"id":"K03","weight":15},{"id":"K04","weight":15},{"id":"K05","weight":5},{"id":"K06","weight":10}]));
+ let defaults:Value=serde_json::from_str(include_str!("../../../../examples/default-quality-weights.json")).unwrap();
+ let initial=defaults["criteria"].as_array().unwrap().iter().map(|c|json!({"id":c["id"],"weight":c["weight"]})).collect::<Vec<_>>();
+ assert_eq!(policy["criteria"],json!(initial));
+ let scores=(1..=6).map(|i|(format!("K{i:02}"),Some(100))).collect::<std::collections::BTreeMap<_,_>>();
+ assert_eq!(manual_score(&scores),Ok(Some(100.0)));
+ let mut partial=scores.clone();partial.insert("K01".into(),None);
+ assert_eq!(manual_score(&partial),Ok(None));
+ partial.insert("K01".into(),Some(101));assert!(manual_score(&partial).is_err());
+}
 fn near(actual:Option<f64>,expected:&Value,case:&str){
  match(actual,expected.as_f64()){(None,None)=>assert!(expected.is_null(),"{case}"),(Some(a),Some(b))=>assert!((a-b).abs()<1e-9,"{case}: {a} != {b}"),_=>panic!("{case}: score presence differs")}
 }

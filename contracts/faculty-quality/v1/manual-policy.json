@@ -1,0 +1,37 @@
+{
+  "id": "research-manual-100-v1",
+  "status": "synthetic-only-immutable",
+  "source": "manual-assessment",
+  "scale": {
+    "min": 0,
+    "max": 100,
+    "step": 1
+  },
+  "criteria": [
+    {
+      "id": "K01",
+      "weight": 30
+    },
+    {
+      "id": "K02",
+      "weight": 25
+    },
+    {
+      "id": "K03",
+      "weight": 15
+    },
+    {
+      "id": "K04",
+      "weight": 15
+    },
+    {
+      "id": "K05",
+      "weight": 5
+    },
+    {
+      "id": "K06",
+      "weight": 10
+    }
+  ],
+  "notes": "Immutable historical research policy. Create a new version instead of modifying these weights or scales. No student sample count; no institutional approval or real data."
+}
