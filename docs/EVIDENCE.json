@@ -874,6 +874,52 @@
       "limitations": "Instructor and combined recovery assertions incomplete.",
       "next": "Correct optional metadata contract and rerun locked CI.",
       "rollback": "Keep merged course catalog and Node reference."
+    },
+    {
+      "id": "instructor-49-corrected",
+      "decision": "VC-006",
+      "pr": 49,
+      "head": "db84833c3d03db3d9bf4344b17d9bef240d49d26",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49442894304",
+          "outcome": "passed",
+          "scope": "Corrected optional instructor/course metadata and recovery"
+        },
+        {
+          "id": "49442894322",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production runtime or full feature/migration parity.",
+      "next": "Qualify coherent planning inputs and scheduling projection.",
+      "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "aliases-50",
+      "decision": "VC-006",
+      "pr": 50,
+      "head": "ab43e1c678857da06f85549327a01ad056afaeef",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49442944137",
+          "outcome": "passed",
+          "scope": "Explicit curriculum alias resolution and schema-7 recovery"
+        },
+        {
+          "id": "49442944099",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production runtime or full feature/migration parity.",
+      "next": "Qualify coherent planning inputs and scheduling projection.",
+      "rollback": "Keep Node reference and original paired recovery."
     }
   ]
 }

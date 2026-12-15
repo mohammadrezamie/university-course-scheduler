@@ -156,3 +156,7 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Record #49 validation failure and correct optional metadata input; preserve external department guard.
 - [ ] Verify corrected exact-head CI before merge.
+
+- [x] Corrected #49 and #50 passed and merged.
+- [x] Implement coherent eligibility, availability, demand and history-validated schema-8 recovery candidate.
+- [ ] Verify exact locked CI; qualify scheduling input projection, slot/room/section representation, planner and output parity before runtime selection.
