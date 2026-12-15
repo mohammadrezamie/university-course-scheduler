@@ -1626,6 +1626,29 @@
       "limitations": "No actual session, resource conflict, demand/official workload, full migration/recovery or publication qualification.",
       "next": "Scoped draft teaching context and intervals; actual reviewed identity, timing and planner integration.",
       "rollback": "Keep existing isolated verified schema and Node reference; no live store change."
+    },
+    {
+      "id": "scoped-teaching-83",
+      "decision": "VC-010",
+      "pr": 83,
+      "head": "aa79c895fde9651f61a2636ecb1b8124eeecf528",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49556069276",
+          "outcome": "passed",
+          "scope": "37 locked groups including scoped physical draft session interval/capacity conflicts and reopen"
+        },
+        {
+          "id": "49556069285",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated draft teaching experiment merged dae2521e29c6aeeb6af325eecb687a24a5269b4f",
+      "limitations": "No approved eligibility/availability, canonical identity, actual workload/demand, backup/restore or publication qualification.",
+      "next": "Scoped teacher rules; approved component/load, demand and planner integration.",
+      "rollback": "Keep existing isolated verified schema and Node reference; no live store change."
     }
   ]
 }
