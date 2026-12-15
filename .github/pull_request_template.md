@@ -14,3 +14,11 @@ Related issue:
 
 ## Privacy
 - [ ] Synthetic fixtures only; no secrets, real records or private references.
+
+## Durable handoff
+- Decision IDs and supersessions:
+- Exact tested head/run links and actual outcomes:
+- Compatibility, migration/backup and rollback:
+- Outstanding gates and next action:
+- Reciprocal successor record if relevant:
+- [ ] Decision/evidence register and handoff consistent; npm run docs:check.

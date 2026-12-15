@@ -163,6 +163,27 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await gasPage.setViewportSize({width:390,height:844});
  assert.equal(await gasPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
  await gasPage.close();
+ // Actual print-to-PDF smoke, not a physical print or visual sign-off.
+ const {buildEducationReport,renderEducationReport}=require("../src/education-report");
+ const printPage=await browser.newPage({viewport:{width:1366,height:900}});
+ try{
+  const w={term:"TEST",termLabel:"ترم فرضی چاپ",courses:Array.from({length:120},(_,i)=>({id:"P"+i,name:"درس نمونه "+i,demand:1,theoryCredits:3,practicalCredits:0})),instructors:[],profile:{slots:[]},sections:[],aliases:[]};
+  const report=buildEducationReport(w,{major:"رشته فرضی"});
+  const font=await page.locator("#vahedchin-font").textContent();
+  await printPage.setContent(renderEducationReport(report).replace("</style>",font+"</style>"));
+  await printPage.emulateMedia({media:"print"});
+  await printPage.evaluate(()=>document.fonts.ready);
+  assert.equal(await printPage.locator("colgroup col").count(),15);
+  assert.equal(await printPage.locator("tbody tr").count(),120);
+  assert.equal(await printPage.locator("html").getAttribute("dir"),"rtl");
+  assert.equal(await printPage.locator("thead").evaluate(x=>getComputedStyle(x).display),"table-header-group");
+  const pdf=await printPage.pdf({preferCSSPageSize:true,printBackground:true});
+  assert.equal(pdf.subarray(0,5).toString(),"%PDF-");
+  const text=pdf.toString("latin1"),pages=[...text.matchAll(/\/Type\s*\/Page\b/g)],boxes=[...text.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)];
+  assert.ok(pages.length>1,"Expected multiple PDF pages");
+  assert.ok(boxes.length>0&&boxes.every(m=>Number(m[1])>Number(m[2])),"Expected landscape PDF geometry");
+  console.log("Education PDF smoke: "+pages.length+" pages; landscape, 15 columns, 120 fictional rows.");
+ }finally{await printPage.close();}
  console.log("Browser smoke passed: demo and durable local restart.");
  }finally{await browser.close();if(local)await local.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

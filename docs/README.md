@@ -30,3 +30,11 @@ The existing Apps Script pilot is isolated and synthetic. No public private-sour
 - [Technology modernization strategy](TECHNOLOGY_STRATEGY.md): current upstream evidence, shared product boundaries and incremental runtime/build/performance gates.
 
 - [Compiled backend and shared architecture ADR](COMPILED_BACKEND_ADR.md): Laravel Rust/Go, native alternatives, stable migration and conformance gates.
+
+- [Shared stack decision and resource budget](SHARED_STACK_DECISION.md): current owner-approved architecture, Laravel Rust candidate and staged evidence.
+
+- [Decision register](DECISIONS.md) and [evidence ledger](EVIDENCE.json): current authority and exact-head verification.
+
+- [Shared engineering skill library](SHARED_SKILL_LIBRARY.md): Rust dependency, resource, data, QA, RTL and export guidance with provenance.
+
+- Education print and recovery acceptance: [Education report](EDUCATION_REPORT.md), [Coordinated recovery](COORDINATED_RECOVERY.md).

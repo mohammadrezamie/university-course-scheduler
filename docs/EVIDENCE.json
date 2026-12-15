@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    "VC-001",
+    "VC-002",
+    "VC-003",
+    "VC-004",
+    "VC-005",
+    "VC-006",
+    "VC-007",
+    "VC-008"
+  ],
+  "entries": [
+    {
+      "id": "node-28",
+      "decision": "VC-005",
+      "pr": 28,
+      "head": "4c62eada28a30a0f2efc47f914fac6357ab29d45",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49427637181",
+          "outcome": "passed",
+          "scope": "Node 22/26, builds, Chromium on 26"
+        }
+      ],
+      "scope": "Synthetic CI",
+      "limitations": "Small fixture; separate runners; no live performance.",
+      "next": "Compare complete candidates.",
+      "rollback": "Keep compatible Node reference."
+    },
+    {
+      "id": "native-29",
+      "decision": "VC-005",
+      "pr": 29,
+      "head": "6087e57a969d990c20d4d7719b550bfb84efbbf0",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49428432680",
+          "outcome": "passed",
+          "scope": "518 Go/Rust cases"
+        },
+        {
+          "id": "49428432558",
+          "outcome": "passed",
+          "scope": "Node/build/browser"
+        }
+      ],
+      "scope": "Two time predicates",
+      "limitations": "Not full scheduler/auth/storage.",
+      "next": "Actual framework parity.",
+      "rollback": "Research only; Node unchanged."
+    },
+    {
+      "id": "laravel-30-initial",
+      "decision": "VC-006",
+      "pr": 30,
+      "head": "09d66bbfa38ba6bab70e3a881153962d71e9dec4",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49429295563",
+          "outcome": "failed",
+          "scope": "E0277 tuple validation compile; HTTP not run"
+        },
+        {
+          "id": "49429295432",
+          "outcome": "passed",
+          "scope": "Node/build/browser"
+        },
+        {
+          "id": "49429295418",
+          "outcome": "passed",
+          "scope": "Native conformance"
+        }
+      ],
+      "scope": "Test-only Laravel 0.3",
+      "limitations": "Lock artifact 16828735627 expires 2026-12-22; no advisory/HTTP evidence.",
+      "next": "Corrected vectors, exact new CI, lock capture.",
+      "rollback": "No application/DB change."
+    },
+    {
+      "id": "laravel-30-corrected",
+      "decision": "VC-006",
+      "pr": 30,
+      "head": "9247f6881df9db66218e09df94b2412a7476aa2a",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49430047417",
+          "outcome": "passed",
+          "scope": "Laravel Rust 0.3 actual in-process HTTP, two test groups"
+        },
+        {
+          "id": "49430043711",
+          "outcome": "passed",
+          "scope": "Existing applicable gate"
+        },
+        {
+          "id": "49430043509",
+          "outcome": "passed",
+          "scope": "Existing applicable gate"
+        },
+        {
+          "id": "49430043606",
+          "outcome": "passed",
+          "scope": "Existing applicable gate"
+        }
+      ],
+      "scope": "Research-only bounded time predicates",
+      "limitations": "Initial resolved lock; no full scheduler/auth/storage or advisory acceptance.",
+      "next": "Commit exact lock and rerun locked CI; review license and RustSec advisories.",
+      "rollback": "Research only; Node authority unchanged."
+    },
+    {
+      "id": "laravel-30-locked",
+      "decision": "VC-006",
+      "pr": 30,
+      "head": "abb8e83997ee62629e4e5d3f26b5e9c4febc98af",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49430678612",
+          "outcome": "passed",
+          "scope": "Committed Cargo.lock digest and 518 HTTP cases plus malformed-input test"
+        },
+        {
+          "id": "49430678564",
+          "outcome": "passed",
+          "scope": "Node/build/browser"
+        },
+        {
+          "id": "49430679149",
+          "outcome": "passed",
+          "scope": "Native conformance"
+        },
+        {
+          "id": "49430678446",
+          "outcome": "passed",
+          "scope": "Decision consistency"
+        }
+      ],
+      "scope": "Research-only Laravel",
+      "limitations": "No license/advisory signoff, authenticated application, data storage or production capacity.",
+      "next": "Integrate main #31 and qualify dependency security before runtime adoption.",
+      "rollback": "Keep Node authority."
+    },
+    {
+      "id": "pending-education-31",
+      "decision": "VC-003",
+      "pr": 31,
+      "head": "5caf82a44f613a33c77d76bcd6708520b8ef5885",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49430562751",
+          "outcome": "passed",
+          "scope": "Node 22/26, seven pending checks, generated artifacts and Chromium"
+        }
+      ],
+      "scope": "Synthetic pending report defaults, merged",
+      "limitations": "Common course-level defaults, not individual offering approval. Older readers reject v4.",
+      "next": "Paired v4 recovery and print smoke, formal acceptance.",
+      "rollback": "Keep v4-compatible reader and protected backups; never discard newer data."
+    }
+  ]
+}

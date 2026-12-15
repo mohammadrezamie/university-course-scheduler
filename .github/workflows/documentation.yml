@@ -1,0 +1,25 @@
+name: Decision and evidence consistency
+on:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'PROJECT_STATE.md'
+      - 'REQUIREMENTS.md'
+      - 'TODO.md'
+      - 'CHANGELOG.md'
+      - 'AGENTS.md'
+      - 'scripts/check-documentation.cjs'
+      - 'package.json'
+      - '.github/workflows/documentation.yml'
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - run: npm run docs:check

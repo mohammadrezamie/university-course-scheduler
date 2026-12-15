@@ -1,0 +1,41 @@
+name: Laravel Rust framework qualification (research only)
+on:
+  pull_request:
+    paths:
+      - 'research/laravel-rust/**'
+      - 'scripts/compiled-time-conformance.cjs'
+      - 'src/scheduler.js'
+      - 'examples/synthetic-workspace.json'
+      - '.github/workflows/laravel-rust-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: laravel-rust-research-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  in-process-http:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Generate oracle corpus and verify committed lock
+        run: |
+          node scripts/compiled-time-conformance.cjs --json > research/laravel-rust/time-cases.generated.json
+          echo '379e77b431e8a488313280edd788ff505e53a2bcf1c4adc4762d266bff8922cc  research/laravel-rust/Cargo.lock' | sha256sum --check
+      - name: Exercise actual framework in process
+        run: cargo +1.100.1 test --locked --manifest-path research/laravel-rust/Cargo.toml
+      - name: Preserve candidate dependency resolution for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: laravel-rust-candidate-lock
+          path: research/laravel-rust/Cargo.lock
+          if-no-files-found: warn
+          retention-days: 7

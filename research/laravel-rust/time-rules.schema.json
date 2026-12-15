@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vahedchi.ir/contracts/research/time-rules-v1",
+  "title": "Research-only time predicates v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "target",
+    "confirmed",
+    "active"
+  ],
+  "properties": {
+    "target": {
+      "$ref": "#/$defs/span"
+    },
+    "confirmed": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/span"
+      }
+    },
+    "active": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/span"
+      }
+    }
+  },
+  "$defs": {
+    "span": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1439
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1439
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Start must be strictly less than end; validated by application."
+    }
+  }
+}

@@ -33,7 +33,8 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Provisional practical/mixed slot authoring and audited durable validation; PR #26 passed and merged.
 - [ ] Complete institution-approved time profile and non-synthetic intake/quality release guards.
 - [x] Term-scoped education draft header persistence, audit, backup v3 and UI; PR #27 passed and merged.
-- [ ] Education pending-row editor, official approval and final print/Excel verification.
+- [x] Course-scoped pending-row notes/capacity editor; PR #31 passed and merged.
+- [ ] Distinct per-offering pending metadata if needed, official approval and final physical print/Excel verification.
 - [x] Shared-host rehearsal fix, protected health probe, exact-SHA staging, restricted systemd/Nginx templates and operator runbook; PR #19 passed and merged.
 - [x] Read-only isolation/capacity preflight, stricter staging boundary and low runtime priority; PR #20 passed and merged.
 - [ ] Verify owner-prepared host and DNS/TLS when ready; isolated synthetic deployment only after explicit approval. Operational paired backup/restore and key custody, root recovery drill and reviewed real-data initialization remain release gates. Apps Script remains optional fallback.
@@ -60,9 +61,20 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [ ] Profile synchronous planner and whole-state persistence under bounded multi-user load; evaluate worker isolation/indexed SQLite or PostgreSQL only if evidence requires it, with recovery and compatibility gates.
 - [ ] Confirm isolated Node binary, host resources, TLS and Iran access only after owner authorizes host rehearsal; no unrelated upgrade.
 
-- [x] Research official Laravel Rust/Go and stable native alternatives; define shared modular architecture and isolated portable time-rule conformance spike (CI pending).
-- [ ] Verify native kernel parity CI; then compare complete authenticated read/write/plan/export prototypes under identical fixture and resource budget. Record dependency/advisory, recovery and release maturity; no production beta.
+- [x] Research official Laravel Rust/Go and stable native alternatives; define shared modular architecture and isolated portable time-rule conformance spike; PR #29 passed and merged.
+- [ ] Native kernel parity verified. Compare complete authenticated read/write/plan/export prototypes under identical fixture and resource budget. Beta permitted after qualification and explicit release approval.
 - [ ] Establish versioned shared DTO/API and domain corpus for full successor, full feature equivalence and migration before choosing replacement runtime.
 
-- [x] Course-scoped pending education draft notes and capacity, private audit, v4 backup and UI (CI pending).
-- [ ] Verify pending defaults end-to-end, add distinct per-offering pending metadata only with stable identity design; approved reporting and real print/Excel review remain.
+- [x] Shared stack decision and adapted DarsChin/Tekin engineering skill, pinned Laravel Rust test-only HTTP contract pilot (CI and lock review pending).
+- [ ] Qualify pinned dependency lock/security and full authenticated Laravel Rust vertical slice, isolated SQLite migrations/atomic audit/recovery, actual UI and exports; compare Go/Node on same host profile; do not activate production.
+
+- [x] Record initial Laravel Rust compile failure, correct tuple compatibility, add decision/evidence register and consistency check (corrected CI passed).
+- [ ] Review license/advisories before runtime integration; corrected HTTP corpus, committed lock and locked CI passed.
+
+- [x] Record shared technology transformation plan in DarsChin #533 and add six adapted shared skills to both candidate branches; integration/review pending.
+
+- [x] Corrected Laravel Rust in-process HTTP corpus passed; captured exact successful Cargo.lock source and recorded digest; locked rerun passed.
+- [ ] Complete dependency/license/advisory review and full feature/operational qualification; committed-lock SHA verified.
+
+- [x] Reconcile tested #31 main with #30 candidate, preserve both histories; integrated CI pending.
+- [ ] Verify paired v4 recovery and multi-page Chromium PDF smoke on integrated exact head; physical print/Excel, approved academic policy and host/release gates remain.
