@@ -4,3 +4,5 @@ The Rust experiment uses the same authoritative persisted validator as candidate
 
 ## Research apply candidate (CI pending)
 `POST /research/v1/sections/apply`: `expectedRevision`, `term`, `additions` (1–20 objects with `course`, `instructor`, `day`, `slot`, `room`). Strip preview `warnings`; never trust client diagnostics or proposal IDs. One writer transaction audits up to 100 existing active drafts, stages each addition with fresh persisted validation and known unfilled demand, and records one revision/audit per section. Failure aborts all writes (409 for validation/stale, 404 for missing identity, 403 archived, storage failure 500). Success returns `committed`, `baseRevision`, `revision`, `sections` with server warnings. This is not a signed preview ticket or final approval. No schema change.
+
+Qualification includes concurrent root/member requests sharing a base revision, exactly one winning complete batch, exact authenticated snapshot restore into a fresh store, session invalidation and stale replay refusal. Manual draft eligibility remains distinct from automatic unknown-demand refusal. Tests are pending until the exact head passes.
