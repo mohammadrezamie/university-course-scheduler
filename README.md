@@ -81,3 +81,7 @@ The existing Apps Script adapter remains an optional fallback subject to ordinar
 [Operator runbook and independent deployment kit](docs/SHARED_HOST_DEPLOYMENT.md). Planned origin `vahedchi.ir`, pending domain delivery and host approval. The kit stages source without activating it; do not expose fictional pilot or enter real records until release gates pass.
 
 Run `npm run deploy:preflight` only on the owner-authorized target as the intended unprivileged operator to inspect conservative first-install readiness; it performs no activation. See the runbook for manual gates and limitations.
+
+## Coordinated private recovery (synthetic rehearsal)
+
+The offline `npm run recovery` tool creates and verifies one authenticated encrypted workspace/account recovery set, restores only into a new directory, and supports exact-ID protected root recovery. See [operator procedure and limits](docs/COORDINATED_RECOVERY.md). Stop the application first; no live restore endpoint, automatic backup schedule or off-host key custody is provisioned. The [successor mapping inventory](docs/SUCCESSOR_MAPPING.md) tracks remaining integration gaps.

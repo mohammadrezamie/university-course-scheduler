@@ -29,3 +29,7 @@ No real data, deployment, domain acquisition, secrets or completed migration are
 ## Reciprocal decision record and evidence
 
 Initial scheduler [PR #21](https://github.com/mohammadrezamie/university-course-scheduler/pull/21) passed [CI run 49423410280](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49423410280) and merged at 31373e3bf4a6194115c6705b74b8e67a9d413c9e. The successor record is [DarsChin PR #533](https://github.com/mohammadrezamie/DarsChin/pull/533), draft pending review, also noted on DarsChin #506/#150. No change to its active rebrand source or main. These are repository records and synthetic verification, not a public release or verified data migration.
+
+## Recovery and schema-mapping progress
+
+The v1 paired encrypted recovery set preserves original SQLite logical records, account verifiers, audit and revisions; it is not a successor import format. See [coordinated recovery](COORDINATED_RECOVERY.md) and [mapping inventory](SUCCESSOR_MAPPING.md). Target inspected at #506 head 6f0154d812e3b6154b366e5783fb25a9f186dd7e. Do not copy source credentials into the target auth store. No deployment until owner announces domain/host readiness.

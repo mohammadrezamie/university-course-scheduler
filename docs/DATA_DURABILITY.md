@@ -51,3 +51,6 @@ Supply a randomly generated 32-byte Buffer through a separately protected key-ma
 The local synthetic UI now calls the same transactional store through a loopback-only service. See [local workspace](LOCAL_WORKSPACE.md) for initialization, revision semantics and limitations. Production access and backup custody remain outstanding.
 
 Education report details are included in the domain snapshot and encrypted logical backup. The optional `education` payload field requires synthetic backup envelope v2; v1 without that field remains supported. Previous application versions refuse v2, so rolling back after recording details requires a compatible reader, not discarding writes. SQLite schema is unchanged. Before an actual upgrade preserve a verified backup and rehearse recovery.
+
+## Paired recovery reference
+The original domain-only envelope remains supported. The new coordinated VCHPAIR1 envelope covers logical workspace and account records including credential verifiers and audit, not session tokens or environment secrets. Captures both under SQLite write barriers with the application stopped; never replaces active files. See [procedure](COORDINATED_RECOVERY.md). Actual off-host recovery and key custody still require review. The paired file is not a target exchange/import format.
