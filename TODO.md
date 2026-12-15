@@ -132,3 +132,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] #42 integrated accounts/browser and #43 offline recovery tests passed; both merged research-only.
 - [x] Implement bounded authenticated logical backup and atomic independent restore candidate; CI pending.
 - [ ] Verify backup exact-head tests, full schema compatibility and production operator/file/key custody/retention/recovery rehearsal; no live activation.
+
+- [x] Add versioned narrow OpenAPI/JSON Schema and shared 17-case Node/Laravel behavior corpus; exact CI pending.
+- [ ] Verify both runtime lanes, correct observed discrepancies, review schema conformance and expand to account, academic and planner contracts before any importer/client rollout.

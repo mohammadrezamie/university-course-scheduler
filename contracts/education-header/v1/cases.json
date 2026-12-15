@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "empty",
+      "input": {},
+      "accepted": true,
+      "expected": {
+        "major": "",
+        "degree": "",
+        "track": "",
+        "programCode": "",
+        "headName": "",
+        "version": ""
+      }
+    },
+    {
+      "id": "persian-and-code",
+      "input": {
+        "major": "  مهندسی برق  ",
+        "degree": "کارشناسی",
+        "programCode": "001",
+        "version": "0"
+      },
+      "accepted": true,
+      "expected": {
+        "major": "مهندسی برق",
+        "degree": "کارشناسی",
+        "track": "",
+        "programCode": "001",
+        "headName": "",
+        "version": "0"
+      }
+    },
+    {
+      "id": "all-fields",
+      "input": {
+        "major": "A",
+        "degree": "B",
+        "track": "C",
+        "programCode": "0007",
+        "headName": "Fictional",
+        "version": "2"
+      },
+      "accepted": true,
+      "expected": {
+        "major": "A",
+        "degree": "B",
+        "track": "C",
+        "programCode": "0007",
+        "headName": "Fictional",
+        "version": "2"
+      }
+    },
+    {
+      "id": "unicode-trim",
+      "input": {
+        "major": " آزمایشی　",
+        "track": "﻿الف "
+      },
+      "accepted": true,
+      "expected": {
+        "major": "آزمایشی",
+        "degree": "",
+        "track": "الف",
+        "programCode": "",
+        "headName": "",
+        "version": ""
+      }
+    },
+    {
+      "id": "ascii-boundary",
+      "input": {
+        "major": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "accepted": true,
+      "expected": {
+        "major": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "degree": "",
+        "track": "",
+        "programCode": "",
+        "headName": "",
+        "version": ""
+      }
+    },
+    {
+      "id": "utf16-boundary",
+      "input": {
+        "major": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "accepted": true,
+      "expected": {
+        "major": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "degree": "",
+        "track": "",
+        "programCode": "",
+        "headName": "",
+        "version": ""
+      }
+    },
+    {
+      "id": "null",
+      "input": null,
+      "accepted": false
+    },
+    {
+      "id": "array",
+      "input": [],
+      "accepted": false
+    },
+    {
+      "id": "scalar",
+      "input": "text",
+      "accepted": false
+    },
+    {
+      "id": "unknown",
+      "input": {
+        "status": "approved"
+      },
+      "accepted": false
+    },
+    {
+      "id": "number",
+      "input": {
+        "major": 2
+      },
+      "accepted": false
+    },
+    {
+      "id": "null-field",
+      "input": {
+        "major": null
+      },
+      "accepted": false
+    },
+    {
+      "id": "control-nul",
+      "input": {
+        "major": "x\u0000y"
+      },
+      "accepted": false
+    },
+    {
+      "id": "control-newline",
+      "input": {
+        "major": "x\ny"
+      },
+      "accepted": false
+    },
+    {
+      "id": "control-del",
+      "input": {
+        "major": "xy"
+      },
+      "accepted": false
+    },
+    {
+      "id": "ascii-over-limit",
+      "input": {
+        "major": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "accepted": false
+    },
+    {
+      "id": "utf16-over-limit",
+      "input": {
+        "major": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "accepted": false
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Vahedchi education header research API",
+    "version": "1.0.0",
+    "description": "Candidate shared contract for the test-only Laravel routes. Node uses an existing RPC adapter; no public endpoint or runtime adoption."
+  },
+  "servers": [
+    {
+      "url": "https://example.invalid"
+    }
+  ],
+  "paths": {
+    "/research/v1/header/read": {
+      "post": {
+        "operationId": "readEducationHeader",
+        "summary": "Read current report header and revision",
+        "security": [
+          {
+            "ResearchCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "https://example.invalid"
+            },
+            "description": "Fictional research origin only; production origin is not selected."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./header.schema.json#/$defs/ReadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful private response",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./header.schema.json#/$defs/ReadResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked or invalid cookie; bearer transport denied"
+          },
+          "403": {
+            "description": "Origin denied"
+          },
+          "404": {
+            "description": "Unknown term"
+          },
+          "415": {
+            "description": "Non-JSON media type"
+          },
+          "422": {
+            "description": "Invalid request or header value"
+          },
+          "500": {
+            "description": "Unexpected server failure; error shape not yet standardized"
+          }
+        }
+      }
+    },
+    "/research/v1/header/write": {
+      "post": {
+        "operationId": "writeEducationHeader",
+        "summary": "Update report header with global revision compare-and-swap",
+        "security": [
+          {
+            "ResearchCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "const": "https://example.invalid"
+            },
+            "description": "Fictional research origin only; production origin is not selected."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "./header.schema.json#/$defs/WriteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful private response",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "./header.schema.json#/$defs/WriteResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, expired, revoked or invalid cookie; bearer transport denied"
+          },
+          "403": {
+            "description": "Origin denied or archived term"
+          },
+          "404": {
+            "description": "Unknown term"
+          },
+          "409": {
+            "description": "Stale revision or capacity guard"
+          },
+          "415": {
+            "description": "Non-JSON media type"
+          },
+          "422": {
+            "description": "Invalid request or header value"
+          },
+          "500": {
+            "description": "Unexpected server failure; error shape not yet standardized"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ResearchCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-vahedchi-research"
+      }
+    }
+  }
+}
