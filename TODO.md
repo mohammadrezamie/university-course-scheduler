@@ -254,3 +254,7 @@ Exact production frontend predecessor `2af81a2` [49655472479](https://github.com
 
 
 Catalog staged exact-source validation: all 108 mock transport requests (27 report, 33 rule, 22 admin, 26 catalog) and pure workspace model tests passed in isolated JS; not actual Chromium evidence. Strengthen catalog acknowledgement to preserve existing aliases verbatim and newly appended alias pending/no evidence, clear stale instructor appointment selection. Preserve passing production typed CI and ongoing native process job; successor remains staged, no closure.
+
+
+### Staged explicit catalog reuse across authorized terms — #115
+Read independently selected source term/file at exact source/target revisions, including archived sources. Independent bounded source course/instructor pages; preview 1–12 explicit stable selections with per-record revisions, require confirmation and validate new IDs, origin, exact record revisions, reset aliases to pending/no evidence, reset teacher cap and termSpecificDataCopied=false. No copy of evaluations, demand, sessions or approval; existing atomic backend enforces duplicates, permission and archive rules. Browser fixture copies from archived source to fresh target; deterministic cross-term client negative test added. Syntax checked; actual successor CI pending. Current production typed build passed; native process still in progress at last inspection. Historical corpus review incomplete; no release or closure.

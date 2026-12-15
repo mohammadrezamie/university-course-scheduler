@@ -130,6 +130,23 @@
   if(exact)catalogKey=key;
  }if(!d)catalogKey=null;}
  for(const kind of ["course","instructor"]){form("edit-"+kind).id.onchange=()=>{catalogKey=null;renderCatalog(c.state());};$(kind+"-read").onclick=()=>act(()=>c.readCatalog(kind,form("edit-"+kind).id.value),"رکورد خوانده شد");}
+ function renderReuse(s){const f=form("reuse-form"),v=s.reuse,live=!!s.details&&!s.stale&&!s.file?.archived&&!s.term?.archived;
+  opts(f.term,s.terms||[]);if(v)f.term.value=v.term.id;opts(f.source,v?.files||[]);if(v?.source)f.source.value=v.source.file.id;
+  for(const kind of ["courses","instructors"]){const selected=new Set([...f[kind].selectedOptions].map(x=>x.value));f[kind].replaceChildren(...(v?.source?.[kind]||[]).map(x=>new Option(x.name,x.id,false,selected.has(x.id))));f[kind].disabled=!live||!v?.source;$("reuse-"+kind+"-next").disabled=!live||!v?.source?.more[kind];}
+  $("reuse-files").disabled=!live||!f.term.value;$("reuse-files-next").disabled=!live||!v?.cursor;$("reuse-read").disabled=!live||!f.source.value;$("reuse-preview").disabled=!live||!v?.source;
+  const p=v?.preview;$("reuse-records").replaceChildren();$("reuse-summary").textContent=p?"مقصد: "+s.file.name+" · "+p.records.length+" رکورد جدید؛ داده‌های ترم منتقل نمی‌شوند.":v?.source?"مبدأ: "+v.source.file.name+(v.source.file.archived?" (بایگانی)":""):"مبدأ را انتخاب کنید.";
+  if(p)for(const x of p.records){const li=document.createElement("li");li.textContent=(x.kind==="course"?"درس: ":"استاد: ")+x.record.name+" · نسخه "+x.record.recordRevision;$("reuse-records").append(li);}
+  f.confirm.checked=false;f.confirm.disabled=!live||!p;$("reuse-apply").disabled=true;
+ }
+ const selectedReuse=kind=>[...form("reuse-form")[kind].selectedOptions].map(x=>x.value);
+ function invalidateReusePreview(){const f=form("reuse-form");f.confirm.checked=false;f.confirm.disabled=true;$("reuse-apply").disabled=true;$("reuse-records").replaceChildren();$("reuse-summary").textContent="انتخاب تغییر کرد؛ پیش‌نمایش تازه لازم است.";}
+ for(const name of ["term","source","courses","instructors"])form("reuse-form")[name].onchange=()=>{invalidateReusePreview();if(name==="term"){$("reuse-files").disabled=!form("reuse-form").term.value;$("reuse-files-next").disabled=true;$("reuse-read").disabled=true;$("reuse-preview").disabled=true;}if(name==="source"){$("reuse-read").disabled=!form("reuse-form").source.value;$("reuse-preview").disabled=true;}};
+ form("reuse-form").confirm.onchange=()=>{$("reuse-apply").disabled=!form("reuse-form").confirm.checked;};
+ $("reuse-files").onclick=()=>act(()=>c.reuseFiles(form("reuse-form").term.value),"مبدأ خوانده شد");
+ $("reuse-files-next").onclick=()=>act(()=>c.reuseFiles(form("reuse-form").term.value,true),"مبدأ خوانده شد");
+ $("reuse-read").onclick=()=>act(()=>c.reuseSource(form("reuse-form").source.value),"فهرست مبدأ خوانده شد");
+ for(const kind of ["courses","instructors"])$("reuse-"+kind+"-next").onclick=()=>act(()=>c.reuseNext(kind),"فهرست مبدأ خوانده شد");
+ $("reuse-preview").onclick=()=>act(()=>c.previewReuse(selectedReuse("courses"),selectedReuse("instructors")),"پیش‌نمایش انتقال آماده شد");
  function render(){const s=c.state(),d=s.details,scopeKey=s.session&&s.workspace?JSON.stringify([s.workspace.id,s.term?.id??null,s.file?.id??null]):null;
   if(scopeKey!==previousScope||!s.session||s.stale){for(const id of ["new-file","new-course","new-teacher","demand","create-workspace","publish-term","invite-member","grant-existing",...planForms])$(id).reset();evalKey=null;ruleKey=null;editKey=null;sharedRuleKey=null;historyCursor=null;historyRevision=null;$("history-list").replaceChildren();}previousScope=scopeKey;
   if(!s.session)$("signin").reset(); $("welcome").hidden=s.session;$("signin").hidden=s.session;$("workspace").hidden=!s.session;$("details").hidden=!s.file||s.globalRole==="root";
@@ -144,7 +161,7 @@
   $("page-note").textContent=d?"فهرست‌ها مستقل صفحه‌بندی می‌شوند؛ نبودن تقاضا در صفحه جاری به معنای نامشخص بودن آن نیست. تغییر صفحه انتخاب‌های عملیاتی را بازخوانی می‌کند.":"";
   detailButtons();$("first-spaces").disabled=!s.session;$("first-terms").disabled=!s.workspace;$("first-files").disabled=!s.term;
   const disabled=!s.file||s.file.archived||s.term.archived||!d;for(const form of [$("new-course"),$("new-teacher"),$("demand")])for(const x of form.elements)x.disabled=disabled;
-  if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderReportEditor(s);renderAdmin(s);renderCatalog(s);
+  if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderReportEditor(s);renderAdmin(s);renderCatalog(s);renderReuse(s);
  }
  async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;clearSecret();running=true;status("در حال دریافت…","busy");document.body.setAttribute("aria-busy","true");for(const id of ["signin","accept-panel","workspace","details","education-editor","admin-panel"])$(id).inert=true;try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
  catch(e){render();const saved=$("status").dataset.state==="saved";status(e.status===409?(saved?"ثبت انجام شد؛ اطلاعات تغییر کرده، فضا را دوباره انتخاب کنید":"اطلاعات تغییر کرده؛ فضا را دوباره انتخاب کنید. ثبت خودکار انجام نشد."):e.status===401||e.status===403||e.status===404?"دسترسی برقرار نیست؛ دوباره وارد شوید.":e.status===422?"اطلاعات یا قالب خروجی معتبر نیست؛ ورودی را بررسی کنید.":"عملیات تأیید نشد؛ اطلاعات را بازخوانی کنید.",e.status===409?"stale":"error");}
@@ -168,6 +185,7 @@
  $("first-spaces").onclick=()=>act(()=>c.firstWorkspaces());$("first-terms").onclick=()=>act(()=>c.firstTerms());$("first-files").onclick=()=>act(()=>c.firstFiles());
  $("more-spaces").onclick=()=>act(()=>c.nextWorkspaces());$("more-terms").onclick=()=>act(()=>c.nextTerms());$("more-files").onclick=()=>act(()=>c.nextFiles());
  submit("new-file",(v,form)=>act(async()=>{await c.createFile(v.name);form.reset();},"پرونده ثبت شد",true));
+ submit("reuse-form",v=>act(async()=>{if(!v.confirm)throw Error("Confirm copy");const p=c.state().reuse?.preview;const expected=kind=>p?.records.filter(x=>x.kind===kind).map(x=>x.id).sort();if(!p||JSON.stringify(selectedReuse("courses").sort())!==JSON.stringify(expected("course"))||JSON.stringify(selectedReuse("instructors").sort())!==JSON.stringify(expected("instructor")))throw Error("Preview changed");await c.applyReuse();},"انتقال ثبت شد",true));
  submit("edit-course",v=>act(async()=>{if(!v.confirm)throw Error("Confirm edit");const metadata=Object.fromEntries(["major","degree","track","cohort","curriculum"].map(k=>[k,clean(v[k])]));const title=clean(v.aliasTitle),curriculum=clean(v.aliasCurriculum),entryFrom=year(v.aliasFrom),entryThrough=year(v.aliasThrough);if(!title&&(curriculum||entryFrom||entryThrough))throw Error("Incomplete alias");await c.changeCourse(v.id,{code:v.code,name:v.name,theory100:credits100(v.theory),practical100:credits100(v.practical),metadata},title?{title,curriculum,entryFrom,entryThrough}:null);},"اصلاح درس ثبت شد",true));
  submit("edit-instructor",v=>act(async()=>{if(!v.confirm)throw Error("Confirm edit");await c.changeInstructor(v.id,{name:v.name,appointment:v.appointment,department:clean(v.department),external:!!v.external,max100:clean(v.cap)?credits100(v.cap):null});},"اصلاح استاد ثبت شد",true));
  submit("new-course",(v,form)=>act(async()=>{await c.createCourse(v.code,v.name,credits100(v.theory),credits100(v.practical));form.reset();},"درس ثبت شد",true));

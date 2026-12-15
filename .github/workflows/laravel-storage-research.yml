@@ -8,6 +8,7 @@ on:
       - 'tests/scoped-workspace-view.test.cjs'
       - 'tests/scoped-admin-client.test.cjs'
       - 'tests/scoped-catalog-client.test.cjs'
+      - 'tests/scoped-catalog-copy.test.cjs'
       - 'docs/SCOPED_CANDIDATE_REHEARSAL.md'
       - 'src/scoped-export-http.cjs'
       - 'assets/branding/**'
@@ -100,6 +101,7 @@ jobs:
           node tests/scoped-workspace-view.test.cjs
           node tests/scoped-admin-client.test.cjs
           node tests/scoped-catalog-client.test.cjs
+          node tests/scoped-catalog-copy.test.cjs
   storage:
     needs: typed-ui
     runs-on: ubuntu-24.04
