@@ -51,7 +51,7 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly}){
   const audience=ROUTES.get(req.url);if(!audience)return false;
   const headers={"cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY"};
   const fail=status=>{if(!res.headersSent&&!res.destroyed){res.writeHead(status,{...headers,"content-type":"application/json; charset=utf-8"});res.end('{"error":"Export refused"}');}};
-  let owns=false,timer,closed,controller;
+  let owns=false,timer,closed,controller,abortSocket;
   try{
    requireStatus(req.method==="POST",405);
    requireStatus(oneHeader(req,"host")&&req.headers.host==="example.invalid"&&oneHeader(req,"origin")&&req.headers.origin===ORIGIN,403);
@@ -62,10 +62,11 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly}){
    requireStatus(cookies.length===1&&new RegExp("^"+COOKIE+"=[a-f0-9]{64}$").test(cookies[0]),401);
    requireStatus(!busy,503);busy=true;owns=true;
    controller=new AbortController();closed=()=>{if(!res.writableEnded)controller.abort();};res.once("close",closed);
+   abortSocket=()=>{if(!req.complete||res.headersSent)res.destroy();};controller.signal.addEventListener("abort",abortSocket,{once:true});
    timer=setTimeout(()=>controller.abort(),60000);
    // The containing server must set a finite request timeout as well.
    req.setTimeout(10000,()=>req.destroy());
-   const {format,query}=stamp(await boundedBody(req),audience);
+   const {format,query}=stamp(await boundedBody(req),audience);req.setTimeout(0);
    const first=await snapshot(backendPort,cookies[0],query,controller.signal);
    let out;
    if(audience==="education")out=attachment(audience,first,query.expectedRevision);
@@ -84,9 +85,16 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly}){
    const last=await snapshot(backendPort,cookies[0],query,controller.signal);
    requireStatus(JSON.stringify(first)===JSON.stringify(last),409);
    controller.signal.throwIfAborted();
-   if(!res.destroyed){res.writeHead(200,{...headers,"content-type":out.type,"content-length":out.bytes.length,"content-disposition":'attachment; filename="'+out.name+'"'});res.end(out.bytes);}
+   if(!res.destroyed)await new Promise(resolve=>{
+    // Retain the single bounded export slot until the socket hands off the
+    // attachment or disconnects; a slow reader cannot queue many large files.
+    const done=()=>{res.off("finish",done);res.off("close",done);resolve();};
+    res.once("finish",done);res.once("close",done);
+    res.writeHead(200,{...headers,"content-type":out.type,"content-length":out.bytes.length,"content-disposition":'attachment; filename="'+out.name+'"'});
+    res.end(out.bytes);
+   });
   }catch(e){fail(controller?.signal.aborted?504:e instanceof HttpError?e.status:422);}
-  finally{clearTimeout(timer);if(closed)res.off("close",closed);if(owns)busy=false;}
+  finally{clearTimeout(timer);if(closed)res.off("close",closed);if(abortSocket)controller.signal.removeEventListener("abort",abortSocket);if(owns)busy=false;}
   return true;
  };
 }

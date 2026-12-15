@@ -126,3 +126,6 @@ Exact preceding `27ea32b5d32b2571e60e765e32cbb3ee4971803f` [CI 49637544895](http
 - [ ] #114/#116: exact evidence table shape and active evidence integrity gate; actual stale-shape process refusal requires exact CI.
 
 - [ ] #112/#113/#114: synthetic authenticated download boundary, browser XLSX/PNG/ZIP regression; exact CI, full client and protected acceptance pending.
+
+
+Attachment hardening follow-up: retain the one-export slot through response finish/close, abort stalled body or already-started attachment at absolute deadline, clear idle upload timeout after complete bounded input, verify every downloaded multi-PNG archive entry CRC. Extend actual browser test to hold a real render after the first authorized snapshot, refuse a concurrent export (503), revoke the active manager grant via the real scoped service during rendering, require second authorization to refuse any attachment (404), and reconcile post-revocation report revision before restart/restore. Exact CI required. This is a local synthetic boundary; independent production gateway and resource review remain open.

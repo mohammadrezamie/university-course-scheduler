@@ -43,8 +43,11 @@ module.exports=async function reportRecovery({temp,cli,start,stop,post,login,acc
   assert.equal(bridge.studentModel(s).days[0].classes[0].group,"007");assert.equal(bridge.studentModel(s).days[0].classes[0].theoryCredits,1.5);
   assert.deepEqual([...wb.xlsx().slice(0,4)],[80,75,3,4]);return {e,s};
  };
- const before=await read();
- if(process.env.VAHEDCHI_TEST_BROWSER_AUTH==="1")await require("./export-http-browser-smoke.cjs")({port:getPort(),temp,username:grant.username,password,otherUsername:other.username,otherPassword,stamp:stamp(),expected:before});
+ let before=await read();
+ if(process.env.VAHEDCHI_TEST_BROWSER_AUTH==="1"){
+  await require("./export-http-browser-smoke.cjs")({port:getPort(),temp,username:grant.username,password,otherUsername:other.username,otherPassword,stamp:stamp(),expected:before,revokeManager:async()=>{const x=await call("revoke",{space:space.id,expectedRevision:rev,target:grant.membership.actor});rev=x.revision;}});
+  before=await read();
+ }
  await stop();
  const check=new DatabaseSync(path.join(dir,"scope.sqlite"));
  try{

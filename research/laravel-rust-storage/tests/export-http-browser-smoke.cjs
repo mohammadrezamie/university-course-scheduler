@@ -2,21 +2,24 @@
 // Actual browser download fixture on disposable HTTPS, connected to the real Rust process.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),https=require("node:https"),{spawnSync}=require("node:child_process"),{once}=require("node:events");
 const {chromium}=require("playwright"),{createScopedExportHandler}=require("../../../src/scoped-export-http.cjs"),{pngSize}=require("../../../src/scoped-student-png.cjs"),bridge=require("../../../src/scoped-export-bridge");
+const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
+function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
 function storeParts(bytes){
  const parts=new Map();let i=0;
  while(i+30<=bytes.length&&bytes.readUInt32LE(i)===0x04034b50){
   assert.equal(bytes.readUInt16LE(i+8),0);const n=bytes.readUInt32LE(i+18),nl=bytes.readUInt16LE(i+26),el=bytes.readUInt16LE(i+28),name=bytes.toString("utf8",i+30,i+30+nl),start=i+30+nl+el;
-  assert.ok(!parts.has(name)&&start+n<=bytes.length);parts.set(name,bytes.subarray(start,start+n));i=start+n;
+  assert.ok(!parts.has(name)&&start+n<=bytes.length);const content=bytes.subarray(start,start+n);assert.equal(crc32(content),bytes.readUInt32LE(i+14));parts.set(name,content);i=start+n;
  }
  assert.equal(bytes.readUInt32LE(i),0x02014b50);return parts;
 }
-module.exports=async function test({port,temp,username,password,otherUsername,otherPassword,stamp,expected}){
+module.exports=async function test({port,temp,username,password,otherUsername,otherPassword,stamp,expected,revokeManager}){
  const key=path.join(temp,"export-browser.key"),cert=path.join(temp,"export-browser.crt");
  assert.equal(spawnSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=example.invalid","-addext","subjectAltName=DNS:example.invalid,DNS:other.invalid","-keyout",key,"-out",cert],{stdio:"ignore",timeout:20000}).status,0);
- let browser,proxy,renderer;
+ let browser,proxy,renderer,interrupt,release;
  try{
   renderer=await chromium.launch({headless:true});
-  const handle=createScopedExportHandler({backendPort:port,browser:renderer,syntheticOnly:true});
+  const wrapped={newContext:async options=>{if(interrupt){const fn=interrupt;interrupt=null;await fn();}return renderer.newContext(options);}};
+  const handle=createScopedExportHandler({backendPort:port,browser:wrapped,syntheticOnly:true});
   proxy=https.createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},async(req,res)=>{
    if(req.method==="GET"&&req.url==="/"&&["example.invalid","other.invalid"].includes(req.headers.host)){
     res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store"});return res.end("<!doctype html><html lang='fa' dir='rtl'><title>آزمون دریافت گزارش</title><body>آزمون ساختگی دریافت گزارش</body></html>");
@@ -63,8 +66,17 @@ module.exports=async function test({port,temp,username,password,otherUsername,ot
   const y=await download(student,{...stamp,format:"weekly"});assert.equal(y.meta.type,"image/png");assert.ok(pngSize(y.bytes).width>=800);
   const mobile=await download(student,{...stamp,format:"mobile"});assert.equal(mobile.meta.type,"application/zip");const parts=storeParts(mobile.bytes);assert.equal(parts.size,7);
   for(const [name,bytes] of parts){assert.match(name,/^mobile-day-[0-6]-part-1\.png$/);assert.equal(pngSize(bytes).width,840);}
+  // Hold a real PNG render after its first authorized snapshot. Another request
+  // is refused while the slot is occupied. Revoke the grant before rendering
+  // continues; the second exact authorization must refuse the attachment.
+  let enteredResolve;const entered=new Promise(ok=>enteredResolve=ok),gate=new Promise(ok=>release=ok);
+  interrupt=async()=>{enteredResolve();await gate;await revokeManager();};
+  const race=post(page,student,{...stamp,format:"weekly"});
+  let waitTimer;try{await Promise.race([entered,new Promise((_,no)=>waitTimer=setTimeout(()=>no(Error("Render race did not enter")),10000))]);}finally{clearTimeout(waitTimer);}
+  const busy=await post(page,education,stamp);assert.equal(busy.status,503);assert.equal(busy.disposition,null);
+  release();const revoked=await race;assert.equal(revoked.status,404);assert.equal(revoked.disposition,null);
   assert.equal((await post(page,"/research/v1/auth/logout",{})).status,200);
   assert.equal((await post(page,education,stamp)).status,401);await context.close();
   console.log("Actual HTTPS browser attachments: exact education XLSX, weekly PNG and seven mobile PNG ZIP entries, stale/scope/origin/logout refusal passed.");
- }finally{if(browser)await browser.close();if(renderer)await renderer.close();if(proxy){proxy.closeAllConnections();if(proxy.listening)await new Promise(ok=>proxy.close(ok));}}
+ }finally{if(release)release();if(browser)await browser.close();if(renderer)await renderer.close();if(proxy){proxy.closeAllConnections();if(proxy.listening)await new Promise(ok=>proxy.close(ok));}}
 };
