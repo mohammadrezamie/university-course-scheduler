@@ -225,6 +225,28 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
   assert.deepEqual(visualErrors,[]);
   console.log("Release visual smoke: 20 synthetic screenshots, 4 viewport widths, 5 panels; skip/focus/table semantics passed.");
  }finally{await visual.close();}
+ // Motion is tested on real landing and workspace, including live reduced-motion change.
+ const motion=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"no-preference"});
+ try{
+  await motion.goto(pathToFileURL(path.resolve(__dirname,"../web/Landing.html")).href);
+  assert.equal(await motion.locator(".sample").evaluate(x=>getComputedStyle(x).animationName),"vc-sample-enter");
+  assert.equal(await motion.locator(".identity-footer .vc-footer-icon svg").count(),1);
+  assert.equal(await motion.locator(".identity-footer .brand-partner img").count(),6);
+  await motion.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(await motion.locator(".sample").evaluate(x=>getComputedStyle(x).animationName),"none");
+  await motion.goto(pathToFileURL(path.resolve(__dirname,"../examples/pilot-demo.html")).href);
+  await motion.getByRole("heading",{name:"بانک دروس",exact:true}).waitFor();
+  const panelState=await motion.evaluate(()=>{const nav=document.querySelector("#nav");const target=[...nav.querySelectorAll("button")].find(x=>x.textContent.includes("نمای کلی"));target.click();return {animations:document.querySelector("#panel").getAnimations().length,focus:document.activeElement?.getAttribute("aria-current")};});
+  assert.deepEqual(panelState,{animations:0,focus:"page"});
+  await motion.emulateMedia({reducedMotion:"no-preference"});
+  const normal=await motion.evaluate(()=>{const pick=t=>[...document.querySelectorAll("#nav button")].find(x=>x.textContent.includes(t));pick("بانک دروس").click();const p=document.querySelector("#panel");const before=p.getAnimations().length;pick("نمای کلی").click();const after=p.getAnimations().length;return {before,after,focus:document.activeElement?.getAttribute("aria-current"),duration:p.getAnimations()[0]?.effect.getTiming().duration};});
+  assert.deepEqual(normal,{before:1,after:1,focus:"page",duration:200});
+  await motion.emulateMedia({reducedMotion:"reduce"});
+  await motion.waitForFunction(()=>document.querySelector("#panel").getAnimations().length===0);
+  assert.equal(await motion.locator(".identity-footer .vc-footer-icon svg").count(),1);
+  assert.equal(await motion.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
+  console.log("Motion smoke: landing, finite panel transition, rapid navigation, reduced-motion and seven footer marks.");
+ }finally{await motion.close();}
  console.log("Browser smoke passed: demo and durable local restart.");
  }finally{await browser.close();if(local)await local.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

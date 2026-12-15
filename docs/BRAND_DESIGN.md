@@ -24,3 +24,5 @@ Exact approved Vahedchi mark and wordmark in header AND footer on landing, login
 
 ## Premium UI implementation contract
 See [premium UI journeys](PREMIUM_UI_JOURNEYS.md). The owner explicitly prioritizes first-release visual quality; an unreviewed utilitarian screen or placeholder branding is not acceptable. Implement staged, typed and scoped journeys, actual visual/keyboard/phone acceptance and both real downloadable outputs before V1. No new UI implementation claimed here.
+
+Native candidate adds the exact unmodified approved SVG to the common footer and renders it at 44px beside the existing wordmark. All six original partner images retained; local sign-in and root admin inherit the common footer and sizing. Existing header retained. Brand regression and browser source added; actual visual and exact CI acceptance pending.

@@ -188,3 +188,5 @@ Manager progress projection must be authenticated, term-scoped, bounded by stabl
 
 ## Motion and animation acceptance (owner, 2026-12-15)
 V1 must include beautiful purposeful animations and polished microinteractions, with short, interruptible, nonblocking transitions, accurate status and server-confirmed feedback, accessible reduced-motion alternative, no exposure of prior scope content and no adverse interaction/layout shift. Actual visual and browser evidence required; no new animation dependency without measured justification. See [motion design](docs/MOTION_DESIGN.md).
+
+First native motion/footer candidate must preserve the existing Node/offline/Apps Script reference, test normal and reduced-motion including runtime preference changes, immediate keyboard focus and interruptible navigation; exact brand asset and six partner marks verified in source/footer. Full scope-aware UI, actual visual and performance acceptance remain mandatory.
