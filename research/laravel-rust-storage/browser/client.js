@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -130,8 +130,8 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null,catalogDetail=null;
-  const clearTransient=()=>{membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;};
+  let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
+  const clearTransient=()=>{membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -196,6 +196,37 @@
    const stamp={...p,file:id,expectedFileRevision:row.revision};const [cat,ctx]=await Promise.all([api("catalog/page",{stamp,kind:"course",limit:LIMIT,after}),api("teaching/context/read",{stamp})]);pinned(cat,stamp,true);pinned(ctx,stamp,true);
    const next=checkedCursor(cat.nextAfter,after);coord.peer={file:copy(v.file),courses:page(cat.items),next,context:ctx.context};return copy(coord.peer);
   }
+  // Independent read-only source navigation, without switching the active target.
+  async function reuseTerms(after=null,stack=[null]){
+   const p=writable(),v=await api("term/page",{space:p.space,expectedRevision:p.expectedRevision,limit:LIMIT,after});
+   if(v.revision!==p.expectedRevision)throw new ApiError(409);
+   const rows=page(v.items);received(rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));
+   const next=checkedCursor(v.nextAfter,after);received(next===null||!stack.includes(next));
+   reuse={terms:rows,termNext:next,termStack:stack,term:null,files:[],fileNext:null,fileStack:[],source:null,kind:"course",rows:[],rowNext:null,rowStack:[],picks:[]};return copy(reuse);
+  }
+  async function reuseFiles(t,cursor=null,stack=[null]){
+   const p=writable(),source={space:p.space,term:t.id,expectedRevision:p.expectedRevision,expectedTermRevision:t.revision};
+   const v=pinned(await api("files",{...source,limit:LIMIT,cursor}),source),rows=page(v.files);
+   received(v.termRevision===t.revision&&rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));
+   const next=checkedFileCursor(v.cursor,source,rows,stack);
+   Object.assign(reuse,{term:copy(t),files:rows.filter(x=>x.id!==p.file),fileNext:next,fileStack:stack,source:null,rows:[],rowNext:null,rowStack:[],picks:[]});return copy(reuse);
+  }
+  function reuseStamp(){
+   const p=writable();need(reuse?.term&&reuse.source&&reuse.source.id!==p.file);
+   return {space:p.space,term:reuse.term.id,file:reuse.source.id,expectedRevision:p.expectedRevision,expectedTermRevision:reuse.term.revision,expectedFileRevision:reuse.source.revision};
+  }
+  async function reuseRows(kind,after=null,stack=[null]){
+   need(["course","instructor"].includes(kind));const p=reuseStamp(),v=pinned(await api("catalog/page",{stamp:p,kind,limit:LIMIT,after}),p,true),rows=page(v.items),next=checkedCursor(v.nextAfter,after);
+   received(v.archived===(reuse.term.archived||reuse.source.archived)&&(next===null||next===rows.at(-1)?.id&&rows.length===LIMIT&&!stack.includes(next)));
+   Object.assign(reuse,{kind,rows,rowNext:next,rowStack:stack});return copy(reuse);
+  }
+  async function reuseSelectFile(id){
+   const p=writable(),t=reuse?.term,row=reuse?.files.find(x=>x.id===id);need(t&&row&&id!==p.file);
+   const source={space:p.space,term:t.id,expectedRevision:p.expectedRevision,expectedTermRevision:t.revision};
+   const v=pinned(await api("file/read",{space:p.space,term:t.id,id}),source);
+   if(v.termRevision!==t.revision||v.termArchived!==t.archived||v.file?.id!==id||v.file.revision!==row.revision||v.file.archived!==row.archived)throw new ApiError(409);
+   reuse.source=copy(v.file);reuse.picks=[];return reuseRows("course");
+  }
   function peerPins(){writable();need(coord?.peer&&!coord.peer.file.archived);return [...localPins(),{file:coord.peer.file.id,expectedFileRevision:coord.peer.file.revision}];}
   function contextPins(ids){writable();need(details?.context&&ids.includes(file.id));const unique=[...new Set(ids)];return unique.map(id=>{const x=details.context.files.find(f=>f.file===id);need(x&&!x.archived&&rev(x.revision),"Every affected file must be active in the context");return {file:id,expectedFileRevision:x.revision};});}
   function adoptMany(v,pins){received(Array.isArray(v.files)&&v.files.length===pins.length&&new Set(v.files.map(x=>x.file)).size===pins.length&&v.revision===workspace.revision+1&&v.termRevision===term.revision&&pins.every(p=>v.files.some(x=>x.file===p.file&&x.revision===p.expectedFileRevision+1)));
@@ -241,7 +272,7 @@
   function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
    workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
   }
-  const state=()=>copy({session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,preview:preview?.value??null});
+  const state=()=>copy({session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -276,6 +307,37 @@
    firstFiles:()=>run(()=>loadFiles(null)),
    firstTerms:()=>run(()=>loadTerms(null)),
    firstWorkspaces:()=>run(()=>loadWorkspaces(null)),
+   reuseTerms:()=>run(()=>reuseTerms()),
+   reuseTermPage:direction=>run(()=>{need(reuse&&["next","previous"].includes(direction));const stack=reuse.termStack;need(direction==="next"?reuse.termNext:stack.length>1);return direction==="next"?reuseTerms(reuse.termNext,[...stack,reuse.termNext]):reuseTerms(stack.at(-2),stack.slice(0,-1));}),
+   reuseChooseTerm:id=>run(()=>{const t=reuse?.terms.find(x=>x.id===id);need(t);return reuseFiles(t);}),
+   reuseFilePage:direction=>run(()=>{need(reuse?.term&&["next","previous"].includes(direction));const stack=reuse.fileStack;need(direction==="next"?reuse.fileNext:stack.length>1);return direction==="next"?reuseFiles(reuse.term,reuse.fileNext,[...stack,reuse.fileNext]):reuseFiles(reuse.term,stack.at(-2),stack.slice(0,-1));}),
+   reuseChooseFile:id=>run(()=>reuseSelectFile(id)),
+   reuseKind:kind=>run(()=>reuseRows(kind)),
+   reuseRecordPage:direction=>run(()=>{need(reuse?.source&&["next","previous"].includes(direction));const stack=reuse.rowStack;need(direction==="next"?reuse.rowNext:stack.length>1);return direction==="next"?reuseRows(reuse.kind,reuse.rowNext,[...stack,reuse.rowNext]):reuseRows(reuse.kind,stack.at(-2),stack.slice(0,-1));}),
+   reusePick:id=>run(async()=>{
+    const p=reuseStamp(),kind=reuse.kind;need(reuse.rows.some(x=>x.id===id)&&reuse.picks.length<40&&!reuse.picks.some(x=>x.kind===kind&&x.record.id===id));
+    const v=pinned(await api("catalog/detail",{stamp:p,kind,id}),p,true),x=v.record;
+    received(v.publicationAllowed===false&&v.archived===(reuse.term.archived||reuse.source.archived)&&x?.id===id&&rev(x.recordRevision)&&typeof x.name==="string"&&Object.hasOwn(x,"origin"));
+    if(kind==="course")received(typeof x.code==="string"&&[x.theory100,x.practical100].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)&&x.metadata&&Array.isArray(x.aliases)&&x.aliases.length<=20);
+    else received(["faculty","visiting","assistant","unknown"].includes(x.appointment)&&typeof x.department==="string"&&typeof x.external==="boolean"&&(x.max100===null||Number.isSafeInteger(x.max100)));
+    reuse.picks.push({kind,record:copy(x)});return copy(reuse);
+   }),
+   reuseRemove:(kind,id)=>run(()=>{need(reuse?.picks.some(x=>x.kind===kind&&x.record.id===id));reuse.picks=reuse.picks.filter(x=>x.kind!==kind||x.record.id!==id);return copy(reuse);}),
+   reuseCommit:()=>run(async()=>{
+    const target=writable(),source=reuseStamp(),picks=reuse.picks;need(picks.length>=1&&picks.length<=40);
+    const list=kind=>picks.filter(x=>x.kind===kind).map(x=>({id:x.record.id,expectedRecordRevision:x.record.recordRevision}));
+    const v=await api("catalog/copy",{source,target,courses:list("course"),instructors:list("instructor")});
+    received(v.termSpecificDataCopied===false&&v.publicationAllowed===false&&Array.isArray(v.courses)&&Array.isArray(v.instructors)&&v.courses.length===list("course").length&&v.instructors.length===list("instructor").length);
+    for(const [kind,rows] of [["course",v.courses],["instructor",v.instructors]]){
+     const seen=new Set(),origins=new Set();for(const x of rows){const o=x.origin,pick=picks.find(y=>y.kind===kind&&y.record.id===o?.id)?.record;
+      received(pick&&o.term===source.term&&o.file===source.file&&o.recordRevision===pick.recordRevision&&!origins.has(o.id)&&typeof x.id==="string"&&x.id!==o.id&&!seen.has(x.id)&&x.recordRevision===1&&x.name===pick.name);
+      seen.add(x.id);origins.add(o.id);
+      if(kind==="course")received(x.code===pick.code&&x.theory100===pick.theory100&&x.practical100===pick.practical100&&JSON.stringify(x.metadata)===JSON.stringify(pick.metadata)&&JSON.stringify(x.aliases)===JSON.stringify(pick.aliases.map(a=>({...a,state:"pending",evidence:null}))));
+      else received(x.appointment===pick.appointment&&x.department===pick.department&&x.external===pick.external&&x.max100===null);
+     }
+    }
+    return adopt(v);
+   }),
    readCatalog:(kind,id)=>run(async()=>{
     need(["course","instructor"].includes(kind)&&details?.[kind==="course"?"courses":"instructors"].some(x=>x.id===id));catalogDetail=null;
     const p=stamp(),v=pinned(await api("catalog/detail",{stamp:p,kind,id}),p,true),x=v.record;

@@ -160,7 +160,7 @@
   $("page-note").textContent=d?"فهرست‌ها مستقل صفحه‌بندی می‌شوند؛ نبودن تقاضا در صفحه جاری به معنای نامشخص بودن آن نیست. تغییر صفحه انتخاب‌های عملیاتی را بازخوانی می‌کند.":"";
   detailButtons();$("first-spaces").disabled=!s.session;$("first-terms").disabled=!s.workspace;$("first-files").disabled=!s.term;
   const disabled=!s.file||s.file.archived||s.term.archived||!d;for(const form of [$("new-course"),$("new-teacher"),$("demand")])for(const x of form.elements)x.disabled=disabled;
-  if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderReportEditor(s);renderAdmin(s);renderHistory(s);renderCatalog(s);
+  if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderReportEditor(s);renderAdmin(s);renderHistory(s);renderCatalog(s);renderReuse(s);
  }
  async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;const prior=document.activeElement,wasSignedIn=c.state().session,panels=["signin","accept-panel","workspace","details","education-editor","admin-panel","audit-panel"];clearSecret();running=true;status("در حال دریافت…","busy");for(const id of panels){$(id).inert=true;$(id).setAttribute("aria-busy","true");}try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
  catch(e){render();const saved=$("status").dataset.state==="saved";status(e.status===409?(saved?"ثبت انجام شد؛ اطلاعات تغییر کرده، فضا را دوباره انتخاب کنید":"اطلاعات تغییر کرده؛ فضا را دوباره انتخاب کنید. ثبت خودکار انجام نشد."):e.status===401||e.status===403||e.status===404?"دسترسی برقرار نیست؛ دوباره وارد شوید.":e.status===422?"اطلاعات یا قالب خروجی معتبر نیست؛ ورودی را بررسی کنید.":"عملیات تأیید نشد؛ اطلاعات را بازخوانی کنید.",e.status===409?"stale":"error");}
@@ -184,6 +184,28 @@
  $("first-spaces").onclick=()=>act(()=>c.firstWorkspaces());$("first-terms").onclick=()=>act(()=>c.firstTerms());$("first-files").onclick=()=>act(()=>c.firstFiles());$("previous-files").onclick=()=>act(()=>c.previousFiles());
  $("more-spaces").onclick=()=>act(()=>c.nextWorkspaces());$("more-terms").onclick=()=>act(()=>c.nextTerms());$("more-files").onclick=()=>act(()=>c.nextFiles());
  submit("new-file",(v,form)=>act(async()=>{await c.createFile(v.name);form.reset();},"پرونده ثبت شد",true));
+ function renderReuse(s){
+  const u=s.reuse,ok=!!s.details&&!s.file.archived&&!s.term.archived;
+  const set=(id,rows,chosen)=>values($(id),rows.map(x=>({...x,name:x.name+(x.archived?" (بایگانی)":"")})),"انتخاب کنید",chosen||"");
+  $("reuse-start").disabled=!ok;set("reuse-term",u?.terms||[],u?.term?.id);set("reuse-file",u?.files||[],u?.source?.id);
+  $("reuse-term").disabled=!ok||!u;$("reuse-file").disabled=!ok||!u?.term;
+  $("reuse-kind").value=u?.kind||"course";$("reuse-kind").disabled=!ok||!u?.source;
+  values($("reuse-record"),(u?.rows||[]).filter(x=>!u.picks.some(p=>p.kind===u.kind&&p.record.id===x.id)).map(x=>({...x,name:u.kind==="course"?x.code+" · "+x.name+" · "+x.theory100/100+" نظری / "+x.practical100/100+" عملی":x.name})),"انتخاب رکورد","");
+  $("reuse-record").disabled=!ok||!u?.source;$("reuse-pick").disabled=true;
+  for(const [prefix,stack,next] of [["term",u?.termStack,u?.termNext],["file",u?.fileStack,u?.fileNext],["record",u?.rowStack,u?.rowNext]]){$("reuse-"+prefix+"-previous").disabled=!ok||!(stack?.length>1);$("reuse-"+prefix+"-next").disabled=!ok||!next;$("reuse-"+prefix+"-page").textContent=stack?.length?"صفحه "+stack.length:"";}
+  $("reuse-scope").textContent=u?.source?u.term.name+" / "+u.source.name+" → "+s.term.name+" / "+s.file.name:"مبدأ و مقصد باید در فضای کاری مجاز یکسان باشند.";
+  const host=$("reuse-picks");host.replaceChildren();
+  for(const p of u?.picks||[]){const li=document.createElement("li"),label=document.createElement("span"),remove=document.createElement("button");label.textContent=(p.kind==="course"?"درس: ":"استاد: ")+p.record.name+" · نسخه "+p.record.recordRevision;remove.type="button";remove.textContent="حذف انتخاب";remove.setAttribute("aria-label","حذف انتخاب "+p.record.name);remove.onclick=()=>act(()=>c.reuseRemove(p.kind,p.record.id));li.append(label,remove);host.append(li);}
+  $("reuse-count").textContent=(u?.picks.length??0)+" از ۴۰ رکورد در این انتقال";$("reuse-commit").disabled=!ok||!u?.picks.length;
+ }
+ $("reuse-start").onclick=()=>act(()=>c.reuseTerms(),"نیمسال‌های مبدأ خوانده شدند");
+ for(const [prefix,method] of [["term","reuseTermPage"],["file","reuseFilePage"],["record","reuseRecordPage"]])for(const direction of ["previous","next"])$("reuse-"+prefix+"-"+direction).onclick=()=>act(()=>c[method](direction));
+ $("reuse-term").onchange=e=>{if(e.target.value)act(()=>c.reuseChooseTerm(e.target.value),"پرونده‌های مبدأ خوانده شدند");else act(()=>c.reuseTerms());};
+ $("reuse-file").onchange=e=>{if(e.target.value)act(()=>c.reuseChooseFile(e.target.value),"رکوردهای مبدأ خوانده شدند");else act(()=>c.reuseChooseTerm(c.state().reuse.term.id));};
+ $("reuse-kind").onchange=e=>act(()=>c.reuseKind(e.target.value));
+ $("reuse-record").onchange=()=>{$("reuse-pick").disabled=!$("reuse-record").value||c.state().reuse.picks.length>=40;};
+ $("reuse-pick").onclick=()=>act(()=>c.reusePick($("reuse-record").value),"رکورد به فهرست انتقال افزوده شد");
+ $("reuse-commit").onclick=()=>{if(confirm("رکوردهای انتخاب‌شده با شناسه جدید کپی شوند؟ ارزیابی، تقاضا، زمان‌بندی و سقف واحد استاد منتقل نمی‌شوند."))act(()=>c.reuseCommit(),"رکوردها منتقل شدند",true);};
  let catalogFormKey=null;
  function renderCatalog(s){
   const f=form("catalog-edit"),kind=f.kind.value,items=s.details?.[kind==="course"?"courses":"instructors"]||[];opts(f.record,items);f.kind.disabled=!s.details;f.record.disabled=!s.details;$("catalog-read").disabled=!s.details||!f.record.value;
