@@ -268,7 +268,7 @@ async fn cookie_only_origin_guard_rotation_and_no_store() -> laravel::Result<()>
 // Offline synthetic rehearsal only: caller must stop all writers and independently verify
 // a paired backup first. No HTTP route or CLI exposes this function. The exact stable ID
 // and previously observed generation are preconditions, not substitutes for OS authorization.
-async fn recover_root_offline(conn: &db::Connection, expected_id: &str, expected_generation: i64) -> laravel::Result<String> {
+pub(super) async fn recover_root_offline(conn: &db::Connection, expected_id: &str, expected_generation: i64) -> laravel::Result<String> {
     conn.transaction(async |tx| {
         tx.query("UPDATE auth_throttle SET attempts=attempts WHERE id=1").update().await?;
         laravel::abort_unless(!expected_id.is_empty() && (1..MAX_REV).contains(&expected_generation),422)?;
