@@ -32,10 +32,12 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   cli(["init"],true);cli(["init"],false);
   assert.equal(fs.statSync(dir).mode&0o777,0o700);assert.equal(fs.statSync(path.join(dir,"scope.sqlite")).mode&0o777,0o600);
   cli(["serve"],false,{VAHEDCHI_PORT:"18080"});
+  assert.equal(fs.statSync(path.join(dir,"scope.sqlite")).size,0,"premature serve must not initialize a database");
   cli(["migrate","--force"],true);
   cli(["serve"],false,{VAHEDCHI_PORT:"18080"});
   cli(["bootstrap"],true);cli(["bootstrap"],false);
   const credential=path.join(dir,"root-credential");assert.equal(fs.statSync(credential).mode&0o777,0o600);const rootSecret=fs.readFileSync(credential,"utf8").trim();assert.match(rootSecret,/^[a-f0-9]{64}$/);fs.unlinkSync(credential);
+  cli(["bootstrap"],false);assert.ok(!fs.existsSync(credential));
   cli(["migrate:fresh"],false);
   cli(["migrate","--force"],true);
   await start();

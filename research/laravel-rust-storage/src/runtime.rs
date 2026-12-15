@@ -33,6 +33,8 @@ fn private_file(path:&Path)->io::Result<fs::Metadata>{
 fn exclusive(path:&Path)->io::Result<File>{OpenOptions::new().write(true).create_new(true).mode(0o600).open(path)}
 fn init(dir:&Path)->io::Result<()> {
  require(dir.is_absolute()&&dir.parent().is_some_and(|p|p.canonicalize().ok().as_deref()==Some(p)))?;
+ let parent=fs::metadata(dir.parent().ok_or_else(fail)?)?;
+ require(parent.is_dir()&&parent.uid()==owner()?&&parent.mode()&0o077==0)?;
  DirBuilder::new().mode(0o700).create(dir)?;
  let mut marker=exclusive(&dir.join("candidate.marker"))?;marker.write_all(MARKER.as_bytes())?;marker.sync_all()?;
  exclusive(&dir.join("scope.sqlite"))?.sync_all()?;
@@ -83,14 +85,16 @@ async fn start_barrier(app:&Application)->laravel::Result<()> {
 }
 async fn bootstrap(app:&Application,dir:&Path)->laravel::Result<()> {
  let conn=connection(app).await?;schema(&conn).await?;
- // A protected one-time credential file is reserved before creating the account.
- let mut output=exclusive(&dir.join("root-credential"))?;
- let secret=conn.transaction(async |tx|{
+ // Refuse an existing account before reserving a credential file. The writer lock
+ // serializes other candidate processes; sync the generated credential before commit.
+ conn.transaction(async |tx|{
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts").scalar::<i64>().await?==Some(0)&&tx.query("SELECT count(*) FROM members").scalar::<i64>().await?==Some(0)&&tx.query("SELECT count(*) FROM scope_spaces").scalar::<i64>().await?==Some(0),409)?;
-  accounts::add(tx,&accounts::random(),"root","root").await
+  let mut output=exclusive(&dir.join("root-credential"))?;
+  let secret=accounts::add(tx,&accounts::random(),"root","root").await?;
+  output.write_all(secret.as_bytes())?;output.write_all(b"\n")?;output.sync_all()?;
+  File::open(dir)?.sync_all()?;
+  Ok(())
  }).await?;
- output.write_all(secret.as_bytes())?;output.write_all(b"\n")?;output.sync_all()?;
- File::open(dir)?.sync_all()?;
  conn.close().await;Ok(())
 }
 fn runtime()->io::Result<tokio::runtime::Runtime>{tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()}
@@ -109,11 +113,13 @@ fn run_inner()->io::Result<ExitCode>{
   return Ok(scoped::scoped_app(&dir,false,false).run())
  }
  if args==["bootstrap"]{
+  require(fs::metadata(dir.join("scope.sqlite"))?.len()>0)?;
   let app=scoped::scoped_app(&dir,false,false);
   runtime()?.block_on(async{app.boot().await?;bootstrap(&app,&dir).await}).map_err(|_|fail())?;
   return Ok(ExitCode::SUCCESS)
  }
  require(args==["serve"])?;
+ require(fs::metadata(dir.join("scope.sqlite"))?.len()>0)?;
  let port=std::env::var("VAHEDCHI_PORT").map_err(|_|fail())?.parse::<u16>().map_err(|_|fail())?;
  require(port>=1024)?;
  let app=scoped::scoped_app(&dir,false,false);
