@@ -2,6 +2,7 @@
 "use strict";
 const {exportEducationFiles}=require("./education-report");
 const {exportStudentFiles}=require("./export-files");
+const {scopedPrintWorkbook}=require("./scoped-print-workbook");
 const DAYS=["Saturday","Sunday","Monday","Tuesday","Wednesday","Thursday","Friday"],LABELS=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
 const text=v=>typeof v==="string"?v:"";
 const validInt=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -33,10 +34,10 @@ function educationModel(s){
   if(!Array.isArray(o.components))throw Error("Invalid components");
   const missing=o.components.filter(c=>c.activeDraftSessions===0).length;if(missing)notes.push("اجزای بدون جلسه: "+missing);if(!o.components.length)notes.push("پوشش اجزای آموزشی نامشخص");
   const entries=o.sessions.length?o.sessions:[null];if(entries.length>100)throw Error("Too many sessions per group");
-  push({id:o.id,notes:notes.join("؛ "),course:text(main.name),credits:credits(main),offerings:entries.map(x=>{
+  push({id:o.id,notes:notes.join("؛ "),course:text(main.name),credits:credits(main),offerings:entries.map((x,sessionIndex)=>{
    const linked=x?o.participants.filter(p=>x.courses.some(c=>key(c)===key(p))).map(p=>text(p.name)).join(" / "):"";
    // Do not infer surname, program code, exam dates, teaching minutes or official group numbering.
-   return {givenName:x?(x.details?.givenName??(!x.details?.familyName?text(x.instructor):"")):"",familyName:text(x?.details?.familyName),mainCapacity:main.seats??null,examDate:text(o.details?.examDate),examTime:text(o.details?.examTime),day:x?LABELS[x.day]:"",time:x?clock(x.startMinute)+" – "+clock(x.endMinute)+(linked?" | "+linked:"")+(x.coverageUnknown?" (پوشش نامشخص)":""):"",equivalents:eq.map(p=>{const d=o.details?.equivalents?.find(e=>key(e)===key(p));return {title:text(p.name),type:text(d?.type),programCode:text(d?.programCode),capacity:p.seats??null};}),pending:true};
+   return {givenName:x?(x.details?.givenName??(!x.details?.familyName?text(x.instructor):"")):"",familyName:text(x?.details?.familyName),mainCapacity:sessionIndex===0?(main.seats??null):null,examDate:text(o.details?.examDate),examTime:text(o.details?.examTime),day:x?LABELS[x.day]:"",time:x?clock(x.startMinute)+" – "+clock(x.endMinute)+(linked?" | "+linked:"")+(x.coverageUnknown?" (پوشش نامشخص)":""):"",equivalents:eq.map(p=>{const d=o.details?.equivalents?.find(e=>key(e)===key(p));return {title:text(p.name),type:text(d?.type),programCode:text(d?.programCode),capacity:sessionIndex===0?(p.seats??null):null};}),pending:true};
   })});
  }
  const demandIds=new Set();for(const d of s.demand){
@@ -63,4 +64,4 @@ function studentModel(s){
  });
  return {term:stamp(s),scope:[text(s.header?.major),text(s.header?.degree),text(s.header?.track)].filter(Boolean).join(" · "),status:"پیش‌نویس",start,end,days};
 }
-module.exports={educationModel,studentModel,educationFiles:s=>exportEducationFiles(educationModel(s)),studentFiles:s=>exportStudentFiles(studentModel(s))};
+module.exports={educationModel,studentModel,educationFiles:s=>exportEducationFiles(educationModel(s),scopedPrintWorkbook),studentFiles:s=>exportStudentFiles(studentModel(s))};

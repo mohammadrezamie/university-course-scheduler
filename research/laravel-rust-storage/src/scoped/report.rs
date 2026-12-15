@@ -97,11 +97,27 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  let c=post!(&root,"/scoped/v1/offering/components",json!({"space":a,"term":t,"offering":oid,"expectedRevision":rev,"expectedTermRevision":1,"expectedOfferingRevision":1,"files":pins(fr1,fr2),"components":[{"theory100":100,"practical100":0,"participants":[{"file":f1,"course":ca},{"file":f2,"course":cb}],"evidenceRef":"PRIVATE_EVIDENCE"},{"theory100":50,"practical100":0,"participants":[{"file":f2,"course":cb}],"evidenceRef":null}]}));c.assert_ok();rev+=1;fr1+=1;fr2+=1;
  let c=c.json();let cs=c["offering"]["components"].as_array().unwrap();let shared=cs.iter().find(|c|c["theory100"]==100).unwrap()["id"].as_str().unwrap();let extra=cs.iter().find(|c|c["theory100"]==50).unwrap()["id"].as_str().unwrap();
  let ctx=post!(&root,"/scoped/v1/teaching/context/create",json!({"space":a,"term":t,"expectedRevision":rev,"expectedTermRevision":1,"name":"Context","files":pins(fr1,fr2),"rooms":[{"name":"Room A","capacity":30}]}));ctx.assert_ok();rev+=1;fr1+=1;fr2+=1;let ctx=ctx.json();let cid=ctx["context"]["id"].as_str().unwrap();let room=ctx["context"]["rooms"][0]["id"].as_str().unwrap();
- let mut cancelled=String::new();
+ let mut cancelled=String::new();let mut session_ids=Vec::new();
  for (component,start,end) in [(shared,480,600),(extra,600,720),(shared,720,840)]{
-  let res=post!(&root,"/scoped/v1/teaching/session/create",json!({"space":a,"term":t,"context":cid,"expectedRevision":rev,"expectedTermRevision":1,"files":pins(fr1,fr2),"offering":oid,"component":component,"instructorFile":f1,"instructor":instructor,"room":room,"day":0,"startMinute":start,"endMinute":end}));res.assert_ok();rev+=1;fr1+=1;fr2+=1;cancelled=res.json()["session"]["id"].as_str().unwrap().to_owned();
+  let res=post!(&root,"/scoped/v1/teaching/session/create",json!({"space":a,"term":t,"context":cid,"expectedRevision":rev,"expectedTermRevision":1,"files":pins(fr1,fr2),"offering":oid,"component":component,"instructorFile":f1,"instructor":instructor,"room":room,"day":0,"startMinute":start,"endMinute":end}));res.assert_ok();rev+=1;fr1+=1;fr2+=1;cancelled=res.json()["session"]["id"].as_str().unwrap().to_owned();session_ids.push(cancelled.clone());
  }
  post!(&root,"/scoped/v1/teaching/session/change",json!({"space":a,"term":t,"context":cid,"id":cancelled,"expectedRevision":rev,"expectedTermRevision":1,"expectedSessionRevision":1,"files":pins(fr1,fr2),"operation":"cancel"})).assert_ok();rev+=1;fr1+=1;fr2+=1;
+ let meta=|kind:&str,entity:Value,fields:Value,rev:i64,fr:i64,rr:i64|json!({"stamp":stamp(f1,rev,fr),"kind":kind,"entity":entity,"fields":fields,"expectedRecordRevision":rr});
+ let header=json!({"major":"Engineering","degree":"Bachelor","track":"Systems","programCode":"0017","headName":"Synthetic Head"});
+ post!(&other,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_status(404);
+ post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
+ post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_status(409);
+ let group=json!({"notes":"Synthetic administrative note","examDate":"1405/10/20","examTime":"09:30","groupNumber":"007","equivalents":[{"file":f2,"course":cb,"type":"Theory","programCode":"0009"}]});
+ let mut bad=group.clone();bad["examTime"]=json!("25:00");post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(422);
+ let mut bad=group.clone();bad["equivalents"][0]["course"]=json!(ca);post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(404);
+ post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),group,rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
+ let names=json!({"givenName":"Synthetic Given","familyName":"Synthetic Family"});
+ post!(&root,"/scoped/v1/report/details/save",meta("session",json!(session_ids[0]),names.clone(),rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
+ post!(&root,"/scoped/v1/report/details/save",meta("session",json!(session_ids[1]),names.clone(),rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
+ // A changed session pin suppresses old annotation, retaining its original record for review.
+ post!(&root,"/scoped/v1/teaching/session/change",json!({"space":a,"term":t,"context":cid,"id":session_ids[1],"expectedRevision":rev,"expectedTermRevision":1,"expectedSessionRevision":1,"files":pins(fr1,fr2),"operation":"lock"})).assert_ok();rev+=1;fr1+=1;fr2+=1;
+ let stale=post!(&root,"/scoped/v1/report/details/read",json!({"stamp":stamp(f1,rev,fr1),"kind":"session","entity":session_ids[1]}));stale.assert_ok();assert_eq!(stale.json()["current"],false);assert_eq!(stale.json()["record"]["fields"],names);
+ post!(&root,"/scoped/v1/report/details/save",meta("pending",json!(ca),json!({"notes":"Pending synthetic note","capacity":0}),rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
  let req=|file:&str,fr:i64,tr:i64,audience:&str|json!({"space":a,"term":t,"file":file,"expectedRevision":rev,"expectedTermRevision":tr,"expectedFileRevision":fr,"audience":audience});
  post!(&other,"/scoped/v1/report/snapshot",req(f1,fr1,1,"student")).assert_status(404);
  post!(&root,"/scoped/v1/report/snapshot",req(f1,fr1-1,1,"student")).assert_status(409);
@@ -115,8 +131,10 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  assert!(s["offerings"][0]["participants"][0].get("seats").is_none());
  for v in [&e,&s,&s2]{let text=serde_json::to_string(v)?;assert!(!text.contains("PRIVATE_")&&!text.contains(&cancelled));}
  assert!(!serde_json::to_string(&s)?.contains("Equivalent course"));
+ assert_eq!(e["header"]["programCode"],"0017");assert_eq!(e["offerings"][0]["sessions"][0]["details"]["familyName"],"Synthetic Family");assert!(e["offerings"][0]["sessions"][1]["details"].is_null());assert_eq!(e["demand"][0]["details"]["capacity"],0);assert_eq!(s["offerings"][0]["groupNumber"],"007");assert!(s["header"].get("headName").is_none());assert!(s["offerings"][0].get("details").is_none());assert!(s["offerings"][0]["sessions"][0].get("details").is_none());assert!(!serde_json::to_string(&s)?.contains("Synthetic administrative note"));
  post!(&root,"/scoped/v1/term/archive",json!({"term":t,"expectedRevision":1})).assert_ok();
  let archived=post!(&root,"/scoped/v1/report/snapshot",req(f1,fr1,2,"student"));archived.assert_ok();assert_eq!(archived.json()["archived"],true);
+ let mut archive_write=meta("header",Value::Null,header,rev,fr1,1);archive_write["stamp"]["expectedTermRevision"]=json!(2);post!(&root,"/scoped/v1/report/details/save",archive_write).assert_status(403);
  // CI supplies the exact Node version; never pass operational data to this synthetic test.
  if std::env::var("VAHEDCHI_TEST_EXPORT_BRIDGE").as_deref()==Ok("1"){
   use std::io::Write;
@@ -124,6 +142,12 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
   let mut child=std::process::Command::new("node").arg(script).arg("--http-snapshot").stdin(std::process::Stdio::piped()).spawn()?;
   child.stdin.take().expect("pipe").write_all(&serde_json::to_vec(&json!({"education":e,"student":s,"student2":s2}))?)?;
   assert!(child.wait()?.success(),"existing export generators rejected the actual HTTP projection");
+  if std::env::var("VAHEDCHI_TEST_REPORT_RENDER").as_deref()==Ok("1"){
+   let script=std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/scoped-report-render.cjs");
+   let mut child=std::process::Command::new("node").arg(script).stdin(std::process::Stdio::piped()).spawn()?;
+   child.stdin.take().expect("pipe").write_all(&serde_json::to_vec(&json!({"education":e,"student":s,"student2":s2}))?)?;
+   assert!(child.wait()?.success(),"actual report PNG/workbook rendering failed");
+  }
  }
  db.close().await;Ok(())
 }
