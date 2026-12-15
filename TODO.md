@@ -175,4 +175,8 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Add provisional draft section create/cancel and revision-pinned occupied-interval validation with schema-11 recovery candidate.
 - [ ] Verify parent and exact CI, add shared conflict corpus, draft edit/lock and revalidation, lower-credit rules, cohort/program scope and bounded proposal planner; no approval before all gates.
 
+- [x] #54 resources and schema-10 recovery passed and merged.
+- [x] Add revision-pinned bounded draft revalidation and 32 shared conflict cases; CI pending.
+- [ ] Verify parent #55 and exact revalidation CI; complete lower-credit slot generation, program/cohort constraints, edit/lock and bounded proposals.
+
 - [x] Record initial #55 recovery fixture failure and target actual changed history record; corrected exact CI pending.
