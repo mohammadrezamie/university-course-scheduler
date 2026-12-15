@@ -2,6 +2,7 @@
 use super::*;
 mod domain;
 mod offerings;
+mod components;
 mod teaching;
 mod optimizer;
 mod lifecycle;
@@ -321,6 +322,7 @@ fn scoped_app(path:&std::path::Path,create:bool)->Application{
             route.post("/scoped/v1/evaluation/save",domain::save_evaluation);
             route.post("/scoped/v1/evaluation/read",domain::read_evaluation);
             route.post("/scoped/v1/offering/create",offerings::create);
+            route.post("/scoped/v1/offering/components",components::configure);
             route.post("/scoped/v1/offering/read",offerings::read);
             route.post("/scoped/v1/teaching/context/create",teaching::create_context);
             route.post("/scoped/v1/teaching/session/create",teaching::create_session);

@@ -18,7 +18,7 @@ struct Plan{space:String,term:String,context:String,expected_revision:i64,expect
 #[serde(deny_unknown_fields)]
 struct Apply{plan:Plan,proposal:String}
 #[derive(Clone)]
-struct Target{template:String,new_group:bool,capacity:Option<i64>,courses:Vec<Course>,files:BTreeSet<String>,blocked:Option<&'static str>,coverage_pending:bool}
+struct Target{template:String,new_group:bool,capacity:Option<i64>,courses:Vec<Course>,files:BTreeSet<String>,blocked:Option<&'static str>,coverage_pending:bool,component_count:i64}
 struct Teacher{file:String,id:String,eligible:BTreeSet<Course>,windows:Vec<(i64,i64,i64)>,cap:i64,direct:BTreeMap<String,i64>,overall:Option<i64>}
 #[derive(Clone,Serialize)]
 #[serde(rename_all="camelCase")]
@@ -123,11 +123,12 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
    let left=remaining[&k];demand_known&=left.is_some();excess|=left.is_some_and(|n|n<0);courses.push(k);
   }
   let has_session=tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND offering=? AND cancelled=0 LIMIT 1").bind(&p.space).bind(&p.term).bind(&t.offering).select_one().await?.is_some();
+  let component_count=tx.query("SELECT count(*) FROM scoped_offering_components WHERE space=? AND term=? AND offering=?").bind(&p.space).bind(&p.term).bind(&t.offering).scalar::<i64>().await?.unwrap_or(0);
   for _ in 0..t.new_groups.max(1){
    laravel::abort_unless(targets.len()<12,422)?;
    let blocked=if cancelled{Some("offering-cancelled")}else if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&has_session{Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|remaining[k].is_none_or(|n|n<=0)){Some("no-remaining-demand")}else{None};
    if blocked.is_none()&&t.new_groups>0{for k in &courses{if let Some(n)=remaining.get_mut(k).and_then(Option::as_mut){*n-=1;}}}
-   targets.push(Target{template:t.offering.clone(),new_group:t.new_groups>0,capacity,courses:courses.clone(),files:target_files.clone(),blocked,coverage_pending:coverage_pending||t.new_groups>0});
+   targets.push(Target{template:t.offering.clone(),new_group:t.new_groups>0,capacity,courses:courses.clone(),files:target_files.clone(),blocked,coverage_pending:true,component_count});
   }
  }
  let rows=tx.query("SELECT id,capacity FROM scoped_context_rooms WHERE space=? AND term=? AND context=? ORDER BY id LIMIT 101").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
@@ -181,14 +182,14 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
     }
    }
   }
-  diagnostics.push(json!({"target":i,"template":t.template,"newGroup":t.new_group,"candidates":list.len(),"reason":t.blocked.or(if list.is_empty(){Some("no-feasible-candidate")}else{None}),"coveragePending":t.coverage_pending,"officialWorkloadChecked":false}));
+  diagnostics.push(json!({"target":i,"template":t.template,"newGroup":t.new_group,"candidates":list.len(),"reason":t.blocked.or(if list.is_empty(){Some("no-feasible-candidate")}else{None}),"coveragePending":t.coverage_pending,"componentCount":t.component_count,"componentPlanStatus":if t.component_count==0{"missing"}else{"pending"},"institutionApproved":false,"officialWorkloadChecked":false}));
   candidates.push(list);
  }
  let (proposals,pruned,expansions)=beam(&targets,&candidates,&teachers,&base,quality_enabled);
  Ok(Search{targets,proposals,quality_enabled,pruned,expansions,diagnostics})
 }
 fn proposal_value(p:&Plan,s:&Search,n:&Node)->laravel::Result<Value>{
- let assigned=n.chosen.iter().map(|c|json!({"template":s.targets[c.target].template,"newGroup":s.targets[c.target].new_group,"coveragePending":s.targets[c.target].coverage_pending,"assignment":c})).collect::<Vec<_>>();
+ let assigned=n.chosen.iter().map(|c|json!({"template":s.targets[c.target].template,"newGroup":s.targets[c.target].new_group,"coveragePending":s.targets[c.target].coverage_pending,"componentCount":s.targets[c.target].component_count,"componentPlanStatus":if s.targets[c.target].component_count==0{"missing"}else{"pending"},"institutionApproved":false,"assignment":c})).collect::<Vec<_>>();
  let mut value=json!({"space":p.space,"term":p.term,"context":p.context,"revision":p.expected_revision,"termRevision":p.expected_term_revision,"assignments":assigned,"rank":metrics(n,&s.targets,s.quality_enabled),"qualityRankingEnabled":s.quality_enabled,"unassignedTargets":s.targets.len()-n.chosen.len(),"publicationAllowed":false,"officialWorkloadChecked":false});
  let id=digest(&serde_json::to_string(&value)?);value["proposal"]=json!(id);Ok(value)
 }
@@ -218,6 +219,15 @@ pub(super) async fn apply(request:Request)->laravel::Result<Response>{
     id=accounts::random();
     tx.query("INSERT INTO scoped_offerings(space,term,id,capacity) VALUES(?,?,?,?)").bind(&p.space).bind(&p.term).bind(&id).bind(t.capacity).insert().await?;
     tx.query("INSERT INTO scoped_participations(space,term,offering,file,course,kind,seats,coverage,approval_ref,approver,program_label,cohort_label) SELECT space,term,?,file,course,kind,seats,'pending',NULL,NULL,program_label,cohort_label FROM scoped_participations WHERE space=? AND term=? AND offering=?").bind(&id).bind(&p.space).bind(&p.term).bind(&t.template).insert().await?;
+    let source_components=tx.query("SELECT id,theory100,practical100 FROM scoped_offering_components WHERE space=? AND term=? AND offering=? ORDER BY id").bind(&p.space).bind(&p.term).bind(&t.template).select().await?;
+    for component in source_components{
+     let source_id:String=component.try_get("id")?;let component_id=accounts::random();
+     tx.query("INSERT INTO scoped_offering_components(space,term,offering,id,theory100,practical100,evidence_ref) VALUES(?,?,?,?,?,?,NULL)").bind(&p.space).bind(&p.term).bind(&id).bind(&component_id).bind(component.try_get::<i64>("theory100")?).bind(component.try_get::<i64>("practical100")?).insert().await?;
+     let links=tx.query("SELECT file,course FROM scoped_component_participations WHERE space=? AND term=? AND offering=? AND component=? ORDER BY file,course").bind(&p.space).bind(&p.term).bind(&t.template).bind(&source_id).select().await?;
+     for link in links{
+      tx.query("INSERT INTO scoped_component_participations VALUES(?,?,?,?,?,?)").bind(&p.space).bind(&p.term).bind(&id).bind(&component_id).bind(link.try_get::<String>("file")?).bind(link.try_get::<String>("course")?).insert().await?;
+     }
+    }
     let next=bump(tx,&p.space,rev,rev).await?;teaching::bump_files(tx,&p.space,&p.term,&files).await?;
     let offering=offerings::value(tx,&p.space,&p.term,&id).await?;
     event(tx,Some(&p.space),Some(&p.term),next,&actor,&role,"cloneDraftOffering",&id,json!({"files":before,"offering":null}),json!({"files":after,"offering":offering,"template":t.template,"proposal":input.proposal})).await?;
@@ -268,7 +278,10 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
  for course in &courses{
   post!(&manager,"/scoped/v1/demand/save",json!({"stamp":stamp(rev,fr),"course":course,"expectedDemandRevision":0,"requested":3})).assert_ok();rev+=1;fr+=1;
   let res=post!(&manager,"/scoped/v1/offering/create",json!({"space":a,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"capacity":30,"participants":[{"file":file,"course":course,"expectedFileRevision":fr,"kind":"main","seats":30,"coverage":"common","approvalRef":"Synthetic template","approver":"Synthetic reviewer","programLabel":"Program","cohortLabel":"Cohort"}]}));res.assert_ok();rev+=1;fr+=1;
-  templates.push(res.json()["offering"]["id"].as_str().unwrap().to_owned());
+  let template=res.json()["offering"]["id"].as_str().unwrap().to_owned();
+  templates.push(template.clone());
+  let component=post!(&manager,"/scoped/v1/offering/components",json!({"space":a,"term":term,"offering":template,"expectedRevision":rev,"expectedTermRevision":1,"expectedOfferingRevision":1,"files":files(fr),"components":[{"theory100":100,"practical100":0,"participants":[{"file":file,"course":course}],"evidenceRef":"synthetic-template-component"}]}));
+  component.assert_ok();assert_eq!(component.json()["offering"]["componentCoverageStatus"],"pending");rev+=1;fr+=1;
  }
  let ratings=|score:i64|(1..=6).map(|i|json!({"criterion":format!("K{i:02}"),"score":score})).collect::<Vec<_>>();
  for (i,c,score) in [(0,0,100),(0,1,100),(1,0,40)]{
@@ -294,6 +307,7 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
  assert_eq!(chosen["rank"][0],4);assert_eq!(chosen["rank"][2],70000);assert_eq!(chosen["rank"][3],70000);
  let assignments=chosen["assignments"].as_array().unwrap();
  assert!(assignments.iter().all(|a|a["coveragePending"]==true));
+ assert!(assignments.iter().all(|a|a["componentCount"]==1&&a["componentPlanStatus"]=="pending"&&a["institutionApproved"]==false));
  assert!(assignments.iter().any(|a|a["assignment"]["estimated"][0]==true));
  let again=post!(&manager,"/scoped/v1/plan/preview",plan.clone());again.assert_ok();assert_eq!(again.json(),result);
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(2));
@@ -311,6 +325,8 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
  assert_eq!(accepted["revision"],rev+8);assert_eq!(accepted["createdOfferings"].as_array().unwrap().len(),4);assert_eq!(accepted["sessions"].as_array().unwrap().len(),4);
  post!(&manager,"/scoped/v1/plan/apply",body).assert_status(409);
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(6));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_offering_components").scalar::<i64>().await?,Some(6));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_component_participations").scalar::<i64>().await?,Some(6));
  assert_eq!(db.query("SELECT count(*) FROM scoped_participations WHERE coverage='pending' AND approval_ref IS NULL").scalar::<i64>().await?,Some(4));
  assert_eq!(db.query("SELECT count(*) FROM scope_events WHERE actor=? AND operation='createDraftSession'").bind(rep["membership"]["actor"].as_str().unwrap()).scalar::<i64>().await?,Some(4));
  let page=json!({"stamp":stamp(rev+8,fr+8),"limit":10});
@@ -362,6 +378,8 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
  let progress=post!(&manager,"/scoped/v1/demand/page",page.clone());progress.assert_ok();
  for item in progress.json()["items"].as_array().unwrap(){assert_eq!(item["draftGroups"],3);assert_eq!(item["groupsWithDraftSession"],2);assert_eq!(item["remainingDraftGroups"],0);}
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(7));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_offering_components").scalar::<i64>().await?,Some(7));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_component_participations").scalar::<i64>().await?,Some(7));
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings WHERE cancelled=0").scalar::<i64>().await?,Some(6));
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE cancelled=1").scalar::<i64>().await?,Some(2));
  db.close().await;drop(app);
