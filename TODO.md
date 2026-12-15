@@ -141,3 +141,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] #44 corrected recovery and #45 shared contract passed and merged; initial #46 migration inventory passed.
 - [ ] Verify reconciled #46 before merge; expand academic scope without invalidating recovery.
+
+- [x] Add academic registry research and schema-4 recovery with explicit schema-3 compatibility; CI pending.
+- [ ] Verify academic and recovery regressions, complete NFC/identity mapping, catalog/section links and full domain parity.
