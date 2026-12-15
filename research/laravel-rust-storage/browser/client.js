@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
