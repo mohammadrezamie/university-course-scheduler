@@ -468,6 +468,34 @@
       "limitations": "Benchmark includes client/fixture, changed methodology; no host approval, small samples.",
       "next": "Separate actual service and load process memory/CPU.",
       "rollback": "Keep same ordered diagnostics, detached snapshot and durable semantics."
+    },
+    {
+      "id": "service-38",
+      "decision": "VC-004",
+      "pr": 38,
+      "head": "234d4da81e36c995d05f5eb82e266ad0475cceb8",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49435965092",
+          "outcome": "passed",
+          "scope": "Product regression"
+        },
+        {
+          "id": "49435965090",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49435965102",
+          "outcome": "passed",
+          "scope": "Three isolated service profiles with correct contention and exports"
+        }
+      ],
+      "scope": "Synthetic service-only resource evidence, merged",
+      "limitations": "Short loopback test; no actual cgroup or host approval, no full Rust parity.",
+      "next": "Freeze nonessential optimization; verify release UX and actual operational gates.",
+      "rollback": "Benchmark only; no service limits or storage change."
     }
   ]
 }

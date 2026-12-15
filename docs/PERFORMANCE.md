@@ -105,3 +105,12 @@ PR #37 exact head 157e726358da6d5a18188a5d12cf4c44744984bb passed product 494355
 
 ## Service-only profile (next exact-head gate)
 Isolate the actual loopback service in a dedicated fresh Node process for every synthetic profile, using private IPC lifecycle only, temporary harness-owned databases and no external target. Keep authenticated concurrency, 15 commits, 30 stale rejections, actor, complete exports and restart checks. Collect service-only peak RSS, shutdown RSS/heap and CPU separately from fixture/client peak and elapsed observations, report whether observed service peak is within proposed 512 MiB (informational, not enforced cgroup or host approval). Exact CI pending; no change to application runtime, protocol, schema or resource limits. Linux maxRSS KiB is per process; no sums of non-simultaneous peaks. Client CPU interval excludes setup, service CPU includes startup/shutdown. No assertion that arbitrary user workloads stay below budget. No actual service configuration changes or paid infrastructure.
+
+## Service-only results (#38)
+PR #38 exact head 234d4da81e36c995d05f5eb82e266ad0475cceb8 passed product 49435965092, docs 49435965090 and isolated capacity 49435965102; merged e88ee1ae7a3267a4335ac632d3472a0a98fdc8cf. Actual service peak RSS 191396/294268/390684 KiB for 30/150/500 courses (187/287/382 MiB rounded), all under proposed 512 MiB. Five-editor bootstrap p95 23.00/57.71/192.52 ms, header write 43.03/38.10/121.40 ms, education XLSX 13.35/46.27/199.94 ms. All durability and fallback assertions passed. Synthetic short loopback run, no enforced cgroup, long-running or real host evidence.
+| Courses | Service peak KiB | Client/fixture peak KiB |
+| --- | ---: | ---: |
+| 30 | 191396 | 116596 |
+| 150 | 294268 | 170896 |
+| 500 | 390684 | 294864 |
+Do not sum non-simultaneous peaks or extrapolate to arbitrary workloads. No change to proposed service limits; MemoryHigh 256 MiB still needs pressure/latency review.

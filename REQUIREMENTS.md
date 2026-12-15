@@ -117,3 +117,5 @@ Resource optimization must preserve full proposal ranking and expansion semantic
 Immutable scheduler indexes must preserve exact ordered validation/candidate/audit results and edit exclusions. Public timetable results must not mutate private snapshots. Resource evidence must distinguish client/fixture benchmark overhead and per-profile process peaks from actual service headroom.
 
 Service resource measurements must isolate the service process from fixture creation and load generation; report peak memory/CPU, workload and correctness separately. Proposed resource ceilings are not proof of cgroup enforcement or actual shared-host acceptance.
+
+Keyboard navigation must preserve focus after panel changes, allow direct skip to workspace, expose semantic table headers and scroll regions, and support narrow screens. Synthetic screenshot/keyboard/reflow checks do not imply complete accessibility certification or owner visual acceptance.

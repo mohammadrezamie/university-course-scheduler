@@ -193,6 +193,38 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
   assert.ok(boxes.length>0&&boxes.every(m=>Number(m[1])>Number(m[2])),"Expected landscape PDF geometry");
   console.log("Education PDF smoke: "+pages.length+" pages; landscape, 15 columns, 120 fictional rows.");
  }finally{await printPage.close();}
+ // Focus and reflow acceptance on a fresh fictional offline workspace.
+ const visual=await browser.newPage({viewport:{width:320,height:800}});
+ const visualErrors=[];visual.on("pageerror",e=>visualErrors.push(e.message));
+ const shots="/tmp/vch-release-visual";fs.mkdirSync(shots,{recursive:true});
+ try{
+  await visual.goto(pathToFileURL(path.resolve(__dirname,"../examples/pilot-demo.html")).href);
+  await visual.getByRole("heading",{name:"بانک دروس",exact:true}).waitFor();
+  await visual.evaluate(()=>document.fonts.ready);
+  await visual.keyboard.press("Tab");
+  assert.equal(await visual.evaluate(()=>document.activeElement?.className),"skip-workspace");
+  await visual.keyboard.press("Enter");
+  assert.equal(await visual.evaluate(()=>document.activeElement?.id),"panel");
+  for(const width of [320,390,768,1440]){
+   await visual.setViewportSize({width,height:900});
+   for(const [label,slug] of [["نمای کلی","overview"],["بانک دروس","courses"],["قواعد زمانی","timing"],["چیدن برنامه","schedule"],["خروجی دانشجویی","exports"]]){
+    const target=visual.locator("#nav").getByRole("button",{name:label,exact:true});
+    await target.focus();await visual.keyboard.press("Enter");
+    assert.equal(await visual.locator("#nav [aria-current=page]").count(),1);
+    assert.equal(await visual.locator("#nav [aria-current=page]").textContent(),await visual.evaluate(()=>document.activeElement.textContent));
+    assert.equal(await visual.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,width+" "+slug+" horizontal overflow");
+    assert.equal(await visual.locator("html").getAttribute("dir"),"rtl");
+    assert.equal(await visual.locator(".identity-footer .brand-partner img").count(),6);
+    await visual.evaluate(()=>window.scrollTo(0,0));
+    await visual.screenshot({path:shots+"/"+width+"-"+slug+".png",animations:"disabled"});
+   }
+  }
+  await visual.locator("#nav").getByRole("button",{name:"بانک دروس",exact:true}).click();
+  assert.ok(await visual.locator(".table-wrap[tabindex='0'][role='region']").count()>0);
+  assert.ok(await visual.locator("th[scope=col]").count()>0);
+  assert.deepEqual(visualErrors,[]);
+  console.log("Release visual smoke: 20 synthetic screenshots, 4 viewport widths, 5 panels; skip/focus/table semantics passed.");
+ }finally{await visual.close();}
  console.log("Browser smoke passed: demo and durable local restart.");
  }finally{await browser.close();if(local)await local.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
