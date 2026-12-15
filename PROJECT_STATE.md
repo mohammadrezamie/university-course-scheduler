@@ -344,3 +344,6 @@ Attachment hardening follow-up: retain the one-export slot through response fini
 
 
 Add a dependency-free fast Node HTTP boundary regression to both existing Node lanes: exact XLSX bytes, bounded malformed/oversize/header/cookie denial before upstream, wrong scope/cache response refusal and second-snapshot revision-change/revocation denial. Mock upstream only in this fast test; actual Rust/HTTPS Chromium attachment integration remains a separate required CI journey.
+
+
+Actual assignment/rule correction fixture now injects an append-only audit failure after a valid edit or rule change, checks HTTP 500 and exact complete report/policy/rules/readback unchanged, confirms no extra immutable evidence or session revision on disk, then removes only the synthetic trigger before encrypted restore. Exact CI required.
