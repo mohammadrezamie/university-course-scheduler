@@ -2,6 +2,7 @@
 // Disposable synthetic HTTP benchmark. Never accepts a URL, DB path or external data.
 const assert=require("node:assert/strict");
 const {performance}=require("node:perf_hooks");
+const {spawnSync}=require("node:child_process");
 const {mkdtempSync,rmSync,statSync}=require("node:fs");
 const {tmpdir}=require("node:os"),{join}=require("node:path");
 const {initializeLocalWorkspace,openLocalWorkspace,codec}=require("../src/local-workspace");
@@ -12,6 +13,7 @@ const {buildStudentTimetable}=require("../src/student-export");
 const profiles=[["small",30,15],["medium",150,60],["stress",500,200]];
 const days=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
 const round=n=>Math.round(n*100)/100;
+const observation=({ms,bytes})=>({ms,bytes});
 function stats(samples){
  const sorted=samples.map(s=>s.ms).sort((a,b)=>a-b),q=p=>round(sorted[Math.ceil(sorted.length*p)-1]);
  return {n:sorted.length,p50Ms:q(.5),p95Ms:q(.95),p99Ms:q(.99),maxMs:q(1),maxResponseBytes:Math.max(...samples.map(s=>s.bytes))};
@@ -64,12 +66,12 @@ async function runProfile([name,courses,instructors]){
    // Five rounds per editor count: 5/15/25 read observations. Writes race on the same revision.
    for(let cycle=0;cycle<5;cycle++){
     const batch=await Promise.all(cookies.slice(0,editors).map(c=>rpc("schedulerBootstrap",[term],revision,c)));
-    for(const row of batch){assert.equal(row.status,200);assert.equal(row.body.revision,revision);reads.push(row);}
+    for(const row of batch){assert.equal(row.status,200);assert.equal(row.body.revision,revision);reads.push(observation(row));}
     const writes=await Promise.all(cookies.slice(0,editors).map((c,i)=>rpc("schedulerEducationHeaderSave",[term,{major:"Synthetic "+editors+"-"+cycle+"-"+i}],revision,c)));
     assert.equal(writes.filter(x=>x.status===200).length,1);assert.equal(writes.filter(x=>x.status===409).length,editors-1);
     const winner=writes.findIndex(x=>x.status===200);assert.equal(writes[winner].body.result.ok,true);revision++;
     assert.equal(writes[winner].body.revision,revision);
-    accepted.push(writes[winner]);conflicts.push(...writes.filter(x=>x.status===409));
+    accepted.push(observation(writes[winner]));conflicts.push(...writes.filter(x=>x.status===409).map(observation));
     const verify=await rpc("schedulerBootstrap",[term],revision,cookies[0]);assert.equal(verify.status,200);assert.equal(verify.body.result.intake.educationHeader.major,"Synthetic "+editors+"-"+cycle+"-"+winner);
     const history=await rpc("schedulerHistory",[term],revision,cookies[0]);assert.equal(history.status,200);assert.ok(history.body.result.events.some(e=>e.actor===ids.get(members[winner].username)&&e.action==="ویرایش سربرگ آموزش"));
    }
@@ -89,17 +91,28 @@ async function runProfile([name,courses,instructors]){
      assert.equal(out.status,200,name+" "+key+" "+(out.body.error||""));assert.equal(out.body.revision,revision);
      if(key==="studentSvg")assert.ok(out.body.result.text.includes("<svg"));else assert.deepEqual(out.body.result.bytes.slice(0,2),[80,75]);
     }
-    samples.push(out);
+    samples.push(observation(out));
    }
    exports[key]={...stats(samples),outcome:key==="studentSvg"&&width>24000?"expected-size-refusal":"success"};
   }
   const htmlExport=await rpc("schedulerStudentExport",[term,false],revision,cookies[0]);
   assert.equal(htmlExport.status,200);assert.equal(htmlExport.body.revision,revision);assert.ok(htmlExport.body.result.includes("Synthetic course "+(courses-1)));
   exports.studentHtml={...stats([htmlExport]),outcome:"success"};
-  const resources={elapsedMs:round(performance.now()-started),cpuUserMs:round(process.cpuUsage(cpu).user/1000),cpuSystemMs:round(process.cpuUsage(cpu).system/1000),processPeakRssKiB:process.resourceUsage().maxRSS,dbBytes:statSync(file).size};
+  const resources={memoryScope:"fresh benchmark child including fixture and loopback client/server",elapsedMs:round(performance.now()-started),cpuUserMs:round(process.cpuUsage(cpu).user/1000),cpuSystemMs:round(process.cpuUsage(cpu).system/1000),processPeakRssKiB:process.resourceUsage().maxRSS,dbBytes:statSync(file).size};
   await server.close();server=null;workspace=openLocalWorkspace(file);
   const reopened=workspace.call("schedulerBootstrap",[term],revision,{id:ids.get(members[0].username),role:"member"});assert.equal(reopened.revision,15);assert.ok(reopened.result.intake.educationHeader.major.startsWith("Synthetic 5-4-"));
   console.log(JSON.stringify({profile:name,courses,instructors,assigned:courses,pending:courses,revision,studentImageWidthPx:width,firstBootstrapMs:round(first.ms),results,exports,resources,scope:"loopback HTTP and real synthetic authentication, single process, same-revision header-write contention; no planner or browser timing; small samples descriptive only"},null,0));
  }finally{if(server)await server.close();accounts?.close();workspace?.close();rmSync(dir,{recursive:true,force:true});}
 }
-(async()=>{assert.equal(process.platform,"linux","Run on isolated Linux QA; RSS units are platform-specific");console.log(JSON.stringify({node:process.version,v8:process.versions.v8,sqlite:process.versions.sqlite,platform:process.platform,arch:process.arch}));for(const p of profiles)await runProfile(p);})().catch(e=>{console.error(e.message);process.exitCode=1;});
+(async()=>{
+ assert.equal(process.platform,"linux","Run on isolated Linux QA; RSS units are platform-specific");
+ if(process.argv.length===4&&process.argv[2]==="--profile"){
+  const profile=profiles.find(p=>p[0]===process.argv[3]);assert.ok(profile,"Unknown synthetic profile");await runProfile(profile);return;
+ }
+ assert.equal(process.argv.length,2,"No external benchmark arguments");
+ console.log(JSON.stringify({node:process.version,v8:process.versions.v8,sqlite:process.versions.sqlite,platform:process.platform,arch:process.arch}));
+ for(const p of profiles){
+  const child=spawnSync(process.execPath,[__filename,"--profile",p[0]],{stdio:"inherit",timeout:180000});
+  if(child.error)throw child.error;assert.equal(child.status,0,"Profile failed: "+p[0]);
+ }
+})().catch(e=>{console.error(e.message);process.exitCode=1;});

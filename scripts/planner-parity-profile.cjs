@@ -16,13 +16,13 @@ function fixtures(){
 const digest=x=>createHash("sha256").update(JSON.stringify(x)).digest("hex");
 if(process.argv[2]){
  const mode=process.argv[2];assert.ok(["baseline","candidate"].includes(mode));
- let generate;
- if(mode==="baseline"){const mod={exports:{}};vm.runInNewContext(execFileSync("git",["show",baseline+":src/planner.js"],{encoding:"utf8"}),{module:mod});generate=mod.exports.generateProposals;}else generate=require("../src/planner").generateProposals;
+ let generate,engine=createScheduler;
+ if(mode==="baseline"){const load=path=>{const mod={exports:{}};vm.runInNewContext(execFileSync("git",["show",baseline+":"+path],{encoding:"utf8"}),{module:mod});return mod.exports;};generate=load("src/planner.js").generateProposals;engine=load("src/scheduler.js").createScheduler;}else generate=require("../src/planner").generateProposals;
  const rows=[],cpu=process.cpuUsage();
  for(const [name,w,opts] of fixtures()){
   const times=[];let hash,expansions;
   const original=digest(w);
-  for(let i=0;i<3;i++){const start=performance.now(),out=generate(w,{engine:createScheduler,summarize:summarizeQuality,...opts});times.push(performance.now()-start);assert.equal(digest(w),original);const h=digest(out);if(hash)assert.equal(h,hash);hash=h;expansions=out.expansions??0;for(const p of out.proposals||[])assert.ok(createScheduler({...w,sections:[...w.sections,...p.additions]}).audit().every(a=>a.ok));}
+  for(let i=0;i<3;i++){const start=performance.now(),out=generate(w,{engine,summarize:summarizeQuality,...opts});times.push(performance.now()-start);assert.equal(digest(w),original);const h=digest(out);if(hash)assert.equal(h,hash);hash=h;expansions=out.expansions??0;for(const p of out.proposals||[])assert.ok(createScheduler({...w,sections:[...w.sections,...p.additions]}).audit().every(a=>a.ok));}
   times.sort((a,b)=>a-b);rows.push({name,hash,expansions,medianMs:Math.round(times[1]*100)/100,maxMs:Math.round(times[2]*100)/100});
  }
  const c=process.cpuUsage(cpu);console.log(JSON.stringify({mode,rows,peakRssKiB:process.resourceUsage().maxRSS,cpuMs:Math.round((c.user+c.system)/1000),node:process.version}));

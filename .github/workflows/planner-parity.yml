@@ -6,6 +6,7 @@ on:
       - 'src/scheduler.js'
       - 'src/quality.js'
       - 'scripts/planner-parity-profile.cjs'
+      - 'scripts/scheduler-index-parity.cjs'
       - '.github/workflows/planner-parity.yml'
   workflow_dispatch:
 permissions:
@@ -21,4 +22,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26.15.0'
+      - run: node scripts/scheduler-index-parity.cjs
       - run: npm run perf:planner

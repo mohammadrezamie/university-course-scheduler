@@ -215,11 +215,20 @@ function createScheduler(workspace) {
   for(const r of rooms.values()){if(!Array.isArray(r.types)||!r.types.length||r.types.some(t=>!["theory","practical","mixed"].includes(t)))fail("نوع منبع");if(r.availability!=null)availability(r.availability);if(r.capacity!=null&&!positive(r.capacity))fail("ظرفیت منبع");}
   const active=s=>s.state==="draft"||s.state==="approved";
   for(const s of sections.values()){if(!["draft","approved","cancelled"].includes(s.state)||!courses.has(s.course)||!instructors.has(s.instructor)||!slots.has(s.slot)||!daySet.has(s.day)||!matches(courses.get(s.course),slots.get(s.slot))||(s.room!=null&&!rooms.has(s.room))||(s.locked!=null&&typeof s.locked!=="boolean"))fail("ارجاع یا وضعیت تخصیص "+s.id);}
+  // Private immutable snapshot indexes: preserve original section encounter order.
+  const activeSections=[...sections.values()].filter(active),byDay=new Map(),byInstructor=new Map(),courseCounts=new Map();
+  for(const section of activeSections){
+    for(const [map,key] of [[byDay,section.day],[byInstructor,section.instructor]]){
+      if(!map.has(key))map.set(key,[]);
+      map.get(key).push(section);
+    }
+    courseCounts.set(section.course,(courseCounts.get(section.course)||0)+1);
+  }
   function covered(rows,day,target){
     const spans=rows.filter(a=>a.confirmed===true&&a.day===day).map(a=>interval(a.start,a.end)).sort((a,b)=>a[0]-b[0]);let end=target[0];for(const a of spans){if(a[0]>end)break;if(a[1]>end)end=a[1];if(end>=target[1])return true;}return false;
   }
   const msg=code=>({code,message:fa[code]});
-  function demand(courseId,excludeId){const c=courses.get(courseId);if(!c)fail("درس ناشناخته");const count=[...sections.values()].filter(s=>active(s)&&s.course===courseId&&s.id!==excludeId).length;return {required:c.demand,active:count,remaining:Math.max(0,c.demand-count),excess:Math.max(0,count-c.demand)};}
+  function demand(courseId,excludeId){const c=courses.get(courseId);if(!c)fail("درس ناشناخته");const excluded=sections.get(excludeId),count=(courseCounts.get(courseId)||0)-(excluded&&active(excluded)&&excluded.course===courseId?1:0);return {required:c.demand,active:count,remaining:Math.max(0,c.demand-count),excess:Math.max(0,count-c.demand)};}
   function validate(candidate,{editId=null,audit=false}={}){
     const errors=[],warnings=[],add=(code)=>errors.push(msg(code)),warn=(code)=>warnings.push(msg(code));
     if(!candidate||typeof candidate!=="object")fail("تخصیص پیشنهادی");
@@ -239,9 +248,8 @@ function createScheduler(workspace) {
     else if(!r)add("UNKNOWN_ROOM");
     else {if(c&&!r.types.includes(kind(c)))add("ROOM_MISMATCH");if(s&&(!r.availability||!covered(r.availability,candidate.day,timing.get(s.id).occupied))){if(p.requireConfirmedRoom===true)add("ROOM_UNCONFIRMED");else warn("ROOM_UNCONFIRMED");}}
     if(c&&r){if(c.expectedSize!=null&&r.capacity!=null){if(c.expectedSize>r.capacity)add("CAPACITY");}else if(p.requireKnownCapacity===true)add("CAPACITY_UNKNOWN");else if(c.expectedSize!=null)warn("CAPACITY_UNKNOWN");}else if(c&&p.requireKnownCapacity===true)add("CAPACITY_UNKNOWN");
-    const others=[...sections.values()].filter(x=>active(x)&&x.id!==editId);
-    if(s){const target=timing.get(s.id).occupied;for(const x of others){if(x.day!==candidate.day||!overlap(target,timing.get(x.slot).occupied))continue;if(x.instructor===candidate.instructor&&!errors.some(a=>a.code==="INSTRUCTOR_OVERLAP"))add("INSTRUCTOR_OVERLAP");if(r&&x.room===r.id&&!errors.some(a=>a.code==="ROOM_OVERLAP"))add("ROOM_OVERLAP");if(c&&x.course!==c.id){for(const cohort of cohortIds){const a=cohortRules.get(JSON.stringify([c.id,cohort])),b=cohortRules.get(JSON.stringify([x.course,cohort]));if(!a||!b||a==="none"||b==="none")continue;if(a==="hard"||b==="hard"){if(!errors.some(x=>x.code==="COHORT_OVERLAP"))add("COHORT_OVERLAP");}else if(!warnings.some(x=>x.code==="COHORT_WARNING"))warn("COHORT_WARNING");}}}}
-    if(c&&i&&i.maxCredits!=null){const used=others.filter(x=>x.instructor===i.id).reduce((n,x)=>n+credits(courses.get(x.course)),0);if(used+credits(c)>i.maxCredits)add("WORKLOAD");}
+    if(s){const target=timing.get(s.id).occupied;for(const x of byDay.get(candidate.day)||[]){if(x.id===editId||!overlap(target,timing.get(x.slot).occupied))continue;if(x.instructor===candidate.instructor&&!errors.some(a=>a.code==="INSTRUCTOR_OVERLAP"))add("INSTRUCTOR_OVERLAP");if(r&&x.room===r.id&&!errors.some(a=>a.code==="ROOM_OVERLAP"))add("ROOM_OVERLAP");if(c&&x.course!==c.id){for(const cohort of cohortIds){const a=cohortRules.get(JSON.stringify([c.id,cohort])),b=cohortRules.get(JSON.stringify([x.course,cohort]));if(!a||!b||a==="none"||b==="none")continue;if(a==="hard"||b==="hard"){if(!errors.some(x=>x.code==="COHORT_OVERLAP"))add("COHORT_OVERLAP");}else if(!warnings.some(x=>x.code==="COHORT_WARNING"))warn("COHORT_WARNING");}}}}
+    if(c&&i&&i.maxCredits!=null){const used=(byInstructor.get(i.id)||[]).filter(x=>x.id!==editId).reduce((n,x)=>n+credits(courses.get(x.course)),0);if(used+credits(c)>i.maxCredits)add("WORKLOAD");}
     if(c&&demand(c.id,editId).remaining===0)warn("DEMAND_FILLED");
     warn("QUALITY_UNKNOWN");
     return {ok:errors.length===0,errors,warnings};
@@ -258,8 +266,8 @@ function createScheduler(workspace) {
     }
     return {results,reasons:[]};
   }
-  function audit(){return [...sections.values()].filter(active).map(s=>({id:s.id,...validate(s,{editId:s.id,audit:true})}));}
-  function timetable(){return [...sections.values()].filter(active).sort((a,b)=>p.days.indexOf(a.day)-p.days.indexOf(b.day)||timing.get(a.slot).occupied[0]-timing.get(b.slot).occupied[0]||a.id.localeCompare(b.id));}
+  function audit(){return activeSections.map(s=>({id:s.id,...validate(s,{editId:s.id,audit:true})}));}
+  function timetable(){return JSON.parse(JSON.stringify(activeSections.slice().sort((a,b)=>p.days.indexOf(a.day)-p.days.indexOf(b.day)||timing.get(a.slot).occupied[0]-timing.get(b.slot).occupied[0]||a.id.localeCompare(b.id))));}
   return {validate,candidates,audit,timetable,demand,slotTiming:(slotId)=>{if(!timing.has(slotId))fail("بازه ناشناخته");const t=timing.get(slotId);return {...t,occupied:[...t.occupied]};}};
 }
 if (typeof module !== "undefined" && module.exports) module.exports = { createScheduler };
