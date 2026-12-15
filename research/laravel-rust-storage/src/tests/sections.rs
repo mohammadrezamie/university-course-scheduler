@@ -1,0 +1,248 @@
+// Research draft lifecycle: check and commit use the same transaction-bound validator.
+// No final approval, automatic scheduling, cohort evaluation or production runtime.
+use super::*;
+use std::collections::BTreeMap;
+
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Command {expected_revision:i64,term:String,course:String,instructor:String,day:String,slot:String,room:Option<String>}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Cancel {expected_revision:i64,term:String,id:String}
+fn valid_day(d:&str)->bool{matches!(d,"Saturday"|"Sunday"|"Monday"|"Tuesday"|"Wednesday"|"Thursday"|"Friday")}
+fn valid(input:&Command)->bool{
+    (0..MAX_REV).contains(&input.expected_revision)&&term_valid(&input.term)&&term_valid(&input.course)&&term_valid(&input.instructor)&&term_valid(&input.slot)&&input.room.as_deref().is_none_or(term_valid)&&valid_day(&input.day)
+}
+fn covers(spans:Vec<(i64,i64)>,start:i64,end:i64)->bool{
+    let mut through=start;
+    for (a,b) in spans {if a>through{break;}through=through.max(b);if through>=end{return true;}}
+    false
+}
+fn value(term:&str,id:&str,course:&str,instructor:&str,day:&str,slot:&str,room:Option<&str>,state:&str,revision:i64)->Value{
+    json!({"term":term,"id":id,"course":course,"instructor":instructor,"day":day,"slot":slot,"room":room,"state":state,"revision":revision})
+}
+async fn validate(tx:&mut db::Transaction<'_>,c:&Command)->laravel::Result<(Vec<&'static str>,Vec<&'static str>)>{
+    let p=timing::load_profile(tx,&c.term).await?;
+    laravel::abort_unless(p.is_some(),409)?;
+    let p=p.expect("profile");
+    let course=tx.query("SELECT theory,practical FROM catalog_courses WHERE term=? AND id=?").bind(&c.term).bind(&c.course).select_one().await?;
+    let instructor=tx.query("SELECT max_credits FROM catalog_instructors WHERE term=? AND id=?").bind(&c.term).bind(&c.instructor).select_one().await?;
+    let slot=tx.query("SELECT theory,practical,start_minute,end_minute FROM timing_slots WHERE term=? AND id=?").bind(&c.term).bind(&c.slot).select_one().await?;
+    laravel::abort_unless(course.is_some()&&instructor.is_some()&&slot.is_some(),404)?;
+    let course=course.expect("course");let instructor=instructor.expect("instructor");let slot=slot.expect("slot");
+    let theory=course.try_get::<i64>("theory")?;let practical=course.try_get::<i64>("practical")?;
+    let kind=if theory>0&&practical>0{"mixed"}else if theory>0{"theory"}else{"practical"};
+    let start=slot.try_get::<i64>("start_minute")?;let end=slot.try_get::<i64>("end_minute")?;
+    let cap=instructor.try_get::<Option<i64>>("max_credits")?;
+    let mut errors=Vec::new();let mut warnings=vec!["TIMING_PROVISIONAL"];
+    if !p.days.contains(&c.day){errors.push("INVALID_DAY");}
+    if theory!=slot.try_get::<i64>("theory")?||practical!=slot.try_get::<i64>("practical")?{errors.push("SLOT_MISMATCH");}
+    if tx.query("SELECT status FROM planning_eligibility WHERE term=? AND instructor=? AND course=? AND status IN ('تأییدشده','تأیید آزمایشی')").bind(&c.term).bind(&c.instructor).bind(&c.course).scalar::<String>().await?.is_none(){errors.push("NOT_ELIGIBLE");}
+    let mut spans=Vec::new();
+    for row in tx.query("SELECT start_minute,end_minute FROM planning_availability WHERE term=? AND instructor=? AND day=? AND status IN ('تأییدشده','تأیید آزمایشی') ORDER BY start_minute,end_minute LIMIT 20001").bind(&c.term).bind(&c.instructor).bind(&c.day).select().await?{
+        spans.push((row.try_get::<i64>("start_minute")?,row.try_get::<i64>("end_minute")?));
+    }
+    laravel::abort_unless(spans.len()<=20000,409)?;
+    if !covers(spans,start,end){errors.push("NOT_AVAILABLE");}
+    let size=tx.query("SELECT expected_size FROM resource_expected_sizes WHERE term=? AND course=? AND expected_size IS NOT NULL").bind(&c.term).bind(&c.course).scalar::<i64>().await?;
+    if let Some(room)=c.room.as_deref(){
+        let r=tx.query("SELECT kind,capacity FROM resource_rooms WHERE term=? AND id=?").bind(&c.term).bind(room).select_one().await?;
+        laravel::abort_unless(r.is_some(),404)?;
+        let r=r.expect("room");
+        if r.try_get::<String>("kind")?!=kind{errors.push("ROOM_MISMATCH");}
+        let mut spans=Vec::new();
+        for row in tx.query("SELECT start_minute,end_minute FROM resource_availability WHERE term=? AND room=? AND day=? AND status IN ('تأییدشده','تأیید آزمایشی') ORDER BY start_minute,end_minute LIMIT 20001").bind(&c.term).bind(room).bind(&c.day).select().await?{
+            spans.push((row.try_get::<i64>("start_minute")?,row.try_get::<i64>("end_minute")?));
+        }
+        laravel::abort_unless(spans.len()<=20000,409)?;
+        if !covers(spans,start,end){if p.require_confirmed_room{errors.push("ROOM_UNCONFIRMED");}else{warnings.push("ROOM_UNCONFIRMED");}}
+        match (size,r.try_get::<Option<i64>>("capacity")?){
+            (Some(n),Some(k))=>{if n>k{errors.push("CAPACITY");}},
+            _=>{if p.require_known_capacity{errors.push("CAPACITY_UNKNOWN");}else if size.is_some(){warnings.push("CAPACITY_UNKNOWN");}}
+        }
+    }else{
+        if p.require_room{errors.push("ROOM_MISSING");}else{warnings.push("ROOM_MISSING");}
+        if p.require_known_capacity{errors.push("CAPACITY_UNKNOWN");}
+    }
+    // Half-open occupied intervals across the entire term, never a program-filtered view.
+    if tx.query("SELECT s.id FROM draft_sections s JOIN timing_slots t ON t.term=s.term AND t.id=s.slot WHERE s.term=? AND s.state='draft' AND s.instructor=? AND s.day=? AND t.start_minute<? AND t.end_minute>? LIMIT 1").bind(&c.term).bind(&c.instructor).bind(&c.day).bind(end).bind(start).select_one().await?.is_some(){errors.push("INSTRUCTOR_OVERLAP");}
+    if let Some(room)=c.room.as_deref(){
+        if tx.query("SELECT s.id FROM draft_sections s JOIN timing_slots t ON t.term=s.term AND t.id=s.slot WHERE s.term=? AND s.state='draft' AND s.room=? AND s.day=? AND t.start_minute<? AND t.end_minute>? LIMIT 1").bind(&c.term).bind(room).bind(&c.day).bind(end).bind(start).select_one().await?.is_some(){errors.push("ROOM_OVERLAP");}
+    }
+    let used=tx.query("SELECT COALESCE(sum(c.theory+c.practical),0) FROM draft_sections s JOIN catalog_courses c ON c.term=s.term AND c.id=s.course WHERE s.term=? AND s.instructor=? AND s.state='draft'").bind(&c.term).bind(&c.instructor).scalar::<i64>().await?.expect("aggregate");
+    if cap.is_some_and(|n|used+theory+practical>n){errors.push("WORKLOAD");}
+    let requested=tx.query("SELECT requested FROM planning_demand WHERE term=? AND course=?").bind(&c.term).bind(&c.course).scalar::<i64>().await?;
+    let assigned=tx.query("SELECT count(*) FROM draft_sections WHERE term=? AND course=? AND state='draft'").bind(&c.term).bind(&c.course).scalar::<i64>().await?.expect("count");
+    match requested{None=>warnings.push("DEMAND_UNKNOWN"),Some(n) if assigned>=n=>warnings.push("DEMAND_FILLED"),_=>{}}
+    warnings.extend(["COHORT_NOT_CHECKED","QUALITY_UNKNOWN"]);
+    Ok((errors,warnings))
+}
+async fn event(tx:&mut db::Transaction<'_>,rev:i64,term:&str,id:&str,actor:&str,op:&str,before:&Value,after:&Value)->laravel::Result<()>{
+    laravel::abort_unless(tx.query("UPDATE workspace_revision SET revision=revision+1 WHERE id=1 AND revision=?").bind(rev).update().await?==1,409)?;
+    tx.query("INSERT INTO section_audit VALUES(?,?,?,?,?,?,?,unixepoch())").bind(rev+1).bind(term).bind(id).bind(actor).bind(op).bind(serde_json::to_string(before)?).bind(serde_json::to_string(after)?).insert().await?;
+    Ok(())
+}
+pub(super) async fn check(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:Command=request.parse()?;
+    laravel::abort_unless(valid(&input),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        academic::actor(tx,&token).await?;
+        academic::named_active(tx,&input.term).await?;
+        laravel::abort_unless(tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?==Some(input.expected_revision),409)?;
+        let (errors,warnings)=validate(tx,&input).await?;
+        Ok(json!({"scope":"provisional-draft-only","revision":input.expected_revision,"checksPassed":errors.is_empty(),"errors":errors,"warnings":warnings}))
+    }).await?;
+    Ok(Json(result).with_header("cache-control","no-store"))
+}
+pub(super) async fn create(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:Command=request.parse()?;
+    laravel::abort_unless(valid(&input),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        let actor=academic::begin(tx,&token,input.expected_revision).await?;
+        academic::named_active(tx,&input.term).await?;
+        let (errors,warnings)=validate(tx,&input).await?;
+        // Business denials return codes but do not modify domain state or revision.
+        if !errors.is_empty(){return Ok(json!({"scope":"provisional-draft-only","revision":input.expected_revision,"committed":false,"errors":errors,"warnings":warnings}));}
+        laravel::abort_unless(tx.query("SELECT count(*) FROM draft_sections WHERE term=?").bind(&input.term).scalar::<i64>().await?.unwrap_or(10000)<10000,409)?;
+        let id=format!("S-R-{}",input.expected_revision+1);
+        let after=value(&input.term,&id,&input.course,&input.instructor,&input.day,&input.slot,input.room.as_deref(),"draft",1);
+        tx.query("INSERT INTO draft_sections VALUES(?,?,?,?,?,?,?,'draft',1)").bind(&input.term).bind(&id).bind(&input.course).bind(&input.instructor).bind(&input.day).bind(&input.slot).bind(input.room.as_deref()).insert().await?;
+        event(tx,input.expected_revision,&input.term,&id,&actor,"create",&Value::Null,&after).await?;
+        Ok(json!({"scope":"provisional-draft-only","revision":input.expected_revision+1,"committed":true,"errors":[],"warnings":warnings,"section":after}))
+    }).await?;
+    Ok(Json(result).with_header("cache-control","no-store"))
+}
+pub(super) async fn cancel(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:Cancel=request.parse()?;
+    laravel::abort_unless(term_valid(&input.term)&&term_valid(&input.id),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        let actor=academic::begin(tx,&token,input.expected_revision).await?;
+        academic::named_active(tx,&input.term).await?;
+        let raw=tx.query("SELECT json_object('term',term,'id',id,'course',course,'instructor',instructor,'day',day,'slot',slot,'room',room,'state',state,'revision',revision) FROM draft_sections WHERE term=? AND id=?").bind(&input.term).bind(&input.id).scalar::<String>().await?;
+        laravel::abort_unless(raw.is_some(),404)?;
+        let before:Value=serde_json::from_str(&raw.expect("section"))?;
+        laravel::abort_unless(before["state"]=="draft",409)?;
+        let mut after=before.clone();after["state"]=json!("cancelled");after["revision"]=json!(2);
+        laravel::abort_unless(tx.query("UPDATE draft_sections SET state='cancelled',revision=2 WHERE term=? AND id=? AND state='draft'").bind(&input.term).bind(&input.id).update().await?==1,409)?;
+        event(tx,input.expected_revision,&input.term,&input.id,&actor,"cancel",&before,&after).await?;
+        Ok(json!({"scope":"provisional-draft-only","revision":input.expected_revision+1,"section":after}))
+    }).await?;
+    Ok(Json(result).with_header("cache-control","no-store"))
+}
+pub(super) async fn read(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:Read=request.parse()?;
+    laravel::abort_unless(term_valid(&input.term),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        academic::actor(tx,&token).await?;
+        let term=tx.query("SELECT archived FROM terms WHERE id=?").bind(&input.term).select_one().await?;
+        laravel::abort_unless(term.is_some(),404)?;
+        let archived=term.expect("term").try_get::<i64>("archived")?==1;
+        let revision=tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?.expect("migration");
+        let mut sections=Vec::<Value>::new();
+        for row in tx.query("SELECT json_object('term',term,'id',id,'course',course,'instructor',instructor,'day',day,'slot',slot,'room',room,'state',state,'revision',revision) AS record FROM draft_sections WHERE term=? ORDER BY id").bind(&input.term).select().await?{
+            sections.push(serde_json::from_str(&row.try_get::<String>("record")?)?);
+        }
+        Ok(json!({"scope":"provisional-draft-only","revision":revision,"term":input.term,"archived":archived,"sections":sections,"requiresRevalidation":true}))
+    }).await?;
+    Ok(Json(result).with_header("cache-control","no-store"))
+}
+
+// Verify immutable historical transitions and exact current state. Changed planning inputs can
+// invalidate a draft; restore retains it and never claims it is currently valid.
+pub(super) fn validate_snapshot(tables:&BTreeMap<String,Vec<Vec<Value>>>)->laravel::Result<()>{
+    let mut replay=BTreeMap::<(String,String),Value>::new();
+    for row in &tables["section_audit"]{
+        let term=row[1].as_str().unwrap_or_default();let id=row[2].as_str().unwrap_or_default();
+        let before:Value=serde_json::from_str(row[5].as_str().unwrap_or_default())?;
+        let after:Value=serde_json::from_str(row[6].as_str().unwrap_or_default())?;
+        let key=(term.to_owned(),id.to_owned());
+        laravel::abort_unless(term_valid(term)&&term_valid(id)&&after["term"]==term&&after["id"]==id&&after.as_object().is_some_and(|o|o.len()==9)&&["course","instructor","slot"].iter().all(|k|after[*k].as_str().is_some_and(term_valid))&&after["day"].as_str().is_some_and(valid_day)&&after.get("room").is_some_and(|r|r.is_null()||r.as_str().is_some_and(term_valid)),409)?;
+        match row[4].as_str(){
+            Some("create")=>{
+                let rev=row[0].as_i64().unwrap_or_default();
+                laravel::abort_unless(rev>0&&id==format!("S-R-{rev}")&&before.is_null()&&!replay.contains_key(&key)&&after["state"]=="draft"&&after["revision"]==1,409)?;
+            },
+            Some("cancel")=>{
+                laravel::abort_unless(replay.get(&key)==Some(&before)&&before["state"]=="draft"&&before["revision"]==1,409)?;
+                let mut expected=before;expected["state"]=json!("cancelled");expected["revision"]=json!(2);
+                laravel::abort_unless(after==expected,409)?;
+            },
+            _=>{laravel::abort_unless(false,409)?;}
+        }
+        replay.insert(key,after);
+    }
+    let mut current=BTreeMap::new();let mut counts=BTreeMap::<String,usize>::new();
+    for row in &tables["draft_sections"]{
+        let term=row[0].as_str().unwrap_or_default().to_owned();let id=row[1].as_str().unwrap_or_default().to_owned();
+        let count=counts.entry(term.clone()).or_default();*count+=1;laravel::abort_unless(*count<=10000,409)?;
+        let v=json!({"term":row[0],"id":row[1],"course":row[2],"instructor":row[3],"day":row[4],"slot":row[5],"room":row[6],"state":row[7],"revision":row[8]});
+        laravel::abort_unless(current.insert((term,id),v).is_none(),409)?;
+    }
+    laravel::abort_unless(current==replay,409)?;
+    Ok(())
+}
+#[tokio::test]
+async fn draft_lifecycle_rejects_conflicts_load_capacity_and_stale_writes()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;let app=app(dir.path(),true);
+    app.command("migrate").await.assert_successful();let db=connection(&app).await?;
+    let secret=accounts::seed(&db,"synthetic-root","root","root").await?;let token=accounts::login_token(&app,"root",&secret).await;
+    let mut rev=0;
+    let mut profile=timing::synthetic_profile();profile["requireRoom"]=json!(true);profile["requireConfirmedRoom"]=json!(true);profile["requireKnownCapacity"]=json!(true);
+    let mut setup=vec![
+        ("/research/v1/academic/term/create",json!({"name":"First"})),
+        ("/research/v1/academic/term/create",json!({"name":"Second"})),
+        ("/research/v1/catalog/course/create",json!({"term":"T-R-1","id":"C","name":"Synthetic","theoryCredits":1,"practicalCredits":1})),
+        ("/research/v1/catalog/course/create",json!({"term":"T-R-1","id":"D","name":"Synthetic","theoryCredits":4,"practicalCredits":0})),
+        ("/research/v1/catalog/instructor/create",json!({"term":"T-R-1","id":"I","name":"Synthetic","appointment":"مدعو","external":false,"maxCredits":2})),
+        ("/research/v1/catalog/instructor/create",json!({"term":"T-R-1","id":"J","name":"Synthetic","appointment":"مدعو","external":false,"maxCredits":null})),
+        ("/research/v1/timing/profile/create",json!({"term":"T-R-1","profile":profile})),
+        ("/research/v1/timing/slot/create",json!({"term":"T-R-1","theoryCredits":1,"practicalCredits":1,"startMinute":660,"endMinute":840,"breakStartMinute":730,"breakEndMinute":760})),
+        ("/research/v1/timing/slot/create",json!({"term":"T-R-1","theoryCredits":1,"practicalCredits":1,"startMinute":840,"endMinute":990})),
+        ("/research/v1/timing/slot/create",json!({"term":"T-R-1","theoryCredits":4,"practicalCredits":0,"startMinute":480,"endMinute":680})),
+        ("/research/v1/resources/room/create",json!({"term":"T-R-1","id":"R","name":"Synthetic","kind":"mixed","capacity":30})),
+        ("/research/v1/resources/room/create",json!({"term":"T-R-1","id":"Q","name":"Synthetic","kind":"mixed","capacity":0})),
+        ("/research/v1/resources/expected-size/save",json!({"term":"T-R-1","course":"C","expectedSize":20})),
+        ("/research/v1/planning/demand/save",json!({"term":"T-R-1","course":"C","requested":1})),
+    ];
+    for instructor in ["I","J"]{
+        setup.push(("/research/v1/planning/eligibility/save",json!({"term":"T-R-1","instructor":instructor,"course":"C","status":"تأییدشده"})));
+        for (start,end) in [(660,760),(760,990)]{setup.push(("/research/v1/planning/availability/save",json!({"term":"T-R-1","instructor":instructor,"day":"Saturday","startMinute":start,"endMinute":end,"status":"تأییدشده"})));}
+    }
+    for room in ["R","Q"]{setup.push(("/research/v1/resources/availability/save",json!({"term":"T-R-1","room":room,"day":"Saturday","startMinute":660,"endMinute":990,"status":"تأییدشده"})));}
+    for (route,mut input) in setup{
+        input["expectedRevision"]=json!(rev);browser(&app,route).cookie(SESSION_COOKIE,&token).json(input).await.assert_ok();rev+=1;
+    }
+    let first="M_R_1_1_660_840_730_760";let next="M_R_1_1_840_990_-1_-1";
+    let c=|rev:i64,instructor:&str,slot:&str,room:Option<&str>|json!({"expectedRevision":rev,"term":"T-R-1","course":"C","instructor":instructor,"day":"Saturday","slot":slot,"room":room});
+    let create="/research/v1/sections/create";let check="/research/v1/sections/check";let cancel="/research/v1/sections/cancel";let read="/research/v1/sections/read";
+    browser(&app,create).json(c(rev,"I",first,Some("R"))).await.assert_status(401);
+    browser(&app,check).cookie(SESSION_COOKIE,&token).json(c(rev,"I",first,Some("Q"))).await.assert_ok().assert_json(json!({"checksPassed":false,"errors":["CAPACITY"]}));
+    browser(&app,check).cookie(SESSION_COOKIE,&token).json(c(rev,"I",first,None)).await.assert_ok().assert_json(json!({"checksPassed":false,"errors":["ROOM_MISSING","CAPACITY_UNKNOWN"]}));
+    browser(&app,check).cookie(SESSION_COOKIE,&token).json(c(rev,"I","M_R_4_0_480_680_-1_-1",Some("R"))).await.assert_ok().assert_json(json!({"checksPassed":false}));
+    browser(&app,check).cookie(SESSION_COOKIE,&token).json(c(rev,"I",first,Some("R"))).await.assert_ok().assert_json(json!({"checksPassed":true,"errors":[]}));
+    let id=format!("S-R-{}",rev+1);
+    browser(&app,create).cookie(SESSION_COOKIE,&token).json(c(rev,"I",first,Some("R"))).await.assert_ok().assert_json(json!({"committed":true,"section":{"id":id,"state":"draft"}}));rev+=1;
+    browser(&app,create).cookie(SESSION_COOKIE,&token).json(c(rev-1,"J",next,Some("R"))).await.assert_status(409);
+    browser(&app,create).cookie(SESSION_COOKIE,&token).json(c(rev,"I",first,Some("R"))).await.assert_ok().assert_json(json!({"committed":false,"revision":rev,"errors":["INSTRUCTOR_OVERLAP","ROOM_OVERLAP","WORKLOAD"]}));
+    browser(&app,create).cookie(SESSION_COOKIE,&token).json(c(rev,"J",first,Some("R"))).await.assert_ok().assert_json(json!({"committed":false,"errors":["ROOM_OVERLAP"]}));
+    browser(&app,create).cookie(SESSION_COOKIE,&token).json(c(rev,"I",next,Some("R"))).await.assert_ok().assert_json(json!({"committed":false,"errors":["WORKLOAD"]}));
+    browser(&app,check).cookie(SESSION_COOKIE,&token).json(c(rev,"J",next,Some("R"))).await.assert_ok().assert_json(json!({"checksPassed":true,"errors":[],"warnings":["TIMING_PROVISIONAL","DEMAND_FILLED","COHORT_NOT_CHECKED","QUALITY_UNKNOWN"]}));
+    db.query("CREATE TRIGGER reject_section BEFORE INSERT ON section_audit BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
+    browser(&app,cancel).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","id":id})).await.assert_status(500);
+    assert_eq!(db.query("SELECT state FROM draft_sections WHERE term='T-R-1'").scalar::<String>().await?.as_deref(),Some("draft"));
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
+    db.query("DROP TRIGGER reject_section").statement().await?;
+    browser(&app,cancel).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","id":id})).await.assert_ok().assert_json(json!({"section":{"state":"cancelled","revision":2}}));rev+=1;
+    browser(&app,cancel).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","id":id})).await.assert_status(409);
+    browser(&app,create).cookie(SESSION_COOKIE,&token).json(c(rev,"I",first,Some("R"))).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
+    browser(&app,"/research/v1/academic/term/archive").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1"})).await.assert_ok();rev+=1;
+    browser(&app,create).cookie(SESSION_COOKIE,&token).json(c(rev,"J",next,Some("R"))).await.assert_status(403);
+    browser(&app,read).cookie(SESSION_COOKIE,&token).json(json!({"term":"T-R-1"})).await.assert_ok().assert_json(json!({"revision":rev,"archived":true,"requiresRevalidation":true}));
+    assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(2));
+    assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(3));
+    db.close().await;Ok(())
+}

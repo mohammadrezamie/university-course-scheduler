@@ -171,3 +171,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] #53 timing and schema-9 tests passed and merged.
 - [x] Implement resource rooms, availability and expected enrollment with schema-10 recovery candidate.
 - [ ] Verify resource CI; add transactional provisional section lifecycle, occupied-interval conflicts and accumulated workload; qualify lower-credit slots and full planner/output parity.
+
+- [x] Add provisional draft section create/cancel and revision-pinned occupied-interval validation with schema-11 recovery candidate.
+- [ ] Verify parent and exact CI, add shared conflict corpus, draft edit/lock and revalidation, lower-credit rules, cohort/program scope and bounded proposal planner; no approval before all gates.
