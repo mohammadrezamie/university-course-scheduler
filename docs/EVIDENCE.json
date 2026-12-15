@@ -1714,6 +1714,29 @@
       "limitations": "Documentation only; no release or implementation gate closed.",
       "next": "Integrated scheduling workflow, then durable service and output packages.",
       "rollback": "Existing code unchanged."
+    },
+    {
+      "id": "scoped-integrated-planner-87",
+      "decision": "VC-016",
+      "pr": 87,
+      "head": "ca0af2dd317364a8d306219f4f8ce67f23ce0dc1",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49560384854",
+          "outcome": "passed",
+          "scope": "39 locked Rust groups including integrated two-course/four-group scoped preview and atomic apply, balanced weighted quality, denial/rollback/reopen"
+        },
+        {
+          "id": "49560384676",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated integrated draft planning merged 6b67479f3d5009dbe8afd25eb753c1ed8926de64",
+      "limitations": "Bounded selected additions only, no official workload or approved component coverage, full-term optimization, full constraint parity, executable service, security/recovery or publication.",
+      "next": "Integrated lock/cancel/replanning candidate; complete approved component/workload and runtime/outputs packages.",
+      "rollback": "Keep existing verified isolated schema/Node reference, no live store change."
     }
   ]
 }

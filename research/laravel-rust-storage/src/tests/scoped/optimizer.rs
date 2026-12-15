@@ -106,7 +106,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
   let mut courses=Vec::new();let mut target_files=BTreeSet::new();
   let parts=offering["participants"].as_array().expect("participants");
   laravel::abort_unless(!parts.is_empty(),409)?;
-  let capacity=offering["capacity"]["physicalCapacity"].as_i64();
+  let capacity=offering["capacity"]["physicalCapacity"].as_i64();let cancelled=offering["state"]=="cancelled";
   let capacity_known=capacity.is_some_and(|c|c>0)&&offering["capacity"]["unknownAllocations"]==0;
   let coverage_pending=parts.iter().any(|x|x["coverage"]!="common");
   let mut demand_known=true;let mut excess=false;
@@ -117,15 +117,15 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
    if !remaining.contains_key(&k){
     let d=tx.query("SELECT requested FROM scoped_course_demand WHERE space=? AND term=? AND file=? AND course=?").bind(&p.space).bind(&p.term).bind(&k.0).bind(&k.1).select_one().await?;
     let requested=if let Some(row)=d{row.try_get::<Option<i64>>("requested")?}else{None};
-    let count=tx.query("SELECT count(*) FROM scoped_participations WHERE space=? AND term=? AND file=? AND course=?").bind(&p.space).bind(&p.term).bind(&k.0).bind(&k.1).scalar::<i64>().await?.unwrap_or(0);
+    let count=tx.query("SELECT count(*) FROM scoped_participations p JOIN scoped_offerings o ON o.space=p.space AND o.term=p.term AND o.id=p.offering AND o.cancelled=0 WHERE p.space=? AND p.term=? AND p.file=? AND p.course=?").bind(&p.space).bind(&p.term).bind(&k.0).bind(&k.1).scalar::<i64>().await?.unwrap_or(0);
     remaining.insert(k.clone(),requested.map(|n|n-count));
    }
    let left=remaining[&k];demand_known&=left.is_some();excess|=left.is_some_and(|n|n<0);courses.push(k);
   }
-  let has_session=tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND offering=? LIMIT 1").bind(&p.space).bind(&p.term).bind(&t.offering).select_one().await?.is_some();
+  let has_session=tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND offering=? AND cancelled=0 LIMIT 1").bind(&p.space).bind(&p.term).bind(&t.offering).select_one().await?.is_some();
   for _ in 0..t.new_groups.max(1){
    laravel::abort_unless(targets.len()<12,422)?;
-   let blocked=if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&has_session{Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|remaining[k].is_none_or(|n|n<=0)){Some("no-remaining-demand")}else{None};
+   let blocked=if cancelled{Some("offering-cancelled")}else if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&has_session{Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|remaining[k].is_none_or(|n|n<=0)){Some("no-remaining-demand")}else{None};
    if blocked.is_none()&&t.new_groups>0{for k in &courses{if let Some(n)=remaining.get_mut(k).and_then(Option::as_mut){*n-=1;}}}
    targets.push(Target{template:t.offering.clone(),new_group:t.new_groups>0,capacity,courses:courses.clone(),files:target_files.clone(),blocked,coverage_pending:coverage_pending||t.new_groups>0});
   }
@@ -155,7 +155,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
   let overall=if direct.is_empty(){None}else{Some(direct.values().sum::<i64>()/direct.len() as i64)};
   teachers.insert(id.clone(),Teacher{file,id,eligible,windows,cap,direct,overall});
  }
- let rows=tx.query("SELECT instructor,room,day,start_minute,end_minute FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? ORDER BY id LIMIT 1001").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
+ let rows=tx.query("SELECT instructor,room,day,start_minute,end_minute FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0 ORDER BY id LIMIT 1001").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
  laravel::abort_unless(rows.len()<=1000,422)?;
  let mut base=Vec::new();for row in rows{base.push(Occupied{instructor:row.try_get("instructor")?,room:row.try_get("room")?,slot:Slot{day:row.try_get("day")?,start_minute:row.try_get("start_minute")?,end_minute:row.try_get("end_minute")?}});}
  // Do not generate against an already conflicting base; existing records are never edited.
@@ -316,11 +316,60 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
  let page=json!({"stamp":stamp(rev+8,fr+8),"limit":10});
  let progress=post!(&manager,"/scoped/v1/demand/page",page.clone());progress.assert_ok();
  for item in progress.json()["items"].as_array().unwrap(){assert_eq!(item["draftGroups"],3);assert_eq!(item["groupsWithDraftSession"],2);assert_eq!(item["remainingDraftGroups"],0);assert!(item["fulfilledGroups"].is_null());}
+ // Complete the same manager workflow: lock, refuse destructive cancellation, unlock,
+ // cancel and replan an existing group, then release demand and generate a replacement.
+ let mut now=rev+8;let mut file_rev=fr+8;
+ let sid=accepted["sessions"][0]["id"].as_str().unwrap().to_owned();
+ let oid=accepted["sessions"][0]["offering"].as_str().unwrap().to_owned();
+ let change=|id:&str,r:i64,f:i64,sr:i64,op:&str|json!({"space":a,"term":term,"context":context,"id":id,"expectedRevision":r,"expectedTermRevision":1,"expectedSessionRevision":sr,"files":files(f),"operation":op});
+ let cancel=|r:i64,f:i64|json!({"space":a,"term":term,"id":oid,"expectedRevision":r,"expectedTermRevision":1,"expectedOfferingRevision":1,"files":files(f)});
+ post!(&other_token,"/scoped/v1/teaching/session/change",change(&sid,now,file_rev,1,"lock")).assert_status(404);
+ post!(&manager,"/scoped/v1/offering/cancel",cancel(now,file_rev)).assert_status(409);
+ post!(&rep_token,"/scoped/v1/teaching/session/change",change(&sid,now,file_rev,1,"lock")).assert_ok().assert_json(json!({"session":{"id":sid,"locked":true,"revision":2}}));now+=1;file_rev+=1;
+ post!(&manager,"/scoped/v1/teaching/session/change",change(&sid,now,file_rev,2,"cancel")).assert_status(409);
+ post!(&manager,"/scoped/v1/teaching/session/change",change(&sid,now,file_rev,1,"unlock")).assert_status(409);
+ post!(&manager,"/scoped/v1/teaching/session/change",change(&sid,now,file_rev,2,"unlock")).assert_ok();now+=1;file_rev+=1;
+ db.query("CREATE TRIGGER reject_cancel_event BEFORE INSERT ON scope_events WHEN NEW.operation='cancelDraftSession' BEGIN SELECT RAISE(ABORT,'synthetic cancellation audit failure'); END").statement().await?;
+ post!(&manager,"/scoped/v1/teaching/session/change",change(&sid,now,file_rev,3,"cancel")).assert_status(500);
+ db.query("DROP TRIGGER reject_cancel_event").statement().await?;
+ assert_eq!(db.query("SELECT cancelled FROM scoped_draft_sessions WHERE id=?").bind(&sid).scalar::<i64>().await?,Some(0));
+ post!(&manager,"/scoped/v1/teaching/session/change",change(&sid,now,file_rev,3,"cancel")).assert_ok().assert_json(json!({"session":{"state":"cancelled","revision":4,"locked":false}}));now+=1;file_rev+=1;
+ let progress=post!(&manager,"/scoped/v1/demand/page",json!({"stamp":stamp(now,file_rev),"limit":10}));progress.assert_ok();
+ let items=progress.json()["items"].as_array().unwrap().clone();
+ assert_eq!(items.iter().map(|x|x["draftGroups"].as_i64().unwrap()).sum::<i64>(),6);
+ assert_eq!(items.iter().map(|x|x["groupsWithDraftSession"].as_i64().unwrap()).sum::<i64>(),3);
+ let sessions_page=post!(&manager,"/scoped/v1/teaching/sessions",json!({"space":a,"term":term,"context":context,"expectedRevision":now,"expectedTermRevision":1,"limit":10}));sessions_page.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":180}));
+ assert_eq!(sessions_page.json()["items"].as_array().unwrap().iter().filter(|x|x["state"]=="cancelled").count(),1);
+ let replan=|r:i64,f:i64,id:&str,new_groups:i64|json!({"space":a,"term":term,"context":context,"expectedRevision":r,"expectedTermRevision":1,"files":files(f),"targets":[{"offering":id,"newGroups":new_groups}],"slots":slots});
+ let request=replan(now,file_rev,&oid,0);
+ let proposed=post!(&manager,"/scoped/v1/plan/preview",request.clone());proposed.assert_ok();
+ let digest=proposed.json()["proposals"][0]["proposal"].clone();assert!(!digest.is_null());
+ let replanned=post!(&manager,"/scoped/v1/plan/apply",json!({"plan":request,"proposal":digest}));replanned.assert_ok();
+ let replanned=replanned.json();assert_eq!(replanned["createdOfferings"],json!([]));assert_eq!(replanned["sessions"][0]["offering"],oid);
+ let sid2=replanned["sessions"][0]["id"].as_str().unwrap().to_owned();now+=1;file_rev+=1;
+ post!(&manager,"/scoped/v1/teaching/session/change",change(&sid2,now,file_rev,1,"cancel")).assert_ok();now+=1;file_rev+=1;
+ post!(&manager,"/scoped/v1/offering/cancel",cancel(now,file_rev)).assert_ok().assert_json(json!({"offering":{"state":"cancelled","revision":2}}));now+=1;file_rev+=1;
+ let progress=post!(&manager,"/scoped/v1/demand/page",json!({"stamp":stamp(now,file_rev),"limit":10}));progress.assert_ok();
+ let items=progress.json()["items"].as_array().unwrap().clone();
+ assert_eq!(items.iter().map(|x|x["remainingDraftGroups"].as_i64().unwrap()).sum::<i64>(),1);
+ let blocked=post!(&manager,"/scoped/v1/plan/preview",replan(now,file_rev,&oid,1));blocked.assert_ok().assert_json(json!({"targets":[{"reason":"offering-cancelled"}],"proposals":[]}));
+ let template=assignments[0]["template"].as_str().unwrap();
+ let request=replan(now,file_rev,template,1);
+ let proposed=post!(&manager,"/scoped/v1/plan/preview",request.clone());proposed.assert_ok();
+ let digest=proposed.json()["proposals"][0]["proposal"].clone();assert!(!digest.is_null());
+ post!(&rep_token,"/scoped/v1/plan/apply",json!({"plan":request,"proposal":digest})).assert_ok();now+=2;file_rev+=2;
+ let page=json!({"stamp":stamp(now,file_rev),"limit":10});
+ let progress=post!(&manager,"/scoped/v1/demand/page",page.clone());progress.assert_ok();
+ for item in progress.json()["items"].as_array().unwrap(){assert_eq!(item["draftGroups"],3);assert_eq!(item["groupsWithDraftSession"],2);assert_eq!(item["remainingDraftGroups"],0);}
+ assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(7));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_offerings WHERE cancelled=0").scalar::<i64>().await?,Some(6));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE cancelled=1").scalar::<i64>().await?,Some(2));
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();
  let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
  browser(&reopened,"/scoped/v1/demand/page").cookie(SESSION_COOKIE,&manager).json(page).await.assert_ok();
- assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(4));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(6));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE cancelled=0").scalar::<i64>().await?,Some(4));
  db.close().await;Ok(())
 }

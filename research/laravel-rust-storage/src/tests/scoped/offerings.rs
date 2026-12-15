@@ -22,15 +22,15 @@ async fn term(tx:&mut db::Transaction<'_>,id:&str)->laravel::Result<(i64,bool)>{
  Ok((row.try_get("revision")?,row.try_get::<i64>("archived")?==1))
 }
 pub(super) async fn value(tx:&mut db::Transaction<'_>,space:&str,term:&str,id:&str)->laravel::Result<Value>{
- let row=tx.query("SELECT capacity FROM scoped_offerings WHERE space=? AND term=? AND id=?").bind(space).bind(term).bind(id).select_one().await?;
- laravel::abort_unless(row.is_some(),404)?;let capacity:Option<i64>=row.expect("offering").try_get("capacity")?;
+ let row=tx.query("SELECT capacity,cancelled,revision FROM scoped_offerings WHERE space=? AND term=? AND id=?").bind(space).bind(term).bind(id).select_one().await?;
+ laravel::abort_unless(row.is_some(),404)?;let row=row.expect("offering");let capacity:Option<i64>=row.try_get("capacity")?;let cancelled=row.try_get::<i64>("cancelled")?==1;let revision:i64=row.try_get("revision")?;
  let rows=tx.query("SELECT p.file,p.course,p.kind,p.seats,p.coverage,p.approval_ref,p.approver,p.program_label,p.cohort_label,c.code,c.name,c.theory100,c.practical100 FROM scoped_participations p JOIN scoped_courses c ON c.space=p.space AND c.term=p.term AND c.file=p.file AND c.id=p.course WHERE p.space=? AND p.term=? AND p.offering=? ORDER BY CASE p.kind WHEN 'main' THEN 0 ELSE 1 END,p.file,p.course").bind(space).bind(term).bind(id).select().await?;
  let mut parts=Vec::new();
  for row in rows{
   parts.push(json!({"file":row.try_get::<String>("file")?,"course":row.try_get::<String>("course")?,"kind":row.try_get::<String>("kind")?,"seats":row.try_get::<Option<i64>>("seats")?,"coverage":row.try_get::<String>("coverage")?,"approvalRef":row.try_get::<Option<String>>("approval_ref")?,"approver":row.try_get::<Option<String>>("approver")?,"programLabel":row.try_get::<String>("program_label")?,"cohortLabel":row.try_get::<String>("cohort_label")?,"code":row.try_get::<String>("code")?,"name":row.try_get::<String>("name")?,"theory100":row.try_get::<i64>("theory100")?,"practical100":row.try_get::<i64>("practical100")?}));
  }
  let summary=totals(capacity,&parts);
- Ok(json!({"id":id,"term":term,"state":"draft","physicalOfferings":1,"capacity":summary,"participants":parts,"publicationAllowed":false,"resourceBooking":false}))
+ Ok(json!({"id":id,"term":term,"state":if cancelled{"cancelled"}else{"draft"},"revision":revision,"physicalOfferings":1,"capacity":summary,"participants":parts,"publicationAllowed":false,"resourceBooking":false}))
 }
 pub(super) async fn create(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:Create=request.parse()?;
@@ -69,7 +69,7 @@ pub(super) async fn create(request:Request)->laravel::Result<Response>{
   laravel::abort_unless(tr==input.expected_term_revision,409)?;
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;
   let id=accounts::random();
-  tx.query("INSERT INTO scoped_offerings VALUES(?,?,?,?)").bind(&input.space).bind(&input.term).bind(&id).bind(input.capacity).insert().await?;
+  tx.query("INSERT INTO scoped_offerings(space,term,id,capacity) VALUES(?,?,?,?)").bind(&input.space).bind(&input.term).bind(&id).bind(input.capacity).insert().await?;
   for p in &input.participants{
    tx.query("INSERT INTO scoped_participations VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&id).bind(&p.file).bind(&p.course).bind(&p.kind).bind(p.seats).bind(&p.coverage).bind(p.approval_ref.as_deref()).bind(p.approver.as_deref()).bind(&p.program_label).bind(&p.cohort_label).insert().await?;
   }
