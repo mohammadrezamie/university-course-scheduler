@@ -35,3 +35,5 @@ Combined candidate: exact new head and CI still required; do not claim passed on
 Required before a real-data release: exact commit/tag and reviewed artifact checksum; runtime choice and reason; A/B/C evidence and outstanding findings; accountable approval; rollback path that preserves all writes. Separate approval for private synthetic host rehearsal. Do not equate a green CI, README, repository merge, or domain reservation with release. No automatic production action.
 
 Use the next candidate PR for a focused unresolved A gate after current integration. Keep docs, ledger and reciprocal DarsChin record aligned. Record pass/fail/skipped/pending and exact scope, not percentage completion estimates.
+
+A6 follow-up: bounded authenticated 1/3/5-editor synthetic capacity profile added, exact-head CI pending. Review timings, payload and resource results and remaining planner/browser/full runtime comparisons before acceptance. No live Tekin load or release approval.
