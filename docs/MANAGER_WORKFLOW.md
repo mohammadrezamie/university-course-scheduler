@@ -1,0 +1,28 @@
+# Department manager workflow: first usable rehearsal
+
+Owner direction: mature the standalone University Course Scheduler quickly, publish it as Vahedchi Version 1 after the gates, and later incorporate the working module into the complete DarsChin product. Retain all six footer marks and approved shared identity. No deployment until owner announces domain/host readiness.
+
+## First named empty workspace
+
+The existing seeded demonstration remains unchanged. In a private disposable directory, use Node 22.13+:
+
+```sh
+npm run local:init-empty -- /private/new-workspace.sqlite "Synthetic first term"
+npm run local:start -- /private/new-workspace.sqlite
+```
+
+The explicit initializer refuses an existing file or invalid name. It creates a single active term (T-1) with empty course, instructor, eligibility, availability, demand, alias, assignment and assessment rows. The next term receives T-2; no backup/schema migration. **The time template and quality policy are still synthetic**, with default suggested criteria; this is a rehearsal with no sample people, not a release authorization for actual records. Invited-account mode remains optional only for loopback; shared rehearsal requires it.
+
+## Guided workflow
+
+The first empty workspace opens the overview. Seven task links expose the current evidence: course catalog, instructors, demand, eligible instructors, eligible instructors with recorded confirmed availability, remaining classes and exports. The setup indicator measures input coverage only. It does not certify conflict-free scheduling, instructor sufficiency, complete availability, official rules or report approval. Courses with positive demand and no compatible slot signature are named; provisional slots remain clearly flagged. Existing validation/assignment/proposal engine and whole-term conflicts remain authoritative. Empty input sections guide the operator to start or return to overview.
+
+The local HTTP adapter now returns term selection, role, scoped academic registry and intake from one consistent SQLite snapshot through schedulerBootstrap. Initial null request selects the first active term; existing revision required for subsequent named-term reads. Member/root role derives from authenticated identity. Startup, refresh and term switch use one call instead of the former four/three/three; no field latency claim. Offline demo and Apps Script use their previous adapters. No shared private cache. Existing stale-write rejection remains.
+
+Login and root-account administration now include the same six static supplied footer marks as the landing and workspace. No remote asset dependency. Tests exercise empty creation, data entry, durable schedule/report and actor history, exact IDs, stale/bootstrap rejection, browser first-step interaction and the footer invariant. CI pending.
+
+## Immediate remaining release gates
+
+1. Approved institution time policy, including unsupported mixed/practical credit signatures; no fabricated official slot definitions. Non-synthetic intake and quality-policy configuration must be explicit, reviewed and tested. Existing demo-only scope intentionally remains.
+2. Finish persisted education report header, official print/XLSX and task/visual acceptance, security review of independent accounts and actual operational encrypted recovery.
+3. Owner-authorized host preflight, private synthetic rehearsal, DNS/TLS and ordinary Iran access; explicit real-data release authorization. Future full-product module integration and versioned data/identity mapping are separate reviewed stages.

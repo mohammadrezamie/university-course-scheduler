@@ -116,7 +116,6 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await blankPage.getByLabel("واحد نظری",{exact:true}).fill("3");
  await blankPage.getByRole("button",{name:"افزودن",exact:true}).click();
  await blankPage.getByText("اطلاعات ذخیره شد.",{exact:true}).waitFor();
- await blankPage.getByRole("button",{name:"مسیر آماده‌سازی ترم",exact:true}).count(); // course table now nonempty
  await blankPage.locator("#nav").getByRole("button",{name:"نمای کلی",exact:true}).click();
  assert.ok((await blankPage.locator(".setup-step").first().textContent()).includes("۱ درس ثبت شده"));
  await blankPage.close();await local.close();local=null;

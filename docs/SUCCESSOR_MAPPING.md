@@ -16,3 +16,7 @@ Current source: Vahedchi v1 logical workspace (registry, term stores, events, se
 DarsChin catalog restore intentionally leaves student accounts, student plans, responses and security state untouched. Do not use the browser catalog restore as full migration. Preserve target existing data. Define versioned exchange schema and explicit mapping/reconciliation report, including unrepresented fields, before writing importer. Run synthetic import into an isolated copy with counts, field/relation checks, access denials and export equivalence; unknown fields fail closed. No academic inference, live records, schema changes or migration in this checkpoint.
 
 See [transition contract](VAHEDCHI_V1_TRANSITION.md) and [DarsChin migration preflight](https://github.com/mohammadrezamie/DarsChin/blob/13280a3a8305c80749040b989dd471308da30f72/docs/ACADEMIC_MIGRATION_PREFLIGHT.md).
+
+## Owner-directed integration of the working module
+
+The goal is to incorporate the mature v1 scheduler as the full product's department-manager module, not obligatorily rewrite it. Identify an explicit boundary for the portable engine, scheduling workflow, report builders and data adapter. Preserve existing student and account scopes; compare exact target manager API and authorization before any integration. The v1 blank initializer and bootstrap retain existing record formats and are not an import protocol. No target runtime implementation in this batch.

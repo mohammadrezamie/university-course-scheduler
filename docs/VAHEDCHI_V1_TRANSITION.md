@@ -33,3 +33,7 @@ Initial scheduler [PR #21](https://github.com/mohammadrezamie/university-course-
 ## Recovery and schema-mapping progress
 
 The v1 paired encrypted recovery set preserves original SQLite logical records, account verifiers, audit and revisions; it is not a successor import format. See [coordinated recovery](COORDINATED_RECOVERY.md) and [mapping inventory](SUCCESSOR_MAPPING.md). Target inspected at #506 head 6f0154d812e3b6154b366e5783fb25a9f186dd7e. Do not copy source credentials into the target auth store. No deployment until owner announces domain/host readiness.
+
+## Department-manager module incorporation (owner reaffirmed)
+
+Owner directs rapid maturity and publication of this standalone scheduler as initial Vahedchi, then incorporation of its working department-manager module into DarsChin when the full product is complete. Preserve the portable scheduling/validation/report engine and workflow; do not assume replacement requires rewriting the module. Establish a scoped adapter/interface against the target's authorized manager workflow, verify parity and isolation, preserve IDs and all records, and retain the existing service until reviewed cutover. No automatic cross-repository runtime changes or integration deployment. Keep six footer marks across all relevant product surfaces. Current increment: explicit empty synthetic workspace, guided setup and one-call local bootstrap; see [manager workflow](MANAGER_WORKFLOW.md). Domain still pending.
