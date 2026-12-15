@@ -10,3 +10,5 @@ Read PROJECT_STATE.md, REQUIREMENTS.md, TODO.md, and the relevant code/tests bef
 
 ## Workflow
 Choose an existing issue, implement a cohesive increment, exercise tests and regenerate affected bundles from source. Never hand-edit generated files alone. Keep PROJECT_STATE.md concise, update TODO.md only when issue scope/status changes, and append factual release evidence to CHANGELOG.md. Do not expose private references, real records, evaluation details, credentials or backup contents. No live deployment changes without explicit approval and verification. Preserve historical commits; use non-forced branch updates. Prefer small reviewable changes and truthful statuses.
+
+Technology modernization: follow [technology strategy](docs/TECHNOLOGY_STRATEGY.md); compare stable upstream releases and measured candidate results, retain modular portable contracts and zero mandatory additional cost. No global shared-host runtime change or unreviewed migration.

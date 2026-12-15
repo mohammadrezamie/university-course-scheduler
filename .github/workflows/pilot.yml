@@ -11,6 +11,7 @@ on:
       - 'deploy/**'
       - 'examples/**'
       - 'package.json'
+      - '.node-version'
       - '.github/workflows/pilot.yml'
   pull_request:
     paths:
@@ -23,6 +24,7 @@ on:
       - 'deploy/**'
       - 'examples/**'
       - 'package.json'
+      - '.node-version'
       - '.github/workflows/pilot.yml'
   workflow_dispatch:
 permissions:
@@ -34,11 +36,17 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.24.0', '26.15.0']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node }}
+      - name: Runtime inventory
+        run: node -p 'JSON.stringify({node:process.version,v8:process.versions.v8,sqlite:process.versions.sqlite})'
       - name: Node regression tests
         run: npm test
       - name: Rebuild synthetic demo
@@ -51,7 +59,12 @@ jobs:
           cmp deployment/Code.gs dist/apps-script/Code.gs
           cmp deployment/appsscript.json dist/apps-script/appsscript.json
           cmp web/Index.html dist/apps-script/Index.html
+      - name: Synthetic local performance baseline (informational)
+        run: npm run perf:baseline
       - run: npm install --no-save --package-lock=false playwright@1.66.0
+        if: matrix.node == '26.15.0'
       - run: npx playwright install --with-deps chromium
+        if: matrix.node == '26.15.0'
       - name: Chromium end-to-end smoke
+        if: matrix.node == '26.15.0'
         run: npm run test:browser

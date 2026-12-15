@@ -3,7 +3,7 @@
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),{spawnSync}=require("node:child_process");
 const ROOTS=["/opt/vahedchi-scheduler/releases","/var/lib/vahedchi-scheduler","/etc/vahedchi-scheduler"];
 const MIN_AVAILABLE_MIB=768,MIN_DISK_MIB=2048,MIN_INODES=10000;
-function supportedNode(version){const m=/^v?(\d+)\.(\d+)\.(\d+)$/.exec(version);return !!m&&(+m[1]>22||(+m[1]===22&&+m[2]>=13));}
+function supportedNode(version){const m=/^v?(\d+)\.(\d+)\.(\d+)$/.exec(version);return !!m&&((+m[1]===22&&+m[2]>=24)||(+m[1]===26&&+m[2]>=15));}
 function availableMemory(text){const match=/^MemAvailable:\s+(\d+)\s+kB$/m.exec(text);return match?Number(match[1])/1024:NaN;}
 function listeningPort(text,port){
  // ss -H -ltn: state, receive queue, send queue, local endpoint, peer endpoint.

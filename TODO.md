@@ -32,7 +32,7 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Empty named synthetic initializer, guided manager setup, one-call local bootstrap and six-mark login/admin footer; PR #25 passed and merged.
 - [x] Provisional practical/mixed slot authoring and audited durable validation; PR #26 passed and merged.
 - [ ] Complete institution-approved time profile and non-synthetic intake/quality release guards.
-- [x] Term-scoped education draft header persistence, audit, backup v3 and UI; CI pending.
+- [x] Term-scoped education draft header persistence, audit, backup v3 and UI; PR #27 passed and merged.
 - [ ] Education pending-row editor, official approval and final print/Excel verification.
 - [x] Shared-host rehearsal fix, protected health probe, exact-SHA staging, restricted systemd/Nginx templates and operator runbook; PR #19 passed and merged.
 - [x] Read-only isolation/capacity preflight, stricter staging boundary and low runtime priority; PR #20 passed and merged.
@@ -52,3 +52,10 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - Basic scheduling and both exports exercised on synthetic data; unresolved academic rules visibly provisional.
 - Browser, desktop/mobile, accessibility and print/download evidence linked to exact source revision.
 - No real data before authorization; no routine manual Apps Script updates for small changes.
+
+## Technology modernization (#6, alongside MVP)
+- [x] Review current DarsChin/Tekin architecture and official stable releases; Node 26 candidate pin, patched Node 22 compatibility CI and runtime preflight, local synthetic baseline source (CI pending).
+- [ ] Verify both runtime lines, inspect exact synthetic metrics and test repeatable medium/stress and browser profiles; no timing claim without evidence.
+- [ ] Incremental typed domain/API boundaries (TypeScript 7 compatibility pilot), split static assets and optional Vite 8.4 build pilot; compare delivered bytes and preserve offline/App Script builds and all six marks.
+- [ ] Profile synchronous planner and whole-state persistence under bounded multi-user load; evaluate worker isolation/indexed SQLite or PostgreSQL only if evidence requires it, with recovery and compatibility gates.
+- [ ] Confirm isolated Node binary, host resources, TLS and Iran access only after owner authorizes host rehearsal; no unrelated upgrade.

@@ -87,3 +87,6 @@ Owner directs rapid maturity of the standalone scheduler, release as Vahedchi v1
 Practical/mixed slots may be explicitly authored in synthetic rehearsal with exact credit signature, occupancy, teaching segments and optional declared break. They remain provisional, append-only and term-scoped; no implicit approval, silent alteration of prior classes or invented official timing. Non-synthetic policy requires explicit review.
 
 Education draft header fields must be explicitly saveable per term, preserved in backups and audit, excluded from student exports, never implicitly copied into a new term, and read-only once archived. One-off export overrides must not mutate saved metadata or imply official approval.
+
+## Modern technology and zero mandatory additional cost
+Use current security-maintained LTS/stable tools, portable domain contracts, explicit compatibility and measured performance rather than framework churn. Modernize v1 first; keep reusable module boundaries for full Vahedchi. No alpha/beta production runtimes, paid dependencies, unrelated host upgrades or data-loss risk. Maintain six logos, Persian UX, privacy, migration and access constraints. See docs/TECHNOLOGY_STRATEGY.md.

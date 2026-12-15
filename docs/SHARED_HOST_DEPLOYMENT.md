@@ -16,7 +16,7 @@ Status: repository preparation only, 2026-12-15. Owner reserved vahedchi.ir; dom
 | Resources | Candidate 256M MemoryHigh / 512M MemoryMax / 50% CPUQuota; verify capacity and tune with synthetic load |
 | Backup | Independent protected off-host location; actual backup custody and account/domain recovery still required |
 
-No common DB, environment, key, OS account, release directory or deployment trigger with other applications. Do not restart, reload or modify their services to diagnose this application. Resource contention and shared host failure remain risks. The proposed unit does not install Node or allocate resources. No runtime npm package dependencies are required; Node >=22.13 must be available at the approved path (verify security maintenance and installed binary). Do not build other applications or run large browser tests on the small live host.
+No common DB, environment, key, OS account, release directory or deployment trigger with other applications. Do not restart, reload or modify their services to diagnose this application. Resource contention and shared host failure remain risks. The proposed unit does not install Node or allocate resources. No runtime npm package dependencies are required; A tested patched LTS binary (26.15.0 candidate or 22.24.0 compatibility lane) must be available at the approved application-specific path; verify current security maintenance and actual binary. Do not upgrade the shared host runtime globally. Do not build other applications or run large browser tests on the small live host.
 
 ## Owner/operator preflight (read-only before approval)
 
