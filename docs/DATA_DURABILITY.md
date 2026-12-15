@@ -65,3 +65,6 @@ Higher-credit theory custom slots use the same append-only M_ IDs, persisted slo
 
 ## VC-009 scope migration and recovery
 Preserve original stable IDs and historical audit bytes through an explicit workspace/file mapping, reconcile membership/grants, shared offering links, program demand allocations and scoped revision/history. Never infer ownership or merge unrelated files; fail closed on ambiguous mappings. Scoped backup/restore must not disclose or overwrite another workspace; root operator recovery is explicitly authorized and audited. Independent isolated restore and cross-scope denial tests are required before real-data release. See [workspace isolation](WORKSPACE_ISOLATION.md), [#66](https://github.com/mohammadrezamie/university-course-scheduler/issues/66).
+
+## VC-010 mapping
+Preserve academic identity, historical title/code/credit signature, chart applicability and section/report IDs; explicitly map to physical offering and participation links with exact capacity allocations and reviewed delivery coverage. Reject ambiguous equivalence or fractional conversion. Preserve original audit bytes, no implicit consolidation, no live cutover. See [consolidated offerings](CONSOLIDATED_OFFERINGS.md).

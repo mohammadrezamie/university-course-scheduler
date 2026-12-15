@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased — consolidated offerings owner clarification
+- VC-010: private historical education report reviewed read-only; distinct academic course/chart identity vs explicitly linked physical delivery across cohorts/programs, differing credit/type coverage, exact fractional credits, external offering responsibility, four instructor groups and scoped audit/export/recovery. Full documentation-first preflight mandated. P0 issue #68; requirements only, no implementation or real data change.
+
 ## Unreleased — owner workspace decision
 - VC-009: isolated root-provisioned manager workspaces, flexible academic coverage, equal representative operations, at least 200 planning files per manager in acceptance, explicit shared offerings, precise private actor/before-after audit including root. Supersedes global member scope. Requirements and P0 gate recorded; implementation pending. No schema, code, deployment or real data change.
 

@@ -36,3 +36,6 @@ Illustrative fictional arrangement: one undergraduate workspace covers programs 
 5. Establish scoped contracts and migration mapping before executable service adoption. Preserve existing reference data/history and tested fallback; no automatic migration or live cutover. Use synthetic fixtures only. Measure 200-file list/switch, scoped planner and exports under multiple editors. Complete RTL workspace/file switcher, root admin and history screens, independent security review and release acceptance.
 
 No actual production data, deployment or domain action is authorized by this decision. Storage architecture, grant delegation beyond root and cross-workspace real-resource coordination are not yet approved/qualified. See [account and academic scope](ACCOUNT_AND_ACADEMIC_SCOPE.md), [release gates](RELEASE_READINESS.md) and [roadmap](../TODO.md).
+
+## VC-010 consolidated offering extension
+Shared offering participation may reference distinct official course identities across chart versions and programs, including changed credit/type, with explicitly reviewed coverage and separate allocation. Never collapse identities or imply equal workload/teaching time. External responsibility does not confer access. See [consolidated offerings](CONSOLIDATED_OFFERINGS.md), [#68](https://github.com/mohammadrezamie/university-course-scheduler/issues/68).

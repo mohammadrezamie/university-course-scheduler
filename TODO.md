@@ -4,6 +4,8 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 
 ## P0 — safe first usable private release
 
+- [ ] [#68](https://github.com/mohammadrezamie/university-course-scheduler/issues/68) VC-010 consolidated offering foundation: course/chart identity vs physical offering/participation, explicit credit/type coverage, exact fractional credits, external requests and instructor group separation, allocation reconciliation, scoped audit/restore and 15-column/weekly export acceptance. Coordinate with #66 before schema/API work. Full advanced curriculum graph remains deferred.
+
 - [ ] [#66](https://github.com/mohammadrezamie/university-course-scheduler/issues/66) Workspace isolation (VC-009; mandatory first): root workspace and membership lifecycle; equal manager/representative file operations; 200-file acceptance; explicit shared offering/independent scenario model; exact private actor audit, scoped authorization, revocation, migration and recovery, RTL workflow. Complete security boundaries before executable service adoption; all dependent release gates remain open.
 
 - [ ] [#1 Transactional storage and versioned migrations](https://github.com/mohammadrezamie/university-course-scheduler/issues/1): extract qualified research into executable single-writer service; atomic apply qualified in research; executable audit, stale/rollback/restart; full synthetic Node→Rust migration with reconciliation and preserved IDs; no live overwrite.
