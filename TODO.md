@@ -4,11 +4,11 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 
 ## P0 — safe first usable private release
 
-- [ ] [#1 Transactional storage and versioned migrations](https://github.com/mohammadrezamie/university-course-scheduler/issues/1): extract qualified research into executable single-writer service; atomic batch proposal apply; immutable audit, stale/rollback/restart; full synthetic Node→Rust migration with reconciliation and preserved IDs; no live overwrite.
+- [ ] [#1 Transactional storage and versioned migrations](https://github.com/mohammadrezamie/university-course-scheduler/issues/1): extract qualified research into executable single-writer service; atomic apply qualified in research; executable audit, stale/rollback/restart; full synthetic Node→Rust migration with reconciliation and preserved IDs; no live overwrite.
 - [ ] [#2 Invite-only accounts](https://github.com/mohammadrezamie/university-course-scheduler/issues/2): production browser/TLS/proxy/cookie/CSRF behavior, constant-time credential verification and scoped rate controls, startup/session revocation, offline root recovery and independent security review. Keep root-only account management.
 - [ ] [#3 Multi-term planning and intake](https://github.com/mohammadrezamie/university-course-scheduler/issues/3): complete input edits and alias review, program/cohort coverage, exact Unicode/identity mapping, optional catalog reuse, institutional timing/quality policy, private evaluation and full authoritative planner integration. Preserve all prior records; no automatic equivalence inference.
 - [ ] [#4 Education and student outputs](https://github.com/mohammadrezamie/university-course-scheduler/issues/4): port/verify existing 15-column fields, header/pending/per-offering metadata, parallel offerings, continuous weekly outputs; final private Excel/print and student device acceptance; no invented missing values.
-- [ ] [#5 End-to-end and release readiness](https://github.com/mohammadrezamie/university-course-scheduler/issues/5): next atomic batch apply, scalable projection and expanded planner parity, medium/stress and multi-editor measurements, integrated exact-head tests and release artifact. Explicit runtime choice and reviewed non-synthetic guard; no full-term claim from bounded preview.
+- [ ] [#5 End-to-end and release readiness](https://github.com/mohammadrezamie/university-course-scheduler/issues/5): next scalable projection and expanded planner parity, medium/stress and multi-editor measurements, integrated exact-head tests and release artifact. Explicit runtime choice and reviewed non-synthetic guard; no full-term claim from bounded preview.
 - [ ] [#7 Production recovery and release](https://github.com/mohammadrezamie/university-course-scheduler/issues/7): independent protected backup file/operator tools, retention, key custody and stopped-writer restore/root recovery drill; same-workload runtime comparison, isolated host headroom, TLS/DNS/Iran accessibility when authorized; separate owner/institution/operator release decision.
 
 ## P1 — quality alongside P0
@@ -27,9 +27,7 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 - [x] #61–#62: bounded single-course candidate pages and selected-course multi-proposal preview, 25 locked groups and two-course shared outcome. Exact evidence in current handoff.
 - [x] Previous Node synthetic durability, accounts, education/student outputs, isolated service profile and accessibility checks remain verified in their recorded scope. No production authorization.
 
-## Pending verification
-
-- [ ] Atomic explicit-additions candidate: requalify after nested validation compile fix; qualify exact-head rollback, stale revision, cumulative demand, locked draft preservation and archived rejection; verify distinct-session stale replay, simultaneous-request single winner and authenticated recovery evidence before closing any gate.
+- [x] #64: 27 locked tests; atomic explicit additions, second-event rollback, competing sessions, exact recovery and stale replay. Full runtime acceptance remains open.
 
 ## Release gate
 
