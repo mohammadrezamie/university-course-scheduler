@@ -78,8 +78,10 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [x] #108 merged and verified; #120: 13/25 deliveries closed. [CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49622659627).
 - [ ] #105 secure invitation/acceptance: independent review remains outstanding; reconcile after current main.
 
-- [ ] #110 shared review and external coordination; exact process and report parity required.
-
 - [x] #110 merged via PR #131 (`ad134b9c84b28ce7aafa9d802c136b965ae01e11`); verified issue state.
 
-- [ ] #113 independent technical student PNG delivery: exact CI, downloaded image inspection and merge required; #112/#117 remain separate acceptance gates.
+- [x] #113 independent technical student PNG delivery: exact CI, downloaded image inspection and verified merge complete; #112/#117 remain separate acceptance gates.
+
+
+## Verified merged technical student export
+PR #133, exact `44a18c1a174e6e56db42974a0ffe1720f78f0b2e`, merged `5bbb03b23c36696d3ca52786b75cd6d3c1eebeb0`; #113 independently confirmed closed. [43 locked Rust groups, actual HTTP/Chromium downloads and recovery](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49639977251), [Node pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49639977249), [docs](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49639977084), [issue linkage](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49641152757), header and migration inventory passed. Artifact 16928270695: CRC, eight exact downloaded PNG byte lengths/SHA-256 and decoded dimensions independently checked; inspected weekly overlap 4128×2950, 840×1644 mobile day, seven mobile pages, 390/1440 channel views, dense 12-card fallback. Draft technical output, not private institutional/physical-device/print approval or production release. #112, #117, #109, #105, #114 and remaining release gates stay open. [Live dashboard #120](https://github.com/mohammadrezamie/university-course-scheduler/issues/120): 15/25 bounded delivery issues closed, 10 open. Reconcile #132 with main and retain both export regressions; do not merge parallel #130 independently. Post-merge evidence recording only, no additional delivery counted.
