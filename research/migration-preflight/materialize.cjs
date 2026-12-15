@@ -52,8 +52,8 @@ function materializeSynthetic(db,stage,workspace,accounts,request,options){
     db.prepare("INSERT INTO scoped_session_components VALUES(?,?,?,?,?,?)").run(s.space,s.term,s.context,s.id,s.offering,s.component);
     event(s.space,s.term,bump(s.space),"migrationDraftSession",s.id,s);
    }
-   const insert=db.prepare("INSERT INTO scoped_legacy_records VALUES(?,?,?,?,?,?)");
-   for(const x of archive)insert.run(x.ordinal,x.key,x.workspace,x.term,x.file,x.body);
+   const insert=db.prepare("INSERT INTO scoped_legacy_records VALUES(?,?,?,?,?,?,?)"),offsets=new Map();
+   for(const x of archive){const scope=JSON.stringify([x.workspace,x.term,x.file]),local=offsets.get(scope)??0;offsets.set(scope,local+1);insert.run(x.ordinal,local,x.key,x.workspace,x.term,x.file,x.body);}
    db.prepare("INSERT INTO scoped_legacy_manifest VALUES(1,?,?,?)").run(archive.length,workspace.checksum,workspace.revision);
    const readback=db.prepare("SELECT ordinal,record_key AS key,space AS workspace,term,file,body FROM scoped_legacy_records ORDER BY ordinal").all().map(x=>({...x}));
    assert.deepEqual(readback,archive);

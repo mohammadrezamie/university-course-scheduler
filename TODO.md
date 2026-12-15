@@ -89,3 +89,5 @@ Exact preceding `bb3abd847a27f1c0f9a7bbfe24f4a88426e492a3`: [43 Rust groups pass
 - [ ] #106 validated source-room and active-session mapping: exact process/report/recovery qualification pending; unresolved roomless and historical records remain provisional.
 
 - [ ] #106 reusable synthetic materializer and immutable runtime legacy archive with scoped/root readback and recovery; reconcile invitation schema and remaining account/quality acceptance before merge.
+
+- [ ] #106 archive scope-local cursor and active/disabled legacy account regression; combined secure invitation reconciliation pending.

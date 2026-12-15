@@ -3,7 +3,7 @@
 // Never accepts an operator-supplied target or writes a live database. No source credentials/grants activated.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{DatabaseSync}=require("node:sqlite"),{randomUUID}=require("node:crypto");
 const {initializeLocalWorkspace,openLocalWorkspace,codec}=require("../../../src/local-workspace");
-const {initializeAccounts,exportAccountRecord}=require("../../../src/local-accounts");
+const {initializeAccounts,openAccounts,exportAccountRecord}=require("../../../src/local-accounts");
 const {exportSnapshotRecord,openSnapshotStore}=require("../../../src/transactional-store");
 const {binding}=require("../../migration-preflight/scope-plan.cjs");
 const {catalogPlan}=require("../../migration-preflight/catalog-plan.cjs");
@@ -14,7 +14,12 @@ const {createCoordinatedBackup,restoreCoordinatedBackup}=require("../../../src/e
 module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
  const sourceDir=path.join(temp,"migration-source");fs.mkdirSync(sourceDir,{mode:0o700});
  const source=path.join(sourceDir,"legacy.sqlite"),account=path.join(sourceDir,"account.sqlite");
- initializeLocalWorkspace(source);initializeAccounts(account,"root");
+ initializeLocalWorkspace(source);const legacyRoot=initializeAccounts(account,"root");
+ const legacyAuth=openAccounts(account);
+ try{
+  const session=legacyAuth.login(legacyRoot.username,legacyRoot.secret);
+  legacyAuth.manage(session,"create","legacy-active");legacyAuth.manage(session,"create","legacy-disabled");legacyAuth.manage(session,"disable","legacy-disabled");
+ }finally{legacyAuth.close();}
  // The old public intake has no room editor. Seed a synthetic room through the validated snapshot transaction.
  const seedStore=openSnapshotStore(source,codec);
  try{
@@ -22,7 +27,7 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
   state.stores[0].state.data["کلاس‌ها و منابع"].push(["R1","Synthetic room","نظری",40,"تأیید آزمایشی"]);
   assert.equal(seedStore.commit(0,{exportState:()=>state}),1);
  }finally{seedStore.close();}
- const accounts=exportAccountRecord(account),actor={id:accounts.accounts[0].id,role:"root"};
+ const accounts=exportAccountRecord(account),actor={id:accounts.accounts.find(x=>x.role==="root").id,role:"root"};
  const w=openLocalWorkspace(source);
  try{
   const term=w.call("schedulerPilotTerms",[],null).result[0];
@@ -41,7 +46,7 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
   w.call("schedulerAcademicSave",[term,{action:"archiveTerm"}],rev,actor);
  }finally{w.close();}
  const snapshot=exportSnapshotRecord(source,codec),terms=JSON.parse(snapshot.payload).payload.registry.terms;
- const req={source:binding(snapshot,accounts),workspaces:[{id:"MIG-A",name:"Migration A"},{id:"MIG-B",name:"Migration B"}],terms:terms.map((t,i)=>({sourceTerm:t.id,workspaceId:i?"MIG-B":"MIG-A",fileId:"MIG-F"+i})),grants:[]};
+ const req={source:binding(snapshot,accounts),workspaces:[{id:"MIG-A",name:"Migration A"},{id:"MIG-B",name:"Migration B"}],terms:terms.map((t,i)=>({sourceTerm:t.id,workspaceId:i?"MIG-B":"MIG-A",fileId:"MIG-F"+i})),grants:[{workspaceId:"MIG-A",actorId:accounts.accounts.find(x=>x.username==="legacy-active").id,role:"manager"}]};
  const stage=path.join(sourceDir,"stage"),opts={syntheticOnly:true};
  const key=require("node:crypto").randomBytes(32),backup=path.join(sourceDir,"source.vch"),copy=path.join(sourceDir,"source-copy");
  let restoredSnapshot,restoredAccounts;
@@ -105,7 +110,7 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
    assert.equal(page.historical,true);assert.equal(page.imported,true);
    found.push(...page.items);after=page.nextAfter;
   }while(after!==null);
-  assert.deepEqual(found,expected.map(x=>({ordinal:x.ordinal,key:JSON.parse(x.key),body:JSON.parse(x.body)})));
+  assert.deepEqual(found,expected.map((x,ordinal)=>({ordinal,key:JSON.parse(x.key),body:JSON.parse(x.body)})));
  }
  await archivePage("/scoped/v1/legacy/global/page",{},archive.filter(x=>x.workspace===null));
  await post("/scoped/v1/legacy/global/page",{limit:10,after:null},undefined,401);
@@ -116,8 +121,7 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
   await post("/scoped/v1/legacy/file/page",{...key,limit:10,after:null,expectedRevision:0},token,409);
   const foreign=plan.files.find(x=>x.file!==f.file);
   await post("/scoped/v1/legacy/file/page",{...key,file:foreign.file,limit:10,after:null},token,404);
-  const global=archive.find(x=>x.workspace===null);
-  await post("/scoped/v1/legacy/file/page",{...key,limit:10,after:global.ordinal},token,422);
+  await post("/scoped/v1/legacy/file/page",{...key,limit:10,after:{space:foreign.space,term:foreign.term,file:foreign.file,after:0}},token,422);
   const c=(await post("/scoped/v1/catalog/page",{stamp,kind:"course",limit:100,after:null},token)).value;
   const i=(await post("/scoped/v1/catalog/page",{stamp,kind:"instructor",limit:100,after:null},token)).value;
   assert.equal(c.archived,f.archived);assert.equal(c.items.length,3);assert.equal(i.items.length,3);
@@ -174,6 +178,18 @@ module.exports=async function rehearsal({temp,cli,start,stop,post,login}){
  const restoredTarget={...targetBackup,VAHEDCHI_DATA_DIR:path.join(temp,"migration-target-restored")};
  cli(["restore"],true,restoredTarget);cli(["restore"],false,restoredTarget);
  await compareTarget(restoredTarget,previousSession);
+ // Fresh fixture identity tests scope authorization; legacy accounts remain historical and inactive in target.
+ await start(restoredTarget);
+ const restoredRoot=await login("root",secret),f=plan.files[0],foreign=plan.files[1];
+ const invited=(await post("/scoped/v1/invite",{space:f.space,expectedRevision:revision.get(f.space),role:"manager",name:"Synthetic archive reader"},restoredRoot)).value;
+ const member=await login(invited.username,invited.secret);
+ const memberPage=(await post("/scoped/v1/legacy/file/page",{space:f.space,term:f.term,file:f.file,expectedRevision:invited.revision,limit:10,after:null},member)).value;
+ assert.equal(memberPage.items[0].ordinal,0);assert.ok(!Object.hasOwn(memberPage,"manifest"));
+ await post("/scoped/v1/legacy/global/page",{limit:10,after:null},member,403);
+ await post("/scoped/v1/legacy/file/page",{space:foreign.space,term:foreign.term,file:foreign.file,expectedRevision:revision.get(foreign.space),limit:10,after:null},member,404);
+ await post("/scoped/v1/revoke",{space:f.space,expectedRevision:invited.revision,target:invited.membership.actor},restoredRoot);
+ await post("/scoped/v1/legacy/file/page",{space:f.space,term:f.term,file:f.file,expectedRevision:invited.revision+1,limit:10,after:null},member,404);
+ await stop();
  // The original source and independent staging history must still reconcile after target recovery.
  verifyStage(stage,snapshot,accounts,req,opts);
  assert.deepEqual(exportSnapshotRecord(source,codec),snapshot);assert.deepEqual(exportAccountRecord(account),accounts);
