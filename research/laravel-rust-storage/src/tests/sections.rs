@@ -75,12 +75,16 @@ async fn validate(tx:&mut db::Transaction<'_>,c:&Command,exclude:Option<&str>)->
     if let Some(room)=c.room.as_deref(){
         if tx.query("SELECT s.id FROM draft_sections s JOIN timing_slots t ON t.term=s.term AND t.id=s.slot WHERE s.term=? AND s.state='draft' AND s.room=? AND s.day=? AND t.start_minute<? AND t.end_minute>? AND (? IS NULL OR s.id<>?) LIMIT 1").bind(&c.term).bind(room).bind(&c.day).bind(end).bind(start).bind(exclude).bind(exclude).select_one().await?.is_some(){errors.push("ROOM_OVERLAP");}
     }
+    let (hard,soft,coverage)=cohorts::conflicts(tx,&c.term,&c.course,&c.day,start,end,exclude).await?;
+    if hard{errors.push("COHORT_OVERLAP");}
+    if soft{warnings.push("COHORT_WARNING");}
     let used=tx.query("SELECT COALESCE(sum(c.theory+c.practical),0) FROM draft_sections s JOIN catalog_courses c ON c.term=s.term AND c.id=s.course WHERE s.term=? AND s.instructor=? AND s.state='draft' AND (? IS NULL OR s.id<>?)").bind(&c.term).bind(&c.instructor).bind(exclude).bind(exclude).scalar::<i64>().await?.expect("aggregate");
     if cap.is_some_and(|n|used+theory+practical>n){errors.push("WORKLOAD");}
     let requested=tx.query("SELECT requested FROM planning_demand WHERE term=? AND course=?").bind(&c.term).bind(&c.course).scalar::<i64>().await?;
     let assigned=tx.query("SELECT count(*) FROM draft_sections WHERE term=? AND course=? AND state='draft' AND (? IS NULL OR id<>?)").bind(&c.term).bind(&c.course).bind(exclude).bind(exclude).scalar::<i64>().await?.expect("count");
     match requested{None=>warnings.push("DEMAND_UNKNOWN"),Some(n) if assigned>=n=>warnings.push("DEMAND_FILLED"),_=>{}}
-    warnings.extend(["COHORT_NOT_CHECKED","QUALITY_UNKNOWN"]);
+    warnings.push(if coverage{"COHORT_COVERAGE_UNKNOWN"}else{"COHORT_NOT_CHECKED"});
+    warnings.push("QUALITY_UNKNOWN");
     Ok((errors,warnings))
 }
 async fn event(tx:&mut db::Transaction<'_>,rev:i64,term:&str,id:&str,actor:&str,op:&str,before:&Value,after:&Value)->laravel::Result<()>{

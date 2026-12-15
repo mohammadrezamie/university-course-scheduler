@@ -191,3 +191,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] #57 theory preview and #58 generated allocation/migration passed and merged.
 - [x] Add dual-revision edit/cancel/lock/unlock and schema-13 history replay candidate.
 - [ ] Verify exact CI, including populated migration and old snapshot compatibility; implement cohort constraints and bounded proposal planner; promote executable runtime only after gates.
+
+- [x] Add explicit program/cohort rules and whole-term hard/soft conflict checks, schema-14 recovery and 16 shared cases.
+- [ ] Verify parent #59 and exact cohort CI; bounded proposals, coverage workflow, output and runtime parity remain open.
