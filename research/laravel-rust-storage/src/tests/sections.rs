@@ -222,17 +222,19 @@ struct Candidates {
 }
 // Bounded mixed-radix enumeration of one-course candidates. Never materialize the Cartesian
 // product and never write. Order is stable identity order, NOT academic or quality ranking.
-pub(super) async fn candidates(request:Request)->laravel::Result<Response>{
-    let token=session(&request)?;let input:Candidates=request.parse()?;
-    laravel::abort_unless(term_valid(&input.term)&&term_valid(&input.course)&&(0..MAX_REV).contains(&input.expected_revision)
-        &&(0..MAX_REV).contains(&input.offset)&&(1..=25).contains(&input.limit)
-        &&input.day.as_deref().is_none_or(valid_day),422)?;
-    let conn=db::default_connection()?;
-    let result=conn.transaction(async |tx|{
-        academic::actor(tx,&token).await?;
-        academic::named_active(tx,&input.term).await?;
-        let revision=tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?.expect("migration");
-        laravel::abort_unless(revision==input.expected_revision,409)?;
+struct Axes {
+    instructors:Vec<String>,days:Vec<String>,slots:Vec<String>,rooms:Vec<Option<String>>,reasons:Vec<&'static str>,
+}
+impl Axes {
+    fn total(&self)->i64 {self.instructors.len() as i64*self.days.len() as i64*self.slots.len() as i64*self.rooms.len() as i64}
+    fn command(&self,input:&Candidates,revision:i64,ordinal:i64)->Command{
+        let nr=self.rooms.len() as i64;let ns=self.slots.len() as i64;let nd=self.days.len() as i64;
+        Command{expected_revision:revision,term:input.term.clone(),course:input.course.clone(),
+            room:self.rooms[(ordinal%nr) as usize].clone(),slot:self.slots[((ordinal/nr)%ns) as usize].clone(),
+            day:self.days[((ordinal/(nr*ns))%nd) as usize].clone(),instructor:self.instructors[(ordinal/(nr*ns*nd)) as usize].clone()}
+    }
+}
+async fn candidate_axes(tx:&mut db::Transaction<'_>,input:&Candidates)->laravel::Result<Axes>{
         let p=timing::load_profile(tx,&input.term).await?;
         laravel::abort_unless(p.is_some(),409)?;
         let p=p.expect("profile");
@@ -260,18 +262,29 @@ pub(super) async fn candidates(request:Request)->laravel::Result<Response>{
         if instructors.is_empty(){reasons.push("NO_ELIGIBLE_INSTRUCTOR");}
         if slots.is_empty(){reasons.push("NO_SLOT");}
         if rooms.is_empty(){reasons.push("NO_COMPATIBLE_ROOM");}
-        // Product is at most 10,000 * 7 * 104 * 2,001, fits i64 and JS safe integer.
-        let ni=instructors.len() as i64;let nd=days.len() as i64;let ns=slots.len() as i64;let nr=rooms.len() as i64;
-        let total=ni*nd*ns*nr;
+
+    Ok(Axes{instructors,days,slots,rooms,reasons})
+}
+mod proposals;
+pub(super) async fn propose(request:Request)->laravel::Result<Response>{proposals::preview(request).await}
+pub(super) async fn candidates(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:Candidates=request.parse()?;
+    laravel::abort_unless(term_valid(&input.term)&&term_valid(&input.course)&&(0..MAX_REV).contains(&input.expected_revision)
+        &&(0..MAX_REV).contains(&input.offset)&&(1..=25).contains(&input.limit)
+        &&input.day.as_deref().is_none_or(valid_day),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        academic::actor(tx,&token).await?;
+        academic::named_active(tx,&input.term).await?;
+        let revision=tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?.expect("migration");
+        laravel::abort_unless(revision==input.expected_revision,409)?;
+        let axes=candidate_axes(tx,&input).await?;
+        let total=axes.total();
         laravel::abort_unless(input.offset<=total,422)?;
         let until=(input.offset+input.limit).min(total);
         let mut results=Vec::new();let mut rejected=BTreeMap::<&'static str,i64>::new();let mut accepted=0_i64;
         for ordinal in input.offset..until{
-            // The range is empty when any dimension is zero, so division is safe.
-            let room=rooms[(ordinal%nr) as usize].clone();let slot=slots[((ordinal/nr)%ns) as usize].clone();
-            let day=days[((ordinal/(nr*ns))%nd) as usize].clone();
-            let instructor=instructors[(ordinal/(nr*ns*nd)) as usize].clone();
-            let c=Command{expected_revision:revision,term:input.term.clone(),course:input.course.clone(),instructor,day,slot,room};
+            let c=axes.command(&input,revision,ordinal);
             let (errors,warnings)=validate(tx,&c,None).await?;
             let ok=errors.is_empty();
             if ok{accepted+=1;}else{for code in &errors{*rejected.entry(*code).or_default()+=1;}}
@@ -282,7 +295,7 @@ pub(super) async fn candidates(request:Request)->laravel::Result<Response>{
         }
         Ok(json!({"scope":"single-course-candidates","revision":revision,"term":input.term,"course":input.course,"day":input.day,
             "ranked":false,"optimal":false,"persisted":false,"offset":input.offset,"evaluated":until-input.offset,
-            "totalCandidates":total,"acceptedOnPage":accepted,"results":results,"rejectedByCode":rejected,"reasons":reasons,
+            "totalCandidates":total,"acceptedOnPage":accepted,"results":results,"rejectedByCode":rejected,"reasons":axes.reasons,
             "complete":until==total,"nextOffset":if until<total{Some(until)}else{None}}))
     }).await?;Ok(Json(result).with_header("cache-control","no-store"))
 }

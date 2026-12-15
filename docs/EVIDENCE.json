@@ -1142,6 +1142,80 @@
       "limitations": "Provisional timing, no live migration or full approval.",
       "next": "Draft edit/lock and cohort/proposals.",
       "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "edit-lock-59",
+      "decision": "VC-006",
+      "pr": 59,
+      "head": "5ea4222193e231b01ef4eb8eadc4d69654416111",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49448473307",
+          "outcome": "passed",
+          "scope": "22 locked groups, migration and edit/lock recovery; docs"
+        },
+        {
+          "id": "49448473279",
+          "outcome": "passed",
+          "scope": "22 locked groups, migration and edit/lock recovery; docs"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production runtime or complete policy/planner parity.",
+      "next": "Bounded multi-course proposals and full release acceptance.",
+      "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "cohorts-60",
+      "decision": "VC-006",
+      "pr": 60,
+      "head": "46268d966c036f9efb361cf3a1f1a061c59086c1",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49448901182",
+          "outcome": "passed",
+          "scope": "23 locked groups, 16 shared cohort cases both Node versions, docs"
+        },
+        {
+          "id": "49448901262",
+          "outcome": "passed",
+          "scope": "23 locked groups, 16 shared cohort cases both Node versions, docs"
+        },
+        {
+          "id": "49448901220",
+          "outcome": "passed",
+          "scope": "23 locked groups, 16 shared cohort cases both Node versions, docs"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production runtime or complete policy/planner parity.",
+      "next": "Bounded multi-course proposals and full release acceptance.",
+      "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "candidate-61",
+      "decision": "VC-006",
+      "pr": 61,
+      "head": "3abfdf2823f17386fc7eaca20dff76454a24fb4f",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49449348893",
+          "outcome": "passed",
+          "scope": "24 locked groups and bounded single-course candidates, docs"
+        },
+        {
+          "id": "49449348887",
+          "outcome": "passed",
+          "scope": "24 locked groups and bounded single-course candidates, docs"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production runtime or complete policy/planner parity.",
+      "next": "Bounded multi-course proposals and full release acceptance.",
+      "rollback": "Keep Node reference and original paired recovery."
     }
   ]
 }
