@@ -20,7 +20,7 @@ function regular(file,limit){const s=fs.lstatSync(file);assert.ok(s.isFile()&&!s
 function pathsUnder(dir){const out=[];function visit(rel){for(const e of fs.readdirSync(path.join(dir,rel),{withFileTypes:true})){const p=rel?rel+"/"+e.name:e.name;assert.ok(!e.isSymbolicLink(),"Symlink refused");if(e.isDirectory()){assert.ok(expected.some(x=>x.startsWith(p+"/")),"Unexpected directory");visit(p);}else{assert.ok(e.isFile(),"Nonregular entry");out.push(p);}}}visit("");return out.sort();}
 function verify(dir){assert.ok(fs.lstatSync(dir).isDirectory()&&!fs.lstatSync(dir).isSymbolicLink());const m=manifestShape(JSON.parse(regular(path.join(dir,MANIFEST),128*1024).toString("utf8")));
  assert.deepEqual(pathsUnder(dir),[...expected,MANIFEST].sort(),"Unexpected or missing package entry");
- for(const x of m.files){const file=path.join(dir,x.path),b=regular(file,x.path===BIN?512*1024*1024:8*1024*1024);assert.equal(b.length,x.bytes);assert.equal(sha(b),x.sha256,"Hash mismatch: "+x.path);assert.equal(fs.statSync(file).mode&0o777,x.mode,"Mode mismatch: "+x.path);}
+ for(const x of m.files){const file=path.join(dir,x.path),b=regular(file,x.path===BIN?512*1024*1024:8*1024*1024);assert.equal(b.length,x.bytes);assert.equal(sha(b),x.sha256,"Hash mismatch: "+x.path);if(x.path===BIN)assert.deepEqual([...b.subarray(0,4)],[127,69,76,70],"Invalid executable header");assert.equal(fs.statSync(file).mode&0o777,x.mode,"Mode mismatch: "+x.path);}
  return m;
 }
 function git(root,args){const v=spawnSync("git",args,{cwd:root,maxBuffer:10*1024*1024});assert.equal(v.status,0,"Exact Git source unavailable");return v.stdout;}
