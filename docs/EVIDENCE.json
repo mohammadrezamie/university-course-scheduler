@@ -2085,6 +2085,34 @@
       "limitations": "Local-only synthetic mode; fixed origin and existing research authentication; no legacy migration, operational recovery, production or real data. Compiler unused code and Node URL deprecation warnings.",
       "next": "#107 executable operator recovery, #105 production authentication and #106 migration.",
       "rollback": "Keep prior verified Node reference and protected isolated store."
+    },
+    {
+      "id": "scoped-operator-recovery-124",
+      "decision": "VC-003",
+      "pr": 124,
+      "head": "b80f1a4372bf8e1af62adb8ef6656c4864159b2b",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49585577193",
+          "outcome": "passed",
+          "scope": "43 locked Rust groups plus executable backup, retention, isolated restored HTTP, root rotation and denial checks"
+        },
+        {
+          "id": "49585577207",
+          "outcome": "passed",
+          "scope": "Docs consistency"
+        },
+        {
+          "id": "49585577276",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Merged af3123c985b6edd4ec05b59b9e23bcd062772520; #107 closed.",
+      "limitations": "Synthetic operator boundary, explicit 4 MiB raw and 32 MiB envelope limits, no approved key custody/retention scheduling/production.",
+      "next": "#105 scoped secure authentication and #106 forward/legacy migration.",
+      "rollback": "Keep verified Node fallback, no live changes or destructive restore."
     }
   ]
 }

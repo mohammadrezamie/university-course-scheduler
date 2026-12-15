@@ -73,4 +73,6 @@ VC-012 (owner, 2026-12-15): backend and infrastructure first. Finish and qualify
 
 All repository, institutional, operator and owner gates in [RELEASE_READINESS.md](docs/RELEASE_READINESS.md) must be satisfied. Keep missing inputs visibly provisional. Never load real data or change live host before explicit approval. Avoid unrelated parallel work; preserve tested fallback.
 
-- [ ] #107 scoped executable operator recovery candidate: exact process tests pending; retain production operator approval separately.
+- [x] #107 scoped executable operator recovery: #124 exact process and docs passed; production operator approval remains separate.
+
+- [ ] #105 expiring single-use invitation, independent bcrypt password and scoped authentication candidate awaiting exact CI and independent security/browser review.
