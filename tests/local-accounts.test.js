@@ -27,15 +27,16 @@ async function main(){
   try{
    Date.now=()=>time;cap=openAccounts(capacityFile);
    const rootToken=cap.login(owner.username,owner.secret),first=cap.manage(rootToken,"create","capacity-member");
-   let current=first,previous=[];
+   let current=first,previous=[];const retired=[];
    for(let cycle=0;cycle<30;cycle++){
     // At most 18 attempts per virtual minute, all below the real eight-hour expiry.
     time+=61000;
     previous=Array.from({length:18},()=>cap.login(current.username,current.secret));
     current=cap.manage(rootToken,"reset",current.username);
-    assert.ok(previous.every(x=>cap.identity(x)===null));
+    retired.push(...previous); // Do not call identity yet: it would lazily clear old sessions.
    }
    assert.equal(cap.identity(cap.login(current.username,current.secret)).role,"member");
+   assert.ok(retired.every(x=>cap.identity(x)===null));
    assert.equal(cap.identity(rootToken).role,"root");
    n++;console.log("ok - repeated durable resets reclaim revoked session capacity");
   }finally{cap?.close();Date.now=actualNow;}
