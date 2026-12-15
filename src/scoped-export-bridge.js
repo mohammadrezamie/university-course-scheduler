@@ -30,7 +30,7 @@ function educationModel(s){
   const mains=o.participants.filter(p=>p.kind==="main");if(mains.length!==1)throw Error("Missing main participation");const main=mains[0];
   const eq=o.participants.filter(p=>p.kind==="equivalent");if(eq.length+1!==o.participants.length||eq.length>100)throw Error("Invalid equivalents");
   for(const p of o.participants)if(p.file===s.file)counts.set(p.course,(counts.get(p.course)||0)+1);
-  const notes=["پیش‌نویس؛ شناسه گروه "+o.id.slice(0,12),"ظرفیت‌ها را به ازای جلسات یا معادل‌ها جمع نکنید.",...eq.map(p=>"واحد معادل "+text(p.name)+": "+creditLabel(p)),text(o.details?.notes)].filter(Boolean);
+  const notes=["پیش‌نویس؛ شناسه گروه "+o.id.slice(0,12),"ظرفیت‌ها را به ازای جلسات یا معادل‌ها جمع نکنید.",...eq.map(p=>"واحد معادل "+text(p.name)+": "+creditLabel(p)),text(o.groupNumber)&&"شماره گروه: "+text(o.groupNumber),text(o.details?.notes)].filter(Boolean);
   if(!Array.isArray(o.components))throw Error("Invalid components");
   const missing=o.components.filter(c=>c.activeDraftSessions===0).length;if(missing)notes.push("اجزای بدون جلسه: "+missing);if(!o.components.length)notes.push("پوشش اجزای آموزشی نامشخص");
   const entries=o.sessions.length?o.sessions:[null];if(entries.length>100)throw Error("Too many sessions per group");

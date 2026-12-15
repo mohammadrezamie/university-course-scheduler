@@ -18,6 +18,11 @@ assert.ok(![...studentFile.workbookParts().values(),svg].some(s=>s.includes("PRI
 assert.throws(()=>bridge.studentModel({...student,publicationAllowed:true}));
 const overlap=structuredClone(student);const other=structuredClone(overlap.offerings[0]);other.id+="x";other.sessions[0].id+="x";overlap.offerings.push(other);const model=bridge.studentModel(overlap);assert.equal(model.days[0].lanes,2);assert.notEqual(model.days[0].classes[0].lane,model.days[0].classes[1].lane);
 const midnight=structuredClone(student);midnight.offerings[0].sessions[0].startMinute=1320;midnight.offerings[0].sessions[0].endMinute=1440;assert.equal(bridge.studentModel(midnight).days[0].classes[0].end,"24:00");
+const repeated=structuredClone(education);repeated.offerings[0].participants[1].seats=17;
+const extra={...repeated.offerings[0].participants[1],course:"different-equivalent",file:"another-file",seats:0};repeated.offerings[0].participants.push(extra);
+const repeatedSheet=bridge.educationFiles(repeated).workbookParts().get("xl/worksheets/sheet2.xml");
+assert.ok(repeatedSheet.includes('r="I8" s="4"><v>17</v>')&&repeatedSheet.includes('r="I9" s="4"><v>0</v>'));
+for(const cell of ["H9","H10","H11","I10","I11"])assert.ok(repeatedSheet.includes('r="'+cell+'" s="4" t="inlineStr"'));
 const unknown=structuredClone(education);unknown.demand[0].requested=null;assert.match(bridge.educationModel(unknown).rows[1].notes,/تقاضا نامشخص/);
 assert.throws(()=>bridge.educationModel({...unknown,demand:[{...unknown.demand[0],requested:1000000}]}));
 console.log("Scoped export bridge checks passed ("+(http?"actual synthetic HTTP projection":"fixture")+")");

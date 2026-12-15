@@ -81,3 +81,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [ ] #112/#113 scoped report metadata, print-ready XLSX and PNG; exact CI and private visual review required.
 
 - [ ] #112/#113 printable OOXML, actual offline PNG and dense daily fallback with scoped metadata regressions; inspect exact CI artifacts and private acceptance before merge.
+
+- [ ] #112/#113 integrated actual report recovery, capacity/explicit group parity, exact new CI and protected visual acceptance.
