@@ -1,6 +1,9 @@
 "use strict";
-const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright"),bridge=require("../src/scoped-export-bridge"),{studentPng,pngSize,verifyPixels}=require("../src/scoped-student-png.cjs");
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright"),bridge=require("../src/scoped-export-bridge"),{studentPng,pngSize,verifyPixels,batchBudget}=require("../src/scoped-student-png.cjs");
 (async()=>{
+ const limit=batchBudget();for(let i=0;i<5;i++)limit.accept(6000,4000,1024);assert.deepEqual(limit.summary(),{pixels:120000000,bytes:5120,files:5});assert.throws(()=>limit.before(1,1),/safe limits/);
+ const bytesLimit=batchBudget();bytesLimit.accept(1,1,64*1024*1024);assert.throws(()=>bytesLimit.accept(1,1,1),/safe limits/);assert.equal(bytesLimit.summary().files,1);
+ const pageLimit=batchBudget();for(let i=0;i<64;i++)pageLimit.accept(1,1,1);assert.throws(()=>pageLimit.before(1,1),/safe limits/);
  const {education,student,student2}=JSON.parse(fs.readFileSync(0,"utf8"));
  const out=process.env.VAHEDCHI_REPORT_ARTIFACTS||"/tmp/vch-scoped-report";fs.mkdirSync(out,{recursive:true});
  fs.writeFileSync(path.join(out,"education.xlsx"),bridge.educationFiles(education).xlsx());
@@ -12,6 +15,13 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
    assert.throws(()=>verifyPixels(p.bytes,[{x:1,y:1,rgb:[0,0,0],label:"intentional wrong sample"}]),/pixel mismatch/);
    fs.writeFileSync(path.join(out,name+".png"),p.bytes);
   }
+  // A real overlapping weekly render must keep both class cards visible.
+  const overlap=structuredClone(student),other=structuredClone(student.offerings[0]);
+  other.id+="overlap";other.groupNumber="008";other.sessions[0].id+="overlap";
+  other.sessions[0].startMinute+=15;other.sessions[0].endMinute+=15;
+  other.sessions[0].room="Room B";overlap.offerings.push(other);
+  const ov=bridge.studentModel(overlap).days[0];assert.equal(ov.classes.length,2);assert.equal(ov.lanes,2);assert.notEqual(ov.classes[0].lane,ov.classes[1].lane);
+  const overlapPng=await studentPng(browser,overlap);assert.equal(overlapPng.mode,"weekly");assert.equal(overlapPng.files.length,1);fs.writeFileSync(path.join(out,"overlap.png"),overlapPng.files[0].bytes);
   const dense=structuredClone(student);
   for(let i=0;i<11;i++){const o=structuredClone(student.offerings[0]);o.id+="dense"+i;o.sessions[0].id+="dense"+i;o.sessions[0].endMinute=o.sessions[0].startMinute+1;dense.offerings.push(o);}
   const daily=await studentPng(browser,dense);assert.equal(daily.mode,"daily");assert.ok(daily.files.length>=7);

@@ -88,3 +88,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 
 - [x] #110 merged and verified; #120: 14/25 deliveries closed. [CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49625911204).
 - [ ] #112/#113 combined with #110; exact combined checks and protected acceptance outstanding. Corrected seven-day PNG inspected; 390px channel view requires zoom or daily detail.
+
+- [ ] #112/#113: exact prior report artifact inspected; aggregate PNG budget, actual overlapping image and card pixel checks added. New-head CI, private Excel/print and device acceptance and combined teaching-policy integration remain required.
