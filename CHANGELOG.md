@@ -117,3 +117,5 @@ Actual Apps Script deployment, concurrent/atomic live writes, functional Persian
 
 - PR #30 integrated exact head 8c456fbfc4bf12876b49a75704fa49932241bdfc passed Node 22/26, both builds, Chromium (49431149832: five-page A4 landscape PDF, 120 fictional rows, 15 columns; eight coordinated recovery groups including v4), locked Laravel HTTP (49431149505), native (49431149514) and docs (49431149615); merged at 7eced1674ad790f7855f1977980541eada51ffa5.
 - Added draft report completeness indicators and indexed bounded report generation, plus independent RustSec advisory/metadata inventory workflow. Exact-head tests and audit pending. No runtime switch, backup version change or deployment.
+
+- Account lifecycle: revoke affected member sessions after durable mutation, enforce audit/generation recovery limits before writes, preserve read-only listing and exact history. Synthetic regressions pending. No storage schema or host change.
