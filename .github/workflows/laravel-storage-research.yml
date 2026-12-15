@@ -5,6 +5,7 @@ on:
       - 'research/laravel-rust-storage/**'
       - 'contracts/education-header/v1/**'
       - 'contracts/faculty-screen/v1/**'
+      - 'contracts/draft-conflicts/v1/**'
       - '.github/workflows/laravel-storage-research.yml'
   workflow_dispatch:
 permissions:

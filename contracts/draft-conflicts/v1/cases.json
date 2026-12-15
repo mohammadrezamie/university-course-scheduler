@@ -1,0 +1,346 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "instructor": "I",
+      "day": "Saturday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "R",
+      "errors": [
+        "INSTRUCTOR_OVERLAP",
+        "ROOM_OVERLAP",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Saturday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "Q",
+      "errors": [
+        "CAPACITY",
+        "INSTRUCTOR_OVERLAP",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Saturday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "U",
+      "errors": [
+        "ROOM_UNCONFIRMED",
+        "CAPACITY_UNKNOWN",
+        "INSTRUCTOR_OVERLAP",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Saturday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": null,
+      "errors": [
+        "ROOM_MISSING",
+        "CAPACITY_UNKNOWN",
+        "INSTRUCTOR_OVERLAP",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Saturday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "R",
+      "errors": [
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Saturday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "Q",
+      "errors": [
+        "CAPACITY",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Saturday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "U",
+      "errors": [
+        "ROOM_UNCONFIRMED",
+        "CAPACITY_UNKNOWN",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Saturday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": null,
+      "errors": [
+        "ROOM_MISSING",
+        "CAPACITY_UNKNOWN",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Sunday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "R",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Sunday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "Q",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED",
+        "CAPACITY",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Sunday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "U",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED",
+        "CAPACITY_UNKNOWN",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Sunday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": null,
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_MISSING",
+        "CAPACITY_UNKNOWN",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Sunday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "R",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Sunday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "Q",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED",
+        "CAPACITY",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Sunday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "U",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED",
+        "CAPACITY_UNKNOWN",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "I",
+      "day": "Sunday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": null,
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_MISSING",
+        "CAPACITY_UNKNOWN",
+        "WORKLOAD"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Saturday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "R",
+      "errors": [
+        "ROOM_OVERLAP"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Saturday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "Q",
+      "errors": [
+        "CAPACITY"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Saturday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "U",
+      "errors": [
+        "ROOM_UNCONFIRMED",
+        "CAPACITY_UNKNOWN"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Saturday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": null,
+      "errors": [
+        "ROOM_MISSING",
+        "CAPACITY_UNKNOWN"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Saturday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "R",
+      "errors": []
+    },
+    {
+      "instructor": "J",
+      "day": "Saturday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "Q",
+      "errors": [
+        "CAPACITY"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Saturday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "U",
+      "errors": [
+        "ROOM_UNCONFIRMED",
+        "CAPACITY_UNKNOWN"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Saturday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": null,
+      "errors": [
+        "ROOM_MISSING",
+        "CAPACITY_UNKNOWN"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Sunday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "R",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Sunday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "Q",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED",
+        "CAPACITY"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Sunday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": "U",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED",
+        "CAPACITY_UNKNOWN"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Sunday",
+      "slot": "M_R_1_1_660_840_730_760",
+      "room": null,
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_MISSING",
+        "CAPACITY_UNKNOWN"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Sunday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "R",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Sunday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "Q",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED",
+        "CAPACITY"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Sunday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": "U",
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_UNCONFIRMED",
+        "CAPACITY_UNKNOWN"
+      ]
+    },
+    {
+      "instructor": "J",
+      "day": "Sunday",
+      "slot": "M_R_1_1_840_990_-1_-1",
+      "room": null,
+      "errors": [
+        "NOT_AVAILABLE",
+        "ROOM_MISSING",
+        "CAPACITY_UNKNOWN"
+      ]
+    }
+  ]
+}

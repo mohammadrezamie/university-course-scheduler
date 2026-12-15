@@ -1,0 +1,5 @@
+# Draft conflicts v1 — shared research corpus
+
+32 fictional candidates evaluated against the actual Node scheduler and Laravel's persisted HTTP section check. One existing draft occupies Saturday 11:00–14:00 including a declared break. Candidates vary two instructors (one has reached cap), two days, two adjacent slots, three rooms (known, zero, unknown capacity) or no room. Compare selected exact hard-error codes, not warning order, complete policy, cohort, quality, official timing, performance or production approval.
+
+Rust also exercises revision-pinned pages of at most 25 active drafts, excluding each draft from its own occupancy, load and demand counts while checking every other draft across the full term. A changed input can make a persisted draft invalid without rewriting history. Pagination must restart on stale revision. Cancelled sections are excluded. Results are provisional and read-only; no automatic fix, edit, approval or export.

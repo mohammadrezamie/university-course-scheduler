@@ -149,6 +149,7 @@ mod tests {
                     route.post("/research/v1/catalog/alias/create", aliases::create);
                     route.post("/research/v1/catalog/course/resolve", aliases::resolve);
                     route.post("/research/v1/planning/faculty-screen", faculty_screen::screen);
+                    route.post("/research/v1/sections/revalidate", sections::revalidate);
                     route.post("/research/v1/sections/read", sections::read);
                     route.post("/research/v1/sections/check", sections::check);
                     route.post("/research/v1/sections/create", sections::create);
