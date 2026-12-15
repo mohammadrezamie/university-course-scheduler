@@ -115,8 +115,10 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  assert.ok(sourceBytes>4*1024*1024&&sourceBytes<=8*1024*1024,"fixture must exercise the expanded bounded backup range");
  const backupStart=performance.now();cli(["backup"],true,opts);termMetrics.backupMs=Math.round(performance.now()-backupStart);
  termMetrics.envelopeBytes=fs.statSync(opts.VAHEDCHI_BACKUP_PATH).size;assert.ok(termMetrics.envelopeBytes<=64*1024*1024);
+ const sourceDigest=()=>createHash("sha256").update(fs.readFileSync(path.join(dir,"scope.sqlite"))).digest("hex");const original=sourceDigest();
+ assert.equal(fs.statSync(opts.VAHEDCHI_BACKUP_PATH).nlink,1);assert.deepEqual(fs.readdirSync(backupDir),["term.vch"]);
  const verifyStart=performance.now();cli(["verify-backup"],true,opts);termMetrics.verifyMs=Math.round(performance.now()-verifyStart);
- const restoreStart=performance.now();cli(["restore"],true,{...opts,VAHEDCHI_DATA_DIR:restored});termMetrics.restoreMs=Math.round(performance.now()-restoreStart);
+ const restoreStart=performance.now();cli(["restore"],true,{...opts,VAHEDCHI_DATA_DIR:restored});termMetrics.restoreMs=Math.round(performance.now()-restoreStart);assert.equal(sourceDigest(),original);
  await start({VAHEDCHI_DATA_DIR:restored});
  await post("/scoped/v1/terms",{space:space.id},manager,401);await reconnect([]);assert.deepEqual(await allReports(),termReports);await walk(manager);await stop();
  termMetrics.sourceBytes=sourceBytes;termMetrics.encryptedRestoreVerified=true;termMetrics.exactAllReportReadback=true;termMetrics.totalFiles=files.length;termMetrics.totalContexts=1+termMetrics.additionalContexts;termMetrics.totalSessions=termReports.classCount;

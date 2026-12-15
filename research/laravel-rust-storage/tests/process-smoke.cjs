@@ -86,7 +86,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   const opts={VAHEDCHI_KEY_PATH:key,VAHEDCHI_BACKUP_PATH:bk};
   cli(["keygen"],true,opts);cli(["keygen"],false,opts);cli(["keygen"],true,{...opts,VAHEDCHI_KEY_PATH:wrong});
   assert.equal(fs.statSync(key).size,32);assert.equal(fs.statSync(key).mode&0o777,0o600);
-  cli(["backup"],true,opts);cli(["backup"],false,opts);cli(["verify-backup"],true,opts);
+  cli(["backup"],true,opts);const firstBackup=fs.readFileSync(bk);cli(["backup"],false,opts);assert.deepEqual(fs.readFileSync(bk),firstBackup);assert.equal(fs.statSync(bk).nlink,1);assert.deepEqual(fs.readdirSync(backupDir),["one.vch"]);cli(["verify-backup"],true,opts);
   cli(["backup"],true,{...opts,VAHEDCHI_BACKUP_PATH:bk2});
   assert.notDeepEqual(fs.readFileSync(bk),fs.readFileSync(bk2),"fresh authenticated encryption required");
   cli(["retention-check",bk,bk2],true,opts);cli(["retention-check",bk,bk],false,opts);
