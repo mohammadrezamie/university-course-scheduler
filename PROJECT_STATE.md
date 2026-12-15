@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**Latest owner execution directive (VC-016):** VC-016 (owner, 2026-12-15): materially increase the amount of useful V1 implementation per continuation request. 'Continue' means a substantial end-to-end development increment, not a single small API/table/test or documentation-only checkpoint when implementation is possible. Work through multiple related P0 tasks in the same available session; reuse verified foundations, close integration gaps, run relevant regression and negative tests, repair failures when feasible, record exact evidence and continue to the next unblocked related task. Measure progress by working release journeys and closed acceptance gaps, not PR count, LOC, test count or speculative percent complete. Backend-first VC-012 and all security, durability, academic approval, review and release gates remain unchanged. See [integrated delivery packages](docs/V1_DELIVERY_EXECUTION.md).
+
 Updated: 2026-12-15. Technical build **v0.12.0 development**; Vahedchi (واحدچی) V1 candidate, synthetic/private rehearsal only. No real-data release, live deployment, production migration or domain activation has been authorized. Read this file, [requirements](REQUIREMENTS.md), [active roadmap](TODO.md), [release gates](docs/RELEASE_READINESS.md), and the actual source before continuing.
 
 ## Owner decisions
