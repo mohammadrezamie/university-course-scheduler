@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased — atomic apply candidate
+- Initial Rust CI 49451936364 failed with E0277 (nested Addition missing Validate derive); Node and docs passed. Corrected nested validation; added distinct member/root stale replay, actor audit, blocked existing drafts and untrusted nested field regression source. Revised exact-head results pending.
 - Added bounded research-only transactional explicit draft additions, authoritative staged validation, known-demand enforcement, per-section revision/audit and all-or-nothing rollback. Added regression source for preview apply, duplicate/cumulative demand, second audit failure, stale revision, locked draft and archived term. Exact-head CI pending; no schema/dependency or live changes.
 
 ## Unreleased — repository maintenance

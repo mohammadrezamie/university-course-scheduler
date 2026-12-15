@@ -187,7 +187,7 @@ pub(super) async fn preview(request:Request)->laravel::Result<Response>{
 }
 
 
-#[derive(Deserialize)]
+#[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Addition {
     course:String,instructor:String,day:String,slot:String,room:Option<String>,
@@ -285,6 +285,8 @@ async fn bounded_multi_course_preview_can_be_revalidated_and_committed_without_v
     let apply_route="/research/v1/sections/apply";
     let batch=json!({"expectedRevision":rev,"term":"T-R-1","additions":additions});
     browser(&app,apply_route).json(batch.clone()).await.assert_status(401);
+    let member_secret=accounts::seed(&db,"synthetic-member","member","member").await?;
+    let member=accounts::login_token(&app,"member",&member_secret).await;
     let mut stale=batch.clone();stale["expectedRevision"]=json!(rev-1);
     browser(&app,apply_route).cookie(SESSION_COOKIE,&token).json(stale).await.assert_status(409);
     let mut duplicate=batch.clone();duplicate["additions"][1]=additions[0].clone();
@@ -298,7 +300,8 @@ async fn bounded_multi_course_preview_can_be_revalidated_and_committed_without_v
     assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(0));
     assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
     db.query("DROP TRIGGER reject_second_batch_event").statement().await?;
-    browser(&app,apply_route).cookie(SESSION_COOKIE,&token).json(batch.clone()).await.assert_ok().assert_json(json!({"committed":true,"baseRevision":rev,"revision":rev+2}));
+    browser(&app,apply_route).cookie(SESSION_COOKIE,&member).json(batch.clone()).await.assert_ok().assert_json(json!({"committed":true,"baseRevision":rev,"revision":rev+2}));
+    assert_eq!(db.query("SELECT count(*) FROM section_audit WHERE actor='synthetic-member'").scalar::<i64>().await?,Some(2));
     rev+=2;
     browser(&app,apply_route).cookie(SESSION_COOKIE,&token).json(batch).await.assert_status(409);
     assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(2));
@@ -308,7 +311,12 @@ async fn bounded_multi_course_preview_can_be_revalidated_and_committed_without_v
         browser(&app,"/research/v1/planning/availability/save").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","instructor":inst,"day":"Saturday","startMinute":start,"endMinute":end,"status":"نامشخص"})).await.assert_ok();rev+=1;
     }
     browser(&app,route).cookie(SESSION_COOKIE,&token).json(p(rev,128,2)).await.assert_ok().assert_json(json!({"status":"blocked","proposals":[],"conflicts":[{"errors":["NOT_AVAILABLE"]}]}));
+    let mut blocked=json!({"expectedRevision":rev,"term":"T-R-1","additions":additions});
+    blocked["additions"][0]["warnings"]=json!(["UNTRUSTED"]);
+    browser(&app,apply_route).cookie(SESSION_COOKIE,&token).json(blocked).await.assert_status(422);
+    browser(&app,apply_route).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","additions":additions})).await.assert_status(409);
     assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(2));
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
     db.close().await;Ok(())
 }
 

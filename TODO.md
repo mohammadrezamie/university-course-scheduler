@@ -29,7 +29,7 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 
 ## Pending verification
 
-- [ ] Atomic explicit-additions candidate: qualify exact-head rollback, stale revision, cumulative demand, locked draft preservation and archived rejection; add competing-session and recovery evidence before closing any gate.
+- [ ] Atomic explicit-additions candidate: requalify after nested validation compile fix; qualify exact-head rollback, stale revision, cumulative demand, locked draft preservation and archived rejection; verify distinct-session stale replay; add simultaneous-request and recovery evidence before closing any gate.
 
 ## Release gate
 
