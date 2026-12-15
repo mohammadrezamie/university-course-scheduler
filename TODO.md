@@ -93,5 +93,8 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Add bounded synthetic 30/150/500-course authenticated HTTP 1/3/5-editor profile and correctness assertions; exact CI pending.
 - [ ] Review measured profile results, planner/worker and browser measurements, and complete same-workload runtime comparison before live release.
 
-- [x] Preserve initial capacity failure and small/medium measurements; add explicit SVG size refusal and verify full XLSX/HTML fallback, corrected CI pending.
-- [ ] Review stress measurements and identify actionable bottleneck; no live performance claim.
+- [x] Preserve initial capacity failure and small/medium measurements; add explicit SVG size refusal and verify full XLSX/HTML fallback, corrected CI passed; #35 merged.
+- [ ] Review stress measurements: cumulative peak RSS 593104 KiB; optimize and remeasure before host acceptance.
+
+- [x] Bounded beam node retention and removal of redundant actor reconstruction for read-only methods; baseline parity and capacity rerun pending.
+- [ ] Review exact-head planner parity/profile and authenticated capacity evidence, measure per-process memory and host-specific limits before release.

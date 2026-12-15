@@ -23,6 +23,20 @@ async function main(){
   check("manual assignment durably saved",()=>{assert.equal(assignment.result.ok,true);assert.equal(assignment.revision,2);});
   const rejected=a.call("schedulerCommand",[{term,action:"create",assignment:{course:"C01",instructor:"I01",day:"Monday",slot:"S4",room:null}}],2);
   check("conflicting assignment does not advance revision",()=>{assert.equal(rejected.result.ok,false);assert.equal(rejected.revision,2);});
+  check("authenticated read parity and actor-bound proposals",()=>{
+   const member={id:"synthetic-reader",role:"member"},other={id:"other-reader",role:"member"},root={id:"root-reader",role:"root"};
+   for(const [method,args] of [["schedulerPilotTerms",[]],["schedulerAcademicRead",[term]],["schedulerHistory",[term]],["schedulerIntakeRead",[term]],["schedulerRead",[term,"C01"]],["schedulerQualityEntryRead",[term]],["schedulerQualityOverview",[term]],["schedulerEducationReport",[term,{}]],["schedulerEducationReportFile",[term,{}]],["schedulerPendingEducationRead",[term,"C01"]],["schedulerStudentExport",[term,false]],["schedulerStudentExportFile",[term,"svg",false]]]){
+    assert.deepEqual(a.call(method,args,2,member),a.call(method,args,2,root),method);
+    assert.deepEqual(a.call(method,args,2,member),a.call(method,args,2),method);
+   }
+   assert.equal(a.call("schedulerSession",[term],2,member).result.role,"member");
+   assert.equal(a.call("schedulerSession",[term],2,root).result.role,"admin");
+   assert.throws(()=>a.call("schedulerAccessRead",[term],2,member),{code:"DENIED"});
+   const proposed=a.call("schedulerPropose",[term],2,member).result.proposals.find(x=>x.ticket);
+   assert.ok(proposed,"fixture must produce a ticket");
+   assert.throws(()=>a.call("schedulerAcceptProposal",[proposed.ticket],2,other),{code:"INVALID_TICKET"});
+   assert.equal(a.call("schedulerPilotTerms",[],null).revision,2);
+  });
   a.close();a=null;b.close();b=null;
   a=openLocalWorkspace(file);
   check("restart preserves term, assignment and exports",()=>{

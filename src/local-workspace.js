@@ -46,13 +46,16 @@ function openLocalWorkspace(file){
    if(identity)session.role=identity.role==="root"?"admin":"member";
    return {revision,result:{term,session,academic:restored.schedulerAcademicRead(term),intake:restored.schedulerIntakeRead(term)}};
   }
-  const api=identity?createMultiTermDemoApi({...deps,actorId:identity.id},restored.exportState()):restored;
+  // The HTTP layer has already authenticated the caller. Equal member/root read scope.
+  // Only writes and proposal issuance use actor-bound domain services. No shared cache.
+  if(identity&&method==="schedulerAccessRead")throw fail("DENIED","مدیریت اعضا از صفحه حساب‌ها انجام می‌شود.");
+  const actorBound=writeMethods.has(method)||method==="schedulerPropose";
+  const api=identity&&actorBound?createMultiTermDemoApi({...deps,actorId:identity.id},restored.exportState()):restored;
   if(method==="schedulerAcceptProposal"){
    const entry=tickets.get(args[0]);
    if(!entry||entry.revision!==revision||entry.actor!==(identity?.id||null))throw fail("INVALID_TICKET","پیشنهاد منقضی یا نامعتبر است؛ دوباره پیشنهاد بگیرید.");
    args=[entry.ticket];
   }
-  if(identity&&method==="schedulerAccessRead")throw fail("DENIED","مدیریت اعضا از صفحه حساب‌ها انجام می‌شود.");
   const result=api[method](...args);
   if(identity&&method==="schedulerSession")result.role=identity.role==="root"?"admin":"member";
   if(method==="schedulerPropose"){

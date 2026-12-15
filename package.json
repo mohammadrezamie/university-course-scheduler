@@ -18,6 +18,7 @@
     "local:init-empty": "node scripts/local-workspace.js init-empty",
     "perf:baseline": "node scripts/performance-baseline.cjs",
     "perf:editors": "node scripts/performance-multi-editor.cjs",
+    "perf:planner": "node scripts/planner-parity-profile.cjs",
     "docs:check": "node scripts/check-documentation.cjs"
   },
   "engines": {
