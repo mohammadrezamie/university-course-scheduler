@@ -1,5 +1,7 @@
 # V1 delivery execution — larger integrated increments (VC-016)
 
+**Owner clarification (VC-016):** No release deadline, calendar date, countdown, duration estimate or delivery-time promise for V1. Achieve the complete owner-approved V1 scope as quickly as feasible at the highest quality; do not omit required features or waive any acceptance gate for speed. Prior proposed two-day targets are superseded. Report completed, verified work, actual blockers and the next substantial implementation increment, not a projected completion time.
+
 Owner directive, 2026-12-15. VC-016 (owner, 2026-12-15): materially increase the amount of useful V1 implementation per continuation request. 'Continue' means a substantial end-to-end development increment, not a single small API/table/test or documentation-only checkpoint when implementation is possible. Work through multiple related P0 tasks in the same available session; reuse verified foundations, close integration gaps, run relevant regression and negative tests, repair failures when feasible, record exact evidence and continue to the next unblocked related task. Measure progress by working release journeys and closed acceptance gaps, not PR count, LOC, test count or speculative percent complete. Backend-first VC-012 and all security, durability, academic approval, review and release gates remain unchanged.
 
 ## Working agreement
