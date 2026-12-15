@@ -30,3 +30,5 @@ Latest code head merged: [28021ab](https://github.com/mohammadrezamie/university
 Require exact commit/tag and reviewed artifact checksum, runtime selection and reason, A/B/C results and accountable disposition of remaining findings, rollback preserving all writes and explicit owner approval. Separate private synthetic host rehearsal approval. A merged PR or domain reservation is not permission to release. No automatic production action.
 
 Use [current roadmap](../TODO.md) and [handoff](../PROJECT_STATE.md) for next work; keep evidence and reciprocal DarsChin record aligned. Never publish a percentage completion estimate unsupported by acceptance evidence.
+
+Pending candidate (not verified): explicit atomic draft additions endpoint with second-event failure rollback and known-demand checks. Exact-head CI, competing sessions, recovery, scaling and full API/UI acceptance remain required.

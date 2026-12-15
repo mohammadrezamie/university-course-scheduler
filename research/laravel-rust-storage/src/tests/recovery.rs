@@ -416,3 +416,55 @@ async fn academic_snapshot_round_trip()->laravel::Result<()>{
     browser(&target,"/research/v1/cohorts/read").cookie(SESSION_COOKIE,&fresh).json(json!({"term":"T-R-1"})).await.assert_ok().assert_exact_json(json!({"revision":28,"term":"T-R-1","archived":false,"cohorts":[{"term":"T-R-1","id":"G","program":"P-R-2","label":"Synthetic"}],"rules":[{"term":"T-R-1","course":"C1","cohort":"G","policy":"hard"}],"coverageConfirmed":false}));
     target_db.close().await;db.close().await;Ok(())
 }
+
+#[tokio::test]
+async fn atomic_batch_two_editors_one_winner_and_authenticated_recovery()->laravel::Result<()>{
+    let source_dir=tempfile::tempdir()?;let source=app(source_dir.path(),true);
+    source.command("migrate").await.assert_successful();let db=connection(&source).await?;
+    let root_secret=accounts::seed(&db,"synthetic-root","root","root").await?;
+    let member_secret=accounts::seed(&db,"synthetic-member","member","member").await?;
+    let root=accounts::login_token(&source,"root",&root_secret).await;
+    let member=accounts::login_token(&source,"member",&member_secret).await;
+    let mut rev=sections::seed_world(&source,&root).await;
+    browser(&source,"/research/v1/catalog/course/create").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":rev,"term":"T-R-1","id":"E","name":"Synthetic","theoryCredits":1,"practicalCredits":1})).await.assert_ok();rev+=1;
+    browser(&source,"/research/v1/planning/eligibility/save").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":rev,"term":"T-R-1","course":"E","instructor":"I","status":"تأییدشده"})).await.assert_ok();rev+=1;
+    browser(&source,"/research/v1/resources/expected-size/save").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":rev,"term":"T-R-1","course":"E","expectedSize":20})).await.assert_ok();rev+=1;
+    let first=json!({"course":"C","instructor":"I","day":"Saturday","slot":"M_R_1_1_660_840_730_760","room":"R"});
+    let second=json!({"course":"C","instructor":"J","day":"Saturday","slot":"M_R_1_1_840_990_-1_-1","room":"R"});
+    let mut unknown=first.clone();unknown["course"]=json!("E");
+    let mut manual=unknown.clone();manual["expectedRevision"]=json!(rev);manual["term"]=json!("T-R-1");
+    browser(&source,"/research/v1/sections/check").cookie(SESSION_COOKIE,&root).json(manual).await.assert_ok().assert_json(json!({"checksPassed":true}));
+    let route="/research/v1/sections/apply";
+    browser(&source,route).cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":rev,"term":"T-R-1","additions":[unknown]})).await.assert_status(409);
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
+    browser(&source,"/research/v1/planning/demand/save").cookie(SESSION_COOKIE,&root).json(json!({"expectedRevision":rev,"term":"T-R-1","course":"C","requested":2})).await.assert_ok();rev+=1;
+    let batch=json!({"expectedRevision":rev,"term":"T-R-1","additions":[first,second]});
+    let (a,b)=tokio::join!(
+        browser(&source,route).cookie(SESSION_COOKIE,&root).json(batch.clone()),
+        browser(&source,route).cookie(SESSION_COOKIE,&member).json(batch.clone())
+    );
+    let rows=db.query("SELECT revision,actor FROM section_audit ORDER BY revision").select().await?;
+    assert_eq!(rows.len(),2);
+    let winner:String=rows[0].try_get("actor")?;
+    assert_eq!(rows[1].try_get::<String>("actor")?,winner);
+    assert_eq!(rows[0].try_get::<i64>("revision")?,rev+1);
+    assert_eq!(rows[1].try_get::<i64>("revision")?,rev+2);
+    if winner=="synthetic-root"{a.assert_ok();b.assert_status(409);}else{assert_eq!(winner,"synthetic-member");a.assert_status(409);b.assert_ok();}
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev+2));
+    assert_eq!(db.query("SELECT count(*) FROM draft_sections").scalar::<i64>().await?,Some(2));
+    let snapshot=capture(&db).await?;
+    let key:[u8;32]=Encrypter::new(Encrypter::generate_key(Cipher::Aes256Gcm),Cipher::Aes256Gcm)?.key().try_into().expect("key");
+    let envelope=seal(&key,&snapshot)?;
+    let target_dir=tempfile::tempdir()?;let target=app(target_dir.path(),true);
+    target.command("migrate").await.assert_successful();let target_db=connection(&target).await?;
+    restore(&target_db,&key,&envelope).await?;
+    assert!(capture(&target_db).await?==snapshot);
+    let read=json!({"term":"T-R-1"});
+    browser(&target,"/research/v1/sections/read").cookie(SESSION_COOKIE,&root).json(read.clone()).await.assert_status(401);
+    let fresh=accounts::login_token(&target,"member",&member_secret).await;
+    browser(&target,"/research/v1/sections/read").cookie(SESSION_COOKIE,&fresh).json(read).await.assert_ok().assert_json(json!({"revision":rev+2,"sections":[{"id":format!("S-R-{}",rev+1),"state":"draft"},{"id":format!("S-R-{}",rev+2),"state":"draft"}]}));
+    browser(&target,route).cookie(SESSION_COOKIE,&fresh).json(batch).await.assert_status(409);
+    assert_eq!(target_db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(2));
+    assert_eq!(target_db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev+2));
+    target_db.close().await;db.close().await;Ok(())
+}
