@@ -127,10 +127,10 @@
   values($("spaces"),s.workspaces,"انتخاب فضا",s.workspace?.id);values($("terms"),s.terms,"انتخاب ترم",s.term?.id);values($("files"),s.files,"انتخاب پرونده",s.file?.id);
   $("more-spaces").hidden=!s.workspaceAfter;$("more-terms").hidden=!s.termAfter;$("more-files").hidden=!s.fileCursor;$("new-file").hidden=!s.term||s.term.archived||s.globalRole==="root";
   $("scope").textContent=s.file?[s.workspace.name,s.term.name,s.file.name,"نسخه "+s.workspace.revision+"/"+s.term.revision+"/"+s.file.revision,s.term.archived||s.file.archived?"بایگانی؛ فقط خواندن":"پیش‌نویس"].join(" · "):"";
-  clearView($("courses"));$("teachers").replaceChildren();$("report-summary").textContent="";clearAgenda();renderOverview(s);$("context").textContent=d?.context?.name||"";
+  clearView($("courses"));clearView($("teachers"));$("report-summary").textContent="";clearAgenda();renderOverview(s);$("context").textContent=d?.context?.name||"";
   const demands=new Map((d?.demand||[]).map(x=>[x.id,x]));
   tableRows("courses",(d?.courses||[]).map(x=>{const row=demands.get(x.id);return [x.code,x.name,x.theory100/100,x.practical100/100,row?(row.requested??"نامشخص"):"در صفحه تقاضا نیست",row?.draftGroups??"—"];}));
-  for(const x of d?.instructors||[]){const li=document.createElement("li");li.textContent=x.name;$("teachers").append(li);}
+  if(window.VahedchiTypedViews)window.VahedchiTypedViews.names($("teachers"),(d?.instructors||[]).map(x=>({id:x.id,name:x.name})));else for(const x of d?.instructors||[]){const li=document.createElement("li");li.textContent=x.name;$("teachers").append(li);}
   values($("demand").elements.course,d?.demand||[],"انتخاب درس");
   $("page-note").textContent=d?"فهرست‌ها مستقل صفحه‌بندی می‌شوند؛ نبودن تقاضا در صفحه جاری به معنای نامشخص بودن آن نیست. تغییر صفحه انتخاب‌های عملیاتی را بازخوانی می‌کند.":"";
   detailButtons();$("first-spaces").disabled=!s.session;$("first-terms").disabled=!s.workspace;$("first-files").disabled=!s.term;

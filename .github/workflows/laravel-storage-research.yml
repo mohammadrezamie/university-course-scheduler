@@ -72,6 +72,7 @@ jobs:
             research/laravel-rust-storage/typed-ui/typed-build.sha256
             research/laravel-rust-storage/typed-ui/typed-lock-inventory.json
             research/laravel-rust-storage/typed-ui/typed-runtime-notices.txt
+            research/laravel-rust-storage/typed-ui/typed-commit.txt
             research/laravel-rust-storage/typed-ui/dist/
           if-no-files-found: error
           retention-days: 7
@@ -127,7 +128,9 @@ jobs:
           path: ${{ runner.temp }}/vahedchi-typed
       - name: Verify typed assets from the exact same candidate job
         working-directory: ${{ runner.temp }}/vahedchi-typed
-        run: sha256sum --check --strict typed-build.sha256
+        run: |
+          sha256sum --check --strict typed-build.sha256
+          test "$(cat typed-commit.txt)" = "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)"
       - name: Run actual Laravel migration and HTTP transaction tests
         run: cargo +1.100.1 test --locked --manifest-path research/laravel-rust-storage/Cargo.toml
       - name: Build and exercise the actual scoped candidate process
@@ -145,6 +148,7 @@ jobs:
           extracted="$RUNNER_TEMP/candidate-extracted/vahedchi-scoped-candidate"
           node "$extracted/scripts/scoped-candidate-artifact.cjs" verify "$extracted"
           NODE_PATH="$GITHUB_WORKSPACE/node_modules" node "$extracted/research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs"
+          VAHEDCHI_TYPED_UI_DIR="$RUNNER_TEMP/vahedchi-typed/dist" NODE_PATH="$GITHUB_WORKSPACE/node_modules" node "$extracted/research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs"
           cd "$RUNNER_TEMP"
           sha256sum vahedchi-scoped-candidate.tar.gz > vahedchi-scoped-candidate.tar.gz.sha256
       - uses: actions/upload-artifact@v4

@@ -30,9 +30,10 @@ const roots=new WeakMap<HTMLElement,Root>();
 function root(host:HTMLElement){let r=roots.get(host);if(!r){r=createRoot(host);roots.set(host,r);}return r;}
 function clear(host:HTMLElement){const r=roots.get(host);if(r){flushSync(()=>r.unmount());roots.delete(host);}host.replaceChildren();delete host.dataset.renderer;}
 const bridge:ViewBridge=Object.freeze({
- overview(host,model){if(!model){clear(host);return;}flushSync(()=>root(host).render(<OverviewCards model={model}/>));host.dataset.renderer="react";},
- agenda(grid,list,model,filter){flushSync(()=>{root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});grid.dataset.renderer="react";list.dataset.renderer="react";},
- table(host,rows){if(!rows.length){clear(host);return;}flushSync(()=>root(host).render(<>{rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</>));host.dataset.renderer="react";},
+ overview(host:HTMLElement,model:Overview|null){if(!model){clear(host);return;}flushSync(()=>root(host).render(<OverviewCards model={model}/>));host.dataset.renderer="react";},
+ agenda(grid:HTMLElement,list:HTMLElement,model:Agenda,filter:AgendaFilter){flushSync(()=>{root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});grid.dataset.renderer="react";list.dataset.renderer="react";},
+ table(host:HTMLElement,rows:readonly (readonly (string|number)[])[]){if(!rows.length){clear(host);return;}flushSync(()=>root(host).render(<>{rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</>));host.dataset.renderer="react";},
+ names(host:HTMLElement,rows:readonly Readonly<{id:string;name:string}>[]){if(!rows.length){clear(host);return;}flushSync(()=>root(host).render(<>{rows.map(row=><li key={row.id}>{row.name}</li>)}</>));host.dataset.renderer="react";},
  clear
 });
 window.VahedchiTypedViews=bridge;
