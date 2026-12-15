@@ -178,3 +178,5 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] #54 resources and schema-10 recovery passed and merged.
 - [x] Add revision-pinned bounded draft revalidation and 32 shared conflict cases; CI pending.
 - [ ] Verify parent #55 and exact revalidation CI; complete lower-credit slot generation, program/cohort constraints, edit/lock and bounded proposals.
+
+- [x] Record initial #55 recovery fixture failure and target actual changed history record; corrected exact CI pending.
