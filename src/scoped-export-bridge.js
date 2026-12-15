@@ -29,23 +29,24 @@ function educationModel(s){
   const mains=o.participants.filter(p=>p.kind==="main");if(mains.length!==1)throw Error("Missing main participation");const main=mains[0];
   const eq=o.participants.filter(p=>p.kind==="equivalent");if(eq.length+1!==o.participants.length||eq.length>100)throw Error("Invalid equivalents");
   for(const p of o.participants)if(p.file===s.file)counts.set(p.course,(counts.get(p.course)||0)+1);
-  const notes=["پیش‌نویس؛ شناسه گروه "+o.id.slice(0,12),"ظرفیت‌ها را به ازای جلسات یا معادل‌ها جمع نکنید.",...eq.map(p=>"واحد معادل "+text(p.name)+": "+creditLabel(p))];
+  const notes=[text(o.education?.notes),"پیش‌نویس؛ شناسه گروه "+o.id.slice(0,12),"ظرفیت‌ها را به ازای جلسات یا معادل‌ها جمع نکنید.",...eq.map(p=>"واحد معادل "+text(p.name)+": "+creditLabel(p))];
   if(!Array.isArray(o.components))throw Error("Invalid components");
   const missing=o.components.filter(c=>c.activeDraftSessions===0).length;if(missing)notes.push("اجزای بدون جلسه: "+missing);if(!o.components.length)notes.push("پوشش اجزای آموزشی نامشخص");
   const entries=o.sessions.length?o.sessions:[null];if(entries.length>100)throw Error("Too many sessions per group");
-  push({id:o.id,notes:notes.join("؛ "),course:text(main.name),credits:credits(main),offerings:entries.map(x=>{
+  push({id:o.id,notes:notes.join("؛ "),course:text(main.officialTitle)||text(main.name),credits:credits(main),offerings:entries.map(x=>{
    const linked=x?o.participants.filter(p=>x.courses.some(c=>key(c)===key(p))).map(p=>text(p.name)).join(" / "):"";
    // Do not infer surname, program code, exam dates, teaching minutes or official group numbering.
-   return {givenName:x?text(x.instructor):"",familyName:"",mainCapacity:main.seats??null,examDate:"",examTime:"",day:x?LABELS[x.day]:"",time:x?clock(x.startMinute)+" – "+clock(x.endMinute)+(linked?" | "+linked:"")+(x.coverageUnknown?" (پوشش نامشخص)":""):"",equivalents:eq.map(p=>({title:text(p.name),type:"",programCode:"",capacity:p.seats??null})),pending:true};
+   return {givenName:x?(text(x.givenName)||(!text(x.familyName)?text(x.instructor):"")):"",familyName:x?text(x.familyName):"",mainCapacity:main.seats??null,examDate:text(o.education?.examDate),examTime:text(o.education?.examTime),day:x?LABELS[x.day]:"",time:x?clock(x.startMinute)+" – "+clock(x.endMinute)+(linked?" | "+linked:"")+(x.coverageUnknown?" (پوشش نامشخص)":""):"",equivalents:eq.map(p=>({title:text(p.officialTitle)||text(p.name),type:text(p.equivalentType),programCode:text(p.programCode),capacity:p.seats??null})),pending:true};
   })});
  }
  const demandIds=new Set();for(const d of s.demand){
   if(typeof d.course!=="string"||demandIds.has(d.course)||d.requested!==null&&!validInt(d.requested,0,1000000))throw Error("Invalid demand");demandIds.add(d.course);credits(d);
   const assigned=counts.get(d.course)||0,n=d.requested===null?1:Math.max(0,d.requested-assigned);
   if(n>3000-physical)throw Error("Report exceeds row limit");
-  for(let i=0;i<n;i++)push({id:"pending:"+d.course+":"+i,notes:d.requested===null?"تقاضا نامشخص؛ این ردیف نشانگر است، نه یک گروه درخواستی":"گروه درخواستی تخصیص‌نیافته",course:text(d.name),credits:credits(d),offerings:[{givenName:"",familyName:"",mainCapacity:null,examDate:"",examTime:"",day:"",time:"",equivalents:[],pending:true}]});
+  for(let i=0;i<n;i++)push({id:"pending:"+d.course+":"+i,notes:[d.requested===null?"تقاضا نامشخص؛ این ردیف نشانگر است، نه یک گروه درخواستی":"گروه درخواستی تخصیص‌نیافته",text(d.pendingEducation?.body?.notes)].filter(Boolean).join("؛ "),course:text(d.name),credits:credits(d),offerings:[{givenName:"",familyName:"",mainCapacity:d.requested===null?null:d.pendingEducation?.body?.proposedCapacity??null,examDate:"",examTime:"",day:"",time:"",equivalents:[],pending:true}]});
  }
- return {metadata:{term:stamp(s),major:"",degree:"",track:"",programCode:"",headName:"",version:String(s.revision),status:"پیش‌نویس"},rows};
+ const h=s.educationHeader?.body||{};
+ return {metadata:{term:stamp(s),major:text(h.major),degree:text(h.degree),track:text(h.track),programCode:text(h.programCode),headName:text(h.headName),version:String(s.revision),status:"پیش‌نویس"},rows};
 }
 function studentModel(s){
  validate(s,"student");const items=[];

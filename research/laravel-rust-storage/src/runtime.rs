@@ -24,8 +24,9 @@ const JOURNAL:&[&str]=&[
  "2026_12_15_000011_bind_draft_session_components",
  "2026_12_15_000013_legacy_archive",
  "2026_12_15_000014_catalog_versions",
+ "2026_12_15_000016_education_details",
 ];
-const TABLES:&[&str]=&["members","auth_accounts","auth_sessions","auth_audit","auth_throttle","scope_spaces","scope_terms","scope_memberships","scope_files","scope_events","scoped_courses","scoped_instructors","scoped_manual_evaluations","scoped_offerings","scoped_participations","scoped_teaching_contexts","scoped_context_files","scoped_context_rooms","scoped_draft_sessions","scoped_teacher_rules","scoped_course_demand","scoped_offering_components","scoped_component_participations","root_recovery_audit","scoped_session_components","scoped_legacy_manifest","scoped_legacy_records","scoped_course_meta","scoped_instructor_meta","migrations"];
+const TABLES:&[&str]=&["members","auth_accounts","auth_sessions","auth_audit","auth_throttle","scope_spaces","scope_terms","scope_memberships","scope_files","scope_events","scoped_courses","scoped_instructors","scoped_manual_evaluations","scoped_offerings","scoped_participations","scoped_teaching_contexts","scoped_context_files","scoped_context_rooms","scoped_draft_sessions","scoped_teacher_rules","scoped_course_demand","scoped_offering_components","scoped_component_participations","root_recovery_audit","scoped_session_components","scoped_legacy_manifest","scoped_legacy_records","scoped_course_meta","scoped_instructor_meta","scoped_education_headers","scoped_education_pending","scoped_education_details","migrations"];
 fn fail()->io::Error{io::Error::other("candidate precondition failed")}
 fn require(ok:bool)->io::Result<()> {if ok{Ok(())}else{Err(fail())}}
 fn owner()->io::Result<u32>{Ok(fs::metadata("/proc/self")?.uid())}

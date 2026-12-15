@@ -77,3 +77,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [x] #106 synthetic historical migration on copy: exact source/target readback, scoped archive, stable crosswalk, rollback and encrypted recovery passed; merged and issue closed. See current handoff.
 - [ ] #108 versioned scoped catalog/teacher/alias/metadata and explicit source-to-target copy: isolated exact CI passed, combined main qualification pending.
 - [ ] #105 secure invitation/acceptance: independent review remains outstanding; reconcile after current main.
+
+- [ ] #112 scoped education report metadata/bridge candidate: complete print-ready XLSX, exact runtime/negative/recovery and protected Excel/print acceptance.

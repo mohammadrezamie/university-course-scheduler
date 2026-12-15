@@ -343,6 +343,9 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/teaching/rules/create",teaching::create_rules);
             route.post("/scoped/v1/teaching/sessions",teaching::sessions);
             route.post("/scoped/v1/report/snapshot",report::snapshot);
+            route.post("/scoped/v1/report/header/save",report::details::save_header);
+            route.post("/scoped/v1/report/pending/save",report::details::save_pending);
+            route.post("/scoped/v1/report/detail/save",report::details::save_detail);
             route.post("/scoped/v1/plan/preview",optimizer::preview);
             route.post("/scoped/v1/plan/apply",optimizer::apply);
             route.post("/scoped/v1/teaching/session/change",lifecycle::change_session);

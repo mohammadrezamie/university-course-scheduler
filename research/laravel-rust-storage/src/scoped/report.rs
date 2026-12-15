@@ -1,5 +1,6 @@
 // Authenticated, revision-pinned export projection. Test-only, no public student endpoint.
 use super::*;
+pub(super) mod details;
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct ExportRequest{space:String,term:String,file:String,expected_revision:i64,expected_term_revision:i64,expected_file_revision:i64,audience:String}
@@ -20,13 +21,20 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
    let id:String=row.try_get("id")?;
    // Never forward the full offering response: its private evidence/approver fields are excluded.
    let o=offerings::value(tx,&input.space,&input.term,&id).await?;
+   let (detail_revision,detail)=if education{details::detail(tx,&input.space,&input.term,&id).await?}else{(0,Value::Null)};
    let parts=o["participants"].as_array().expect("parts");
    let components=o["components"].as_array().expect("components");
    let mut public_parts=Vec::new();
    for part in parts{
     if !education&&part["file"]!=input.file{continue}
     let mut v=json!({"file":part["file"],"course":part["course"],"name":part["name"],"theory100":part["theory100"],"practical100":part["practical100"],"cohortLabel":part["cohortLabel"]});
-    if education{v["kind"]=part["kind"].clone();v["seats"]=part["seats"].clone();v["code"]=part["code"].clone();v["programLabel"]=part["programLabel"].clone();}
+    if education{
+     v["kind"]=part["kind"].clone();v["seats"]=part["seats"].clone();v["code"]=part["code"].clone();v["programLabel"]=part["programLabel"].clone();
+     if part["kind"]=="main"{v["officialTitle"]=detail["officialTitle"].clone();}
+     else if let Some(e)=detail["equivalents"].as_array().and_then(|a|a.iter().find(|e|e["file"]==part["file"]&&e["course"]==part["course"])){
+      for key in ["officialTitle","equivalentType","programCode"]{v[key]=e[key].clone();}
+     }
+    }
     public_parts.push(v);
    }
    total_parts+=public_parts.len();laravel::abort_unless(total_parts<=3000,422)?;
@@ -41,10 +49,13 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
      public_parts.iter().map(|l|json!({"file":l["file"],"course":l["course"]})).collect()
     };
     if links.is_empty(){continue}
-    sessions.push(json!({"id":s.try_get::<String>("id")?,"day":s.try_get::<i64>("day")?,"startMinute":s.try_get::<i64>("start_minute")?,"endMinute":s.try_get::<i64>("end_minute")?,"instructor":s.try_get::<String>("instructor")?,"room":s.try_get::<String>("room")?,"component":component,"courses":links,"coverageUnknown":component.is_none()}));
+    let mut session=json!({"id":s.try_get::<String>("id")?,"day":s.try_get::<i64>("day")?,"startMinute":s.try_get::<i64>("start_minute")?,"endMinute":s.try_get::<i64>("end_minute")?,"instructor":s.try_get::<String>("instructor")?,"room":s.try_get::<String>("room")?,"component":component,"courses":links,"coverageUnknown":component.is_none()});
+    if education{if let Some(n)=detail["names"].as_array().and_then(|a|a.iter().find(|n|n["session"]==session["id"])){session["givenName"]=n["givenName"].clone();session["familyName"]=n["familyName"].clone();}}
+    sessions.push(session);
    }
    let mut group=json!({"id":id,"participants":public_parts,"sessions":sessions});
    if education{
+    group["education"]=json!({"revision":detail_revision,"notes":detail["notes"],"examDate":detail["examDate"],"examTime":detail["examTime"],"physicalCapacity":o["capacity"]["physicalCapacity"]});
     group["components"]=json!(components.iter().map(|c|json!({"id":c["id"],"theory100":c["theory100"],"practical100":c["practical100"],"participants":c["participants"],"activeDraftSessions":c["activeDraftSessions"]})).collect::<Vec<_>>());
    }
    offerings.push(group);
@@ -53,9 +64,12 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
   if education{
    let rows=tx.query("SELECT c.id,c.name,c.theory100,c.practical100,d.requested FROM scoped_courses c LEFT JOIN scoped_course_demand d ON d.space=c.space AND d.term=c.term AND d.file=c.file AND d.course=c.id WHERE c.space=? AND c.term=? AND c.file=? ORDER BY c.id LIMIT 3001").bind(&input.space).bind(&input.term).bind(&input.file).select().await?;
    laravel::abort_unless(rows.len()<=3000,422)?;
-   for row in rows{demand.push(json!({"course":row.try_get::<String>("id")?,"name":row.try_get::<String>("name")?,"theory100":row.try_get::<i64>("theory100")?,"practical100":row.try_get::<i64>("practical100")?,"requested":row.try_get::<Option<i64>>("requested")?}));}
+   for row in rows{let course:String=row.try_get("id")?;let theory:i64=row.try_get("theory100")?;let practical:i64=row.try_get("practical100")?;
+    let pending=details::pending(tx,&input.space,&input.term,&input.file,&course,theory,practical).await?;
+    demand.push(json!({"course":course,"name":row.try_get::<String>("name")?,"theory100":theory,"practical100":practical,"requested":row.try_get::<Option<i64>>("requested")?,"pendingEducation":pending}));}
   }
-  let v=json!({"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":term.try_get::<String>("name")?,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
+  let mut v=json!({"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":term.try_get::<String>("name")?,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
+  if education{v["educationHeader"]=details::header(tx,&input.space,&input.term,&input.file).await?;}
   laravel::abort_unless(serde_json::to_vec(&v)?.len()<=4*1024*1024,422)?;
   Ok(v)
  }).await?;Ok(reply(value))
