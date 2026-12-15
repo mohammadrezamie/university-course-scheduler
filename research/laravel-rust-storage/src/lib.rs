@@ -17,6 +17,7 @@ mod tests {
     mod recovery;
     mod contract;
     mod academic;
+    mod catalog;
     const MAX_REV: i64 = 9_007_199_254_740_991;
     const TERM: &str = "T-1";
     const ARCHIVED: &str = "T-2";
@@ -95,7 +96,7 @@ mod tests {
         let conn = db::default_connection()?;
         let revision = conn.transaction(async |tx| {
             // Acquire the write lock with an authenticated conditional CAS before other reads.
-            let changed = tx.query("UPDATE workspace_revision SET revision=revision+1 WHERE id=1 AND revision=? AND EXISTS(SELECT m.id AS id FROM members m JOIN auth_accounts a ON a.id=m.id JOIN auth_sessions s ON s.account_id=m.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()) AND EXISTS(SELECT 1 FROM terms WHERE id=? AND archived=0) AND ((SELECT count(*) FROM header_audit)+(SELECT count(*) FROM academic_audit))<100000")
+            let changed = tx.query("UPDATE workspace_revision SET revision=revision+1 WHERE id=1 AND revision=? AND EXISTS(SELECT m.id AS id FROM members m JOIN auth_accounts a ON a.id=m.id JOIN auth_sessions s ON s.account_id=m.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()) AND EXISTS(SELECT 1 FROM terms WHERE id=? AND archived=0) AND ((SELECT count(*) FROM header_audit)+(SELECT count(*) FROM academic_audit)+(SELECT count(*) FROM catalog_audit))<100000")
                 .bind(input.expected_revision).bind(&token).bind(&input.term).update().await?;
             let actor = tx.query("SELECT m.id AS id FROM members m JOIN auth_accounts a ON a.id=m.id JOIN auth_sessions s ON s.account_id=m.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()").bind(&token).select_one().await?;
             laravel::abort_unless(actor.is_some(), 401)?;
@@ -135,6 +136,8 @@ mod tests {
                     route.post("/research/v1/auth/login", accounts::login);
                     route.post("/research/v1/auth/logout", accounts::logout);
                     route.post("/research/v1/auth/manage", accounts::manage);
+                    route.post("/research/v1/catalog/read", catalog::read);
+                    route.post("/research/v1/catalog/course/create", catalog::create);
                     route.post("/research/v1/academic/read", academic::read);
                     route.post("/research/v1/academic/term/create", academic::create_term);
                     route.post("/research/v1/academic/term/archive", academic::archive_term);
@@ -226,7 +229,7 @@ mod tests {
             .assert_json(json!({"revision":2,"term":TERM,"archived":false,"header":expected(major)}));
         let db = connection(&reopened).await?;
         assert_eq!(db.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?,Some(2));
-        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(4));
+        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(5));
         db.close().await;
         Ok(())
     }

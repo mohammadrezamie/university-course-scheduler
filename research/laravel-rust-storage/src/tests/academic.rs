@@ -20,18 +20,18 @@ fn label(value:&str,optional:bool)->laravel::Result<String>{
     laravel::abort_unless((optional||!result.is_empty()) && result.encode_utf16().count()<=120 && !result.chars().any(|c|c<='\u{001f}'),422)?;
     Ok(result)
 }
-async fn actor(tx:&mut db::Transaction<'_>,token:&str)->laravel::Result<String>{
+pub(super) async fn actor(tx:&mut db::Transaction<'_>,token:&str)->laravel::Result<String>{
     let row=tx.query(ACTOR).bind(token).select_one().await?;
     laravel::abort_unless(row.is_some(),401)?;
     Ok(row.expect("checked").try_get("id")?)
 }
-async fn begin(tx:&mut db::Transaction<'_>,token:&str,expected:i64)->laravel::Result<String>{
+pub(super) async fn begin(tx:&mut db::Transaction<'_>,token:&str,expected:i64)->laravel::Result<String>{
     laravel::abort_unless((0..MAX_REV).contains(&expected),422)?;
     // Acquire the same writer lock as header writes; all authorization and CAS are inside it.
     tx.query("UPDATE workspace_revision SET revision=revision WHERE id=1").update().await?;
     let id=actor(tx,token).await?;
     laravel::abort_unless(tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?==Some(expected),409)?;
-    laravel::abort_unless(tx.query("SELECT (SELECT count(*) FROM header_audit)+(SELECT count(*) FROM academic_audit)").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
+    laravel::abort_unless(tx.query("SELECT (SELECT count(*) FROM header_audit)+(SELECT count(*) FROM academic_audit)+(SELECT count(*) FROM catalog_audit)").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
     Ok(id)
 }
 async fn audit(tx:&mut db::Transaction<'_>,expected:i64,term:&str,actor:&str,operation:&str,record:&str,before:Value,after:Value)->laravel::Result<()>{
@@ -40,7 +40,7 @@ async fn audit(tx:&mut db::Transaction<'_>,expected:i64,term:&str,actor:&str,ope
     tx.query("INSERT INTO academic_audit VALUES(?,?,?,?,?,?,?,unixepoch())").bind(expected+1).bind(term).bind(actor).bind(operation).bind(record).bind(serde_json::to_string(&before)?).bind(serde_json::to_string(&after)?).insert().await?;
     Ok(())
 }
-async fn named_active(tx:&mut db::Transaction<'_>,term:&str)->laravel::Result<String>{
+pub(super) async fn named_active(tx:&mut db::Transaction<'_>,term:&str)->laravel::Result<String>{
     let row=tx.query("SELECT t.archived,n.name FROM terms t LEFT JOIN academic_term_names n ON n.term=t.id WHERE t.id=?").bind(term).select_one().await?;
     laravel::abort_unless(row.is_some(),404)?;
     let row=row.expect("checked");
