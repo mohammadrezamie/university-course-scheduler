@@ -119,11 +119,11 @@ async fn consolidated_draft_capacity_scope_and_atomic_file_revisions()->laravel:
  let t=post!(&root,"/scoped/v1/term/publish",json!({"name":"Synthetic"}));t.assert_ok();let t=t.json()["id"].as_str().unwrap().to_owned();
  let invite=|space:&str,rev:i64,role:&str|json!({"space":space,"expectedRevision":rev,"role":role,"name":"Synthetic"});
  let m=post!(&root,"/scoped/v1/invite",invite(&a,1,"manager"));m.assert_ok();let m=m.json();
- let manager=accounts::login_token(&app,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
+ let manager=auth::fixture_accept_login(&app,&m).await;
  let rep=post!(&manager,"/scoped/v1/invite",invite(&a,2,"representative"));rep.assert_ok();let rep=rep.json();
- let rep_token=accounts::login_token(&app,rep["username"].as_str().unwrap(),rep["secret"].as_str().unwrap()).await;
+ let rep_token=auth::fixture_accept_login(&app,&rep).await;
  let other=post!(&root,"/scoped/v1/invite",invite(&b,1,"manager"));other.assert_ok();let other=other.json();
- let other_token=accounts::login_token(&app,other["username"].as_str().unwrap(),other["secret"].as_str().unwrap()).await;
+ let other_token=auth::fixture_accept_login(&app,&other).await;
  let file=|s:&str,rev:i64|json!({"space":s,"term":t,"expectedRevision":rev,"expectedTermRevision":1,"name":"Synthetic file"});
  let f1=post!(&manager,"/scoped/v1/file/create",file(&a,3));f1.assert_ok();let f1=f1.json()["file"]["id"].as_str().unwrap().to_owned();
  let f2=post!(&rep_token,"/scoped/v1/file/create",file(&a,4));f2.assert_ok();let f2=f2.json()["file"]["id"].as_str().unwrap().to_owned();
@@ -191,7 +191,7 @@ async fn consolidated_draft_capacity_scope_and_atomic_file_revisions()->laravel:
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
  let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
- let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
+ let manager=auth::fixture_login(&reopened,&m).await;
  let res=browser(&reopened,"/scoped/v1/offering/read").cookie(SESSION_COOKIE,&manager).json(read(&a,&oid,12)).await;res.assert_ok();assert_eq!(res.json()["offering"],offering);
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(2));
  browser(&reopened,"/scoped/v1/demand/page").cookie(SESSION_COOKIE,&manager).json(page(&a,&f1,12,6)).await.assert_ok().assert_json(json!({"items":[{"requested":1,"excessDraftGroups":1,"demandRevision":2}]}));

@@ -80,7 +80,7 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  let a=post!(&root,"/scoped/v1/workspace/create",json!({"name":"A"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
  let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
  let t=post!(&root,"/scoped/v1/term/publish",json!({"name":"Synthetic"}));t.assert_ok();let t=t.json()["id"].as_str().unwrap().to_owned();
- let invite=post!(&root,"/scoped/v1/invite",json!({"space":b,"expectedRevision":1,"role":"manager","name":"Other"}));invite.assert_ok();let invite=invite.json();let other=accounts::login_token(&app,invite["username"].as_str().unwrap(),invite["secret"].as_str().unwrap()).await;
+ let invite=post!(&root,"/scoped/v1/invite",json!({"space":b,"expectedRevision":1,"role":"manager","name":"Other"}));invite.assert_ok();let invite=invite.json();let other=auth::fixture_accept_login(&app,&invite).await;
  let mut rev=1;
  let mut files=Vec::new();
  for name in ["Program A","Program B"]{

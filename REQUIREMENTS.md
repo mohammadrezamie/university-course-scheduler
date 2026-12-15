@@ -260,3 +260,6 @@ The inspected previous weekly PNG is complete, but its seven-column phone previe
 
 
 Planner diagnostics must distinguish known precondition failures from an omitted target in bounded joint search. Stage-local rejection counts are not additive unique candidate counts. Real synthetic workload qualification must retain measured latency, resource and correctness evidence without private records.
+
+
+Scoped executable integration must use explicit invitation acceptance before manager/representative login, including in all synthetic scheduler and report fixtures. No legacy generated invite secret may bypass account activation. Preserve the tested fallback and keep deployment gated.

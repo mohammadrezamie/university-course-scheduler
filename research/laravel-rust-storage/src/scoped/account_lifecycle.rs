@@ -50,6 +50,7 @@ pub(super) async fn change(request:Request)->laravel::Result<Response>{
         laravel::abort_unless(matches!(input.operation.as_str(),"reset"|"disable"|"enable")&&(1..MAX_REV).contains(&input.expected_generation),422)?;
         let before=account(tx,&input.target).await?;
         laravel::abort_unless(before["role"]=="member",403)?;
+        laravel::abort_unless(tx.query("SELECT account FROM scoped_invitations WHERE account=? AND accepted_at IS NULL").bind(&input.target).select_one().await?.is_none(),409)?;
         let generation=before["generation"].as_i64().expect("account generation");
         let active=before["active"].as_bool().expect("account active");
         laravel::abort_unless(generation==input.expected_generation,409)?;
@@ -58,7 +59,8 @@ pub(super) async fn change(request:Request)->laravel::Result<Response>{
         laravel::abort_unless(tx.query("SELECT count(*) FROM auth_audit").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
         let secret=if input.operation=="reset"{
             let secret=accounts::random();let salt=accounts::random();
-            tx.query("UPDATE members SET token_digest=? WHERE id=?").bind(accounts::verifier(&salt,&secret)).bind(&input.target).update().await?;
+            let hash=laravel::hash::make(&secret).await?;
+            tx.query("UPDATE members SET token_digest=? WHERE id=?").bind(hash.as_str()).bind(&input.target).update().await?;
             tx.query("UPDATE auth_accounts SET salt=? WHERE id=?").bind(&salt).bind(&input.target).update().await?;
             Some(secret)
         }else{None};
@@ -66,6 +68,7 @@ pub(super) async fn change(request:Request)->laravel::Result<Response>{
         laravel::abort_unless(changed==1,409)?;
         tx.query("UPDATE members SET active=? WHERE id=?").bind(if new_active{1_i64}else{0_i64}).bind(&input.target).update().await?;
         tx.query("DELETE FROM auth_sessions WHERE account_id=?").bind(&input.target).delete().await?;
+        tx.query("UPDATE scoped_invitations SET cancelled_at=unixepoch() WHERE issuer=? AND accepted_at IS NULL AND cancelled_at IS NULL").bind(&input.target).update().await?;
         tx.query("INSERT INTO auth_audit(actor,target,operation,at,before_active,after_active,before_generation,after_generation) VALUES(?,?,?,unixepoch(),?,?,?,?)")
             .bind(&root).bind(&input.target).bind(&input.operation).bind(if active{1_i64}else{0_i64}).bind(if new_active{1_i64}else{0_i64}).bind(generation).bind(generation+1).insert().await?;
         let mut response=json!({"account":account(tx,&input.target).await?});
@@ -85,10 +88,11 @@ async fn global_root_account_lifecycle_is_atomic_across_scoped_memberships()->la
     let a=post!(&root,"/scoped/v1/workspace/create",json!({"name":"A"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
     let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
     let ma=post!(&root,"/scoped/v1/invite",json!({"space":a,"expectedRevision":1,"role":"manager","name":"Manager"}));ma.assert_ok();let ma=ma.json();
-    let manager=accounts::login_token(&app,ma["username"].as_str().unwrap(),ma["secret"].as_str().unwrap()).await;
+    let manager=auth::fixture_accept_login(&app,&ma).await;
     let rep=post!(&manager,"/scoped/v1/invite",json!({"space":a,"expectedRevision":2,"role":"representative","name":"Representative"}));rep.assert_ok();let rep=rep.json();
     let target=rep["membership"]["actor"].as_str().unwrap();
-    let username=rep["username"].as_str().unwrap();let old_secret=rep["secret"].as_str().unwrap();
+    auth::fixture_accept(&app,&rep).await;
+    let username=rep["username"].as_str().unwrap();let password=auth::fixture_password(&rep);let old_secret=password.as_str();
     let old=accounts::login_token(&app,username,old_secret).await;
     let second=accounts::login_token(&app,username,old_secret).await;
     post!(&root,"/scoped/v1/grant-existing",json!({"space":b,"expectedRevision":1,"target":target,"name":"Other grant","role":"representative"})).assert_ok();

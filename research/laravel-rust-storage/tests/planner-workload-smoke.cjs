@@ -3,7 +3,7 @@
 // deterministic five-group scheduling, concurrent commit and audit rollback.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{performance}=require("node:perf_hooks"),{DatabaseSync}=require("node:sqlite");
 const bridge=require("../../../src/scoped-export-bridge");
-module.exports=async function workload({temp,cli,start,stop,post,login,request,serviceResources}){
+module.exports=async function workload({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture}){
  const dir=path.join(temp,"planner-workload"),env={VAHEDCHI_DATA_DIR:dir};
  for(const args of [["init"],["migrate","--force"],["bootstrap"]])cli(args,true,env);
  const secret=fs.readFileSync(path.join(dir,"root-credential"),"utf8").trim();fs.unlinkSync(path.join(dir,"root-credential"));
@@ -11,10 +11,11 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  const call=async(route,body,cookie=root,status=200)=>(await post("/scoped/v1/"+route,body,cookie,status)).value;
  const space=await call("workspace/create",{name:"Workload workspace"}),foreign=await call("workspace/create",{name:"Unrelated workspace"}),term=await call("term/publish",{name:"Synthetic semester"});
  const managerGrant=await call("invite",{space:space.id,expectedRevision:space.revision,role:"manager",name:"Manager"});
- let rev=managerGrant.revision,manager=await login(managerGrant.username,managerGrant.secret);
+ const managerPassword=await acceptFixture(managerGrant);let rev=managerGrant.revision,manager=await login(managerGrant.username,managerPassword);
  const grants=[];for(let i=0;i<3;i++){const g=await call("invite",{space:space.id,expectedRevision:rev,role:"representative",name:"Representative "+i},manager);grants.push(g);rev=g.revision;}
- let reps=await Promise.all(grants.map(g=>login(g.username,g.secret)));
- const otherGrant=await call("invite",{space:foreign.id,expectedRevision:foreign.revision,role:"manager",name:"Foreign"}),other=await login(otherGrant.username,otherGrant.secret);
+ const passwords=[];for(const g of grants)passwords.push(await acceptFixture(g));
+ let reps=await Promise.all(grants.map((g,i)=>login(g.username,passwords[i])));
+ const otherGrant=await call("invite",{space:foreign.id,expectedRevision:foreign.revision,role:"manager",name:"Foreign"}),other=await login(otherGrant.username,await acceptFixture(otherGrant));
  const base=()=>({space:space.id,term:term.id,expectedRevision:rev,expectedTermRevision:1});
  const files=[],fileRevs=new Map(),courses=[];
  const stamp=file=>({...base(),file,expectedFileRevision:fileRevs.get(file)});
@@ -64,8 +65,8 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  const db=new DatabaseSync(path.join(dir,"scope.sqlite"));
  try{db.exec("CREATE TRIGGER workload_rollback BEFORE INSERT ON scope_events WHEN NEW.operation='createDraftSession' AND (SELECT count(*) FROM scoped_draft_sessions)=3 BEGIN SELECT RAISE(ABORT,'synthetic workload rollback'); END");}finally{db.close();}
  // Only re-authenticate actors needed by the next step. The legacy synthetic
- // 20-login/minute throttle persists across restart; do not clear or weaken it.
- const reconnect=async(indices)=>{manager=await login(managerGrant.username,managerGrant.secret);reps=await Promise.all(indices.map(i=>login(grants[i].username,grants[i].secret)));};
+ // authentication throttle persists across restart; do not clear or weaken it.
+ const reconnect=async(indices)=>{manager=await login(managerGrant.username,managerPassword);reps=await Promise.all(indices.map(i=>login(grants[i].username,passwords[i])));};
  await start(env);await reconnect([0]);await call("plan/apply",apply,reps[0],500);assert.deepEqual(await snapshot(),before);await stop();
  const clean=new DatabaseSync(path.join(dir,"scope.sqlite"));try{clean.exec("DROP TRIGGER workload_rollback");assert.equal(clean.prepare("SELECT count(*) n FROM scoped_draft_sessions").get().n,1);assert.equal(clean.prepare("SELECT count(*) n FROM scoped_offerings").get().n,3);}finally{clean.close();}
  await start(env);await reconnect([0,1,2]);

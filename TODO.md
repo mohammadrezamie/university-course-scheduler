@@ -101,3 +101,5 @@ The inspected previous weekly PNG is complete, but its seven-column phone previe
 
 
 Workload correction: exact head `9fc272fb9b3047030a97f0e75e27d84640ac8f48` [CI 49632462603](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49632462603) passed all 44 locked Rust groups, prior actual report/teaching/recovery journeys, but new process workload failed on login HTTP 429 rather than 200. The fixture originally made 21 sign-ins across restarts in a single persisted 20-login/minute legacy research window. Reduce reauthentication to actors actually used at each restart (13 total), preserving all five-editor preview, two-writer race, rollback and restart assertions; do not change production or candidate throttle. Diagnosis is based on exact log and source, not a confirmed new pass. New exact CI required.
+
+- [ ] #105/#114: integrate invitation lifecycle, browser authentication and all scoped planning/report/workload journeys; combined exact CI and independent review remain required.

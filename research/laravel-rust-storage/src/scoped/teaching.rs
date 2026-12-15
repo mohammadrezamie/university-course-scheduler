@@ -242,9 +242,9 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  let t=post!(&root,"/scoped/v1/term/publish",json!({"name":"Term"}));t.assert_ok();let t=t.json()["id"].as_str().unwrap().to_owned();
  let invite=|space:&str|json!({"space":space,"expectedRevision":1,"role":"manager","name":"Synthetic"});
  let m=post!(&root,"/scoped/v1/invite",invite(&a));m.assert_ok();let m=m.json();
- let manager=accounts::login_token(&app,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
+ let manager=auth::fixture_accept_login(&app,&m).await;
  let other=post!(&root,"/scoped/v1/invite",invite(&b));other.assert_ok();let other=other.json();
- let other_token=accounts::login_token(&app,other["username"].as_str().unwrap(),other["secret"].as_str().unwrap()).await;
+ let other_token=auth::fixture_accept_login(&app,&other).await;
  let mut rev=2;
  let mut fs=Vec::new();
  for _ in 0..3{
@@ -317,7 +317,7 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(4));
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
- let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
+ let manager=auth::fixture_login(&reopened,&m).await;
  browser(&reopened,"/scoped/v1/teaching/sessions").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"limit":1})).await.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150}));
  db.close().await;Ok(())
 }

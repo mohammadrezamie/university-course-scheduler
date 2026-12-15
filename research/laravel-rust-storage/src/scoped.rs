@@ -9,6 +9,7 @@ mod policy;
 mod optimizer;
 mod lifecycle;
 mod account_lifecycle;
+mod auth;
 pub(crate) mod file_recovery;
 mod report;
 mod legacy_archive;
@@ -146,11 +147,12 @@ async fn invite(request:Request)->laravel::Result<Response>{
         let next=bump(tx,&input.space,rev,input.expected_revision).await?;
         // Server-generated login avoids probing global usernames. Named display label is scoped.
         let id=accounts::random();let username=format!("u-{}",&id[..32]);
-        let secret=accounts::add(tx,&id,&username,"member").await?;
+        auth::create_pending(tx,&id,&username).await?;
         tx.query("INSERT INTO scope_memberships VALUES(?,?,?,1,?)").bind(&input.space).bind(&id).bind(&input.role).bind(&name).insert().await?;
-        let membership=json!({"actor":id,"role":input.role,"active":true,"name":name,"accountCreated":true});
+        let invitation=auth::issue(tx,&id,&input.space,&actor,&input.role).await?;
+        let membership=json!({"actor":id,"role":input.role,"active":true,"name":name,"accountCreated":true,"acceptancePending":true});
         event(tx,Some(&input.space),None,next,&actor,&role,"createRepresentativeOrManager",&id,Value::Null,membership.clone()).await?;
-        Ok(json!({"revision":next,"membership":membership,"username":username,"secret":secret}))
+        Ok(json!({"revision":next,"membership":membership,"username":username,"invitation":invitation,"expiresInSeconds":3600}))
     }).await?;Ok(reply(v))
 }
 async fn revoke(request:Request)->laravel::Result<Response>{
@@ -166,6 +168,7 @@ async fn revoke(request:Request)->laravel::Result<Response>{
         let before=json!({"actor":input.target,"role":target_role,"name":name,"active":true});
         let after=json!({"actor":input.target,"role":target_role,"name":name,"active":false});
         tx.query("UPDATE scope_memberships SET active=0 WHERE space=? AND actor=?").bind(&input.space).bind(&input.target).update().await?;
+        tx.query("UPDATE scoped_invitations SET cancelled_at=unixepoch() WHERE space=? AND (account=? OR issuer=?) AND accepted_at IS NULL AND cancelled_at IS NULL").bind(&input.space).bind(&input.target).bind(&input.target).update().await?;
         event(tx,Some(&input.space),None,next,&actor,&role,"revokeMembership",&input.target,before,after.clone()).await?;
         Ok(json!({"revision":next,"membership":after}))
     }).await?;Ok(reply(v))
@@ -301,13 +304,14 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
     let base=path.to_owned();
     Application::configure().replace_env(Env::from_iter([("APP_ENV",if testing{"testing"}else{"local"}),("APP_DEBUG","false")]))
         .with_config(move |config,_|{
-            config.app.url=ORIGIN.to_owned();config.app.debug=false;config.server.max_connections=64;config.app.base_path=base.clone();
+            config.app.url=ORIGIN.to_owned();config.app.debug=false;config.server.max_connections=64;config.hashing.rounds=if testing{4}else{12};config.app.base_path=base.clone();
             config.app.key=Some(Encrypter::generate_key(Cipher::Aes256Cbc));config.database.default="primary".into();
             let mut connection=ConnectionConfig::new(if create{"sqlite://scope.sqlite?mode=rwc&journal_mode=wal&synchronous=full&busy_timeout=5000"}else{"sqlite://scope.sqlite?mode=rw&journal_mode=wal&synchronous=full&busy_timeout=5000"}).initialize("PRAGMA foreign_keys=ON");
             connection.max_connections=1;config.database.connections.insert("primary".into(),connection);
         }).with_migrations(scope_migrations()).with_routing(|routing,_|{routing.routes(|route|{
             route.get("/health",health);
-            route.post("/research/v1/auth/login",accounts::login);
+            route.post("/research/v1/auth/login",auth::login);
+            route.post("/scoped/v1/auth/accept-invitation",auth::accept);
             route.post("/research/v1/auth/logout",accounts::logout);
             route.post("/scoped/v1/workspace/create",create_space);
             route.post("/scoped/v1/term/publish",publish);
@@ -374,8 +378,8 @@ async fn global_terms_scoped_invites_205_files_and_restart()->laravel::Result<()
     let invite_body=|space:&str,rev:i64,role:&str|json!({"space":space,"expectedRevision":rev,"role":role,"name":"Synthetic"});
     let ma=post!(&root,"/scoped/v1/invite",invite_body(&a,1,"manager"));ma.assert_ok();let ma=ma.json();
     let mb=post!(&root,"/scoped/v1/invite",invite_body(&b,1,"manager"));mb.assert_ok();let mb=mb.json();
-    let manager=accounts::login_token(&app,ma["username"].as_str().unwrap(),ma["secret"].as_str().unwrap()).await;
-    let other=accounts::login_token(&app,mb["username"].as_str().unwrap(),mb["secret"].as_str().unwrap()).await;
+    let manager=auth::fixture_accept_login(&app,&ma).await;
+    let other=auth::fixture_accept_login(&app,&mb).await;
     for (token,space) in [(&manager,&a),(&other,&b)]{
         let res=post!(token,"/scoped/v1/terms",json!({"space":space}));res.assert_ok();assert_eq!(res.json()["terms"][0]["id"],term);
     }
@@ -385,7 +389,7 @@ async fn global_terms_scoped_invites_205_files_and_restart()->laravel::Result<()
     post!(&manager,"/scoped/v1/invite",invite_body(&b,2,"representative")).assert_status(404);
     let rep=post!(&manager,"/scoped/v1/invite",invite_body(&a,2,"representative"));rep.assert_ok();let rep=rep.json();
     let rep_id=rep["membership"]["actor"].as_str().unwrap();
-    let representative=accounts::login_token(&app,rep["username"].as_str().unwrap(),rep["secret"].as_str().unwrap()).await;
+    let representative=auth::fixture_accept_login(&app,&rep).await;
     post!(&representative,"/scoped/v1/invite",invite_body(&a,3,"representative")).assert_status(403);
     post!(&manager,"/scoped/v1/revoke",json!({"space":a,"target":ma["membership"]["actor"],"expectedRevision":3})).assert_status(403);
     let file=|space:&str,term:&str,rev:i64|json!({"space":space,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"name":"Same title"});
@@ -431,7 +435,7 @@ async fn global_terms_scoped_invites_205_files_and_restart()->laravel::Result<()
     let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
     let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
     browser(&reopened,"/scoped/v1/terms").cookie(SESSION_COOKIE,&manager).json(json!({"space":a})).await.assert_status(401);
-    let manager=accounts::login_token(&reopened,ma["username"].as_str().unwrap(),ma["secret"].as_str().unwrap()).await;
+    let manager=auth::fixture_login(&reopened,&ma).await;
     browser(&reopened,"/scoped/v1/files").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":term,"expectedRevision":rev,"expectedTermRevision":2,"limit":100})).await.assert_ok().assert_json(json!({"archived":true,"revision":rev}));
     assert_eq!(db.query("SELECT count(*) FROM scope_files").scalar::<i64>().await?,Some(207));
     db.close().await;Ok(())
@@ -451,10 +455,10 @@ async fn scoped_file_lifecycle_multi_workspace_grant_and_private_history()->lara
     let term=post!(&root,"/scoped/v1/term/publish",json!({"name":"Term"}));term.assert_ok();let term=term.json()["id"].as_str().unwrap().to_owned();
     let invite=|space:&str,rev:i64,role:&str|json!({"space":space,"expectedRevision":rev,"role":role,"name":"Synthetic"});
     let ma=post!(&root,"/scoped/v1/invite",invite(&a,1,"manager"));ma.assert_ok();let ma=ma.json();
-    let manager=accounts::login_token(&app,ma["username"].as_str().unwrap(),ma["secret"].as_str().unwrap()).await;
+    let manager=auth::fixture_accept_login(&app,&ma).await;
     let rep=post!(&manager,"/scoped/v1/invite",invite(&a,2,"representative"));rep.assert_ok();let rep=rep.json();
     let rid=rep["membership"]["actor"].as_str().unwrap();
-    let representative=accounts::login_token(&app,rep["username"].as_str().unwrap(),rep["secret"].as_str().unwrap()).await;
+    let representative=auth::fixture_accept_login(&app,&rep).await;
     let grant=|space:&str,rev:i64|json!({"space":space,"expectedRevision":rev,"target":rid,"role":"representative","name":"Synthetic"});
     post!(&manager,"/scoped/v1/grant-existing",grant(&a,3)).assert_status(403);
     post!(&manager,"/scoped/v1/grant-existing",grant(&b,1)).assert_status(404);
@@ -494,7 +498,7 @@ async fn scoped_file_lifecycle_multi_workspace_grant_and_private_history()->lara
     assert_eq!(events[4]["changedFields"],json!(["name","revision"]));
     assert_eq!(events[5]["actor"],rid);assert_eq!(events[5]["changedFields"],json!(["archived","revision"]));
     let encoded=serde_json::to_string(&events)?;
-    for v in [&ma,&rep]{for k in ["secret","username"]{assert!(!encoded.contains(v[k].as_str().unwrap()));}}
+    for v in [&ma,&rep]{for k in ["invitation","username"]{assert!(!encoded.contains(v[k].as_str().unwrap()));}}
     post!(&manager,"/scoped/v1/revoke",json!({"space":a,"target":rid,"expectedRevision":6})).assert_ok();
     post!(&representative,"/scoped/v1/history",hp(&a,6,cursor.clone())).assert_status(404);
     post!(&manager,"/scoped/v1/history",hp(&a,6,cursor)).assert_status(409);
@@ -506,7 +510,7 @@ async fn scoped_file_lifecycle_multi_workspace_grant_and_private_history()->lara
     db.close().await;drop(app);
     let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
     let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
-    let representative=accounts::login_token(&reopened,rep["username"].as_str().unwrap(),rep["secret"].as_str().unwrap()).await;
+    let representative=auth::fixture_login(&reopened,&rep).await;
     browser(&reopened,"/scoped/v1/file/read").cookie(SESSION_COOKIE,&representative).json(key(&a,&f)).await.assert_ok().assert_json(json!({"revision":8,"file":{"archived":true,"revision":3}}));
     assert_eq!(db.query("SELECT count(*) FROM scope_events WHERE space=?").bind(&a).scalar::<i64>().await?,Some(8));
     db.close().await;Ok(())

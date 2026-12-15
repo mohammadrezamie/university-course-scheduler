@@ -33,6 +33,7 @@ jobs:
       CARGO_BUILD_JOBS: '2'
       VAHEDCHI_TEST_EXPORT_BRIDGE: '1'
       VAHEDCHI_TEST_REPORT_RENDER: '1'
+      VAHEDCHI_TEST_BROWSER_AUTH: '1'
       VAHEDCHI_REPORT_ARTIFACTS: /tmp/vch-scoped-report
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +44,7 @@ jobs:
       - name: Verify the exact reviewed storage lock
         working-directory: research/laravel-rust-storage
         run: |
-          echo 'e60a783811da4ad7f223949773a3e5d35ecae80a14e1ebdca7bd0a486a80af02  Cargo.lock' | sha256sum --check --strict
+          echo '3bd7b169745d4170cc2ac814c392ae44c47278b9331425b10f8778a6bc9c5292  Cargo.lock' | sha256sum --check --strict
       - run: npm install --no-save --package-lock=false playwright@1.66.0
       - run: npx playwright install --with-deps chromium
       - name: Run actual Laravel migration and HTTP transaction tests

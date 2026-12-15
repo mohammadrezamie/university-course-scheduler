@@ -1,14 +1,14 @@
 "use strict";
 // Actual process: identical explicit policy across manual, beam preview/apply, report and encrypted recovery.
 const assert=require("node:assert/strict"),path=require("node:path"),fs=require("node:fs"),{DatabaseSync}=require("node:sqlite"),bridge=require("../../../src/scoped-export-bridge");
-module.exports=async function teachingPolicy({temp,cli,start,stop,post,login}){
+module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acceptFixture}){
  const dir=path.join(temp,"teaching-policy"),env={VAHEDCHI_DATA_DIR:dir};
  for(const args of [["init"],["migrate","--force"],["bootstrap"]])cli(args,true,env);
  const secret=fs.readFileSync(path.join(dir,"root-credential"),"utf8").trim();fs.unlinkSync(path.join(dir,"root-credential"));
  await start(env);let root=await login("root",secret);
  const call=async(route,body,status=200,cookie=root)=>(await post("/scoped/v1/"+route,body,cookie,status)).value;
  const space=await call("workspace/create",{name:"Policy workspace"}),other=await call("workspace/create",{name:"Foreign workspace"}),term=await call("term/publish",{name:"Synthetic semester"});
- const foreign=await call("invite",{space:other.id,expectedRevision:other.revision,role:"manager",name:"Foreign manager"}),oc=await login(foreign.username,foreign.secret);
+ const foreign=await call("invite",{space:other.id,expectedRevision:other.revision,role:"manager",name:"Foreign manager"}),oc=await login(foreign.username,await acceptFixture(foreign));
  let rev=space.revision,fr=1;const f=await call("file/create",{space:space.id,term:term.id,expectedRevision:rev,expectedTermRevision:1,name:"Program A"});rev=f.revision;const file=f.file.id;
  const base=()=>({space:space.id,term:term.id,expectedRevision:rev,expectedTermRevision:1}),stamp=()=>({...base(),file,expectedFileRevision:fr}),pins=()=>[{file,expectedFileRevision:fr}];
  function adopt(x){rev=x.revision;if(x.fileRevision!==undefined)fr=x.fileRevision;else if(Array.isArray(x.files))fr=x.files[0].revision;else fr=x.files[file];return x;}
