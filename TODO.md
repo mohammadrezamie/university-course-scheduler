@@ -79,3 +79,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [ ] #105 secure invitation/acceptance: independent review remains outstanding; reconcile after current main.
 
 - [ ] #112 scoped education report metadata/bridge candidate: complete print-ready XLSX, exact runtime/negative/recovery and protected Excel/print acceptance.
+
+- [ ] #112 print-ready scoped XLSX and actual metadata regression candidate; exact CI and protected visual acceptance required.

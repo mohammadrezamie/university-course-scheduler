@@ -1,7 +1,7 @@
 /* Pure adapter for the authenticated scoped-report-v1 projection. No session or network handling. */
 "use strict";
 const {exportEducationFiles}=require("./education-report");
-const {exportStudentFiles}=require("./export-files");
+const {exportStudentFiles,createScheduleWorkbook}=require("./export-files");
 const DAYS=["Saturday","Sunday","Monday","Tuesday","Wednesday","Thursday","Friday"],LABELS=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
 const text=v=>typeof v==="string"?v:"";
 const validInt=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -64,4 +64,19 @@ function studentModel(s){
  });
  return {term:stamp(s),status:"پیش‌نویس",start,end,days};
 }
-module.exports={educationModel,studentModel,educationFiles:s=>exportEducationFiles(educationModel(s)),studentFiles:s=>exportStudentFiles(studentModel(s))};
+function educationFiles(s){
+ const report=educationModel(s);
+ return exportEducationFiles(report,(metadata,rows,_widths,name)=>{
+  // Write each physical participation allocation once, never once per repeated session/equivalent.
+  let index=1;
+  for(const row of report.rows)for(const [session,o] of row.offerings.entries())for(let equivalent=0;equivalent<Math.max(1,o.equivalents.length);equivalent++){
+   if(session>0||equivalent>0)rows[index][7]="";
+   if(session>0)rows[index][8]="";
+   index++;
+  }
+  if(index!==rows.length)throw Error("Education allocation reconciliation failed");
+  metadata.push(["ظرفیت در ردیف‌های تکراری","ظرفیت هر مشارکت فقط یک بار درج شده است؛ خانه‌های بعدی تکرار نمی‌شوند."]);
+  return createScheduleWorkbook(metadata,rows,[6,24,28,26,12,12,13,11,11,16,15,13,12,12,22],name,{educationPrint:true});
+ });
+}
+module.exports={educationModel,studentModel,educationFiles,studentFiles:s=>exportStudentFiles(studentModel(s))};
