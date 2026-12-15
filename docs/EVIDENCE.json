@@ -2052,6 +2052,39 @@
       "limitations": "Required branch protection not configured by connector.",
       "next": "Close genuine delivery #104 after exact CI and process acceptance.",
       "rollback": "Keep parent acceptance and manual merge gate."
+    },
+    {
+      "id": "scoped-executable-service-123",
+      "decision": "VC-006",
+      "pr": 123,
+      "head": "fd3dd0e4c147c7e7bfb3578074b30ef2ede4fa35",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49583846391",
+          "outcome": "passed",
+          "scope": "43 locked Rust groups and actual scoped process init, migration, bootstrap, HTTP, writer exclusion, restart and corruption refusal"
+        },
+        {
+          "id": "49583846554",
+          "outcome": "passed",
+          "scope": "Rust candidate supply-chain review"
+        },
+        {
+          "id": "49583846385",
+          "outcome": "passed",
+          "scope": "Docs consistency"
+        },
+        {
+          "id": "49583846377",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Merged eceb6ac3b96c31b847a4f5c375a4b21704c4c413; delivery #104 closed.",
+      "limitations": "Local-only synthetic mode; fixed origin and existing research authentication; no legacy migration, operational recovery, production or real data. Compiler unused code and Node URL deprecation warnings.",
+      "next": "#107 executable operator recovery, #105 production authentication and #106 migration.",
+      "rollback": "Keep prior verified Node reference and protected isolated store."
     }
   ]
 }
