@@ -7,7 +7,7 @@ module.exports=async function verifyReportClient(){
  const response=body=>({ok:true,status:200,headers:{get:k=>k==="cache-control"?"no-store":"application/json"},text:async()=>JSON.stringify(body)});
  const fetcher=async(path,opt)=>{calls++;const b=JSON.parse(opt.body),q=path.replace(/^\/scoped\/v1\//,""),stamp={revision,termRevision:1,fileRevision};
  if(path.endsWith("/auth/login"))return response({ok:true});
- if(q==="workspace/page")return response({items:[{id:"w",name:"W",role:"manager",revision}]});
+ if(q==="workspace/page")return response({globalRole:"member",items:[{id:"w",name:"W",role:"manager",revision}]});
  if(q==="term/page")return response({revision,items:[{id:"t",name:"T",revision:1,archived:false}]});
  if(q==="files")return response({revision,files:[row()]});
  if(q==="file/read")return response({...stamp,termArchived:false,file:row()});

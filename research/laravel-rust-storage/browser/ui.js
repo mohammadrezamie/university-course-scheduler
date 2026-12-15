@@ -108,9 +108,22 @@
   $("agenda-meta").textContent=v.termLabel+" · "+v.fileLabel+" · نسخه "+v.revision+" · "+v.count+" جلسه";$("agenda").hidden=false;
  }
  $("agenda-day").onchange=$("agenda-instructor").onchange=renderAgenda;
+ function clearSecret(){$("one-time-user").value="";$("one-time-value").value="";$("one-time-secret").hidden=true;}
+ function showSecret(v){if(v?.secret){$("one-time-user").value=v.username;$("one-time-value").value=v.secret;$("one-time-secret").hidden=false;}}
+ $("dismiss-secret").onclick=clearSecret;window.addEventListener("pagehide",clearSecret);
+ const roleLabel=x=>({root:"مدیر سامانه",manager:"مدیر گروه",representative:"نماینده",member:"عضو"})[x]||"نامشخص";
+ const invitationLabel=x=>({none:"بدون دعوت",accepted:"پذیرفته",pending:"در انتظار",expired:"منقضی",cancelled:"لغوشده",invalid:"نامعتبر"})[x]||"نامشخص";
+ function tableRows(id,rows){const host=$(id);host.replaceChildren();for(const cells of rows){const tr=document.createElement("tr");for(const value of cells){const td=document.createElement("td");td.textContent=value;tr.append(td);}host.append(tr);}}
+ function accountButtons(s){const a=s.selectedAccount,exact=a?.id===$("admin-account").value&&a?.role==="member";$("account-read").disabled=!s.accountPage||!$("admin-account").value;for(const op of ["disable","enable","reset"])$("account-"+op).disabled=!exact||(op==="enable"&&a.active)||(op==="disable"&&!a.active);setEnabled("grant-existing",!!exact&&a.active&&!!s.workspace);$("account-summary").textContent=exact?a.username+" · نسخه "+a.generation+" · "+(a.active?"فعال":"غیرفعال"):"ابتدا حساب را به‌صورت دقیق بازخوانی کنید.";}
+ function renderAdmin(s){const root=s.session&&s.globalRole==="root"&&!s.stale,can=!!s.session&&!s.stale&&!!s.workspace&&["root","manager"].includes(s.workspace.role);$("admin-panel").hidden=!root&&!can;$("root-admin").hidden=!root;$("member-admin").hidden=!can;
+  $("admin-title").textContent=root?"مدیریت سامانه و دسترسی‌ها":"مدیریت نمایندگان";$("admin-scope").textContent=can?s.workspace.name+" · نسخه "+s.workspace.revision:"";$("file-choice").hidden=root;$("first-files").hidden=root;$("more-files").hidden=root||!s.fileCursor;$("archive-term").disabled=!root||!s.term||s.term.archived;
+  tableRows("admin-accounts",(s.accountPage?.items||[]).map(x=>[x.username,roleLabel(x.role),x.active?"فعال":"غیرفعال",x.generation]));opts($("admin-account"),(s.accountPage?.items||[]).map(x=>({id:x.id,name:x.username+" · "+roleLabel(x.role)})));$("account-next").disabled=!s.accountPage?.after;accountButtons(s);
+  tableRows("admin-members",(s.members?.items||[]).map(x=>[x.name,roleLabel(x.role),x.membershipActive?"فعال":"لغوشده",x.accountActive?"فعال":"غیرفعال",invitationLabel(x.acceptanceState)]));opts($("revoke-member"),(s.members?.items||[]).filter(x=>x.membershipActive&&(root||x.role==="representative")).map(x=>({id:x.actor,name:x.name+" · "+roleLabel(x.role)})));$("member-revoke").disabled=!can||!$("revoke-member").value;$("members-next").disabled=!s.members?.after;
+  const roles=form("invite-member").role;roles.options[1].disabled=!root;if(!root)roles.value="representative";setEnabled("invite-member",can);if(!root)for(const id of ["create-workspace","publish-term","grant-existing"])$(id).reset();if(!can)$("invite-member").reset();
+ }
  function render(){const s=c.state(),d=s.details,scopeKey=s.session&&s.workspace?JSON.stringify([s.workspace.id,s.term?.id??null,s.file?.id??null]):null;
   if(scopeKey!==previousScope||!s.session||s.stale){for(const id of ["new-file","new-course","new-teacher","demand",...planForms])$(id).reset();evalKey=null;ruleKey=null;editKey=null;sharedRuleKey=null;historyCursor=null;historyRevision=null;$("history-list").replaceChildren();}previousScope=scopeKey;
-  if(!s.session)$("signin").reset(); $("welcome").hidden=s.session;$("signin").hidden=s.session;$("workspace").hidden=!s.session;$("details").hidden=!s.file;
+  if(!s.session)$("signin").reset(); $("welcome").hidden=s.session;$("signin").hidden=s.session;$("workspace").hidden=!s.session;$("details").hidden=!s.file||s.globalRole==="root";
   values($("spaces"),s.workspaces,"انتخاب فضا",s.workspace?.id);values($("terms"),s.terms,"انتخاب ترم",s.term?.id);values($("files"),s.files,"انتخاب پرونده",s.file?.id);
   $("more-spaces").hidden=!s.workspaceAfter;$("more-terms").hidden=!s.termAfter;$("more-files").hidden=!s.fileCursor;$("new-file").hidden=!s.term||s.term.archived;
   $("scope").textContent=s.file?[s.workspace.name,s.term.name,s.file.name,"نسخه "+s.workspace.revision+"/"+s.term.revision+"/"+s.file.revision,s.term.archived||s.file.archived?"بایگانی؛ فقط خواندن":"پیش‌نویس"].join(" · "):"";
@@ -122,13 +135,23 @@
   $("page-note").textContent=d?"فهرست‌ها مستقل صفحه‌بندی می‌شوند؛ نبودن تقاضا در صفحه جاری به معنای نامشخص بودن آن نیست. تغییر صفحه انتخاب‌های عملیاتی را بازخوانی می‌کند.":"";
   detailButtons();$("first-spaces").disabled=!s.session;$("first-terms").disabled=!s.workspace;$("first-files").disabled=!s.term;
   const disabled=!s.file||s.file.archived||s.term.archived||!d;for(const form of [$("new-course"),$("new-teacher"),$("demand")])for(const x of form.elements)x.disabled=disabled;
-  if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderReportEditor(s);
+  if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderReportEditor(s);renderAdmin(s);
  }
- async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;running=true;status("در حال دریافت…","busy");document.body.setAttribute("aria-busy","true");for(const id of ["signin","workspace","details","education-editor"])$(id).inert=true;try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
+ async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;clearSecret();running=true;status("در حال دریافت…","busy");document.body.setAttribute("aria-busy","true");for(const id of ["signin","accept-panel","workspace","details","education-editor","admin-panel"])$(id).inert=true;try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
  catch(e){render();const saved=$("status").dataset.state==="saved";status(e.status===409?(saved?"ثبت انجام شد؛ اطلاعات تغییر کرده، فضا را دوباره انتخاب کنید":"اطلاعات تغییر کرده؛ فضا را دوباره انتخاب کنید. ثبت خودکار انجام نشد."):e.status===401||e.status===403||e.status===404?"دسترسی برقرار نیست؛ دوباره وارد شوید.":e.status===422?"اطلاعات یا قالب خروجی معتبر نیست؛ ورودی را بررسی کنید.":"عملیات تأیید نشد؛ اطلاعات را بازخوانی کنید.",e.status===409?"stale":"error");}
- finally{for(const id of ["signin","workspace","details","education-editor"])$(id).inert=false;running=false;document.body.removeAttribute("aria-busy");}}
+ finally{for(const id of ["signin","accept-panel","workspace","details","education-editor","admin-panel"])$(id).inert=false;running=false;document.body.removeAttribute("aria-busy");}}
  const submit=(id,fn)=>$(id).addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget,fields=Object.fromEntries(new FormData(form));fn(fields,form);});
  submit("signin",(v,form)=>act(async()=>{try{await c.login(v.username,v.secret);}finally{form.elements.secret.value="";}},"ورود موفق"));
+ submit("accept-invite",(v,f)=>act(async()=>{try{if(v.password!==v.confirm)throw Error("Password confirmation");await c.acceptInvitation(v.username,v.invitation,v.password);f.reset();$("accept-panel").open=false;}finally{f.elements.invitation.value="";f.elements.password.value="";f.elements.confirm.value="";}},"حساب فعال شد؛ وارد شوید"));
+ submit("create-workspace",v=>act(()=>c.createWorkspace(v.name),"فضا ایجاد شد؛ فضاها را بازخوانی کنید"));
+ submit("publish-term",v=>act(()=>c.publishTerm(v.name),"نیمسال ایجاد شد؛ نیمسال‌ها را بازخوانی کنید"));
+ $("archive-term").onclick=()=>{if(confirm("نیمسال انتخاب‌شده سراسری بایگانی شود؟"))act(()=>c.archiveTerm(),"نیمسال بایگانی شد");};
+ $("members-first").onclick=()=>act(()=>c.readMembers(),"اعضا خوانده شدند");$("members-next").onclick=()=>act(()=>c.nextMembers(),"اعضا خوانده شدند");
+ $("revoke-member").onchange=()=>{$("member-revoke").disabled=!$("revoke-member").value;};$("member-revoke").onclick=()=>{if(confirm("عضویت انتخابی در همین فضا لغو شود؟"))act(()=>c.revokeMember($("revoke-member").value),"عضویت لغو شد؛ بازخوانی کنید");};
+ submit("invite-member",async v=>{let secret;await act(async()=>{secret=await c.inviteMember(v.name,v.role);},"دعوت ایجاد شد");if(secret)showSecret(secret);});
+ $("account-first").onclick=()=>act(()=>c.readAccounts(),"حساب‌ها خوانده شدند");$("account-next").onclick=()=>act(()=>c.nextAccounts(),"حساب‌ها خوانده شدند");$("admin-account").onchange=()=>{clearSecret();accountButtons(c.state());};$("account-read").onclick=()=>act(()=>c.readAccount($("admin-account").value),"حساب خوانده شد");
+ for(const op of ["enable","disable","reset"])$("account-"+op).onclick=async()=>{if(!confirm("تغییر حساب سراسری و پایان نشست‌های قبلی تأیید شود؟"))return;let secret;await act(async()=>{secret=await c.changeAccount($("admin-account").value,op);},"حساب تغییر کرد؛ بازخوانی کنید");if(secret)showSecret(secret);};
+ submit("grant-existing",v=>act(()=>c.grantExisting($("admin-account").value,v.name,v.role),"دسترسی ثبت شد؛ بازخوانی کنید"));
  $("refresh").onclick=()=>act(()=>c.refresh());$("logout").onclick=()=>act(()=>c.logout(),"خروج انجام شد");
  $("spaces").onchange=e=>{if(e.target.value)act(()=>c.chooseWorkspace(e.target.value));};$("terms").onchange=e=>{if(e.target.value)act(()=>c.chooseTerm(e.target.value));};$("files").onchange=e=>{if(e.target.value)act(()=>c.chooseFile(e.target.value));};
  $("detail-kind").onchange=detailButtons;

@@ -1,0 +1,18 @@
+"use strict";
+const assert=require("node:assert/strict"),{createScopedBrowserClient}=require("../research/laravel-rust-storage/browser/client");
+(async()=>{let calls=0,revision=1,role="root",account={id:"u",username:"synthetic-user",role:"member",generation:1,active:true},broken=false;
+const response=(body,status=200)=>({ok:status===200,status,headers:{get:k=>k==="cache-control"?"no-store":"application/json"},text:async()=>JSON.stringify(body)});
+const fetcher=async(path,opt)=>{calls++;const b=JSON.parse(opt.body),q=path.split("/v1/")[1];if(q==="auth/login"||q==="auth/logout"||q==="auth/accept-invitation")return response({ok:true});
+ if(q==="workspace/page")return response({globalRole:role,items:[{id:"w",name:"Synthetic space",role:role==="root"?"root":"manager",revision}]});
+ if(q==="term/page")return response({revision,items:[{id:"t",name:"Synthetic term",revision:1,archived:false}]});
+ if(q==="account/page")return response({accounts:[account],snapshotPinned:false,after:null});
+ if(q==="account/read")return response({account});
+ if(q==="account/change"){assert.equal(b.expectedGeneration,account.generation);account={...account,generation:account.generation+1,active:b.operation==="reset"?account.active:b.operation==="enable"};return response({account:broken?{...account,generation:99}:account,...(b.operation==="reset"?{secret:"SYNTHETIC_RESET_NOT_STORED"}:{})});}
+ if(q==="workspace/members/page")return response({revision,snapshotPinned:false,items:[{actor:"r",name:"Synthetic rep",role:"representative",membershipActive:true,accountActive:true,acceptanceState:"accepted"}]});
+ if(q==="invite"){assert.equal(b.expectedRevision,revision);return response({revision:++revision,membership:{actor:"new",role:b.role,active:true,acceptancePending:true},username:"synthetic-invite",invitation:"SYNTHETIC_INVITE_NOT_STORED",expiresInSeconds:3600});}
+ if(q==="revoke"){assert.equal(b.expectedRevision,revision);return response({revision:++revision,membership:{actor:b.target,role:"representative",active:false}});}
+ throw Error(q);};
+const c=createScopedBrowserClient(fetcher);await c.login("x","y");assert.equal(c.state().globalRole,"root");await c.chooseWorkspace("w");await c.chooseTerm("t");assert.equal(c.state().file,null);await assert.rejects(c.createFile("no"));
+await c.readAccounts();await c.readAccount("u");const secret=await c.changeAccount("u","reset");assert.equal(secret.secret,"SYNTHETIC_RESET_NOT_STORED");assert.ok(!JSON.stringify(c.state()).includes(secret.secret));
+await c.readAccounts();await c.readAccount("u");await c.changeAccount("u","disable");assert.equal(account.active,false);await c.readAccounts();await c.readAccount("u");broken=true;await assert.rejects(c.changeAccount("u","enable"),e=>e.transport===true);assert.equal(c.state().stale,true);assert.equal(c.state().accountPage,null);assert.equal(c.state().selectedAccount,null);
+await c.logout();role="member";await c.login("x","y");await c.chooseWorkspace("w");const before=calls;await assert.rejects(c.readAccounts());await assert.rejects(c.inviteMember("x","manager"));assert.equal(calls,before);await c.readMembers();const invite=await c.inviteMember("x","representative");assert.equal(invite.secret,"SYNTHETIC_INVITE_NOT_STORED");assert.ok(!JSON.stringify(c.state()).includes(invite.secret));assert.equal(c.state().members,null);await c.readMembers();await c.revokeMember("r");assert.equal(c.state().members,null);await c.logout();await c.acceptInvitation("x","i","p");assert.equal(c.state().session,false);console.log("Scoped administrative client: role separation, exact revisions, one-time secret isolation and malformed acknowledgement passed ("+calls+" requests).");})().catch(e=>{console.error(e);process.exitCode=1;});
