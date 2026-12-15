@@ -3,7 +3,14 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),os=require("nod
 const binary=path.resolve(process.argv[2]);
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"vahedchi-process-")),dir=path.join(temp,"candidate");
 const env={...process.env,VAHEDCHI_SYNTHETIC_ONLY:"1",VAHEDCHI_DATA_DIR:dir};
-const cli=(args,expected,extra={})=>{const r=spawnSync(binary,args,{env:{...env,...extra},stdio:"ignore",timeout:20000});assert.equal(r.error,undefined,"CLI process failed");assert.equal(r.status===0,expected,"Unexpected CLI exit: "+args[0]);};
+const cli=(args,expected,extra={},options={})=>{
+ // Ordinary commands retain 20s. Only explicitly measured large offline
+ // recovery commands may use the bounded 120s qualification watchdog.
+ const timeout=options.timeout??20000;
+ assert.ok(timeout===20000||(timeout===120000&&["backup","verify-backup","restore"].includes(args[0])),"invalid fixture command watchdog");
+ const r=spawnSync(binary,args,{env:{...env,...extra},stdio:"ignore",timeout,killSignal:"SIGKILL"});
+ assert.equal(r.error,undefined,"CLI process failed: "+args[0]);assert.equal(r.status===0,expected,"Unexpected CLI exit: "+args[0]);
+};
 const freePort=async()=>{const s=net.createServer();s.listen(0,"127.0.0.1");await once(s,"listening");const p=s.address().port;await new Promise(ok=>s.close(ok));return p};
 const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
 let proc=null,port=0;

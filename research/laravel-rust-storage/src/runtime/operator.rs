@@ -82,10 +82,12 @@ pub(super) fn backup(dir:&Path)->io::Result<()>{
  require(!path.exists())?;
  stopped_check(dir,false)?;
  let encrypted=file_recovery::capture_stopped(dir,&key).map_err(|_|fail())?;
- // Authenticate and compare before publishing the exclusive file.
- let bytes=file_recovery::verified_bytes(&key,&encrypted).map_err(|_|fail())?;
- require(bytes==read_bounded(&dir.join("scope.sqlite"),MAX_DB)?)?;
- publish_backup(&path,&encrypted,&key,&bytes)
+ // Compare authenticated staged readback directly with the independently
+ // reread stopped source. publish_backup decrypts and validates the fsynced
+ // staging inode before any final link. A second in-memory decrypt of the
+ // same envelope is redundant; do not retain another raw DB allocation.
+ let source=read_bounded(&dir.join("scope.sqlite"),MAX_DB)?;
+ publish_backup(&path,&encrypted,&key,&source)
 }
 pub(super) fn restore(dir:&Path)->io::Result<()>{
  parent(dir)?;

@@ -288,3 +288,6 @@ Teaching-rule corrections require exact revisions and may not invalidate active 
 
 
 The executable must reject prior candidate evidence-table shapes even when migration names match, and verify current configured session evidence against stored policy and occupied interval before activation or backup.
+
+
+Scaled stopped-store recovery must authenticate the fsynced staging inode against independently reread bounded stopped source bytes. Record separately measured backup, verification and isolated restore costs; a larger bounded qualification watchdog is not a service performance claim.
