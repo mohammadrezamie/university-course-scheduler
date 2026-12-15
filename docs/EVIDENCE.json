@@ -8,7 +8,8 @@
     "VC-005",
     "VC-006",
     "VC-007",
-    "VC-008"
+    "VC-008",
+    "VC-009"
   ],
   "entries": [
     {
@@ -1300,6 +1301,24 @@
       "limitations": "Bounded explicit additions, no signed preview provenance, full optimizer scaling or production service.",
       "next": "Revision-pinned progress projection and populated stress evidence.",
       "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "workspace-decision-67-initial",
+      "decision": "VC-009",
+      "pr": 67,
+      "head": "f7dd6af005ff6d426c059bae061801491bed0475",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49540943574",
+          "outcome": "failed",
+          "scope": "Documentation consistency: new decision ID not yet listed in ledger"
+        }
+      ],
+      "scope": "Requirements only, no runtime changes",
+      "limitations": "Initial docs check failed; no workspace implementation or isolation qualification.",
+      "next": "Synchronize decision ledger and rerun docs; design scoped authorization and migration.",
+      "rollback": "Keep existing synthetic reference; do not authorize real data."
     }
   ]
 }
