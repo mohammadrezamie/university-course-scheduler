@@ -55,7 +55,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   await post("/scoped/v1/files",{space:b.id,term:term.id,expectedRevision:b.revision,expectedTermRevision:1,limit:10,cursor:null},manager,404);
   await post("/research/v1/header/read",{term:term.id},root,404);
   await stop();await start();
-  await post("/scoped/v1/terms",{},root,401);await post("/scoped/v1/terms",{},manager,401);
+  await post("/scoped/v1/terms",{space:a.id},root,401);await post("/scoped/v1/terms",{space:a.id},manager,401);
   const next=await login(invited.username,invited.secret);
   const read=(await post("/scoped/v1/file/read",{space:a.id,term:term.id,id:file.file.id},next)).value;
   assert.equal(read.file.id,file.file.id);assert.equal(read.file.revision,course.fileRevision);assert.equal(read.revision,course.revision);

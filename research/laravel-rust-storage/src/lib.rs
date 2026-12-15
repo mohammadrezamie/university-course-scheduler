@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 mod accounts;
 mod scoped;
 mod faculty_quality;
+mod catalog_text;
 mod runtime;
 pub use runtime::run;
 const MAX_REV:i64=9_007_199_254_740_991;

@@ -96,7 +96,7 @@ fn instructor_json(id:&str,name:&str,appointment:&str,department:&str,external:b
 }
 pub(super) async fn create_course(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:CourseCreate=request.parse()?;
- let code=catalog::text(&input.code,false)?;let name=catalog::text(&input.name,true)?;
+ let code=crate::catalog_text::text(&input.code,false)?;let name=crate::catalog_text::text(&input.name,true)?;
  let t=input.theory100;let p=input.practical100;
  laravel::abort_unless((0..=1000000).contains(&t)&&(0..=1000000).contains(&p)&&t+p>0,422)?;
  let s=&input.stamp;let conn=db::default_connection()?;
@@ -111,7 +111,7 @@ pub(super) async fn create_course(request:Request)->laravel::Result<Response>{
 }
 pub(super) async fn create_instructor(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:InstructorCreate=request.parse()?;
- let name=catalog::text(&input.name,true)?;let department=catalog::text(input.department.as_deref().unwrap_or(""),false)?;
+ let name=crate::catalog_text::text(&input.name,true)?;let department=crate::catalog_text::text(input.department.as_deref().unwrap_or(""),false)?;
  laravel::abort_unless(matches!(input.appointment.as_str(),"faculty"|"visiting"|"assistant"|"unknown")&&input.max100.is_none_or(|v|(0..=1000000).contains(&v))&&(!input.external||!department.is_empty()),422)?;
  let s=&input.stamp;let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
