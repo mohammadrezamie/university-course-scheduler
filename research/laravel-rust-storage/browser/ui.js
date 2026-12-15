@@ -5,7 +5,7 @@
  const values=(select,items,label="انتخاب کنید",chosen="")=>{select.replaceChildren(new Option(label,""));for(const i of items)select.add(new Option(i.name,i.id));select.value=chosen;};
  let running=false,previousScope=null,historyCursor=null,historyRevision=null,evalKey=null,ruleKey=null;
  const days=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"],form=id=>$(id).elements,scoreIds=["K01","K02","K03","K04","K05","K06"];
- const planForms=["evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
+ const planForms=["shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
  const fillDays=(id,name,optional=false)=>{const s=form(id)[name];s.replaceChildren();if(optional)s.add(new Option("بدون روز دوم",""));days.forEach((v,i)=>s.add(new Option(v,String(i))));};
  for(const id of ["teacher-rule","teaching-policy","manual-session","edit-session"]){fillDays(id,"day");if(form(id).day2)fillDays(id,"day2",true);}
  const opts=(s,items)=>values(s,items,"انتخاب کنید",s.value);
@@ -13,7 +13,7 @@
  const windows=v=>[v.day,...(v.day2!==""?[v.day2]:[])].map(day=>({day:Number(day),startMinute:minute(v.start),endMinute:minute(v.end)}));
  const setEnabled=(id,yes)=>{for(const e of form(id))e.disabled=!yes;};
  const sessionChoice=()=>c.state().details?.sessions.find(x=>x.id===form("edit-session").id.value);
- function sessionButtons(){const x=sessionChoice(),s=c.state(),ok=x&&x.state==="draft"&&x.instructorFile===s.file?.id&&!s.file.archived&&!s.term.archived&&s.details?.context?.files.length===1&&s.details.offerings.some(o=>o.id===x.offering&&!o.shared);$("session-edit").disabled=!ok||x.locked;$("session-lock").disabled=!ok||x.locked;$("session-unlock").disabled=!ok||!x.locked;$("session-cancel").disabled=!ok||x.locked;}
+ function sessionButtons(){const x=sessionChoice(),s=c.state(),ok=x&&x.state==="draft"&&x.instructorFile===s.file?.id&&!s.file.archived&&!s.term.archived&&s.details?.context&&s.details.offerings.some(o=>o.id===x.offering&&o.state==="draft");$("session-edit").disabled=!ok||x.locked;$("session-lock").disabled=!ok||x.locked;$("session-unlock").disabled=!ok||!x.locked;$("session-cancel").disabled=!ok||x.locked;}
  function showProposal(){const s=c.state(),p=s.preview?.proposals.find(x=>x.proposal===$("proposals").value);$("proposal-detail").textContent=p?JSON.stringify({rank:p.rank,unassigned:p.unassignedTargets,assignments:p.assignments.map(a=>({course:s.details.offerings.find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / "),teacher:s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name,room:s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name,day:days[a.assignment.slot.day],start:clock(a.assignment.slot.startMinute),end:clock(a.assignment.slot.endMinute)}))},null,2):"";$("apply-plan").disabled=!p||!p.assignments.length||s.file.archived||s.term.archived;}
  function renderPlanning(s){const d=s.details,ok=!!d&&!s.file.archived&&!s.term.archived,local=ok&&d.context?.files.length===1&&d.context.files[0].file===s.file.id,o=s.selectedOffering;
   for(const id of ["evaluation","new-offering","teacher-rule","teaching-policy"])opts(form(id).course,d?.courses||[]);
@@ -21,13 +21,23 @@
   for(const id of ["manual-session","edit-session"])opts(form(id).room,d?.context?.rooms||[]);
   opts($("offering"),(d?.offerings||[]).map(x=>({id:x.id,name:x.courses.map(y=>y.name).join(" / ")+" · "+x.id.slice(0,8)+(x.shared?" (مشترک)":"")+(x.state==="cancelled"?" (لغوشده)":"")})));
   if(o)$("offering").value=o.id;
+  const peer=s.coord?.peer,ready=ok&&!!peer;
+  opts($("peer-file"),s.coord?.files||[]);$("peer-file").value=peer?.file.id||"";
+  $("peer-files").disabled=!ok;$("peer-next-files").disabled=!ok||!s.coord?.cursor;$("peer-next-courses").disabled=!ready||!peer.next;
+  $("peer-summary").textContent=peer?peer.file.name+" · نسخه "+peer.file.revision+" · "+peer.courses.length+" درس":"";
+  opts(form("shared-offering").main,d?.courses||[]);opts(form("shared-offering").other,peer?.courses||[]);
+  setEnabled("shared-offering",ready);setEnabled("shared-context",ready&&!d.context&&peer.context===null);
+  const same=o?.participants.length>=2&&o.participants.every(x=>x.theory100===o.participants[0].theory100&&x.practical100===o.participants[0].practical100);
+  const ids=o?[...new Set(o.participants.map(x=>x.file))]:[];
+  const inContext=!!d?.context&&ids.includes(s.file.id)&&ids.every(id=>d.context.files.some(x=>x.file===id&&!x.archived));
+  $("configure-shared").disabled=!ok||!same||o.state!=="draft"||o.components.length>0||!(inContext||ready&&ids.length===2&&ids.includes(peer.file.id)&&ids.includes(s.file.id));
   const localGroup=ok&&o?.state==="draft"&&o.participants.length===1&&o.participants[0].file===s.file.id;
   $("offering-summary").textContent=o?o.participants.map(x=>x.name+" · سهم "+(x.seats??"نامشخص")).join(" / ")+" · "+o.components.length+" جزء":"";
   $("configure-component").disabled=!localGroup||o.components.length>0;
   opts(form("manual-session").component,(o?.components||[]).map(x=>({id:x.id,name:x.theory100/100+" نظری / "+x.practical100/100+" عملی"})));
   $("new-context").hidden=!!d?.context;$("local-teaching").hidden=!d?.context;
   for(const id of ["evaluation","new-offering"])setEnabled(id,ok);
-  setEnabled("new-context",ok&&!d.context);setEnabled("teacher-rule",local);setEnabled("teaching-policy",local&&!d.policy);setEnabled("manual-session",local&&localGroup&&o.components.length>0);setEnabled("auto-plan",local&&localGroup&&!!d.policy);setEnabled("edit-session",local);
+  setEnabled("new-context",ok&&!d.context);setEnabled("teacher-rule",local);setEnabled("teaching-policy",local&&!d.policy);setEnabled("manual-session",ok&&inContext&&o.state==="draft"&&o.components.length>0);setEnabled("auto-plan",local&&localGroup&&!!d.policy);setEnabled("edit-session",ok&&!!d.context);
   const ek=s.evaluation&&form("evaluation").instructor.value&&form("evaluation").course.value?JSON.stringify([form("evaluation").instructor.value,form("evaluation").course.value]):null;
   $("evaluation-save").disabled=!ok||!ek||ek!==evalKey;$("evaluation-result").textContent=s.evaluation&&ek===evalKey?"امتیاز مستقیم: "+(s.evaluation.directScore??"نامشخص")+" · "+s.evaluation.status:"";
   for(const k of scoreIds)form("evaluation")[k].disabled=!ok||!ek||ek!==evalKey;
@@ -77,6 +87,12 @@
  submit("evaluation",v=>act(()=>c.saveEvaluation(v.instructor,v.course,c.state().evaluation?.evaluation?.revision??0,scoreIds.map(criterion=>({criterion,score:bound(v[criterion],100)}))),"ارزیابی ثبت شد",true));
  submit("new-offering",(v,f)=>act(async()=>{await c.createOffering(v.course,nullableInt(v.capacity),nullableInt(v.seats),v.program,v.cohort);f.reset();},"گروه ثبت شد",true));
  $("offering").onchange=e=>{if(e.target.value)act(()=>c.readOffering(e.target.value),"گروه خوانده شد");else act(()=>c.readOffering(null));};
+ $("peer-files").onclick=()=>act(()=>c.peerFiles());$("peer-next-files").onclick=()=>act(()=>c.peerNextFiles());
+ $("peer-file").onchange=e=>{if(e.target.value)act(()=>c.peerRead(e.target.value),"پرونده دوم خوانده شد");else act(()=>c.peerFiles());};
+ $("peer-next-courses").onclick=()=>act(()=>c.peerNextCourses(),"پرونده دوم خوانده شد");
+ submit("shared-offering",v=>act(()=>c.createSharedOffering(v.main,v.other,nullableInt(v.capacity),nullableInt(v.seats),nullableInt(v.otherSeats),v.program,v.cohort,v.otherProgram,v.otherCohort),"گروه مشترک ثبت شد",true));
+ submit("shared-context",v=>act(()=>c.createSharedContext(v.name,[{name:v.room,capacity:nullableInt(v.capacity)}]),"محیط مشترک ثبت شد",true));
+ $("configure-shared").onclick=()=>act(()=>c.configureSharedComponent(c.state().selectedOffering.id),"جزء مشترک ثبت شد",true);
  $("configure-component").onclick=()=>act(()=>c.configureComponent(c.state().selectedOffering.id),"جزء ثبت شد",true);
  submit("new-context",v=>act(()=>c.createContext(v.name,[{name:v.room,capacity:nullableInt(v.capacity)},...(v.room2.trim()?[{name:v.room2,capacity:nullableInt(v.capacity2)}]:[])]),"محیط ثبت شد",true));
  form("teacher-rule").instructor.onchange=()=>{ruleKey=null;$("rule-save").disabled=true;$("rule-result").textContent="";};

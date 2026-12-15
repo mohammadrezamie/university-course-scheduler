@@ -104,6 +104,27 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#detail-next").click();await wait(a,"انجام شد");assert.equal(await a.locator("#courses tr").count(),1);
   await call("catalog/course/create",{stamp:largePin,code:"P051",name:"Synthetic concurrent page course",theory100:100,practical100:0},mgr);
   await a.locator("#detail-first").click();await wait(a,"اطلاعات تغییر کرده");assert.equal(await a.locator("#details").isVisible(),false);assert.equal(await a.locator("#courses tr").count(),0);
+  // Explicit two-file draft delivery; identity, capacity and physical session remain separate.
+  let cur=await call("file/read",{space:space.id,term:term.id,id:large.file.id},mgr);
+  const make=async name=>{const f=await call("file/create",{space:space.id,term:term.id,expectedRevision:cur.revision,expectedTermRevision:cur.termRevision,name},mgr);cur={...cur,revision:f.revision};return f.file;};
+  const left=await make("Synthetic shared A"),right=await make("Synthetic shared B");
+  const add=async(f,code)=>{const v=await call("catalog/course/create",{stamp:{space:space.id,term:term.id,file:f.id,expectedRevision:cur.revision,expectedTermRevision:cur.termRevision,expectedFileRevision:f.revision},code,name:"Synthetic "+code,theory100:100,practical100:0},mgr);cur={...cur,revision:v.revision};f.revision=v.fileRevision;return v.course.id;};
+  const ca=await add(left,"SH-A"),cb=await add(right,"SH-B");
+  await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a,left.id);
+  await submit(a,"new-teacher",{name:"Synthetic shared teacher",cap:"4"},"استاد ثبت شد");
+  const readPeer=async()=>{await a.locator("#peer-files").click();await wait(a,"انجام شد");await a.locator("#peer-file").selectOption(right.id);await wait(a,"پرونده دوم خوانده شد");};
+  await readPeer();
+  await submit(a,"shared-offering",{main:ca,other:cb,capacity:"30",seats:"12",otherSeats:"18",program:"A",cohort:"A",otherProgram:"B",otherCohort:"B"},"گروه مشترک ثبت شد");
+  await readPeer();await submit(a,"shared-context",{name:"Shared room context",room:"Shared room",capacity:"30"},"محیط مشترک ثبت شد");
+  const shared=await a.locator("#offering option").nth(1).getAttribute("value");await a.locator("#offering").selectOption(shared);await wait(a,"گروه خوانده شد");
+  await a.locator("#configure-shared").click();await wait(a,"جزء مشترک ثبت شد");
+  await a.locator("#offering").selectOption(shared);await wait(a,"گروه خوانده شد");
+  const comp=await a.locator("#manual-session [name=component] option").nth(1).getAttribute("value"),ins=await a.locator("#manual-session [name=instructor] option").nth(1).getAttribute("value"),rm=await a.locator("#manual-session [name=room] option").nth(1).getAttribute("value");
+  await submit(a,"manual-session",{component:comp,instructor:ins,room:rm,day:"0",start:"08:00",end:"09:00"},"جلسه ثبت شد");
+  const l=await call("file/read",{space:space.id,term:term.id,id:left.id},mgr),rr=await call("file/read",{space:space.id,term:term.id,id:right.id},mgr);
+  const base={space:space.id,term:term.id,expectedRevision:l.revision,expectedTermRevision:l.termRevision};
+  const o=await call("offering/read",{...base,id:shared},mgr);assert.equal(o.offering.participants.length,2);assert.equal(o.offering.capacity.knownAllocated,30);assert.equal(o.offering.components.length,1);assert.equal(o.offering.components[0].activeDraftSessions,1);assert.equal(o.offering.publicationAllowed,false);
+  for(const f of [l.file,rr.file]){const v=await call("report/snapshot",{...base,file:f.id,expectedFileRevision:f.revision,audience:"student"},mgr);assert.equal(v.offerings.length,1);assert.equal(v.offerings[0].sessions.length,1);assert.equal(v.publicationAllowed,false);}
   await a.locator("#logout").click();await wait(a,"خروج انجام شد");assert.ok(!(await managerContext.cookies()).some(c=>c.name==="__Host-vahedchi-research"));
   await managerContext.close();await repContext.close();
   console.log("Actual scoped functional browser: manager/representative discovery, file/catalog/demand, stale and revoked denial, student PNG/education XLSX downloads and logout passed.");

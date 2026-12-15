@@ -553,3 +553,7 @@ Revision-pinned independent catalog, demand, offering and session pages now expo
 
 
 Bind browser evaluation saves to the actually read pair and revision; disable interaction during requests, invalidate old preview when changing offering or group count, and correct UI fixture selection so reading an evaluation/rule is not inadvertently invalidated by reselecting it. Preserve all revision-pinned pagination from exact 97192d49b6b4ed6e1e49fde443c373fe02cb4599; no claim that its head includes these later changes. Exact browser CI required.
+
+
+### Explicit two-file browser coordination candidate — #114 / #68
+Adds authorized, revision-pinned peer file/course discovery, separate main/equivalent draft participants and seat allocations, shared teaching context and explicit equal-credit common component configuration. Manual session create/edit/lifecycle sends exact participating file pins; no automatic equivalence or publication. Different credit signatures require the existing full component model, and shared rule/policy/optimizer editors remain open. Real Chromium fixture creates a two-file draft group, exact capacity and one physical session, checks both student projections. Syntax checks pass; exact combined CI pending. Reviewed current scope, consolidation and affected Rust contracts; full historical document review incomplete. No schema/dependency change, merge, issue closure or production authorization.
