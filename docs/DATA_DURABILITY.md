@@ -75,3 +75,7 @@ See [research](../research/migration-preflight/README.md).
 
 ## VC-013 global term mapping
 Map old term stores explicitly to a global term ID plus scoped file; preserve original source term IDs, histories and archive semantics. Do not infer identity by label or collapse separate source terms. Preserve invitation/grant provenance and audit; scoped revocation does not erase unrelated membership or identity. See [global terms and delegation](GLOBAL_TERMS_AND_DELEGATION.md).
+
+## Persistent scope candidate
+VC-013 isolated persistent Laravel Rust scope candidate: distinct scope.sqlite database and scoped route graph, reuse existing generated-credential/session implementation without mounting legacy global planner/account management routes. Global root term publish/archive, explicit workspace creation, root manager/representative creation and manager representative creation, scoped revoke, file creation and revision-pinned term/workspace keyset pages without fixed file quota, actor audit with before/after/changed fields, transactional rollback. Test source: 205 same-term files, two managers, independently authenticated representative, cross-scope and promotion denials, failed invitation rollback, archive, next term and disk reopen with explicit session clearing. Exact locked CI pending. No new dependency or frontend change.
+See [implementation boundary](../research/laravel-rust-storage/SCOPED_STORAGE.md). Existing account/session qualification remains research-only. No migration of schema-14 data, backup/restore or full release qualification.
