@@ -35,7 +35,7 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  for(let i=0;i<2;i++)for(let j=0;j<3;j++)adopt(await call("evaluation/save",{stamp:stamp(file),instructor:teachers[i],course:selected[j],expectedEvaluationRevision:0,scores:Array.from({length:6},(_,k)=>({criterion:"K0"+(k+1),score:i?70:90}))},manager),file);
  const groups=[];
  for(const course of selected){
-  const o=adopt(await call("offering/create",{...base(),capacity:20,participants:[{file,course,expectedFileRevision:fileRevs.get(file),kind:"main",seats:20,coverage:"pending",approvalRef:null,approver:null,programLabel:"Synthetic",cohortLabel:null}]},manager)).offering;
+  const o=adopt(await call("offering/create",{...base(),capacity:20,participants:[{file,course,expectedFileRevision:fileRevs.get(file),kind:"main",seats:20,coverage:"pending",approvalRef:null,approver:null,programLabel:"Synthetic",cohortLabel:"Synthetic cohort"}]},manager)).offering;
   const c=adopt(await call("offering/components",{...base(),offering:o.id,expectedOfferingRevision:1,files:pins(),components:[{theory100:100,practical100:0,participants:[{file,course}],evidenceRef:null}]},manager)).offering;
   groups.push({id:o.id,component:c.components[0].id});
  }
