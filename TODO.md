@@ -135,3 +135,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Add versioned narrow OpenAPI/JSON Schema and shared 17-case Node/Laravel behavior corpus; exact CI pending.
 - [ ] Verify both runtime lanes, correct observed discrepancies, review schema conformance and expand to account, academic and planner contracts before any importer/client rollout.
+
+- [x] Record initial backup compile failure; replace dynamic SQL with static allowlisted descriptors.
+- [ ] Verify corrected recovery and shared contract CI before integration.
