@@ -120,7 +120,7 @@ async fn save_rules(token:&str,input:&RulesCreate,change:bool)->laravel::Result<
   }else{
    laravel::abort_unless(prior.is_null(),409)?;
    // Preserve the original create-only rule for historical unchecked sessions.
-   laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND instructor=? LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor).select_one().await?.is_none(),409)?;
+   laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=? LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select_one().await?.is_none(),409)?;
    tx.query("INSERT INTO scoped_teacher_rules VALUES(?,?,?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).bind(serde_json::to_string(&eligible)?).bind(serde_json::to_string(&windows)?).bind(input.max_occupied_minutes).insert().await?;
    "createDraftTeacherRules"
   };
@@ -147,7 +147,7 @@ async fn teacher_checks(tx:&mut db::Transaction<'_>,input:&SessionCreate,excludi
  laravel::abort_unless(covers(&windows,input.day,input.start_minute,input.end_minute),422)?;
  let limit:Option<i64>=row.try_get("max_occupied_minutes")?;
  if let Some(cap)=limit{
-  let used=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND instructor=? AND cancelled=0 AND id<>?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor).bind(excluding).scalar::<i64>().await?.unwrap_or(0);
+  let used=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=? AND cancelled=0 AND id<>?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).bind(excluding).scalar::<i64>().await?.unwrap_or(0);
   laravel::abort_unless(used.checked_add(input.end_minute-input.start_minute).is_some_and(|v|v<=cap),422)?;
  }
  Ok((true,limit.is_some()))
@@ -265,7 +265,7 @@ async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreat
   laravel::abort_unless(room_capacity.is_none_or(|c|known<=c&&capacity.is_none_or(|v|v<=c)),422)?;
   laravel::abort_unless(tr==input.expected_term_revision&&rev==input.expected_revision,409)?;
   // Half-open occupied intervals: touching boundaries are allowed. No inferred identity from names.
-  laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND day=? AND cancelled=0 AND id<>? AND start_minute<? AND end_minute>? AND (instructor=? OR room=? OR offering=?) LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.day).bind(excluding).bind(input.end_minute).bind(input.start_minute).bind(&input.instructor).bind(&input.room).bind(&input.offering).select_one().await?.is_none(),409)?;
+  laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND day=? AND cancelled=0 AND id<>? AND start_minute<? AND end_minute>? AND ((instructor_file=? AND instructor=?) OR room=? OR offering=?) LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.day).bind(excluding).bind(input.end_minute).bind(input.start_minute).bind(&input.instructor_file).bind(&input.instructor).bind(&input.room).bind(&input.offering).select_one().await?.is_none(),409)?;
   let (rules_checked,limit_known)=teacher_checks(tx,input,excluding).await?;
   let policy_evidence=policy::check_session(tx,input,rules_checked,edit.map(|(id,_)|id)).await?;
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;
