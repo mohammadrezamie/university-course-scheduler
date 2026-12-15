@@ -1,4 +1,4 @@
-// Synthetic stopped-writer file recovery only. No HTTP, CLI or production path.
+// Stopped-writer encrypted file recovery. Only the explicit synthetic offline CLI may use it.
 use super::*;
 use std::io::{Read,Write};
 use std::path::Path;
@@ -15,7 +15,7 @@ fn validate(b:&Backup)->laravel::Result<()>{
 }
 // Caller must have stopped all writers and closed the source connection. Sidecar checks
 // are additional fail-closed checks, NOT a proof of exclusive OS-level access.
-fn capture_stopped(dir:&Path,key:&[u8;32])->laravel::Result<String>{
+pub(crate) fn capture_stopped(dir:&Path,key:&[u8;32])->laravel::Result<String>{
     for name in ["scope.sqlite-wal","scope.sqlite-journal","scope.sqlite-shm"]{
         match std::fs::symlink_metadata(dir.join(name)){
             Ok(meta)=>{laravel::abort_unless(meta.file_type().is_file()&&meta.len()==0,409)?;},
@@ -34,10 +34,15 @@ fn capture_stopped(dir:&Path,key:&[u8;32])->laravel::Result<String>{
     laravel::abort_unless(envelope.len()<=MAX_ENVELOPE,422)?;
     Ok(envelope)
 }
-fn restore_new(dir:&Path,key:&[u8;32],envelope:&str)->laravel::Result<()>{
+fn decode(key:&[u8;32],envelope:&str)->laravel::Result<Backup>{
     laravel::abort_unless(!envelope.is_empty()&&envelope.len()<=MAX_ENVELOPE,422)?;
     let backup:Backup=Encrypter::new(key,Cipher::Aes256Gcm)?.decrypt(envelope)?;
     validate(&backup)?;
+    Ok(backup)
+}
+pub(crate) fn verified_bytes(key:&[u8;32],envelope:&str)->laravel::Result<Vec<u8>>{Ok(decode(key,envelope)?.bytes)}
+pub(crate) fn restore_new(dir:&Path,key:&[u8;32],envelope:&str)->laravel::Result<()>{
+    let backup=decode(key,envelope)?;
     // No overwrite, even of an empty existing directory. Failure can leave an
     // incomplete isolated directory; caller must never activate it.
     #[cfg(unix)]
@@ -62,6 +67,7 @@ fn restore_new(dir:&Path,key:&[u8;32],envelope:&str)->laravel::Result<()>{
     laravel::abort_unless(hash(&std::fs::read(path)?)==backup.sha256,409)?;
     Ok(())
 }
+#[cfg(test)]
 async fn validate_store(conn:&db::Connection)->laravel::Result<i64>{
     conn.transaction(async |tx|{
         laravel::abort_unless(tx.query("PRAGMA quick_check").scalar::<String>().await?.as_deref()==Some("ok"),409)?;
