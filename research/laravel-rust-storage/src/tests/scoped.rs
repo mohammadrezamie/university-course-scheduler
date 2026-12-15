@@ -8,6 +8,7 @@ mod optimizer;
 mod lifecycle;
 mod account_lifecycle;
 mod file_recovery;
+mod report;
 db::migrations!(fn scope_migrations = "migrations-scoped");
 const AUTH:&str="SELECT a.id,a.role FROM auth_accounts a JOIN members m ON m.id=a.id JOIN auth_sessions s ON s.account_id=a.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()";
 #[derive(Deserialize,laravel::validation::Validate)]
@@ -333,6 +334,7 @@ fn scoped_app(path:&std::path::Path,create:bool)->Application{
             route.post("/scoped/v1/teaching/session/create",teaching::create_session);
             route.post("/scoped/v1/teaching/rules/create",teaching::create_rules);
             route.post("/scoped/v1/teaching/sessions",teaching::sessions);
+            route.post("/scoped/v1/report/snapshot",report::snapshot);
             route.post("/scoped/v1/plan/preview",optimizer::preview);
             route.post("/scoped/v1/plan/apply",optimizer::apply);
             route.post("/scoped/v1/teaching/session/change",lifecycle::change_session);

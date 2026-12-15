@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'research/laravel-rust-storage/**'
+      - 'src/scoped-export-bridge.js'
+      - 'src/education-report.js'
+      - 'src/export-files.js'
+      - 'tests/scoped-export-bridge.test.js'
       - 'contracts/education-header/v1/**'
       - 'contracts/faculty-screen/v1/**'
       - 'contracts/faculty-quality/v1/**'
@@ -24,8 +28,12 @@ jobs:
     timeout-minutes: 25
     env:
       CARGO_BUILD_JOBS: '2'
+      VAHEDCHI_TEST_EXPORT_BRIDGE: '1'
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
       - run: rustup toolchain install 1.100.1 --profile minimal
       - name: Verify the exact reviewed storage lock
         working-directory: research/laravel-rust-storage
