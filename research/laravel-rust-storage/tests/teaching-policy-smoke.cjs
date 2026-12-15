@@ -144,8 +144,14 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acc
  }
  await stop();
  const check=new DatabaseSync(path.join(dir,"scope.sqlite"),{readOnly:true});
- try{assert.equal(check.prepare("SELECT count(*) n FROM scoped_teaching_policies").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scoped_session_policy").get().n,5);assert.deepEqual(check.prepare("SELECT evidence_revision n FROM scoped_session_policy WHERE session=? ORDER BY evidence_revision").all(first.id).map(x=>x.n),[1,4,5]);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='editDraftSession'").get().n,2);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='changeDraftTeacherRules'").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveDraftTeachingPolicy'").get().n,1);}finally{check.close();}
- await start(env);root=await login("root",secret);assert.deepEqual(await read(),before);await stop();
+ try{assert.equal(check.prepare("SELECT count(*) n FROM scoped_teaching_policies").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scoped_session_policy").get().n,5);assert.deepEqual(check.prepare("SELECT evidence_revision n FROM scoped_session_policy WHERE session=? ORDER BY evidence_revision").all(first.id).map(x=>x.n),[1,4,5]);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='editDraftSession'").get().n,2);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='changeDraftTeacherRules'").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveDraftTeachingPolicy'").get().n,1);
+  check.exec("CREATE TRIGGER reject_assignment_edit BEFORE INSERT ON scope_events WHEN NEW.operation IN ('editDraftSession','changeDraftTeacherRules') BEGIN SELECT RAISE(ABORT,'synthetic edit audit rollback'); END");
+ }finally{check.close();}
+ await start(env);root=await login("root",secret);assert.deepEqual(await read(),before);
+ await call("teaching/session/edit",edit(1,0,1,5),500);assert.deepEqual(await read(),before);
+ await call("teaching/rules/change",ruleEdit(extended,410),500);assert.deepEqual(await read(),before);await stop();
+ const clean=new DatabaseSync(path.join(dir,"scope.sqlite"));
+ try{clean.exec("DROP TRIGGER reject_assignment_edit");assert.equal(clean.prepare("SELECT count(*) n FROM scoped_session_policy").get().n,5);assert.equal(clean.prepare("SELECT revision FROM scoped_draft_sessions WHERE id=?").get(first.id).revision,5);}finally{clean.close();}
  const keyDir=path.join(temp,"policy-keys"),backupDir=path.join(temp,"policy-backups");fs.mkdirSync(keyDir,{mode:0o700});fs.mkdirSync(backupDir,{mode:0o700});
  const opts={...env,VAHEDCHI_KEY_PATH:path.join(keyDir,"key"),VAHEDCHI_BACKUP_PATH:path.join(backupDir,"policy.vch")};cli(["keygen"],true,opts);cli(["backup"],true,opts);cli(["verify-backup"],true,opts);
  const recovered={...opts,VAHEDCHI_DATA_DIR:path.join(temp,"policy-restored")};cli(["restore"],true,recovered);

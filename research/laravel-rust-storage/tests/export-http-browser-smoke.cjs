@@ -1,0 +1,82 @@
+"use strict";
+// Actual browser download fixture on disposable HTTPS, connected to the real Rust process.
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),https=require("node:https"),{spawnSync}=require("node:child_process"),{once}=require("node:events");
+const {chromium}=require("playwright"),{createScopedExportHandler}=require("../../../src/scoped-export-http.cjs"),{pngSize}=require("../../../src/scoped-student-png.cjs"),bridge=require("../../../src/scoped-export-bridge");
+const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
+function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
+function storeParts(bytes){
+ const parts=new Map();let i=0;
+ while(i+30<=bytes.length&&bytes.readUInt32LE(i)===0x04034b50){
+  assert.equal(bytes.readUInt16LE(i+8),0);const n=bytes.readUInt32LE(i+18),nl=bytes.readUInt16LE(i+26),el=bytes.readUInt16LE(i+28),name=bytes.toString("utf8",i+30,i+30+nl),start=i+30+nl+el;
+  assert.ok(!parts.has(name)&&start+n<=bytes.length);const content=bytes.subarray(start,start+n);assert.equal(crc32(content),bytes.readUInt32LE(i+14));parts.set(name,content);i=start+n;
+ }
+ assert.equal(bytes.readUInt32LE(i),0x02014b50);return parts;
+}
+module.exports=async function test({port,temp,username,password,otherUsername,otherPassword,stamp,expected,revokeManager}){
+ const key=path.join(temp,"export-browser.key"),cert=path.join(temp,"export-browser.crt");
+ assert.equal(spawnSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=example.invalid","-addext","subjectAltName=DNS:example.invalid,DNS:other.invalid","-keyout",key,"-out",cert],{stdio:"ignore",timeout:20000}).status,0);
+ let browser,proxy,renderer,interrupt,release;
+ try{
+  renderer=await chromium.launch({headless:true});
+  const wrapped={newContext:async options=>{if(interrupt){const fn=interrupt;interrupt=null;await fn();}return renderer.newContext(options);}};
+  const handle=createScopedExportHandler({backendPort:port,browser:wrapped,syntheticOnly:true});
+  proxy=https.createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},async(req,res)=>{
+   if(req.method==="GET"&&req.url==="/"&&["example.invalid","other.invalid"].includes(req.headers.host)){
+    res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store"});return res.end("<!doctype html><html lang='fa' dir='rtl'><title>آزمون دریافت گزارش</title><body>آزمون ساختگی دریافت گزارش</body></html>");
+   }
+   if(await handle(req,res))return;
+   if(req.headers.host!=="example.invalid"||!["/research/v1/auth/login","/research/v1/auth/logout"].includes(req.url)){res.writeHead(404);return res.end();}
+   const headers={...req.headers};delete headers.connection;
+   const upstream=http.request({hostname:"127.0.0.1",port,path:req.url,method:req.method,headers,timeout:10000},r=>{const h={...r.headers};delete h.connection;res.writeHead(r.statusCode,h);r.pipe(res);});
+   upstream.on("timeout",()=>upstream.destroy());upstream.on("error",()=>{if(!res.headersSent)res.writeHead(502);res.end();});req.pipe(upstream);
+  });
+  proxy.requestTimeout=15000;proxy.headersTimeout=10000;
+  proxy.listen(0,"127.0.0.1");await once(proxy,"listening");
+  const tls=proxy.address().port;
+  browser=await chromium.launch({headless:true,args:["--no-proxy-server","--host-resolver-rules=MAP example.invalid 127.0.0.1:"+tls+", MAP other.invalid 127.0.0.1:"+tls]});
+  const context=await browser.newContext({ignoreHTTPSErrors:true,acceptDownloads:true}),page=await context.newPage();await page.goto("https://example.invalid/");
+  const post=async(page,route,body)=>page.evaluate(async({route,body})=>{const r=await fetch(route,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});await r.arrayBuffer();return {status:r.status,cache:r.headers.get("cache-control"),disposition:r.headers.get("content-disposition")};},{route,body});
+  const education="/scoped/v1/download/education",student="/scoped/v1/download/student";
+  assert.equal((await post(page,education,stamp)).status,401);
+  assert.equal((await post(page,"/research/v1/auth/login",{username,secret:password})).status,200);
+  assert.equal((await post(page,education,{...stamp,expectedRevision:stamp.expectedRevision-1})).status,409);
+  assert.equal((await post(page,education,{...stamp,audience:"student"})).status,422);
+  assert.equal((await post(page,student,{...stamp,format:"invalid"})).status,422);
+  assert.equal((await post(page,education,{...stamp,space:"f".repeat(64)})).status,404);
+  const hostile=await context.newPage();await hostile.goto("https://other.invalid/");
+  const foreign=await post(hostile,"/scoped/v1/download/education",stamp);assert.equal(foreign.status,403);
+  const other=await browser.newContext({ignoreHTTPSErrors:true}),otherPage=await other.newPage();await otherPage.goto("https://example.invalid/");
+  assert.equal((await post(otherPage,"/research/v1/auth/login",{username:otherUsername,secret:otherPassword})).status,200);
+  assert.equal((await post(otherPage,education,stamp)).status,404);await other.close();
+  async function download(route,body){
+   const event=page.waitForEvent("download");
+   const meta=await page.evaluate(async({route,body})=>{
+    const r=await fetch(route,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+    if(!r.ok)throw Error("Download failed "+r.status);
+    const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download=r.headers.get("content-disposition").match(/filename="([^"]+)"/)[1];a.click();
+    // Revocation after Chromium has started the download is sufficient for the fixture.
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    return {cache:r.headers.get("cache-control"),type:blob.type};
+   },{route,body});
+   const d=await event;assert.equal(await d.failure(),null);assert.equal(meta.cache,"no-store");const bytes=fs.readFileSync(await d.path());await d.delete();return {bytes,meta,name:d.suggestedFilename()};
+  }
+  const x=await download(education,stamp);assert.match(x.name,/\.xlsx$/);assert.equal(x.meta.type,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  assert.deepEqual(x.bytes,Buffer.from(bridge.educationFiles(expected.e).xlsx()));
+  const y=await download(student,{...stamp,format:"weekly"});assert.equal(y.meta.type,"image/png");assert.ok(pngSize(y.bytes).width>=800);
+  const mobile=await download(student,{...stamp,format:"mobile"});assert.equal(mobile.meta.type,"application/zip");const parts=storeParts(mobile.bytes);assert.equal(parts.size,7);
+  for(const [name,bytes] of parts){assert.match(name,/^mobile-day-[0-6]-part-1\.png$/);assert.equal(pngSize(bytes).width,840);}
+  // Hold a real PNG render after its first authorized snapshot. Another request
+  // is refused while the slot is occupied. Revoke the grant before rendering
+  // continues; the second exact authorization must refuse the attachment.
+  let enteredResolve;const entered=new Promise(ok=>enteredResolve=ok),gate=new Promise(ok=>release=ok);
+  interrupt=async()=>{enteredResolve();await gate;await revokeManager();};
+  const race=post(page,student,{...stamp,format:"weekly"});
+  let waitTimer;try{await Promise.race([entered,new Promise((_,no)=>waitTimer=setTimeout(()=>no(Error("Render race did not enter")),10000))]);}finally{clearTimeout(waitTimer);}
+  const busy=await post(page,education,stamp);assert.equal(busy.status,503);assert.equal(busy.disposition,null);
+  release();const revoked=await race;assert.equal(revoked.status,404);assert.equal(revoked.disposition,null);
+  assert.equal((await post(page,"/research/v1/auth/logout",{})).status,200);
+  assert.equal((await post(page,education,stamp)).status,401);await context.close();
+  console.log("Actual HTTPS browser attachments: exact education XLSX, weekly PNG and seven mobile PNG ZIP entries, stale/scope/origin/logout refusal passed.");
+ }finally{if(release)release();if(browser)await browser.close();if(renderer)await renderer.close();if(proxy){proxy.closeAllConnections();if(proxy.listening)await new Promise(ok=>proxy.close(ok));}}
+};

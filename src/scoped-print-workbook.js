@@ -5,11 +5,12 @@ const {createScheduleWorkbook}=require("./export-files");
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',NS="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const x=v=>[...String(v??"")].filter(c=>{const n=c.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff}).join("").replace(/_x([0-9a-f]{4})_/gi,"_x005F_x$1_").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
-function zip(parts){
+function zip(parts,{maxEntryBytes=4_000_000,maxTotalBytes=16_000_000,maxEntries=32}={}){
+ if(!(parts instanceof Map)||parts.size<1||parts.size>maxEntries)throw Error("Invalid ZIP entries");
  const local=[],central=[];let offset=0,size=0;
  for(const [name,value] of parts){
   if(!/^[A-Za-z0-9_./\[\]-]+$/.test(name)||name.startsWith("/")||name.split("/").includes(".."))throw Error("Invalid workbook part");
-  const file=Buffer.from(name),data=Buffer.from(value);if(data.length>4_000_000||offset+data.length>16_000_000)throw Error("Workbook exceeds size bound");
+  const file=Buffer.from(name),data=Buffer.isBuffer(value)?value:Buffer.from(value);if(file.length>255||data.length>maxEntryBytes||offset+30+file.length+data.length>maxTotalBytes)throw Error("ZIP exceeds size bound");
   let crc=0xffffffff;for(const b of data)crc=crcTable[(crc^b)&255]^(crc>>>8);crc=(crc^0xffffffff)>>>0;
   const h=Buffer.alloc(30+file.length);h.writeUInt32LE(0x04034b50);h.writeUInt16LE(20,4);h.writeUInt16LE(33,12);h.writeUInt32LE(crc,14);h.writeUInt32LE(data.length,18);h.writeUInt32LE(data.length,22);h.writeUInt16LE(file.length,26);file.copy(h,30);local.push(h,data);
   const c=Buffer.alloc(46+file.length);c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(33,14);c.writeUInt32LE(crc,16);c.writeUInt32LE(data.length,20);c.writeUInt32LE(data.length,24);c.writeUInt16LE(file.length,28);c.writeUInt32LE(offset,42);file.copy(c,46);central.push(c);size+=c.length;offset+=h.length+data.length;
@@ -49,4 +50,4 @@ function scopedPrintWorkbook(meta,rows,widths,name){
  parts.set("xl/workbook.xml",parts.get("xl/workbook.xml").replace("</sheets>","</sheets><definedNames><definedName name=\"_xlnm.Print_Area\" localSheetId=\"1\">"+x(quoted+"!$A$1:$O$"+last)+"</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"1\">"+x(quoted+"!$1:$7")+"</definedName></definedNames>"));
  return {workbookParts:()=>new Map(parts),xlsx:()=>zip(parts)};
 }
-module.exports={scopedPrintWorkbook};
+module.exports={scopedPrintWorkbook,zipScopedParts:zip};

@@ -291,3 +291,6 @@ The executable must reject prior candidate evidence-table shapes even when migra
 
 
 Scaled stopped-store recovery must authenticate the fsynced staging inode against independently reread bounded stopped source bytes. Record separately measured backup, verification and isolated restore costs; a larger bounded qualification watchdog is not a service performance claim.
+
+
+Actual downloads must be authorized and revision-pinned, with no-store attachments and bounded offline rendering; reauthorize after slow generation, never silently deliver a partial PNG batch or private student data.
