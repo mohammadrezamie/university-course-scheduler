@@ -163,3 +163,7 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Add faculty-only read-only screen and 112 shared cases; exact CI pending.
 - [ ] Verify parent and both reference/runtime lanes; implement rooms, timing profiles/slots, sections, accumulated load, conflicts, bounded planner and outputs before any full assignment acceptance.
+
+- [x] #51 planning inputs and #52 faculty screen passed and merged.
+- [x] Implement explicit provisional timing profile and custom slots with schema-9 recovery candidate.
+- [ ] Verify timing CI; implement lower-credit rule patterns, room/resource availability and canonical section lifecycle; qualify full planner/output/runtime parity.
