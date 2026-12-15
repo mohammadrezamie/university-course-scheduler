@@ -94,3 +94,6 @@ Use current security-maintained LTS/stable tools, portable domain contracts, exp
 Use a common modular-monolith architecture and language-neutral, versioned domain contracts in both Vahedchi products. Compiled backend candidates (Rust/Axum, Go/net/http, official Laravel Rust/Go) must demonstrate semantics, security, recovery, license and resource gates before replacement; beta framework candidates may be selected for implementation and considered for production only after the documented qualification and owner release gates. Do not fork academic rule semantics or authorize competing writers. See docs/COMPILED_BACKEND_ADR.md.
 
 The common primary backend engineering candidate is Laravel Rust; preserve portable contracts and the verified fallback. Adopt relevant DarsChin skills with attribution and applicable Tekin resource/update principles. Quality and server safety take precedence over a rushed technology decision. See docs/SHARED_STACK_DECISION.md.
+
+## Documentation continuity
+Record material decisions and supersessions, exact test outcomes, outstanding gates, migration and rollback in the repository and reciprocal successor record. See docs/DECISIONS.md and docs/EVIDENCE.json. Do not equate merged source with live deployment or put private data in public records.

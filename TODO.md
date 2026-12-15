@@ -66,3 +66,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Shared stack decision and adapted DarsChin/Tekin engineering skill, pinned Laravel Rust test-only HTTP contract pilot (CI and lock review pending).
 - [ ] Qualify pinned dependency lock/security and full authenticated Laravel Rust vertical slice, isolated SQLite migrations/atomic audit/recovery, actual UI and exports; compare Go/Node on same host profile; do not activate production.
+
+- [x] Record initial Laravel Rust compile failure, correct tuple compatibility, add decision/evidence register and consistency check (corrected CI pending).
+- [ ] Verify corrected HTTP corpus/rejections; capture and commit exact Cargo.lock, review license/advisories, rerun locked CI before integration.

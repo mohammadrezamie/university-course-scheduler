@@ -23,3 +23,6 @@ Existing candidate service limits (MemoryHigh 256 MiB, MemoryMax 512 MiB, CPUQuo
 
 ## Study references
 DarsChin pinned #506 skill toolkit and phase-one technology and Tekin modernization roadmap/continuous updates/CI budget were inspected; see REFERENCE_REUSE.md and the shared engineering skill. Laravel Rust exact starter and framework patterns reviewed at the pinned sources there; use installed crate docs for future work. No copied private source/settings, no paid cloud or service. 
+
+## Qualification checkpoint
+Initial Laravel Rust run [49429295563](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49429295563) failed at app test compilation (E0277: framework validation does not project tuple fields); framework compiled, HTTP cases did not run. Node/build/browser and native Go/Rust checks passed (49429295432, 49429295418) on head 09d66bbfa38ba6bab70e3a881153962d71e9dec4. Corrected with bounded vectors, additional malformed-span cases. New CI pending; capture exact lock from candidate logs/artifact and review. See [decision register](DECISIONS.md) and [evidence ledger](EVIDENCE.json).

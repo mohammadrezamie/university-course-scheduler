@@ -10,7 +10,8 @@ mod tests {
     use serde::Deserialize;
     use serde_json::{json, Value};
 
-    type Span = (u16, u16);
+    // Laravel 0.3 validation projects vectors, not tuple fields. Preserve JSON arrays.
+    type Span = Vec<u16>;
 
     #[derive(Deserialize, laravel::validation::Validate)]
     #[serde(deny_unknown_fields)]
@@ -20,30 +21,30 @@ mod tests {
         active: Vec<Span>,
     }
 
-    fn valid(s: Span) -> bool {
-        s.0 < s.1 && s.1 < 1440
+    fn valid(s: &Span) -> bool {
+        s.len() == 2 && s[0] < s[1] && s[1] < 1440
     }
 
     fn evaluate(mut input: TimeCase) -> Option<Value> {
-        if !valid(input.target)
+        if !valid(&input.target)
             || input.confirmed.len() > 64
             || input.active.len() > 64
-            || !input.confirmed.iter().chain(&input.active).copied().all(valid)
+            || !input.confirmed.iter().chain(&input.active).all(valid)
         {
             return None;
         }
         let target = input.target;
-        input.confirmed.sort_unstable_by_key(|s| s.0);
-        let mut end = target.0;
+        input.confirmed.sort_unstable_by_key(|s| s[0]);
+        let mut end = target[0];
         for span in input.confirmed {
-            if span.0 > end {
+            if span[0] > end {
                 break;
             }
-            end = end.max(span.1);
+            end = end.max(span[1]);
         }
         Some(json!({
-            "covered": end >= target.1,
-            "overlap": input.active.iter().any(|s| target.0 < s.1 && s.0 < target.1)
+            "covered": end >= target[1],
+            "overlap": input.active.iter().any(|s| target[0] < s[1] && s[0] < target[1])
         }))
     }
 
@@ -93,6 +94,10 @@ mod tests {
             json!({"target":[480,630],"confirmed":[[480,1440]],"active":[]}),
             json!({"target":[480,630],"confirmed":vec![[480,630];65],"active":[]}),
             json!({"target":[480,630],"confirmed":[]}),
+            json!({"target":[480],"confirmed":[],"active":[]}),
+            json!({"target":[480,630,631],"confirmed":[],"active":[]}),
+            json!({"target":[480,630],"confirmed":[[]],"active":[]}),
+            json!({"target":[480,630],"confirmed":[],"active":[[630,480]]}),
         ] {
             app.post("/research/v1/time-rules").json(input).await.assert_status(422);
         }

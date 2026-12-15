@@ -16,7 +16,8 @@
     "deploy:preflight": "node deploy/preflight.cjs",
     "recovery": "node scripts/recovery.js",
     "local:init-empty": "node scripts/local-workspace.js init-empty",
-    "perf:baseline": "node scripts/performance-baseline.cjs"
+    "perf:baseline": "node scripts/performance-baseline.cjs",
+    "docs:check": "node scripts/check-documentation.cjs"
   },
   "engines": {
     "node": "^22.24.0 || ^26.15.0"

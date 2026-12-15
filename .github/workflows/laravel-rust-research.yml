@@ -28,7 +28,13 @@ jobs:
       - name: Generate oracle corpus and resolve initial lock
         run: |
           node scripts/compiled-time-conformance.cjs --json > research/laravel-rust/time-cases.generated.json
-          cargo +1.100.1 generate-lockfile --manifest-path research/laravel-rust/Cargo.toml
+          if [ ! -f research/laravel-rust/Cargo.lock ]; then
+            cargo +1.100.1 generate-lockfile --manifest-path research/laravel-rust/Cargo.toml
+          fi
+          sha256sum research/laravel-rust/Cargo.lock
+          echo VCH_CARGO_LOCK_BEGIN
+          cat research/laravel-rust/Cargo.lock
+          echo VCH_CARGO_LOCK_END
       - name: Exercise actual framework in process
         run: cargo +1.100.1 test --locked --manifest-path research/laravel-rust/Cargo.toml
       - name: Preserve candidate dependency resolution for review

@@ -16,3 +16,5 @@ Technology modernization: follow [technology strategy](docs/TECHNOLOGY_STRATEGY.
 For compiled-backend experiments read docs/COMPILED_BACKEND_ADR.md. Native candidates are isolated, non-authoritative; do not activate a second writer, expose a pilot to real data, add a beta production dependency or claim parity from a narrow kernel.
 
 Latest owner stack decision: [shared stack](docs/SHARED_STACK_DECISION.md) supersedes the blanket beta exclusion in earlier ADRs; read [.agents/skills/vahedchi-shared-engineering/SKILL.md](.agents/skills/vahedchi-shared-engineering/SKILL.md) before stack/API/resource work. Laravel Rust is the primary engineering candidate, not an authorized production runtime. Study the applicable pinned DarsChin skills and exact installed Laravel docs, no remote installer or private host mutation.
+
+Read docs/DECISIONS.md and docs/EVIDENCE.json with handoff. Record exact head, pass/fail/skip/pending, rollback and remaining gates, and reciprocal successor record. Run npm run docs:check. Local consistency is not live CI verification.

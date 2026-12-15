@@ -1,0 +1,18 @@
+# Vahedchi decision register
+
+Current index, 2026-12-15. GitHub source and actual exact-head evidence are authoritative. Accepted direction is not implementation or production authorization. Later explicit supersessions control; retain historical failures.
+
+| ID | Status | Decision | Remaining gate |
+| --- | --- | --- | --- |
+| VC-001 | Accepted | [V1 and successor](VAHEDCHI_V1_TRANSITION.md): manager release then full Vahedchi | preserve six logos, stable IDs, history; domain pending |
+| VC-002 | Accepted | [Accounts and academic scope](ACCOUNT_AND_ACADEMIC_SCOPE.md): equal invited members, protected root, multi-term history | reviewed policy and security |
+| VC-003 | Accepted | [Durability](DATA_DURABILITY.md), [recovery](COORDINATED_RECOVERY.md), [mapping](SUCCESSOR_MAPPING.md): one writer, explicit migration and paired recovery | no live import or credential/session transfer |
+| VC-004 | Accepted | [Host kit](SHARED_HOST_DEPLOYMENT.md): Iran access, isolated host and zero mandatory additional cost | preflight, other-service health, TLS, recovery, owner approval |
+| VC-005 | Partially superseded by VC-006 | [Compiled ADR](COMPILED_BACKEND_ADR.md): original stable-only restriction | Node reference and narrow native parity retained |
+| VC-006 | Accepted architecture / candidate runtime | [Shared stack](SHARED_STACK_DECISION.md): Laravel Rust 0.3.0 candidate, beta permitted if best; shared modular monolith, versioned contracts, React/TS/Vite/Tailwind, SQLite first | full parity, lock/license/security, capacity, recovery and release |
+| VC-007 | Accepted | [Reuse](REFERENCE_REUSE.md): approved DarsChin/Tekin skills, provenance and license | no private settings or unrelated edits |
+| VC-008 | Accepted | [Evidence](EVIDENCE.json), [handoff](../PROJECT_STATE.md), [roadmap](../TODO.md), [history](../CHANGELOG.md): durable documentation in both repos | [DarsChin PR #533](https://github.com/mohammadrezamie/DarsChin/pull/533) draft, not main |
+
+Each material change records decision/reason, source and exact tested head, actual outcomes including failed/skipped/pending, scope, limitations, compatibility, dependency/license, rollback, resource impact and next gate. Update handoff/requirements/roadmap/history and reciprocal record. Keep historical SHA evidence; never embed circular current SHA. No private records in Git. Run npm run docs:check (local consistency, not remote verification).
+
+Node remains synthetic reference. Laravel Rust test-only; initial compile failed, correction pending. No actual deployment or data migration.
