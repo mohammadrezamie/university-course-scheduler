@@ -17,3 +17,5 @@
 #file-page-note{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}#file-filter input{width:100%}
 
 .audit-filters{display:flex;flex-wrap:wrap;gap:12px}.audit-filters label{min-width:min(100%,240px)}.audit-list{padding:0;list-style:none}.audit-list li{margin-block:8px}.audit-list details{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--canvas)}.audit-list summary{cursor:pointer;min-height:44px;overflow-wrap:anywhere}.audit-list pre{white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;max-height:360px;overflow:auto;background:white;border-radius:6px;padding:10px;font-size:13px}.audit-list summary:focus-visible{outline-offset:3px}#history-heading:focus-visible{outline:2px solid var(--action);outline-offset:3px}
+
+.agenda-break{position:absolute;inset-inline-end:0;width:6px;min-height:1px;background:repeating-linear-gradient(45deg,#754500 0 2px,#fff2df 2px 4px);pointer-events:none}.agenda-timing{margin-block-start:5px;line-height:1.75}#education-review{margin-block:12px}#education-review table{min-width:320px}#education-review td:first-child{width:60%}

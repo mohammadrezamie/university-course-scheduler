@@ -76,6 +76,36 @@
   return {courses:d.courses.length,instructors:d.instructors.length,groups:d.offerings.length,contextSessions:d.sessions.filter(x=>x.state==="draft").length,
    demand:{known,unknown,requested,assigned,remaining,excess,page:d.pages.demand.length,more:!!d.more.demand},archived:!!(s.file.archived||s.term.archived)};
  }
+ // Exact session timing: reserve the whole occupied interval, do not infer missing teaching evidence.
+ function sessionTiming(x){
+  if(x.teachingSegments==null){need(x.teachingMinutes==null,"Missing timing segments");return {teachingMinutes:null,segments:[],breaks:[]};}
+  need(Array.isArray(x.teachingSegments)&&x.teachingSegments.length>=1&&x.teachingSegments.length<=20,"Invalid teaching segments");
+  let at=x.startMinute,total=0;const breaks=[],segments=[];
+  for(const s of x.teachingSegments){
+   need(Number.isSafeInteger(s.startMinute)&&Number.isSafeInteger(s.endMinute)&&s.startMinute>=at&&s.endMinute>s.startMinute&&s.endMinute<=x.endMinute&&["theory","practical"].includes(s.kind),"Invalid teaching segment");
+   if(s.startMinute>at)breaks.push({startMinute:at,endMinute:s.startMinute});segments.push({startMinute:s.startMinute,endMinute:s.endMinute,kind:s.kind});total+=s.endMinute-s.startMinute;at=s.endMinute;
+  }
+  need(segments[0].startMinute===x.startMinute&&at===x.endMinute&&total===x.teachingMinutes,"Invalid teaching totals");
+  return {teachingMinutes:total,segments,breaks};
+ }
+ function educationReview(s){
+  need(s?.schema==="scoped-report-v1"&&s.audience==="education"&&s.publicationAllowed===false&&typeof s.file==="string"&&[s.revision,s.termRevision,s.fileRevision].every(rev)&&Array.isArray(s.offerings)&&s.offerings.length<=1000&&Array.isArray(s.demand)&&s.demand.length<=3000);
+  const str=x=>typeof x==="string"?x:"",key=p=>JSON.stringify([p.file,p.course]),counts=new Map(),groups=new Set(),sessionIds=new Set(),courseIds=new Set();
+  const header=["major","degree","track","programCode","headName"].map(k=>str(s.header?.[k]));
+  let sessions=0,participants=0,unassignedComponents=0,unknownComponents=0,missingGroup=0,missingExam=0,missingInstructor=0,unknownSeats=0,unmet=0,unknownDemand=0;
+  for(const o of s.offerings){
+   need(typeof o.id==="string"&&!groups.has(o.id)&&Array.isArray(o.participants)&&o.participants.length>0&&Array.isArray(o.sessions)&&Array.isArray(o.components));groups.add(o.id);participants+=o.participants.length;need(participants<=3000);
+   const keys=new Set();let main=0;
+   for(const p of o.participants){need(typeof p.file==="string"&&typeof p.course==="string"&&!keys.has(key(p))&&["main","equivalent"].includes(p.kind)&&(p.seats===null||Number.isSafeInteger(p.seats)&&p.seats>=0));keys.add(key(p));if(p.kind==="main")main++;if(p.seats===null)unknownSeats++;if(p.file===s.file)counts.set(p.course,(counts.get(p.course)||0)+1);}
+   need(main===1&&o.participants.some(p=>p.file===s.file));
+   if(!str(o.groupNumber))missingGroup++;if(!str(o.details?.examDate)||!str(o.details?.examTime))missingExam++;
+   if(!o.components.length)unknownComponents++;for(const comp of o.components){need(Number.isSafeInteger(comp.activeDraftSessions)&&comp.activeDraftSessions>=0);if(!comp.activeDraftSessions)unassignedComponents++;}
+   for(const x of o.sessions){need(typeof x.id==="string"&&!sessionIds.has(x.id)&&++sessions<=3000&&Array.isArray(x.courses)&&x.courses.length&&x.courses.every(p=>keys.has(key(p)))&&new Set(x.courses.map(key)).size===x.courses.length);sessionIds.add(x.id);if(!str(x.details?.givenName)||!str(x.details?.familyName))missingInstructor++;}
+  }
+  for(const d of s.demand){need(typeof d.course==="string"&&!courseIds.has(d.course)&&(d.requested===null||Number.isSafeInteger(d.requested)&&d.requested>=0&&d.requested<=1000000));courseIds.add(d.course);if(d.requested===null)unknownDemand++;else unmet+=Math.max(0,d.requested-(counts.get(d.course)||0));}
+  need(Array.isArray(s.externalDeliveries)&&s.externalDeliveries.every(e=>e.resourceBooking===false&&["inbound","outbound"].includes(e.direction)&&["pending","confirmed"].includes(e.status)));
+  return {header,groups:groups.size,sessions,participants,unassignedComponents,unknownComponents,missingGroup,missingExam,missingInstructor,unknownSeats,unmet,unknownDemand,external:s.externalDeliveries.length,revision:s.revision,termRevision:s.termRevision,fileRevision:s.fileRevision,archived:!!s.archived,termLabel:str(s.termLabel),fileLabel:str(s.fileLabel)};
+ }
  // Only the revision-pinned student projection is accepted. Copy an explicit allowlist into the view.
  function studentAgenda(snapshot){
   need(snapshot?.schema==="scoped-report-v1"&&snapshot.audience==="student"&&snapshot.publicationAllowed===false&&typeof snapshot.file==="string"&&Array.isArray(snapshot.offerings)&&snapshot.offerings.length<=1000);
@@ -87,11 +117,11 @@
    need(Array.isArray(o.participants)&&o.participants.length>0&&o.participants.every(x=>x.file===snapshot.file)&&new Set(o.participants.map(key)).size===o.participants.length&&Array.isArray(o.sessions));
    for(const x of o.sessions){need(Array.isArray(x.courses)&&x.courses.length>0&&new Set(x.courses.map(key)).size===x.courses.length);
     const linked=x.courses.map(y=>{const p=o.participants.find(p=>key(p)===key(y));need(p,"Nonlocal course link");return p;});
-    add({id:x.id,day:x.day,startMinute:x.startMinute,endMinute:x.endMinute,title:linked.map(p=>str(p.name)).join(" / "),instructor:str(x.instructor),room:str(x.room),group:str(o.groupNumber)||String(index+1),provisional:!str(o.groupNumber),external:false,coverageUnknown:x.coverageUnknown===true});
+    add({id:x.id,day:x.day,startMinute:x.startMinute,endMinute:x.endMinute,title:linked.map(p=>str(p.name)).join(" / "),instructor:str(x.instructor),room:str(x.room),group:str(o.groupNumber)||String(index+1),provisional:!str(o.groupNumber),external:false,coverageUnknown:x.coverageUnknown===true,...sessionTiming(x)});
    }
   }
   for(const x of snapshot.externalDeliveries||[]){need(x.direction==="outbound"&&x.status==="confirmed"&&x.resourceBooking===false);
-   add({id:"external:"+x.id,day:x.day,startMinute:x.startMinute,endMinute:x.endMinute,title:str(x.name),instructor:str(x.reportedInstructor),room:"",group:str(x.groupNumber),provisional:!str(x.groupNumber),external:true,coverageUnknown:false});
+   add({id:"external:"+x.id,day:x.day,startMinute:x.startMinute,endMinute:x.endMinute,title:str(x.name),instructor:str(x.reportedInstructor),room:"",group:str(x.groupNumber),provisional:!str(x.groupNumber),external:true,coverageUnknown:false,teachingMinutes:null,segments:[],breaks:[]});
   }
   const start=Math.min(480,...items.map(x=>x.startMinute)),end=Math.max(1110,...items.map(x=>x.endMinute));
   const days=Array.from({length:7},(_,day)=>{const sessions=items.filter(x=>x.day===day).sort((a,b)=>a.startMinute-b.startMinute||b.endMinute-a.endMinute||a.id.localeCompare(b.id));let cluster=[],ends=[],max=-1;
@@ -334,9 +364,9 @@
     return adopt(v);
    }),
    report:audience=>run(async()=>{need(["student","education"].includes(audience));const p=stamp(),v=pinned(await api("report/snapshot",{...p,audience}),p,true);received(v.schema==="scoped-report-v1"&&v.space===p.space&&v.term===p.term&&v.file===p.file&&v.audience===audience&&v.publicationAllowed===false);return copy(v);}),
-   download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&type==="image/png"?"png":kind==="student"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
+   download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));need(kind==="student"||format==="weekly");const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&format==="weekly"&&type==="image/png"?"png":kind==="student"&&format==="mobile"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,filterFilePage,filterHistoryPage};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,educationReview,filterFilePage,filterHistoryPage};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);

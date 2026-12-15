@@ -1,7 +1,8 @@
 /** Explicit view DTOs only; the existing authenticated client remains sole transport/revision authority. */
 export type Demand = Readonly<{known:number;unknown:number;requested:number;assigned:number;remaining:number;excess:number;page:number;more:boolean}>;
 export type Overview = Readonly<{courses:number;instructors:number;groups:number;contextSessions:number;demand:Demand;archived:boolean}>;
-export type Session = Readonly<{id:string;day:number;startMinute:number;endMinute:number;title:string;instructor:string;room:string;group:string;provisional:boolean;external:boolean;coverageUnknown:boolean;lane:number;lanes:number}>;
+export type TimingInterval=Readonly<{startMinute:number;endMinute:number}>;
+export type Session = Readonly<{teachingMinutes:number|null;segments:readonly (TimingInterval & Readonly<{kind:"theory"|"practical"}>)[];breaks:readonly TimingInterval[];id:string;day:number;startMinute:number;endMinute:number;title:string;instructor:string;room:string;group:string;provisional:boolean;external:boolean;coverageUnknown:boolean;lane:number;lanes:number}>;
 export type Day = Readonly<{day:number;sessions:readonly Session[]}>;
 export type Agenda = Readonly<{start:number;end:number;days:readonly Day[];count:number;revision:number;termLabel:string;fileLabel:string}>;
 export type DayChoice = "all"|"0"|"1"|"2"|"3"|"4"|"5"|"6";
