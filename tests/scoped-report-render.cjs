@@ -1,5 +1,5 @@
 "use strict";
-const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright"),bridge=require("../src/scoped-export-bridge"),{studentPng,pngSize}=require("../src/scoped-student-png.cjs");
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright"),bridge=require("../src/scoped-export-bridge"),{studentPng,pngSize,verifyPixels}=require("../src/scoped-student-png.cjs");
 (async()=>{
  const {education,student,student2}=JSON.parse(fs.readFileSync(0,"utf8"));
  const out=process.env.VAHEDCHI_REPORT_ARTIFACTS||"/tmp/vch-scoped-report";fs.mkdirSync(out,{recursive:true});
@@ -9,6 +9,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
   for(const [name,s] of [["program-a",student],["program-b",student2]]){
    const result=await studentPng(browser,s);assert.equal(result.mode,"weekly");assert.equal(result.files.length,1);
    const p=result.files[0];assert.deepEqual(pngSize(p.bytes),{width:p.width,height:p.height});assert.ok(p.width>=1800&&p.height>=1000);
+   assert.throws(()=>verifyPixels(p.bytes,[{x:1,y:1,rgb:[0,0,0],label:"intentional wrong sample"}]),/pixel mismatch/);
    fs.writeFileSync(path.join(out,name+".png"),p.bytes);
   }
   const dense=structuredClone(student);
