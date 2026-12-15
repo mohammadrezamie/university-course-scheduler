@@ -194,3 +194,91 @@ async fn explicit_provisional_timing_and_atomic_denials()->laravel::Result<()> {
     assert_eq!(db.query("SELECT count(*) FROM timing_audit").scalar::<i64>().await?,Some(3));
     db.close().await;Ok(())
 }
+
+
+// Generate only from an explicit validated profile. At most 1439 teaching minutes per day;
+// linear in the day length, no unbounded candidate cross product.
+fn theory_patterns(p:&Profile,credits:i64)->Vec<Value>{
+    if !valid_profile(p)||!(1..=3).contains(&credits){return Vec::new();}
+    let required=(credits*p.theory_minutes_per_credit) as usize;
+    let minutes:Vec<i64>=(p.day_start_minute..p.day_end_minute)
+        .filter(|m|!p.breaks.iter().any(|b|b[0]<=*m&&*m<b[1])).collect();
+    let mut result=Vec::new();
+    for chunk in minutes.chunks_exact(required){
+        let start=chunk[0];let end=chunk[chunk.len()-1]+1;
+        let mut segments=Vec::<Vec<i64>>::new();
+        for m in chunk{
+            if let Some(last)=segments.last_mut(){if last[1]==*m{last[1]+=1;continue;}}
+            segments.push(vec![*m,*m+1]);
+        }
+        let id=format!("T{}_{:02}{:02}",credits,start/60,start%60);
+        result.push(json!({"id":id,"theoryCredits":credits,"practicalCredits":0,"startMinute":start,"endMinute":end,
+            "segments":segments,"teachingMinutes":required,"occupiedMinutes":end-start}));
+    }
+    result
+}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct TheoryPreview {expected_revision:i64,term:String,credits:i64}
+pub(super) async fn theory_preview(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:TheoryPreview=request.parse()?;
+    laravel::abort_unless(term_valid(&input.term)&&(0..MAX_REV).contains(&input.expected_revision)&&(1..=3).contains(&input.credits),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        academic::actor(tx,&token).await?;
+        let revision=tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?.expect("migration");
+        laravel::abort_unless(revision==input.expected_revision,409)?;
+        let term=tx.query("SELECT archived FROM terms WHERE id=?").bind(&input.term).select_one().await?;
+        laravel::abort_unless(term.is_some(),404)?;
+        let archived=term.expect("term").try_get::<i64>("archived")?==1;
+        let p=load_profile(tx,&input.term).await?;
+        laravel::abort_unless(p.is_some(),409)?;
+        let p=p.expect("profile");
+        Ok(json!({"scope":"theory-preview-only","revision":revision,"term":input.term,"archived":archived,
+            "credits":input.credits,"days":p.days,"provisional":true,"persisted":false,"slots":theory_patterns(&p,input.credits)}))
+    }).await?;
+    Ok(Json(result).with_header("cache-control","no-store"))
+}
+
+#[test]
+fn shared_theory_patterns_and_multi_break_extension(){
+    let f:Value=serde_json::from_str(include_str!("../../../../contracts/theory-slot-preview/v1/cases.json")).expect("fixture");
+    let cases=f["cases"].as_array().expect("cases");assert_eq!(cases.len(),54);
+    for c in cases{
+        let mut p:Profile=serde_json::from_value(synthetic_profile()).expect("profile");
+        p.day_start_minute=c["start"].as_i64().unwrap();p.day_end_minute=c["end"].as_i64().unwrap();
+        p.theory_minutes_per_credit=c["minutesPerCredit"].as_i64().unwrap();
+        p.breaks=serde_json::from_value(c["breaks"].clone()).unwrap();
+        assert_eq!(json!(theory_patterns(&p,c["credits"].as_i64().unwrap())),c["expected"],"case {c}");
+    }
+    let mut p:Profile=serde_json::from_value(synthetic_profile()).expect("profile");
+    p.day_start_minute=480;p.day_end_minute=720;p.breaks=vec![vec![540,550],vec![600,620]];
+    let a=theory_patterns(&p,3);
+    assert_eq!(a.len(),1);
+    assert_eq!(a[0],json!({"id":"T3_0800","theoryCredits":3,"practicalCredits":0,"startMinute":480,"endMinute":660,
+        "segments":[[480,540],[550,600],[620,660]],"teachingMinutes":150,"occupiedMinutes":180}));
+}
+#[tokio::test]
+async fn theory_preview_is_revision_pinned_and_never_persists()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;let app=app(dir.path(),true);
+    app.command("migrate").await.assert_successful();let db=connection(&app).await?;
+    let secret=accounts::seed(&db,"synthetic-root","root","root").await?;let token=accounts::login_token(&app,"root",&secret).await;
+    browser(&app,"/research/v1/academic/term/create").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":0,"name":"First"})).await.assert_ok();
+    let route="/research/v1/timing/theory-preview";
+    let c=|rev:i64,credits:i64|json!({"expectedRevision":rev,"term":"T-R-1","credits":credits});
+    browser(&app,route).json(c(1,1)).await.assert_status(401);
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(c(1,1)).await.assert_status(409);
+    browser(&app,"/research/v1/timing/profile/create").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":1,"term":"T-R-1","profile":synthetic_profile()})).await.assert_ok();
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(c(1,2)).await.assert_status(409);
+    browser(&app,route).cookie(SESSION_COOKIE,&token).json(c(2,4)).await.assert_status(422);
+    let p:Profile=serde_json::from_value(synthetic_profile())?;
+    for credits in 1..=3{
+        browser(&app,route).cookie(SESSION_COOKIE,&token).json(c(2,credits)).await.assert_ok().assert_exact_json(json!({
+            "scope":"theory-preview-only","revision":2,"term":"T-R-1","archived":false,"credits":credits,
+            "days":["Saturday","Sunday"],"provisional":true,"persisted":false,"slots":theory_patterns(&p,credits)}));
+    }
+    assert_eq!(db.query("SELECT count(*) FROM timing_slots").scalar::<i64>().await?,Some(0));
+    assert_eq!(db.query("SELECT count(*) FROM timing_audit").scalar::<i64>().await?,Some(1));
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(2));
+    db.close().await;Ok(())
+}

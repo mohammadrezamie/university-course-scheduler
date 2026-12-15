@@ -158,6 +158,7 @@ mod tests {
                     route.post("/research/v1/resources/room/create", resources::room);
                     route.post("/research/v1/resources/availability/save", resources::availability);
                     route.post("/research/v1/resources/expected-size/save", resources::size);
+                    route.post("/research/v1/timing/theory-preview", timing::theory_preview);
                     route.post("/research/v1/timing/read", timing::read);
                     route.post("/research/v1/timing/profile/create", timing::create_profile);
                     route.post("/research/v1/timing/slot/create", timing::create_slot);

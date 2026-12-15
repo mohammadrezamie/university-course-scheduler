@@ -1,0 +1,4217 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "credits": 1,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 1110,
+      "breaks": [],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 520,
+          "segments": [
+            [
+              480,
+              520
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_0840",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 520,
+          "endMinute": 560,
+          "segments": [
+            [
+              520,
+              560
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_0920",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 560,
+          "endMinute": 600,
+          "segments": [
+            [
+              560,
+              600
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1000",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 640,
+          "segments": [
+            [
+              600,
+              640
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1040",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 640,
+          "endMinute": 680,
+          "segments": [
+            [
+              640,
+              680
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1120",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 680,
+          "endMinute": 720,
+          "segments": [
+            [
+              680,
+              720
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1200",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 760,
+          "segments": [
+            [
+              720,
+              760
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1240",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 760,
+          "endMinute": 800,
+          "segments": [
+            [
+              760,
+              800
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1320",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 800,
+          "endMinute": 840,
+          "segments": [
+            [
+              800,
+              840
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1400",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 840,
+          "endMinute": 880,
+          "segments": [
+            [
+              840,
+              880
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1440",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 880,
+          "endMinute": 920,
+          "segments": [
+            [
+              880,
+              920
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1520",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 920,
+          "endMinute": 960,
+          "segments": [
+            [
+              920,
+              960
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1600",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 960,
+          "endMinute": 1000,
+          "segments": [
+            [
+              960,
+              1000
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1640",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 1000,
+          "endMinute": 1040,
+          "segments": [
+            [
+              1000,
+              1040
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1720",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 1040,
+          "endMinute": 1080,
+          "segments": [
+            [
+              1040,
+              1080
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 1110,
+      "breaks": [
+        [
+          730,
+          760
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 520,
+          "segments": [
+            [
+              480,
+              520
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_0840",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 520,
+          "endMinute": 560,
+          "segments": [
+            [
+              520,
+              560
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_0920",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 560,
+          "endMinute": 600,
+          "segments": [
+            [
+              560,
+              600
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1000",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 640,
+          "segments": [
+            [
+              600,
+              640
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1040",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 640,
+          "endMinute": 680,
+          "segments": [
+            [
+              640,
+              680
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1120",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 680,
+          "endMinute": 720,
+          "segments": [
+            [
+              680,
+              720
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1200",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 790,
+          "segments": [
+            [
+              720,
+              730
+            ],
+            [
+              760,
+              790
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 70
+        },
+        {
+          "id": "T1_1310",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 790,
+          "endMinute": 830,
+          "segments": [
+            [
+              790,
+              830
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1350",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 830,
+          "endMinute": 870,
+          "segments": [
+            [
+              830,
+              870
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1430",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 870,
+          "endMinute": 910,
+          "segments": [
+            [
+              870,
+              910
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1510",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 910,
+          "endMinute": 950,
+          "segments": [
+            [
+              910,
+              950
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1550",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 950,
+          "endMinute": 990,
+          "segments": [
+            [
+              950,
+              990
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1630",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 990,
+          "endMinute": 1030,
+          "segments": [
+            [
+              990,
+              1030
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1710",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 1030,
+          "endMinute": 1070,
+          "segments": [
+            [
+              1030,
+              1070
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1750",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 1070,
+          "endMinute": 1110,
+          "segments": [
+            [
+              1070,
+              1110
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          480,
+          510
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0830",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 510,
+          "endMinute": 550,
+          "segments": [
+            [
+              510,
+              550
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_0910",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 550,
+          "endMinute": 590,
+          "segments": [
+            [
+              550,
+              590
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_0950",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 590,
+          "endMinute": 630,
+          "segments": [
+            [
+              590,
+              630
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1030",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 630,
+          "endMinute": 670,
+          "segments": [
+            [
+              630,
+              670
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1110",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 670,
+          "endMinute": 710,
+          "segments": [
+            [
+              670,
+              710
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1150",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 710,
+          "endMinute": 750,
+          "segments": [
+            [
+              710,
+              750
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1230",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 750,
+          "endMinute": 790,
+          "segments": [
+            [
+              750,
+              790
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1310",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 790,
+          "endMinute": 830,
+          "segments": [
+            [
+              790,
+              830
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          630,
+          660
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 520,
+          "segments": [
+            [
+              480,
+              520
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_0840",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 520,
+          "endMinute": 560,
+          "segments": [
+            [
+              520,
+              560
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_0920",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 560,
+          "endMinute": 600,
+          "segments": [
+            [
+              560,
+              600
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1000",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 670,
+          "segments": [
+            [
+              600,
+              630
+            ],
+            [
+              660,
+              670
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 70
+        },
+        {
+          "id": "T1_1110",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 670,
+          "endMinute": 710,
+          "segments": [
+            [
+              670,
+              710
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1150",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 710,
+          "endMinute": 750,
+          "segments": [
+            [
+              710,
+              750
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1230",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 750,
+          "endMinute": 790,
+          "segments": [
+            [
+              750,
+              790
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1310",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 790,
+          "endMinute": 830,
+          "segments": [
+            [
+              790,
+              830
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 510,
+      "breaks": [],
+      "expected": []
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          800,
+          840
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 520,
+          "segments": [
+            [
+              480,
+              520
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_0840",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 520,
+          "endMinute": 560,
+          "segments": [
+            [
+              520,
+              560
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_0920",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 560,
+          "endMinute": 600,
+          "segments": [
+            [
+              560,
+              600
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1000",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 640,
+          "segments": [
+            [
+              600,
+              640
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1040",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 640,
+          "endMinute": 680,
+          "segments": [
+            [
+              640,
+              680
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1120",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 680,
+          "endMinute": 720,
+          "segments": [
+            [
+              680,
+              720
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1200",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 760,
+          "segments": [
+            [
+              720,
+              760
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        },
+        {
+          "id": "T1_1240",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 760,
+          "endMinute": 800,
+          "segments": [
+            [
+              760,
+              800
+            ]
+          ],
+          "teachingMinutes": 40,
+          "occupiedMinutes": 40
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 1110,
+      "breaks": [],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 530,
+          "segments": [
+            [
+              480,
+              530
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_0850",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 530,
+          "endMinute": 580,
+          "segments": [
+            [
+              530,
+              580
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_0940",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 580,
+          "endMinute": 630,
+          "segments": [
+            [
+              580,
+              630
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1030",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 630,
+          "endMinute": 680,
+          "segments": [
+            [
+              630,
+              680
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1120",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 680,
+          "endMinute": 730,
+          "segments": [
+            [
+              680,
+              730
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1210",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 730,
+          "endMinute": 780,
+          "segments": [
+            [
+              730,
+              780
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1300",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 780,
+          "endMinute": 830,
+          "segments": [
+            [
+              780,
+              830
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1350",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 830,
+          "endMinute": 880,
+          "segments": [
+            [
+              830,
+              880
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1440",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 880,
+          "endMinute": 930,
+          "segments": [
+            [
+              880,
+              930
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1530",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 930,
+          "endMinute": 980,
+          "segments": [
+            [
+              930,
+              980
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1620",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 980,
+          "endMinute": 1030,
+          "segments": [
+            [
+              980,
+              1030
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1710",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 1030,
+          "endMinute": 1080,
+          "segments": [
+            [
+              1030,
+              1080
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 1110,
+      "breaks": [
+        [
+          730,
+          760
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 530,
+          "segments": [
+            [
+              480,
+              530
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_0850",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 530,
+          "endMinute": 580,
+          "segments": [
+            [
+              530,
+              580
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_0940",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 580,
+          "endMinute": 630,
+          "segments": [
+            [
+              580,
+              630
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1030",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 630,
+          "endMinute": 680,
+          "segments": [
+            [
+              630,
+              680
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1120",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 680,
+          "endMinute": 730,
+          "segments": [
+            [
+              680,
+              730
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1240",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 760,
+          "endMinute": 810,
+          "segments": [
+            [
+              760,
+              810
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1330",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 810,
+          "endMinute": 860,
+          "segments": [
+            [
+              810,
+              860
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1420",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 860,
+          "endMinute": 910,
+          "segments": [
+            [
+              860,
+              910
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1510",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 910,
+          "endMinute": 960,
+          "segments": [
+            [
+              910,
+              960
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1600",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 960,
+          "endMinute": 1010,
+          "segments": [
+            [
+              960,
+              1010
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1650",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 1010,
+          "endMinute": 1060,
+          "segments": [
+            [
+              1010,
+              1060
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1740",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 1060,
+          "endMinute": 1110,
+          "segments": [
+            [
+              1060,
+              1110
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          480,
+          510
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0830",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 510,
+          "endMinute": 560,
+          "segments": [
+            [
+              510,
+              560
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_0920",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 560,
+          "endMinute": 610,
+          "segments": [
+            [
+              560,
+              610
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1010",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 610,
+          "endMinute": 660,
+          "segments": [
+            [
+              610,
+              660
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1100",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 660,
+          "endMinute": 710,
+          "segments": [
+            [
+              660,
+              710
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1150",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 710,
+          "endMinute": 760,
+          "segments": [
+            [
+              710,
+              760
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1240",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 760,
+          "endMinute": 810,
+          "segments": [
+            [
+              760,
+              810
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          630,
+          660
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 530,
+          "segments": [
+            [
+              480,
+              530
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_0850",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 530,
+          "endMinute": 580,
+          "segments": [
+            [
+              530,
+              580
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_0940",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 580,
+          "endMinute": 630,
+          "segments": [
+            [
+              580,
+              630
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1100",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 660,
+          "endMinute": 710,
+          "segments": [
+            [
+              660,
+              710
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1150",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 710,
+          "endMinute": 760,
+          "segments": [
+            [
+              710,
+              760
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1240",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 760,
+          "endMinute": 810,
+          "segments": [
+            [
+              760,
+              810
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 510,
+      "breaks": [],
+      "expected": []
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          800,
+          840
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 530,
+          "segments": [
+            [
+              480,
+              530
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_0850",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 530,
+          "endMinute": 580,
+          "segments": [
+            [
+              530,
+              580
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_0940",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 580,
+          "endMinute": 630,
+          "segments": [
+            [
+              580,
+              630
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1030",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 630,
+          "endMinute": 680,
+          "segments": [
+            [
+              630,
+              680
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1120",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 680,
+          "endMinute": 730,
+          "segments": [
+            [
+              680,
+              730
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        },
+        {
+          "id": "T1_1210",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 730,
+          "endMinute": 780,
+          "segments": [
+            [
+              730,
+              780
+            ]
+          ],
+          "teachingMinutes": 50,
+          "occupiedMinutes": 50
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 1110,
+      "breaks": [],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 540,
+          "segments": [
+            [
+              480,
+              540
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_0900",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 540,
+          "endMinute": 600,
+          "segments": [
+            [
+              540,
+              600
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1000",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 660,
+          "segments": [
+            [
+              600,
+              660
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1100",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 660,
+          "endMinute": 720,
+          "segments": [
+            [
+              660,
+              720
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1200",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 780,
+          "segments": [
+            [
+              720,
+              780
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1300",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 780,
+          "endMinute": 840,
+          "segments": [
+            [
+              780,
+              840
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1400",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 840,
+          "endMinute": 900,
+          "segments": [
+            [
+              840,
+              900
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1500",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 900,
+          "endMinute": 960,
+          "segments": [
+            [
+              900,
+              960
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1600",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 960,
+          "endMinute": 1020,
+          "segments": [
+            [
+              960,
+              1020
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1700",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 1020,
+          "endMinute": 1080,
+          "segments": [
+            [
+              1020,
+              1080
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 1110,
+      "breaks": [
+        [
+          730,
+          760
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 540,
+          "segments": [
+            [
+              480,
+              540
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_0900",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 540,
+          "endMinute": 600,
+          "segments": [
+            [
+              540,
+              600
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1000",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 660,
+          "segments": [
+            [
+              600,
+              660
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1100",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 660,
+          "endMinute": 720,
+          "segments": [
+            [
+              660,
+              720
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1200",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 810,
+          "segments": [
+            [
+              720,
+              730
+            ],
+            [
+              760,
+              810
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 90
+        },
+        {
+          "id": "T1_1330",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 810,
+          "endMinute": 870,
+          "segments": [
+            [
+              810,
+              870
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1430",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 870,
+          "endMinute": 930,
+          "segments": [
+            [
+              870,
+              930
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1530",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 930,
+          "endMinute": 990,
+          "segments": [
+            [
+              930,
+              990
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1630",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 990,
+          "endMinute": 1050,
+          "segments": [
+            [
+              990,
+              1050
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1730",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 1050,
+          "endMinute": 1110,
+          "segments": [
+            [
+              1050,
+              1110
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          480,
+          510
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0830",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 510,
+          "endMinute": 570,
+          "segments": [
+            [
+              510,
+              570
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_0930",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 570,
+          "endMinute": 630,
+          "segments": [
+            [
+              570,
+              630
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1030",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 630,
+          "endMinute": 690,
+          "segments": [
+            [
+              630,
+              690
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1130",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 690,
+          "endMinute": 750,
+          "segments": [
+            [
+              690,
+              750
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1230",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 750,
+          "endMinute": 810,
+          "segments": [
+            [
+              750,
+              810
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          630,
+          660
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 540,
+          "segments": [
+            [
+              480,
+              540
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_0900",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 540,
+          "endMinute": 600,
+          "segments": [
+            [
+              540,
+              600
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1000",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 690,
+          "segments": [
+            [
+              600,
+              630
+            ],
+            [
+              660,
+              690
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 90
+        },
+        {
+          "id": "T1_1130",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 690,
+          "endMinute": 750,
+          "segments": [
+            [
+              690,
+              750
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1230",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 750,
+          "endMinute": 810,
+          "segments": [
+            [
+              750,
+              810
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        }
+      ]
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 510,
+      "breaks": [],
+      "expected": []
+    },
+    {
+      "credits": 1,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          800,
+          840
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T1_0800",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 540,
+          "segments": [
+            [
+              480,
+              540
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_0900",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 540,
+          "endMinute": 600,
+          "segments": [
+            [
+              540,
+              600
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1000",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 660,
+          "segments": [
+            [
+              600,
+              660
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1100",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 660,
+          "endMinute": 720,
+          "segments": [
+            [
+              660,
+              720
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        },
+        {
+          "id": "T1_1200",
+          "theoryCredits": 1,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 780,
+          "segments": [
+            [
+              720,
+              780
+            ]
+          ],
+          "teachingMinutes": 60,
+          "occupiedMinutes": 60
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 1110,
+      "breaks": [],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 560,
+          "segments": [
+            [
+              480,
+              560
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_0920",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 560,
+          "endMinute": 640,
+          "segments": [
+            [
+              560,
+              640
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1040",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 640,
+          "endMinute": 720,
+          "segments": [
+            [
+              640,
+              720
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1200",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 800,
+          "segments": [
+            [
+              720,
+              800
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1320",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 800,
+          "endMinute": 880,
+          "segments": [
+            [
+              800,
+              880
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1440",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 880,
+          "endMinute": 960,
+          "segments": [
+            [
+              880,
+              960
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1600",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 960,
+          "endMinute": 1040,
+          "segments": [
+            [
+              960,
+              1040
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 1110,
+      "breaks": [
+        [
+          730,
+          760
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 560,
+          "segments": [
+            [
+              480,
+              560
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_0920",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 560,
+          "endMinute": 640,
+          "segments": [
+            [
+              560,
+              640
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1040",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 640,
+          "endMinute": 720,
+          "segments": [
+            [
+              640,
+              720
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1200",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 830,
+          "segments": [
+            [
+              720,
+              730
+            ],
+            [
+              760,
+              830
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 110
+        },
+        {
+          "id": "T2_1350",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 830,
+          "endMinute": 910,
+          "segments": [
+            [
+              830,
+              910
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1510",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 910,
+          "endMinute": 990,
+          "segments": [
+            [
+              910,
+              990
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1630",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 990,
+          "endMinute": 1070,
+          "segments": [
+            [
+              990,
+              1070
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          480,
+          510
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0830",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 510,
+          "endMinute": 590,
+          "segments": [
+            [
+              510,
+              590
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_0950",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 590,
+          "endMinute": 670,
+          "segments": [
+            [
+              590,
+              670
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1110",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 670,
+          "endMinute": 750,
+          "segments": [
+            [
+              670,
+              750
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1230",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 750,
+          "endMinute": 830,
+          "segments": [
+            [
+              750,
+              830
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          630,
+          660
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 560,
+          "segments": [
+            [
+              480,
+              560
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_0920",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 560,
+          "endMinute": 670,
+          "segments": [
+            [
+              560,
+              630
+            ],
+            [
+              660,
+              670
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 110
+        },
+        {
+          "id": "T2_1110",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 670,
+          "endMinute": 750,
+          "segments": [
+            [
+              670,
+              750
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1230",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 750,
+          "endMinute": 830,
+          "segments": [
+            [
+              750,
+              830
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 510,
+      "breaks": [],
+      "expected": []
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          800,
+          840
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 560,
+          "segments": [
+            [
+              480,
+              560
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_0920",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 560,
+          "endMinute": 640,
+          "segments": [
+            [
+              560,
+              640
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1040",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 640,
+          "endMinute": 720,
+          "segments": [
+            [
+              640,
+              720
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        },
+        {
+          "id": "T2_1200",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 800,
+          "segments": [
+            [
+              720,
+              800
+            ]
+          ],
+          "teachingMinutes": 80,
+          "occupiedMinutes": 80
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 1110,
+      "breaks": [],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 580,
+          "segments": [
+            [
+              480,
+              580
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_0940",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 580,
+          "endMinute": 680,
+          "segments": [
+            [
+              580,
+              680
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_1120",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 680,
+          "endMinute": 780,
+          "segments": [
+            [
+              680,
+              780
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_1300",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 780,
+          "endMinute": 880,
+          "segments": [
+            [
+              780,
+              880
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_1440",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 880,
+          "endMinute": 980,
+          "segments": [
+            [
+              880,
+              980
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_1620",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 980,
+          "endMinute": 1080,
+          "segments": [
+            [
+              980,
+              1080
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 1110,
+      "breaks": [
+        [
+          730,
+          760
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 580,
+          "segments": [
+            [
+              480,
+              580
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_0940",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 580,
+          "endMinute": 680,
+          "segments": [
+            [
+              580,
+              680
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_1120",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 680,
+          "endMinute": 810,
+          "segments": [
+            [
+              680,
+              730
+            ],
+            [
+              760,
+              810
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 130
+        },
+        {
+          "id": "T2_1330",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 810,
+          "endMinute": 910,
+          "segments": [
+            [
+              810,
+              910
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_1510",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 910,
+          "endMinute": 1010,
+          "segments": [
+            [
+              910,
+              1010
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_1650",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 1010,
+          "endMinute": 1110,
+          "segments": [
+            [
+              1010,
+              1110
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          480,
+          510
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0830",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 510,
+          "endMinute": 610,
+          "segments": [
+            [
+              510,
+              610
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_1010",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 610,
+          "endMinute": 710,
+          "segments": [
+            [
+              610,
+              710
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_1150",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 710,
+          "endMinute": 810,
+          "segments": [
+            [
+              710,
+              810
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          630,
+          660
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 580,
+          "segments": [
+            [
+              480,
+              580
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_0940",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 580,
+          "endMinute": 710,
+          "segments": [
+            [
+              580,
+              630
+            ],
+            [
+              660,
+              710
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 130
+        },
+        {
+          "id": "T2_1150",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 710,
+          "endMinute": 810,
+          "segments": [
+            [
+              710,
+              810
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 510,
+      "breaks": [],
+      "expected": []
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          800,
+          840
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 580,
+          "segments": [
+            [
+              480,
+              580
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_0940",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 580,
+          "endMinute": 680,
+          "segments": [
+            [
+              580,
+              680
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        },
+        {
+          "id": "T2_1120",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 680,
+          "endMinute": 780,
+          "segments": [
+            [
+              680,
+              780
+            ]
+          ],
+          "teachingMinutes": 100,
+          "occupiedMinutes": 100
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 1110,
+      "breaks": [],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 600,
+          "segments": [
+            [
+              480,
+              600
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T2_1000",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 720,
+          "segments": [
+            [
+              600,
+              720
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T2_1200",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 840,
+          "segments": [
+            [
+              720,
+              840
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T2_1400",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 840,
+          "endMinute": 960,
+          "segments": [
+            [
+              840,
+              960
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T2_1600",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 960,
+          "endMinute": 1080,
+          "segments": [
+            [
+              960,
+              1080
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 1110,
+      "breaks": [
+        [
+          730,
+          760
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 600,
+          "segments": [
+            [
+              480,
+              600
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T2_1000",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 720,
+          "segments": [
+            [
+              600,
+              720
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T2_1200",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 870,
+          "segments": [
+            [
+              720,
+              730
+            ],
+            [
+              760,
+              870
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 150
+        },
+        {
+          "id": "T2_1430",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 870,
+          "endMinute": 990,
+          "segments": [
+            [
+              870,
+              990
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T2_1630",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 990,
+          "endMinute": 1110,
+          "segments": [
+            [
+              990,
+              1110
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          480,
+          510
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0830",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 510,
+          "endMinute": 630,
+          "segments": [
+            [
+              510,
+              630
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T2_1030",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 630,
+          "endMinute": 750,
+          "segments": [
+            [
+              630,
+              750
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          630,
+          660
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 600,
+          "segments": [
+            [
+              480,
+              600
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T2_1000",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 750,
+          "segments": [
+            [
+              600,
+              630
+            ],
+            [
+              660,
+              750
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 150
+        }
+      ]
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 510,
+      "breaks": [],
+      "expected": []
+    },
+    {
+      "credits": 2,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          800,
+          840
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T2_0800",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 600,
+          "segments": [
+            [
+              480,
+              600
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T2_1000",
+          "theoryCredits": 2,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 720,
+          "segments": [
+            [
+              600,
+              720
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 1110,
+      "breaks": [],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 600,
+          "segments": [
+            [
+              480,
+              600
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T3_1000",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 720,
+          "segments": [
+            [
+              600,
+              720
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T3_1200",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 840,
+          "segments": [
+            [
+              720,
+              840
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T3_1400",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 840,
+          "endMinute": 960,
+          "segments": [
+            [
+              840,
+              960
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T3_1600",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 960,
+          "endMinute": 1080,
+          "segments": [
+            [
+              960,
+              1080
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 1110,
+      "breaks": [
+        [
+          730,
+          760
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 600,
+          "segments": [
+            [
+              480,
+              600
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T3_1000",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 720,
+          "segments": [
+            [
+              600,
+              720
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T3_1200",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 720,
+          "endMinute": 870,
+          "segments": [
+            [
+              720,
+              730
+            ],
+            [
+              760,
+              870
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 150
+        },
+        {
+          "id": "T3_1430",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 870,
+          "endMinute": 990,
+          "segments": [
+            [
+              870,
+              990
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T3_1630",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 990,
+          "endMinute": 1110,
+          "segments": [
+            [
+              990,
+              1110
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          480,
+          510
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0830",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 510,
+          "endMinute": 630,
+          "segments": [
+            [
+              510,
+              630
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T3_1030",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 630,
+          "endMinute": 750,
+          "segments": [
+            [
+              630,
+              750
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          630,
+          660
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 600,
+          "segments": [
+            [
+              480,
+              600
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T3_1000",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 750,
+          "segments": [
+            [
+              600,
+              630
+            ],
+            [
+              660,
+              750
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 150
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 510,
+      "breaks": [],
+      "expected": []
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 40,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          800,
+          840
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 600,
+          "segments": [
+            [
+              480,
+              600
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        },
+        {
+          "id": "T3_1000",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 600,
+          "endMinute": 720,
+          "segments": [
+            [
+              600,
+              720
+            ]
+          ],
+          "teachingMinutes": 120,
+          "occupiedMinutes": 120
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 1110,
+      "breaks": [],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 630,
+          "segments": [
+            [
+              480,
+              630
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        },
+        {
+          "id": "T3_1030",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 630,
+          "endMinute": 780,
+          "segments": [
+            [
+              630,
+              780
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        },
+        {
+          "id": "T3_1300",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 780,
+          "endMinute": 930,
+          "segments": [
+            [
+              780,
+              930
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        },
+        {
+          "id": "T3_1530",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 930,
+          "endMinute": 1080,
+          "segments": [
+            [
+              930,
+              1080
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 1110,
+      "breaks": [
+        [
+          730,
+          760
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 630,
+          "segments": [
+            [
+              480,
+              630
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        },
+        {
+          "id": "T3_1030",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 630,
+          "endMinute": 810,
+          "segments": [
+            [
+              630,
+              730
+            ],
+            [
+              760,
+              810
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 180
+        },
+        {
+          "id": "T3_1330",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 810,
+          "endMinute": 960,
+          "segments": [
+            [
+              810,
+              960
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        },
+        {
+          "id": "T3_1600",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 960,
+          "endMinute": 1110,
+          "segments": [
+            [
+              960,
+              1110
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          480,
+          510
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0830",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 510,
+          "endMinute": 660,
+          "segments": [
+            [
+              510,
+              660
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        },
+        {
+          "id": "T3_1100",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 660,
+          "endMinute": 810,
+          "segments": [
+            [
+              660,
+              810
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          630,
+          660
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 630,
+          "segments": [
+            [
+              480,
+              630
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        },
+        {
+          "id": "T3_1100",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 660,
+          "endMinute": 810,
+          "segments": [
+            [
+              660,
+              810
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 510,
+      "breaks": [],
+      "expected": []
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 50,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          800,
+          840
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 630,
+          "segments": [
+            [
+              480,
+              630
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        },
+        {
+          "id": "T3_1030",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 630,
+          "endMinute": 780,
+          "segments": [
+            [
+              630,
+              780
+            ]
+          ],
+          "teachingMinutes": 150,
+          "occupiedMinutes": 150
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 1110,
+      "breaks": [],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 660,
+          "segments": [
+            [
+              480,
+              660
+            ]
+          ],
+          "teachingMinutes": 180,
+          "occupiedMinutes": 180
+        },
+        {
+          "id": "T3_1100",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 660,
+          "endMinute": 840,
+          "segments": [
+            [
+              660,
+              840
+            ]
+          ],
+          "teachingMinutes": 180,
+          "occupiedMinutes": 180
+        },
+        {
+          "id": "T3_1400",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 840,
+          "endMinute": 1020,
+          "segments": [
+            [
+              840,
+              1020
+            ]
+          ],
+          "teachingMinutes": 180,
+          "occupiedMinutes": 180
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 1110,
+      "breaks": [
+        [
+          730,
+          760
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 660,
+          "segments": [
+            [
+              480,
+              660
+            ]
+          ],
+          "teachingMinutes": 180,
+          "occupiedMinutes": 180
+        },
+        {
+          "id": "T3_1100",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 660,
+          "endMinute": 870,
+          "segments": [
+            [
+              660,
+              730
+            ],
+            [
+              760,
+              870
+            ]
+          ],
+          "teachingMinutes": 180,
+          "occupiedMinutes": 210
+        },
+        {
+          "id": "T3_1430",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 870,
+          "endMinute": 1050,
+          "segments": [
+            [
+              870,
+              1050
+            ]
+          ],
+          "teachingMinutes": 180,
+          "occupiedMinutes": 180
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          480,
+          510
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0830",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 510,
+          "endMinute": 690,
+          "segments": [
+            [
+              510,
+              690
+            ]
+          ],
+          "teachingMinutes": 180,
+          "occupiedMinutes": 180
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          630,
+          660
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 690,
+          "segments": [
+            [
+              480,
+              630
+            ],
+            [
+              660,
+              690
+            ]
+          ],
+          "teachingMinutes": 180,
+          "occupiedMinutes": 210
+        }
+      ]
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 510,
+      "breaks": [],
+      "expected": []
+    },
+    {
+      "credits": 3,
+      "minutesPerCredit": 60,
+      "start": 480,
+      "end": 840,
+      "breaks": [
+        [
+          800,
+          840
+        ]
+      ],
+      "expected": [
+        {
+          "id": "T3_0800",
+          "theoryCredits": 3,
+          "practicalCredits": 0,
+          "startMinute": 480,
+          "endMinute": 660,
+          "segments": [
+            [
+              480,
+              660
+            ]
+          ],
+          "teachingMinutes": 180,
+          "occupiedMinutes": 180
+        }
+      ]
+    }
+  ]
+}

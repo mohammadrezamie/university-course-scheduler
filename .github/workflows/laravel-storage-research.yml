@@ -6,6 +6,7 @@ on:
       - 'contracts/education-header/v1/**'
       - 'contracts/faculty-screen/v1/**'
       - 'contracts/draft-conflicts/v1/**'
+      - 'contracts/theory-slot-preview/v1/**'
       - '.github/workflows/laravel-storage-research.yml'
   workflow_dispatch:
 permissions:
