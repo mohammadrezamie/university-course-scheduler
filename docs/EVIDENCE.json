@@ -1519,6 +1519,29 @@
       "limitations": "No production runtime, complete account/invite lifecycle, scoped backup/restore, migration or quality integration.",
       "next": "Scoped account lifecycle, recovery, consolidated offering and quality contracts.",
       "rollback": "Keep existing isolated verified storage and Node reference; no live changes."
+    },
+    {
+      "id": "owner-deployment-quality-79",
+      "decision": "VC-015",
+      "pr": 79,
+      "head": "32684f4ff50dba25a0c5153c74a0a30b493bdf18",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49551843619",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        },
+        {
+          "id": "49551843505",
+          "outcome": "passed",
+          "scope": "Existing locked Rust regression"
+        }
+      ],
+      "scope": "Requirements and deployment target merged 6bebb673d012707da506148173dbca960ac758b3",
+      "limitations": "No new quality implementation, provider verification or live action at that head.",
+      "next": "Shared weighted scoring contract; then scoped evaluation intake and planner balance.",
+      "rollback": "Existing reference unchanged; no deployment."
     }
   ]
 }

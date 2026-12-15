@@ -5,6 +5,8 @@ on:
       - 'research/laravel-rust-storage/**'
       - 'contracts/education-header/v1/**'
       - 'contracts/faculty-screen/v1/**'
+      - 'contracts/faculty-quality/v1/**'
+      - 'examples/default-quality-weights.json'
       - 'contracts/draft-conflicts/v1/**'
       - 'contracts/theory-slot-preview/v1/**'
       - 'contracts/cohort-conflicts/v1/**'
