@@ -126,7 +126,7 @@ async fn save_rules(token:&str,input:&RulesCreate,change:bool)->laravel::Result<
   };
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;bump_files(tx,&input.space,&input.term,&files).await?;
   event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,operation,&input.instructor,json!({"files":before,"rules":prior}),json!({"files":after,"rules":rules})).await?;
-  Ok(json!({"revision":next,"files":after,"rules":rules}))
+  Ok(json!({"revision":next,"termRevision":tr,"files":after,"rules":rules,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
 }
 async fn teacher_checks(tx:&mut db::Transaction<'_>,input:&SessionCreate,excluding:&str)->laravel::Result<(bool,bool)>{
@@ -361,7 +361,7 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  let rule=rules(rev,6,5,&teachers[0],eligible.clone(),Some(150));
  post!(&other_token,"/scoped/v1/teaching/rules/create",rule.clone()).assert_status(404);
  let mut bad=rule.clone();bad["eligible"][1]["file"]=json!(f3);post!(&manager,"/scoped/v1/teaching/rules/create",bad).assert_status(404);
- post!(&manager,"/scoped/v1/teaching/rules/create",rule).assert_ok();rev+=1;
+ let saved=post!(&manager,"/scoped/v1/teaching/rules/create",rule);saved.assert_ok();saved.assert_json(json!({"revision":rev+1,"termRevision":1,"publicationAllowed":false}));rev+=1;
  // Teacher 2 is explicitly eligible for one course only, and has zero occupied-minute budget.
  post!(&manager,"/scoped/v1/teaching/rules/create",rules(rev,7,6,&teachers[1],vec![eligible[0].clone()],Some(0))).assert_ok();rev+=1;
  let first=session(rev,cid,&one,f1,&teachers[0],room1,480,570,vec![fr(f1,8),fr(f2,7)]);

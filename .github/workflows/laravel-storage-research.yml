@@ -26,6 +26,21 @@ concurrency:
   group: laravel-storage-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  browser-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - name: Check browser scripts and deterministic client contracts before native build completes
+        run: |
+          node --check research/laravel-rust-storage/browser/client.js
+          node --check research/laravel-rust-storage/browser/ui.js
+          node --check research/laravel-rust-storage/tests/scoped-browser-journey.cjs
+          node research/laravel-rust-storage/tests/scoped-report-client.cjs
+          node research/laravel-rust-storage/tests/scoped-rule-client.cjs
   storage:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

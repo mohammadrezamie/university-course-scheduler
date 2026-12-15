@@ -6,6 +6,7 @@ const {credits100,nullableInt,splitComponents,planDeltas,parseRuleWindows,shiftT
 const {educationFiles}=require("../../../src/scoped-export-bridge"),{verifyEducationDownload}=require("./scoped-report-workbook.cjs");
 module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixture,getPort}){
  await require("./scoped-report-client.cjs")();
+ await require("./scoped-rule-client.cjs")();
  assert.equal(credits100("۱٫۵۰"),150);assert.equal(credits100("۰.۵"),50);assert.equal(nullableInt("۰"),0);assert.equal(nullableInt(""),null);assert.throws(()=>credits100("1.234"));assert.throws(()=>nullableInt("-1"));
  const dir=path.join(temp,"scoped-browser"),env={VAHEDCHI_DATA_DIR:dir};
  for(const args of [["init"],["migrate","--force"],["bootstrap"]])cli(args,true,env);
