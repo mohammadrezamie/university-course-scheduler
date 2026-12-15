@@ -59,7 +59,7 @@ function studentModel(s){
   const linked=o.participants.filter(p=>x.courses.some(c=>key(c)===key(p)));
   const title=linked.map(p=>text(p.name)+" ("+creditLabel(p)+")").join(" / ")+(x.coverageUnknown?" — پوشش نامشخص":"");
   const c=linked.length===1?credits(linked[0]):{theory:null,practical:null};
-  items.push({id:x.id,course:title,instructor:text(x.instructor),group:String(index+1),groupProvisional:true,day:x.day,start:clock(x.startMinute),end:clock(x.endMinute),startMinute:x.startMinute,endMinute:x.endMinute,theoryCredits:c.theory,practicalCredits:c.practical,room:text(x.room),segments:[],aliases:linked.filter(p=>p.cohortLabel).map(p=>({name:text(p.name),curriculum:text(p.cohortLabel),entryFrom:"",entryThrough:""})),provisional:true});
+  items.push({id:x.id,course:title,instructor:text(x.instructor),group:text(o.groupNumber)||String(index+1),groupProvisional:!text(o.groupNumber),day:x.day,start:clock(x.startMinute),end:clock(x.endMinute),startMinute:x.startMinute,endMinute:x.endMinute,theoryCredits:c.theory,practicalCredits:c.practical,room:text(x.room),segments:[],aliases:linked.filter(p=>p.cohortLabel).map(p=>({name:text(p.name),curriculum:text(p.cohortLabel),entryFrom:"",entryThrough:""})),provisional:true});
  }
  for(const e of s.externalDeliveries||[]){
   if(e.direction!=="outbound"||e.status!=="confirmed"||e.resourceBooking!==false||!validInt(e.day,0,6)||!validInt(e.startMinute,0,1439)||!validInt(e.endMinute,e.startMinute+1,1440))throw Error("Invalid reported external interval");
@@ -70,6 +70,6 @@ function studentModel(s){
   const flush=()=>{for(const x of cluster)x.clusterLanes=ends.length;lanes=Math.max(lanes,ends.length);cluster=[];ends=[];max=-1;};
   for(const x of classes){if(cluster.length&&x.startMinute>=max)flush();let lane=ends.findIndex(t=>t<=x.startMinute);if(lane<0)lane=ends.length;ends[lane]=x.endMinute;max=Math.max(max,x.endMinute);x.lane=lane;x.offset=x.startMinute-start;x.duration=x.endMinute-x.startMinute;cluster.push(x);}flush();return {day,label:LABELS[d],lanes,classes};
  });
- return {term:stamp(s),status:"پیش‌نویس",start,end,days};
+ return {term:stamp(s),scope:[text(s.header?.major),text(s.header?.degree),text(s.header?.track)].filter(Boolean).join(" · "),status:"پیش‌نویس",start,end,days};
 }
 module.exports={educationModel,studentModel,educationFiles:s=>exportEducationFiles(educationModel(s)),studentFiles:s=>exportStudentFiles(studentModel(s))};
