@@ -13,6 +13,7 @@ mod tests {
     use sha2::{Digest, Sha256};
 
     db::migrations!(fn storage_migrations = "migrations");
+    db::migrations!(fn generated_slot_migrations = "migrations-v12");
     mod accounts;
     mod recovery;
     mod contract;
@@ -125,7 +126,13 @@ mod tests {
     }
 
     fn app(path: &std::path::Path, create: bool) -> Application {
+        app_schema(path,create,false)
+    }
+    // Legacy selection exists only for isolated forward-migration regression tests.
+    fn app_schema(path: &std::path::Path, create: bool, legacy: bool) -> Application {
         let base = path.to_owned();
+        let mut migrations=storage_migrations();
+        if !legacy {migrations.add(generated_slot_migrations());}
         Application::configure()
             .replace_env(Env::from_iter([("APP_ENV","testing")]))
             .with_config(move |config, _| {
@@ -137,7 +144,7 @@ mod tests {
                 connection.max_connections = 1;
                 config.database.connections.insert("primary".into(),connection);
             })
-            .with_migrations(storage_migrations())
+            .with_migrations(migrations)
             .with_routing(|routing, _| {
                 routing.routes(|route| {
                     route.post("/research/v1/auth/login", accounts::login);
@@ -158,6 +165,7 @@ mod tests {
                     route.post("/research/v1/resources/room/create", resources::room);
                     route.post("/research/v1/resources/availability/save", resources::availability);
                     route.post("/research/v1/resources/expected-size/save", resources::size);
+                    route.post("/research/v1/timing/theory-persist", timing::persist_theory);
                     route.post("/research/v1/timing/theory-preview", timing::theory_preview);
                     route.post("/research/v1/timing/read", timing::read);
                     route.post("/research/v1/timing/profile/create", timing::create_profile);
@@ -259,7 +267,7 @@ mod tests {
             .assert_json(json!({"revision":2,"term":TERM,"archived":false,"header":expected(major)}));
         let db = connection(&reopened).await?;
         assert_eq!(db.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?,Some(2));
-        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(11));
+        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(12));
         db.close().await;
         Ok(())
     }
