@@ -2,7 +2,7 @@
 // Local HTTPS gateway for synthetic functional UI only. Never serve on a public host.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),https=require("node:https"),{spawnSync}=require("node:child_process"),{once}=require("node:events"),{chromium}=require("playwright");
 const {createScopedExportHandler}=require("../../../src/scoped-export-http.cjs"),{pngSize}=require("../../../src/scoped-student-png.cjs");
-const {credits100,nullableInt}=require("../browser/client");
+const {credits100,nullableInt,splitComponents}=require("../browser/client");
 module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixture,getPort}){
  assert.equal(credits100("۱٫۵۰"),150);assert.equal(credits100("۰.۵"),50);assert.equal(nullableInt("۰"),0);assert.equal(nullableInt(""),null);assert.throws(()=>credits100("1.234"));assert.throws(()=>nullableInt("-1"));
  const dir=path.join(temp,"scoped-browser"),env={VAHEDCHI_DATA_DIR:dir};
@@ -125,6 +125,32 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const base={space:space.id,term:term.id,expectedRevision:l.revision,expectedTermRevision:l.termRevision};
   const o=await call("offering/read",{...base,id:shared},mgr);assert.equal(o.offering.participants.length,2);assert.equal(o.offering.capacity.knownAllocated,30);assert.equal(o.offering.components.length,1);assert.equal(o.offering.components[0].activeDraftSessions,1);assert.equal(o.offering.publicationAllowed,false);
   for(const f of [l.file,rr.file]){const v=await call("report/snapshot",{...base,file:f.id,expectedFileRevision:f.revision,audience:"student"},mgr);assert.equal(v.offerings.length,1);assert.equal(v.offerings[0].sessions.length,1);assert.equal(v.publicationAllowed,false);}
+  // Explicit fractional split in a fresh coordinated context, then actual shared preview/apply.
+  cur={...cur,revision:l.revision};
+  const aa=await make("Synthetic split A"),bb=await make("Synthetic split B");
+  const ca2=await add(aa,"SP-A");
+  const bcourse=await call("catalog/course/create",{stamp:{space:space.id,term:term.id,file:bb.id,expectedRevision:cur.revision,expectedTermRevision:cur.termRevision,expectedFileRevision:bb.revision},code:"SP-B",name:"Synthetic mixed split",theory100:100,practical100:50},mgr);cur={...cur,revision:bcourse.revision};bb.revision=bcourse.fileRevision;const cb2=bcourse.course.id;
+  assert.throws(()=>splitComponents([{file:aa.id,course:ca2,theory100:100,practical100:0},{file:bb.id,course:cb2,theory100:100,practical100:50}],100,50));
+  for(const [f,course] of [[aa,ca2],[bb,cb2]]){const v=await call("demand/save",{stamp:{space:space.id,term:term.id,file:f.id,expectedRevision:cur.revision,expectedTermRevision:cur.termRevision,expectedFileRevision:f.revision},course,expectedDemandRevision:0,requested:1},mgr);cur={...cur,revision:v.revision};f.revision=v.fileRevision;}
+  await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a,aa.id);
+  await submit(a,"new-teacher",{name:"Synthetic split teacher",cap:"4"},"استاد ثبت شد");
+  const readSplit=async()=>{await a.locator("#peer-files").click();await wait(a,"انجام شد");await a.locator("#peer-file").selectOption(bb.id);await wait(a,"پرونده دوم خوانده شد");};
+  await readSplit();await submit(a,"shared-offering",{main:ca2,other:cb2,capacity:"30",seats:"12",otherSeats:"18",program:"A",cohort:"A",otherProgram:"B",otherCohort:"B"},"گروه مشترک ثبت شد");
+  await readSplit();await submit(a,"shared-context",{name:"Split context",room:"Split room",capacity:"30"},"محیط مشترک ثبت شد");
+  const splitId=await a.locator("#offering option").nth(1).getAttribute("value"),pickSplit=async()=>{await a.locator("#offering").selectOption(splitId);await wait(a,"گروه خوانده شد");};
+  await pickSplit();assert.equal(await a.locator("#configure-shared").isDisabled(),true);
+  await a.locator("#split-component [name=confirm]").check();await submit(a,"split-component",{theory:"۱",practical:"۰"},"اجزای متفاوت ثبت شد");
+  await pickSplit();const ti=await a.locator("#shared-rule [name=instructor] option").nth(1).getAttribute("value");
+  await a.locator("#shared-rule [name=instructor]").selectOption(ti);await a.locator("#shared-rule-read").click();await wait(a,"شرایط مشترک خوانده شد");
+  await a.locator("#shared-rule [name=confirm]").check();await submit(a,"shared-rule",{instructor:ti,day:"0",day2:"1",start:"08:00",end:"16:00",cap:"240"},"شرایط مشترک ثبت شد");
+  await pickSplit();await a.locator("#shared-policy [name=confirm]").check();
+  await submit(a,"shared-policy",{reference:"Synthetic split timing",theory:"60",practical:"120",gap:"0",day:"0",start:"08:00",day2:"1",start2:"08:00",minimum:""},"الگوی مشترک ثبت شد");
+  await pickSplit();await submit(a,"auto-plan",{newGroups:"0"},"پیشنهاد آماده است");
+  const prop=await a.locator("#proposals option").nth(1).getAttribute("value");assert.ok(prop);await a.locator("#proposals").selectOption(prop);await a.locator("#apply-plan").click();await wait(a,"پیشنهاد ثبت شد");
+  const la=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),lb=await call("file/read",{space:space.id,term:term.id,id:bb.id},mgr),p2={space:space.id,term:term.id,expectedRevision:la.revision,expectedTermRevision:la.termRevision};
+  const split=await call("offering/read",{...p2,id:splitId},mgr);assert.equal(split.offering.components.length,2);assert.ok(split.offering.components.every(x=>x.activeDraftSessions===1));
+  assert.deepEqual(split.offering.components.map(x=>[x.theory100,x.practical100,x.participants.length]).sort(),[[0,50,1],[100,0,2]]);
+  for(const [f,n] of [[la.file,1],[lb.file,2]]){const v=await call("report/snapshot",{...p2,file:f.id,expectedFileRevision:f.revision,audience:"student"},mgr);assert.equal(v.offerings[0].sessions.length,n);assert.equal(v.publicationAllowed,false);}
   await a.locator("#logout").click();await wait(a,"خروج انجام شد");assert.ok(!(await managerContext.cookies()).some(c=>c.name==="__Host-vahedchi-research"));
   await managerContext.close();await repContext.close();
   console.log("Actual scoped functional browser: manager/representative discovery, file/catalog/demand, stale and revoked denial, student PNG/education XLSX downloads and logout passed.");
