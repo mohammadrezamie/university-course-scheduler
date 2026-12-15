@@ -32,7 +32,7 @@ struct Read{space:String,term:String,context:String,expected_revision:i64,expect
 pub(super) struct Policy{pub(super) revision:i64,config:Config,cohorts:BTreeMap<Course,BTreeMap<String,bool>>}
 #[derive(Clone)]
 pub(super) struct Fact{
- pub(super) offering:String,pub(super) component:String,pub(super) instructor:String,pub(super) day:i64,pub(super) start:i64,pub(super) end:i64,pub(super) credits:i64,pub(super) courses:Vec<Course>
+ pub(super) session:String,pub(super) instructor_file:String,pub(super) offering:String,pub(super) component:String,pub(super) instructor:String,pub(super) day:i64,pub(super) start:i64,pub(super) end:i64,pub(super) credits:i64,pub(super) courses:Vec<Course>
 }
 fn valid_template(t:&Template,c:&Config)->bool{
  if !(0..=6).contains(&t.day)||t.start_minute<0||t.end_minute>1440||t.start_minute>=t.end_minute||
@@ -136,16 +136,69 @@ pub(super) async fn links(tx:&mut db::Transaction<'_>,space:&str,term:&str,offer
  laravel::abort_unless(!out.is_empty(),409)?;Ok(out)
 }
 pub(super) async fn active(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,p:&Policy)->laravel::Result<Vec<Fact>>{
- let rows=tx.query("SELECT s.offering,s.instructor,s.day,s.start_minute,s.end_minute,e.theory100,e.practical100,e.policy_revision,c.component FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id LEFT JOIN scoped_session_components c ON c.space=s.space AND c.term=s.term AND c.context=s.context AND c.session=s.id WHERE s.space=? AND s.term=? AND s.context=? AND s.cancelled=0 ORDER BY s.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
+ let rows=tx.query("SELECT s.id,s.instructor_file,s.offering,s.instructor,s.day,s.start_minute,s.end_minute,e.theory100,e.practical100,e.policy_revision,c.component FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id LEFT JOIN scoped_session_components c ON c.space=s.space AND c.term=s.term AND c.context=s.context AND c.session=s.id WHERE s.space=? AND s.term=? AND s.context=? AND s.cancelled=0 ORDER BY s.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
  laravel::abort_unless(rows.len()<=1000,422)?;let mut out=Vec::new();
  for row in rows{
   let rr:Option<i64>=row.try_get("policy_revision")?;let c:Option<String>=row.try_get("component")?;
   laravel::abort_unless(rr==Some(p.revision)&&c.is_some(),409)?;
   let offering:String=row.try_get("offering")?;let component=c.expect("component");
   let courses=links(tx,space,term,&offering,&component).await?;
-  out.push(Fact{offering,component,instructor:row.try_get("instructor")?,day:row.try_get("day")?,start:row.try_get("start_minute")?,end:row.try_get("end_minute")?,credits:row.try_get::<i64>("theory100")?+row.try_get::<i64>("practical100")?,courses});
+  out.push(Fact{session:row.try_get("id")?,instructor_file:row.try_get("instructor_file")?,offering,component,instructor:row.try_get("instructor")?,day:row.try_get("day")?,start:row.try_get("start_minute")?,end:row.try_get("end_minute")?,credits:row.try_get::<i64>("theory100")?+row.try_get::<i64>("practical100")?,courses});
  }
  Ok(out)
+}
+// Recheck mutable evidence against active physical facts; do not rewrite historical session evidence.
+pub(super) async fn review_active(tx:&mut db::Transaction<'_>,space:&str,term:&str,p:&Policy,facts:&[Fact])->laravel::Result<Vec<Value>>{
+ let mut used=BTreeMap::<(String,String),i64>::new();
+ for f in facts{*used.entry((f.instructor_file.clone(),f.instructor.clone())).or_default()+=f.credits;}
+ let mut caps=BTreeMap::new();
+ for key in used.keys(){
+  let row=tx.query("SELECT max100 FROM scoped_instructors WHERE space=? AND term=? AND file=? AND id=?").bind(space).bind(term).bind(&key.0).bind(&key.1).select_one().await?;
+  laravel::abort_unless(row.is_some(),409)?;
+  caps.insert(key.clone(),row.expect("instructor").try_get::<Option<i64>>("max100")?);
+ }
+ let mut direct=BTreeMap::<(String,String,String),Option<i64>>::new();
+ let mut issues=Vec::new();
+ for (index,f) in facts.iter().enumerate(){
+  let key=(f.instructor_file.clone(),f.instructor.clone());let mut codes=BTreeSet::new();
+  if !p.credit_cap_ok(caps[&key],used[&key]){codes.insert(if caps[&key].is_none(){"credit-cap-unknown"}else{"credit-cap-exceeded"});}
+  if let Some(min)=p.threshold(){
+   for (file,course) in &f.courses{
+    if file!=&f.instructor_file{codes.insert("direct-quality-unknown");continue}
+    let key=(file.clone(),f.instructor.clone(),course.clone());
+    if !direct.contains_key(&key){
+     let row=tx.query("SELECT scores FROM scoped_manual_evaluations WHERE space=? AND term=? AND file=? AND instructor=? AND course=? AND policy='research-manual-100-v1'").bind(space).bind(term).bind(file).bind(&f.instructor).bind(course).select_one().await?;
+     let score=if let Some(row)=row{
+      let scores:BTreeMap<String,Option<i64>>=serde_json::from_str(&row.try_get::<String>("scores")?)?;
+      let v=crate::faculty_quality::manual_score(&scores);laravel::abort_unless(v.is_ok(),409)?;
+      v.expect("score").map(|v|(v*1000.0).round() as i64)
+     }else{None};
+     direct.insert(key.clone(),score);
+    }
+    match direct[&key]{None=>{codes.insert("direct-quality-unknown");},Some(v) if v<min=>{codes.insert("direct-quality-below-threshold");},_=>{}}
+   }
+  }
+  for (j,b) in facts.iter().enumerate(){
+   if index==j{continue}
+   if f.offering==b.offering&&f.component==b.component{codes.insert("duplicate-component");}
+   if overlaps(f,b)&&p.conflicts(&f.courses,&b.courses).0{codes.insert("hard-cohort-overlap");}
+  }
+  if !codes.is_empty(){issues.push(json!({"session":f.session,"codes":codes}));}
+ }
+ Ok(issues)
+}
+pub(super) async fn revalidate(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:Read=request.parse()?;let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{
+  let (_,_,rev)=access(tx,&token,&input.space).await?;
+  teaching::context_exists(tx,&input.space,&input.term,&input.context).await?;
+  let tr=teaching::term_revision(tx,&input.term,false).await?;
+  laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
+  let Some(p)=load(tx,&input.space,&input.term,&input.context).await? else{return Ok(json!({"revision":rev,"termRevision":tr,"policyRevision":null,"valid":null,"checkedSessions":0,"issues":[],"publicationAllowed":false}))};
+  let facts=active(tx,&input.space,&input.term,&input.context,&p).await?;
+  let issues=review_active(tx,&input.space,&input.term,&p,&facts).await?;
+  Ok(json!({"revision":rev,"termRevision":tr,"policyRevision":p.revision,"valid":issues.is_empty(),"checkedSessions":facts.len(),"issues":issues,"publicationAllowed":false}))
+ }).await?;Ok(reply(v))
 }
 pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,rules_checked:bool)->laravel::Result<Option<(i64,i64,i64,Value)>>{
  let Some(p)=load(tx,&i.space,&i.term,&i.context).await? else{return Ok(None)};
@@ -167,8 +220,10 @@ pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,r
   }
  }
  let cap=tx.query("SELECT max100 FROM scoped_instructors WHERE space=? AND term=? AND file=? AND id=?").bind(&i.space).bind(&i.term).bind(&i.instructor_file).bind(&i.instructor).select_one().await?.expect("instructor").try_get::<Option<i64>>("max100")?;
- let a=Fact{offering:i.offering.clone(),component:component.to_owned(),instructor:i.instructor.clone(),day:i.day,start:i.start_minute,end:i.end_minute,credits:t+q,courses};
- let base=active(tx,&i.space,&i.term,&i.context,&p).await?;let mut used=a.credits;let mut soft=0;
+ let a=Fact{session:String::new(),instructor_file:i.instructor_file.clone(),offering:i.offering.clone(),component:component.to_owned(),instructor:i.instructor.clone(),day:i.day,start:i.start_minute,end:i.end_minute,credits:t+q,courses};
+ let base=active(tx,&i.space,&i.term,&i.context,&p).await?;
+ laravel::abort_unless(review_active(tx,&i.space,&i.term,&p,&base).await?.is_empty(),409)?;
+ let mut used=a.credits;let mut soft=0;
  for b in &base{
   laravel::abort_unless(a.offering!=b.offering||a.component!=b.component,409)?;
   if a.instructor==b.instructor{used+=b.credits;}

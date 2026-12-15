@@ -27,7 +27,7 @@ struct Teacher{file:String,id:String,eligible:BTreeSet<Course>,windows:Vec<(i64,
 struct Candidate{target:usize,part:usize,instructor_file:String,instructor:String,room:String,slot:Slot,quality:Vec<Option<i64>>,estimated:Vec<bool>,#[serde(skip_serializing_if="Option::is_none")] policy_timing:Option<Value>}
 struct Occupied{offering:String,instructor:String,room:String,slot:Slot}
 #[derive(Clone,Default)]
-struct Node{chosen:Vec<Candidate>}
+struct Node{chosen:Vec<Candidate>,soft_conflicts:i64}
 struct Search{targets:Vec<Target>,proposals:Vec<Node>,quality_enabled:bool,pruned:bool,expansions:usize,diagnostics:Vec<Value>}
 fn overlap(a:&Slot,b:&Slot)->bool{a.day==b.day&&a.start_minute<b.end_minute&&b.start_minute<a.end_minute}
 fn duration(s:&Slot)->i64{s.end_minute-s.start_minute}
@@ -93,7 +93,7 @@ fn metrics(n:&Node,targets:&[Target],quality:bool)->[i64;6]{
  result
 }
 fn trim(nodes:&mut Vec<Node>,targets:&[Target],quality:bool,pruned:&mut bool){
- nodes.sort_by_cached_key(|n|std::cmp::Reverse(metrics(n,targets,quality)));
+ nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,quality);std::cmp::Reverse((m[0],m[1],-n.soft_conflicts,m[2],m[3],m[4],m[5]))});
  if nodes.len()>WIDTH{*pruned=true;nodes.truncate(WIDTH);}
 }
 fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<String,Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact])->(Vec<Node>,bool,usize){
@@ -108,7 +108,18 @@ fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<S
     for c in list{
      if expansions>=MAX_EXPANSIONS{pruned=true;break}
      expansions+=1;
-     if compatible(c,n,&teachers[&c.instructor],base,targets,configured,facts){let mut v=n.clone();v.chosen.push(c.clone());next.push(v);}
+     if compatible(c,n,&teachers[&c.instructor],base,targets,configured,facts){
+      let mut v=n.clone();let mut candidate=c.clone();
+      if let Some(p)=configured{
+       // Count each soft pair exactly once, in application order, including existing sessions.
+       let extra=n.chosen.iter().filter(|b|overlap(&c.slot,&b.slot)&&p.conflicts(&targets[c.target].parts[c.part].courses,&targets[b.target].parts[b.part].courses).1).count() as i64;
+       if let Some(timing)=&mut candidate.policy_timing{
+        let count=timing["softCohortConflicts"].as_i64().unwrap_or(0)+extra;
+        timing["softCohortConflicts"]=json!(count);v.soft_conflicts+=count;
+       }
+      }
+      v.chosen.push(candidate);next.push(v);
+     }
     }
    }
    trim(&mut next,targets,quality,&mut pruned);
@@ -131,7 +142,10 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
  laravel::abort_unless(files.keys().eq(context_files.iter()),422)?;
  teaching::check_files(tx,&p.space,&p.term,&files).await?;
  let configured=policy::load(tx,&p.space,&p.term,&p.context).await?;
- let facts=if let Some(c)=&configured{policy::active(tx,&p.space,&p.term,&p.context,c).await?}else{Vec::new()};
+ let facts=if let Some(c)=&configured{
+  let facts=policy::active(tx,&p.space,&p.term,&p.context,c).await?;
+  laravel::abort_unless(policy::review_active(tx,&p.space,&p.term,c,&facts).await?.is_empty(),409)?;facts
+ }else{Vec::new()};
  laravel::abort_unless((1..=12).contains(&p.targets.len())&&(1..=32).contains(&p.slots.len()),422)?;
  let slots=p.slots.iter().cloned().collect::<BTreeSet<_>>();
  laravel::abort_unless(slots.len()==p.slots.len()&&slots.iter().all(valid_slot),422)?;
@@ -249,7 +263,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
 }
 fn proposal_value(p:&Plan,s:&Search,n:&Node)->laravel::Result<Value>{
  let assigned=n.chosen.iter().map(|c|json!({"template":s.targets[c.target].template,"newGroup":s.targets[c.target].new_group,"sourceComponent":s.targets[c.target].parts[c.part].source,"coveragePending":s.targets[c.target].coverage_pending,"componentCount":s.targets[c.target].component_count,"componentPlanStatus":if s.targets[c.target].component_count==0{"missing"}else{"pending"},"institutionApproved":false,"assignment":c})).collect::<Vec<_>>();
- let mut value=json!({"space":p.space,"term":p.term,"context":p.context,"revision":p.expected_revision,"termRevision":p.expected_term_revision,"assignments":assigned,"rank":metrics(n,&s.targets,s.quality_enabled),"qualityRankingEnabled":s.quality_enabled,"unassignedTargets":s.targets.len()-n.chosen.iter().map(|c|c.target).collect::<BTreeSet<_>>().len(),"publicationAllowed":false,"officialWorkloadChecked":false});
+ let mut value=json!({"space":p.space,"term":p.term,"context":p.context,"revision":p.expected_revision,"termRevision":p.expected_term_revision,"assignments":assigned,"rank":metrics(n,&s.targets,s.quality_enabled),"softCohortConflicts":n.soft_conflicts,"qualityRankingEnabled":s.quality_enabled,"unassignedTargets":s.targets.len()-n.chosen.iter().map(|c|c.target).collect::<BTreeSet<_>>().len(),"publicationAllowed":false,"officialWorkloadChecked":false});
  let id=digest(&serde_json::to_string(&value)?);value["proposal"]=json!(id);Ok(value)
 }
 pub(super) async fn preview(request:Request)->laravel::Result<Response>{

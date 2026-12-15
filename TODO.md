@@ -84,3 +84,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 
 - [x] #110 merged and closed (14/25); [exact CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49625911204).
 - [ ] #109 combined actual manual/auto policy, projection and recovery qualification; exact CI and institution gate required.
+
+- [ ] #109 active baseline revalidation and soft cohort ranking: exact CI, combined policy/report/security integration and institutional acceptance pending.

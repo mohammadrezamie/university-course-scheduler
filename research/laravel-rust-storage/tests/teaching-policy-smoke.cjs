@@ -52,14 +52,26 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login}){
  await call("teaching/session/create",timing(1,1,1,0,630,680),409); // explicit hard cohort, different room/teacher
  await call("teaching/session/create",timing(1,0,0,0,785,835),422); // credit cap reached, occupied cap still available
  const changed=structuredClone(config);changed.minimumDirectQuality=65;await call("teaching/policy/save",save(changed,1),409);
+ const review=()=>call("teaching/policy/revalidate",at());
+ assert.deepEqual((await review()).issues,[]);
+ await call("teaching/policy/revalidate",at(),404,oc);
+ const editRating=(score,expectedEvaluationRevision)=>call("evaluation/save",{stamp:stamp(),instructor:teachers[0].id,course:courses[0].id,expectedEvaluationRevision,scores:ratings(score)});
+ adopt(await editRating(40,1));
+ const invalidBase=await review();assert.equal(invalidBase.valid,false);assert.equal(invalidBase.checkedSessions,1);
+ assert.deepEqual(invalidBase.issues,[{session:first.id,codes:["direct-quality-below-threshold"]}]);assert.deepEqual(await review(),invalidBase);
+ await call("teaching/session/create",timing(2,1,1,0,630,680),409);
+ const blockedPlan={...at(),files:pins(),targets:[{offering:groups[2].id,newGroups:0}],slots:[{day:0,startMinute:630,endMinute:680}]};
+ await call("plan/preview",blockedPlan,409);
+ adopt(await editRating(80,2));assert.equal((await review()).valid,true);
  const plan={...at(),files:pins(),targets:[{offering:groups[1].id,newGroups:0},{offering:groups[2].id,newGroups:0}],slots:[{day:0,startMinute:630,endMinute:680},{day:0,startMinute:680,endMinute:730},{day:0,startMinute:785,endMinute:835}]};
  await call("plan/preview",plan,404,oc);
  const preview=await call("plan/preview",plan);assert.deepEqual(await call("plan/preview",plan),preview);
- const proposal=preview.proposals[0];assert.equal(proposal.assignments.length,2);
+ const proposal=preview.proposals[0];assert.equal(proposal.assignments.length,2);assert.equal(proposal.softCohortConflicts,1);
  const b=proposal.assignments.find(a=>a.template===groups[1].id).assignment,c=proposal.assignments.find(a=>a.template===groups[2].id).assignment;
  assert.equal(b.slot.startMinute,785);assert.equal(b.instructor,teachers[1].id);assert.equal(c.instructor,teachers[1].id);
  assert.ok(c.slot.startMinute<785);assert.equal(c.policyTiming.softCohortConflicts,1);
  const result=adopt(await call("plan/apply",{plan,proposal:proposal.proposal}));assert.equal(result.sessions.length,2);
+ assert.equal(result.sessions.reduce((n,s)=>n+s.policyTiming.softCohortConflicts,0),proposal.softCohortConflicts);
  assert.ok(result.sessions.every(s=>s.policyTiming.teachingMinutes===50));assert.ok(result.sessions.some(s=>s.policyTiming.softCohortConflicts===1));await call("plan/apply",{plan,proposal:proposal.proposal},409);
  const page=()=>call("teaching/sessions",{...at(),limit:100,after:null});
  const report=audience=>call("report/snapshot",{...stamp(),audience});
@@ -68,8 +80,11 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login}){
   const local=s.offerings.find(x=>x.id===groups[0].id).sessions[0];assert.equal(local.teachingMinutes,125);assert.equal(local.teachingSegments.length,2);
   assert.ok(!JSON.stringify(s).includes("PRIVATE_SYNTHETIC_POLICY")&&!JSON.stringify(s).includes("minimumDirectQuality")&&!JSON.stringify(s).includes("creditCapKnown"));
   assert.deepEqual(bridge.studentModel(s).days[0].classes.find(x=>x.id===first.id).segments,[["10:30","11:45"],["12:15","13:05"]]);
-  assert.ok(bridge.educationFiles(e).xlsx().length>0);return {p,e,s,policy:await call("teaching/policy/read",at())};
+  assert.ok(bridge.educationFiles(e).xlsx().length>0);return {p,e,s,policy:await call("teaching/policy/read",at()),review:await review()};
  };
+ const editCap=(max100,expectedRecordRevision)=>call("catalog/instructor/change",{stamp:stamp(),id:teachers[0].id,expectedRecordRevision,name:"Teacher A",appointment:"faculty",department:null,external:false,max100});
+ adopt(await editCap(100,1));const overloaded=await review();assert.equal(overloaded.valid,false);assert.deepEqual(overloaded.issues,[{session:first.id,codes:["credit-cap-exceeded"]}]);
+ adopt(await editCap(200,2));assert.equal((await review()).valid,true);
  const before=await read();await stop();
  const check=new DatabaseSync(path.join(dir,"scope.sqlite"),{readOnly:true});
  try{assert.equal(check.prepare("SELECT count(*) n FROM scoped_teaching_policies").get().n,1);assert.equal(check.prepare("SELECT count(*) n FROM scoped_session_policy").get().n,3);assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveDraftTeachingPolicy'").get().n,1);}finally{check.close();}
