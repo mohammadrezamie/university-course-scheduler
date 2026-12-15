@@ -15,6 +15,9 @@ function fileTests(exportStudentFiles){
  const central=dv.getUint32(end+16,true);t("central directory",dv.getUint32(central,true)===0x02014b50&&central+dv.getUint32(end+12,true)===end);
  let offset=0,localCount=0;while(offset<central){if(dv.getUint32(offset,true)!==0x04034b50)throw Error("local entry");const size=dv.getUint32(offset+18,true),name=dv.getUint16(offset+26,true),extra=dv.getUint16(offset+28,true);const start=offset+30+name+extra;let crc=0xffffffff;for(let i=start;i<start+size;i++){crc^=bytes[i];for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}if(((crc^0xffffffff)>>>0)!==dv.getUint32(offset+14,true))throw Error("CRC mismatch");offset=start+size;localCount++;}
  t("all local parts and CRC",offset===central&&localCount===parts.size);
+ const wide=JSON.parse(JSON.stringify(model));wide.days[0].lanes=110;
+ let refused=false;try{exportStudentFiles(wide).svg()}catch(e){refused=e.message==="تصویر برنامه بیش از حد عریض است؛ خروجی اکسل یا HTML را دریافت کنید."}t("oversize SVG explains safe fallback",refused);
+ t("oversize SVG still permits complete workbook",exportStudentFiles(wide).xlsx()[0]===80);
  return n;
 }
 console.log(fileTests(exportStudentFiles)+" export checks passed");

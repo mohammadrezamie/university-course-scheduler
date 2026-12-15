@@ -8,6 +8,7 @@ const {initializeLocalWorkspace,openLocalWorkspace,codec}=require("../src/local-
 const {initializeSnapshotStore,exportSnapshotRecord}=require("../src/transactional-store");
 const {initializeAccounts,openAccounts}=require("../src/local-accounts");
 const {startLocalServer}=require("../src/local-server");
+const {buildStudentTimetable}=require("../src/student-export");
 const profiles=[["small",30,15],["medium",150,60],["stress",500,200]];
 const days=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
 const round=n=>Math.round(n*100)/100;
@@ -48,7 +49,9 @@ async function runProfile([name,courses,instructors]){
    const start=performance.now();
    const res=await fetch(server.url+"/rpc",{method:"POST",headers:{"Content-Type":"application/json","Origin":server.url,"X-Vahedchin-Local":csrf,"Cookie":cookie},body:JSON.stringify({method,args,revision}),signal:AbortSignal.timeout(90000)});
    const raw=await res.text(),ms=performance.now()-start;
-   return {status:res.status,body:JSON.parse(raw),ms,bytes:Buffer.byteLength(raw),cookie:res.headers.get("set-cookie")?.split(";")[0]};
+   const body=JSON.parse(raw);
+   if(![200,409].includes(res.status))console.log(JSON.stringify({profile:name,operation:method,format:method==="schedulerStudentExportFile"?args[1]:undefined,status:res.status,error:body.error||"Unspecified error"}));
+   return {status:res.status,body,ms,bytes:Buffer.byteLength(raw),cookie:res.headers.get("set-cookie")?.split(";")[0]};
   }
   const cookies=[];for(const m of members){const login=await rpc("accountLogin",[m.username,m.secret],null);assert.equal(login.status,200);assert.ok(login.cookie);cookies.push(login.cookie);}
   let revision=0;
@@ -73,15 +76,30 @@ async function runProfile([name,courses,instructors]){
    results.push({editors,bootstrap:stats(reads),durableHeaderWrite:stats(accepted),expectedStaleConflicts:conflicts.length,staleResponse:conflicts.length?stats(conflicts):null,unexpectedErrors:0});
   }
   const exports={};
-  for(const [key,method,args] of [["studentSvg","schedulerStudentExportFile",[term,"svg",false]],["educationXlsx","schedulerEducationReportFile",[term,{}]]]){
+  const model=buildStudentTimetable(intake.workspace),width=124+230*model.days.reduce((n,d)=>n+Math.max(1,d.lanes),0);
+  assert.equal(width>24000,name==="stress","Fixture must exercise the documented image-width boundary only in stress profile.");
+  for(const [key,method,args] of [["studentSvg","schedulerStudentExportFile",[term,"svg",false]],["studentXlsx","schedulerStudentExportFile",[term,"xlsx",false]],["educationXlsx","schedulerEducationReportFile",[term,{}]]]){
    const samples=[];
-   for(let i=0;i<3;i++){const out=await rpc(method,args,revision,cookies[0]);assert.equal(out.status,200);assert.equal(out.body.revision,revision);if(key==="studentSvg")assert.ok(out.body.result.text.includes("<svg"));else assert.deepEqual(out.body.result.bytes.slice(0,2),[80,75]);samples.push(out);}
-   exports[key]=stats(samples);
+   for(let i=0;i<3;i++){
+    const out=await rpc(method,args,revision,cookies[0]);
+    if(key==="studentSvg"&&width>24000){
+     assert.equal(out.status,400,"Oversized image must be refused");
+     assert.equal(out.body.error,"تصویر برنامه بیش از حد عریض است؛ خروجی اکسل یا HTML را دریافت کنید.");
+    }else{
+     assert.equal(out.status,200,name+" "+key+" "+(out.body.error||""));assert.equal(out.body.revision,revision);
+     if(key==="studentSvg")assert.ok(out.body.result.text.includes("<svg"));else assert.deepEqual(out.body.result.bytes.slice(0,2),[80,75]);
+    }
+    samples.push(out);
+   }
+   exports[key]={...stats(samples),outcome:key==="studentSvg"&&width>24000?"expected-size-refusal":"success"};
   }
+  const htmlExport=await rpc("schedulerStudentExport",[term,false],revision,cookies[0]);
+  assert.equal(htmlExport.status,200);assert.equal(htmlExport.body.revision,revision);assert.ok(htmlExport.body.result.includes("Synthetic course "+(courses-1)));
+  exports.studentHtml={...stats([htmlExport]),outcome:"success"};
   const resources={elapsedMs:round(performance.now()-started),cpuUserMs:round(process.cpuUsage(cpu).user/1000),cpuSystemMs:round(process.cpuUsage(cpu).system/1000),processPeakRssKiB:process.resourceUsage().maxRSS,dbBytes:statSync(file).size};
   await server.close();server=null;workspace=openLocalWorkspace(file);
   const reopened=workspace.call("schedulerBootstrap",[term],revision,{id:ids.get(members[0].username),role:"member"});assert.equal(reopened.revision,15);assert.ok(reopened.result.intake.educationHeader.major.startsWith("Synthetic 5-4-"));
-  console.log(JSON.stringify({profile:name,courses,instructors,assigned:courses,pending:courses,revision,firstBootstrapMs:round(first.ms),results,exports,resources,scope:"loopback HTTP and real synthetic authentication, single process, same-revision header-write contention; no planner or browser timing; small samples descriptive only"},null,0));
+  console.log(JSON.stringify({profile:name,courses,instructors,assigned:courses,pending:courses,revision,studentImageWidthPx:width,firstBootstrapMs:round(first.ms),results,exports,resources,scope:"loopback HTTP and real synthetic authentication, single process, same-revision header-write contention; no planner or browser timing; small samples descriptive only"},null,0));
  }finally{if(server)await server.close();accounts?.close();workspace?.close();rmSync(dir,{recursive:true,force:true});}
 }
 (async()=>{assert.equal(process.platform,"linux","Run on isolated Linux QA; RSS units are platform-specific");console.log(JSON.stringify({node:process.version,v8:process.versions.v8,sqlite:process.versions.sqlite,platform:process.platform,arch:process.arch}));for(const p of profiles)await runProfile(p);})().catch(e=>{console.error(e.message);process.exitCode=1;});
