@@ -562,16 +562,16 @@ async fn instructor_identity_is_file_scoped_in_rules_planner_and_session_conflic
  let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
  let db=connection(&app).await?;let secret=accounts::seed(&db,"root","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
  macro_rules! post {($path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,&root).json($body).await};}
+ let created=post!("/scoped/v1/workspace/create",json!({"name":"Synthetic identity scope"}));created.assert_ok();let space=created.json()["id"].as_str().unwrap().to_owned();
+ let term_result=post!("/scoped/v1/term/publish",json!({"name":"Synthetic identity term"}));term_result.assert_ok();let term=term_result.json()["id"].as_str().unwrap().to_owned();
+ let a=post!("/scoped/v1/file/create",json!({"space":space,"term":term,"expectedRevision":1,"expectedTermRevision":1,"name":"File A"}));a.assert_ok();let file_a=a.json()["file"]["id"].as_str().unwrap().to_owned();
+ let b=post!("/scoped/v1/file/create",json!({"space":space,"term":term,"expectedRevision":2,"expectedTermRevision":1,"name":"File B"}));b.assert_ok();let file_b=b.json()["file"]["id"].as_str().unwrap().to_owned();
  macro_rules! revision {()=>{db.query("SELECT revision FROM scope_spaces WHERE id=?").bind(&space).scalar::<i64>().await?.unwrap()};}
  macro_rules! file_revision {($file:expr)=>{db.query("SELECT revision FROM scope_files WHERE space=? AND term=? AND id=?").bind(&space).bind(&term).bind($file).scalar::<i64>().await?.unwrap()};}
  macro_rules! pins {()=>{vec![
   json!({"file":file_a,"expectedFileRevision":file_revision!(&file_a)}),
   json!({"file":file_b,"expectedFileRevision":file_revision!(&file_b)})
  ]};}
- let created=post!("/scoped/v1/workspace/create",json!({"name":"Synthetic identity scope"}));created.assert_ok();let space=created.json()["id"].as_str().unwrap().to_owned();
- let term_result=post!("/scoped/v1/term/publish",json!({"name":"Synthetic identity term"}));term_result.assert_ok();let term=term_result.json()["id"].as_str().unwrap().to_owned();
- let a=post!("/scoped/v1/file/create",json!({"space":space,"term":term,"expectedRevision":1,"expectedTermRevision":1,"name":"File A"}));a.assert_ok();let file_a=a.json()["file"]["id"].as_str().unwrap().to_owned();
- let b=post!("/scoped/v1/file/create",json!({"space":space,"term":term,"expectedRevision":2,"expectedTermRevision":1,"name":"File B"}));b.assert_ok();let file_b=b.json()["file"]["id"].as_str().unwrap().to_owned();
  let course_a=post!("/scoped/v1/catalog/course/create",json!({"stamp":{"space":space,"term":term,"file":file_a,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(&file_a)},"code":"A01","name":"Synthetic course A","theory100":100,"practical100":0}));course_a.assert_ok();let course_a=course_a.json()["course"]["id"].as_str().unwrap().to_owned();
  let course_b=post!("/scoped/v1/catalog/course/create",json!({"stamp":{"space":space,"term":term,"file":file_b,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(&file_b)},"code":"B01","name":"Synthetic course B","theory100":100,"practical100":0}));course_b.assert_ok();let course_b=course_b.json()["course"]["id"].as_str().unwrap().to_owned();
  let teacher_a=post!("/scoped/v1/catalog/instructor/create",json!({"stamp":{"space":space,"term":term,"file":file_a,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedFileRevision":file_revision!(&file_a)},"name":"Synthetic instructor A","appointment":"faculty","department":null,"external":false,"max100":200}));teacher_a.assert_ok();let instructor=teacher_a.json()["instructor"]["id"].as_str().unwrap().to_owned();

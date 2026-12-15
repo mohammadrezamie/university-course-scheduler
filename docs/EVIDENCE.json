@@ -2202,7 +2202,7 @@
     {
       "id": "planner-identity-quality-parity-candidate",
       "decision": "VC-017",
-      "head": "782f3fa006f1a9d923debd82834fdd2b4bdcdd7c",
+      "head": "2e0b60f15dfc07d5a8e06d87c87d80899ac11451",
       "status": "failed",
       "runs": [
         {
@@ -2229,11 +2229,16 @@
           "id": "49671933915",
           "outcome": "failed",
           "scope": "PR Node 22/26: same Monday-availability fixture issue as push run 49671826197"
+        },
+        {
+          "id": "49671933950",
+          "outcome": "failed",
+          "scope": "Locked Rust compile: new test fixture macros captured local IDs declared after macro definition; macro hygiene error"
         }
       ],
       "scope": "Unmerged research candidate: file-scoped instructor identity, additive teacher-rule migration 018, direct-measured section-weighted Node/Rust quality objective",
       "limitations": "Corrected exact-head Node 22/26, locked Rust/process, common-workload parity, full workload and independent review have not passed. No production authorization.",
-      "next": "Run corrected exact-head Node 22/26 and Rust/process CI; inspect all common-reference metrics and full workload/resource evidence before considering issue #111 complete.",
+      "next": "Run exact-head Node 22/26, locked Rust/process and full workload CI after the fixture, reference and macro-hygiene corrections; inspect common-reference metrics and resource evidence before considering issue #111 complete.",
       "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
     }
   ]
