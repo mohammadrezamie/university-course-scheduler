@@ -8,6 +8,7 @@ on:
       - 'contracts/draft-conflicts/v1/**'
       - 'contracts/theory-slot-preview/v1/**'
       - 'contracts/cohort-conflicts/v1/**'
+      - 'contracts/term-proposal-preview/v1/**'
       - '.github/workflows/laravel-storage-research.yml'
   workflow_dispatch:
 permissions:

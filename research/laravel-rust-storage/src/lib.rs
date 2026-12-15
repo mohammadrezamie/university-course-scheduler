@@ -166,6 +166,7 @@ mod tests {
                     route.post("/research/v1/cohorts/create", cohorts::create);
                     route.post("/research/v1/cohorts/rule/save", cohorts::save);
                     route.post("/research/v1/sections/read", sections::read);
+                    route.post("/research/v1/sections/propose", sections::propose);
                     route.post("/research/v1/sections/candidates", sections::candidates);
                     route.post("/research/v1/sections/check", sections::check);
                     route.post("/research/v1/sections/create", sections::create);

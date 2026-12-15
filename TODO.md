@@ -197,3 +197,7 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Add bounded revision-pinned single-course candidate exploration; exact CI pending.
 - [ ] Verify parent and candidate CI; build bounded multi-course proposals with virtual occupancy/load/cohort constraints, parity and stress measurement.
+
+- [x] #59 edits/lock, #60 cohort and #61 candidate exploration passed and merged.
+- [x] Implement bounded selected-course multi-proposal candidate with virtual constraints and shared outcome.
+- [ ] Verify exact CI; scale projection and planner, explicit batch apply and full policy/quality/outputs/runtime acceptance.
