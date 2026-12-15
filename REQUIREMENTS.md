@@ -119,3 +119,7 @@ Immutable scheduler indexes must preserve exact ordered validation/candidate/aud
 Service resource measurements must isolate the service process from fixture creation and load generation; report peak memory/CPU, workload and correctness separately. Proposed resource ceilings are not proof of cgroup enforcement or actual shared-host acceptance.
 
 Keyboard navigation must preserve focus after panel changes, allow direct skip to workspace, expose semantic table headers and scroll regions, and support narrow screens. Synthetic screenshot/keyboard/reflow checks do not imply complete accessibility certification or owner visual acceptance.
+
+Owner quality-first reaffirmation: do not sacrifice security, maintainability, accessibility, correctness or measured resource use for an earlier v1. Prefer qualified modern shared technologies based on exact evidence; Laravel Rust remains the primary implementation candidate, Node the preserved reference/fallback, not an automatic release choice. Isolated storage qualification must preserve global revision, archived-term guard, server-derived actor and atomic before/after audit; production session, migration and recovery are separate gates.
+
+Every candidate feature-specific Cargo.lock must be committed, checked against its observed qualification digest, and scanned independently for advisories and license inventory. Missing or changed locks fail CI; no silent resolution or acceptance of unreviewed dependencies.

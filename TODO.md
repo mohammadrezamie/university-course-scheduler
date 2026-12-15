@@ -105,5 +105,11 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Record independent #37 benchmark peaks and 4864 parity comparisons; isolate actual service process and measure service-only peak/CPU; #38 passed and merged.
 - [ ] Review service-only evidence, sustained capacity and real shared-host headroom before release. Continue full runtime and academic/operational acceptance separately.
 
-- [x] Record isolated service evidence under proposed cap; add release UX keyboard and responsive screenshot gate, CI pending.
+- [x] Record isolated service evidence under proposed cap; add release UX keyboard and responsive screenshot gate; #39 passed and merged.
 - [ ] Review exact-head screenshots and critical user journey; complete private institution/operator/owner acceptance. Keep full Rust migration distinct from verified fallback decision; no automatic release.
+
+- [x] Add test-only Laravel SQLite education header vertical slice, versioned migration and transactional/denial/restart tests; initial CI pending.
+- [ ] Capture exact new feature lock, verify digest/locked run, audit and license review; correct any initial framework/API mismatch. Implement genuine invite/session/revocation, full parity, migration/recovery and measured same-workload service before adoption.
+
+- [x] Initial Laravel SQLite integration test and documentation passed; capture observed lock and add required digest and separate audit matrix lane.
+- [ ] Verify captured digest, locked integration and both advisory/license lanes at new exact head; review findings before merge. Production authentication and recovery remain open.

@@ -18,3 +18,5 @@ Each material change records decision/reason, source and exact tested head, actu
 Node remains synthetic reference. Laravel Rust test-only; initial compile failed, corrected HTTP corpus passed; exact committed lock rerun passed; advisory/license review pending. No actual deployment or data migration.
 
 Current release gate index: [Version 1 release readiness](RELEASE_READINESS.md). Repository pass does not imply academic acceptance, live host approval or Rust replacement. Historical pending entries reflect observation time; use newest exact-head records.
+
+VC-006 reaffirmed by owner 2026-12-15: quality and modern qualified architecture take precedence over rapid publication. Prior recommendation of Node fallback to shorten v1 timeline is not a release mandate; keep it as verified safety/reference path. Advance full Laravel Rust qualification, retain explicit go/no-go gates and no live change.

@@ -1,0 +1,203 @@
+#![forbid(unsafe_code)]
+// Test-only Laravel SQLite qualification. No executable, production credential or listener.
+#[cfg(test)]
+mod tests {
+    use laravel::{Application, db};
+    use laravel::config::{Env, database::ConnectionConfig};
+    use laravel::crypt::{Cipher, Encrypter};
+    use laravel::http::{Json, Request};
+    use laravel::testing::{MakesHttpRequests, MakesConsoleRequests};
+    use serde::{Deserialize, Serialize};
+    use serde_json::{json, Value};
+    use sha2::{Digest, Sha256};
+
+    db::migrations!(fn storage_migrations = "migrations");
+    const MAX_REV: i64 = 9_007_199_254_740_991;
+    const TERM: &str = "T-1";
+    const ARCHIVED: &str = "T-2";
+    // Deliberately public synthetic fixtures. NOT usable production credentials.
+    const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    #[derive(Deserialize, Serialize, Default, laravel::validation::Validate)]
+    #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+    struct Header {
+        major: String, degree: String, track: String, program_code: String,
+        head_name: String, version: String,
+    }
+    #[derive(Deserialize, laravel::validation::Validate)]
+    #[serde(deny_unknown_fields)]
+    struct Read { term: String }
+    #[derive(Deserialize, laravel::validation::Validate)]
+    #[serde(deny_unknown_fields, rename_all = "camelCase")]
+    struct Write { term: String, expected_revision: i64, header: Header }
+
+    fn digest(token: &str) -> String { hex::encode(Sha256::digest(token.as_bytes())) }
+    fn bearer(request: &Request) -> laravel::Result<String> {
+        let token = request.bearer_token().unwrap_or("");
+        laravel::abort_unless(token.len() == 64 && token.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)), 401)?;
+        Ok(digest(token))
+    }
+    fn term_valid(term: &str) -> bool {
+        !term.is_empty() && term.len() <= 100 && term.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    }
+    // Match JavaScript trim, UTF-16 length and control character rejection, not Rust's broader trim.
+    fn js_space(c: char) -> bool {
+        matches!(c, '\u{0009}'..='\u{000D}' | '\u{0020}' | '\u{00A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}')
+    }
+    fn normalize(mut h: Header) -> laravel::Result<Header> {
+        for s in [&mut h.major, &mut h.degree, &mut h.track, &mut h.program_code, &mut h.head_name, &mut h.version] {
+            laravel::abort_unless(s.encode_utf16().count() <= 120 && !s.chars().any(|c| c <= '\u{001f}' || c == '\u{007f}'), 422)?;
+            *s = s.trim_matches(js_space).to_owned();
+        }
+        Ok(h)
+    }
+    async fn read(request: Request) -> laravel::Result<Json<Value>> {
+        let token = bearer(&request)?;
+        let input: Read = request.parse()?;
+        laravel::abort_unless(term_valid(&input.term), 422)?;
+        let conn = db::default_connection()?;
+        // One serialized read transaction for current membership, revision and header.
+        let result = conn.transaction(async |tx| {
+            let actor = tx.query("SELECT id FROM members WHERE token_digest=? AND active=1").bind(&token).select_one().await?;
+            laravel::abort_unless(actor.is_some(), 401)?;
+            let row = tx.query("SELECT archived, COALESCE(header,'null') AS header FROM terms WHERE id=?").bind(&input.term).select_one().await?;
+            laravel::abort_unless(row.is_some(), 404)?;
+            let row = row.expect("checked");
+            let revision = tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?.expect("migration");
+            let header: Value = serde_json::from_str(&row.try_get::<String>("header")?)?;
+            Ok(json!({"revision":revision,"term":input.term,"archived":row.try_get::<i64>("archived")? == 1,"header":header}))
+        }).await?;
+        Ok(Json(result))
+    }
+    async fn write(request: Request) -> laravel::Result<Json<Value>> {
+        let token = bearer(&request)?;
+        let input: Write = request.parse()?;
+        laravel::abort_unless(term_valid(&input.term) && (0..MAX_REV).contains(&input.expected_revision), 422)?;
+        let header = normalize(input.header)?;
+        let encoded = serde_json::to_string(&header)?;
+        let conn = db::default_connection()?;
+        let revision = conn.transaction(async |tx| {
+            // Acquire the write lock with an authenticated conditional CAS before other reads.
+            let changed = tx.query("UPDATE workspace_revision SET revision=revision+1 WHERE id=1 AND revision=? AND EXISTS(SELECT 1 FROM members WHERE token_digest=? AND active=1) AND EXISTS(SELECT 1 FROM terms WHERE id=? AND archived=0) AND (SELECT count(*) FROM header_audit)<100000")
+                .bind(input.expected_revision).bind(&token).bind(&input.term).update().await?;
+            let actor = tx.query("SELECT id FROM members WHERE token_digest=? AND active=1").bind(&token).select_one().await?;
+            laravel::abort_unless(actor.is_some(), 401)?;
+            let actor: String = actor.expect("checked").try_get("id")?;
+            let row = tx.query("SELECT archived, COALESCE(header,'null') AS header FROM terms WHERE id=?").bind(&input.term).select_one().await?;
+            laravel::abort_unless(row.is_some(), 404)?;
+            let row = row.expect("checked");
+            laravel::abort_unless(row.try_get::<i64>("archived")? == 0, 403)?;
+            laravel::abort_unless(changed == 1, 409)?;
+            let before: String = row.try_get("header")?;
+            let revision = input.expected_revision+1;
+            let written = tx.query("UPDATE terms SET header=? WHERE id=? AND archived=0").bind(&encoded).bind(&input.term).update().await?;
+            laravel::abort_unless(written == 1, 409)?;
+            tx.query("INSERT INTO header_audit(revision,term,actor,before_header,after_header) VALUES (?,?,?,?,?)")
+                .bind(revision).bind(&input.term).bind(&actor).bind(&before).bind(&encoded).insert().await?;
+            Ok(revision)
+        }).await?;
+        Ok(Json(json!({"revision":revision,"result":{"ok":true}})))
+    }
+
+    fn app(path: &std::path::Path, create: bool) -> Application {
+        let base = path.to_owned();
+        Application::configure()
+            .replace_env(Env::from_iter([("APP_ENV","testing")]))
+            .with_config(move |config, _| {
+                config.app.url = "http://example.invalid".to_owned();
+                config.app.base_path = base.clone();
+                config.app.key = Some(Encrypter::generate_key(Cipher::Aes256Cbc));
+                config.database.default = "primary".into();
+                let mut connection = ConnectionConfig::new(if create {"sqlite://research.sqlite?mode=rwc&journal_mode=wal&synchronous=full&busy_timeout=5000"} else {"sqlite://research.sqlite?mode=rw&journal_mode=wal&synchronous=full&busy_timeout=5000"}).initialize("PRAGMA foreign_keys=ON");
+                connection.max_connections = 1;
+                config.database.connections.insert("primary".into(),connection);
+            })
+            .with_migrations(storage_migrations())
+            .with_routing(|routing, _| {
+                routing.routes(|route| {
+                    route.post("/research/v1/header/read", read);
+                    route.post("/research/v1/header/write", write);
+                });
+            }).create()
+    }
+    async fn connection(app: &Application) -> laravel::Result<db::Connection> {
+        app.resolve::<db::DatabaseManager>().await.default_connection()
+    }
+    fn auth(token: &str) -> String { format!("Bearer {token}") }
+    fn body(term: &str, rev: i64, major: &str) -> Value {
+        json!({"term":term,"expectedRevision":rev,"header":{"major":major,"programCode":"001"}})
+    }
+    fn expected(major: &str) -> Value {
+        json!({"major":major,"degree":"","track":"","programCode":"001","headName":"","version":""})
+    }
+
+    #[tokio::test]
+    async fn migrated_sqlite_http_revision_auth_audit_and_restart() -> laravel::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let first = app(dir.path(),true);
+        first.command("migrate").await.assert_successful();
+        first.command("migrate").await.assert_successful();
+        let db = connection(&first).await?;
+        for (actor, token) in [("synthetic-a",A),("synthetic-b",B)] {
+            db.query("INSERT INTO members VALUES(?,?,1)").bind(actor).bind(digest(token)).insert().await?;
+        }
+        db.query("INSERT INTO terms VALUES (?,0,NULL),(?,1,NULL)").bind(TERM).bind(ARCHIVED).insert().await?;
+        let read_body = json!({"term":TERM});
+        first.post("/research/v1/header/read").json(read_body.clone()).await.assert_status(401);
+        first.post("/research/v1/header/read").header("authorization",auth(A)).json(read_body.clone()).await.assert_ok()
+            .assert_json(json!({"revision":0,"term":TERM,"archived":false,"header":null}));
+        for invalid in [
+            json!({"term":TERM,"expectedRevision":0,"header":{"major":null}}),
+            json!({"term":TERM,"expectedRevision":0,"header":{"major":"x","approved":true}}),
+            json!({"term":TERM,"expectedRevision":0,"header":{"major":"x".repeat(121)}}),
+            json!({"term":TERM,"expectedRevision":0,"header":{"major":"x\u{0000}y"}}),
+            json!({"term":TERM,"expectedRevision":0,"header":{},"actor":"synthetic-b"}),
+        ] {
+            first.post("/research/v1/header/write").header("authorization",auth(A)).json(invalid).await.assert_status(422);
+        }
+        first.post("/research/v1/header/write").header("authorization",auth(A)).json(body(ARCHIVED,0,"Denied")).await.assert_status(403);
+        first.post("/research/v1/header/write").header("authorization",auth(A)).json(body("missing",0,"Denied")).await.assert_status(404);
+        first.post("/research/v1/header/write").header("authorization",auth("cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc")).json(body(TERM,0,"Denied")).await.assert_status(401);
+        first.post("/research/v1/header/write").header("authorization",auth(A)).json(body(TERM,0,"\u{FEFF} رشته آزمایشی \u{00A0}")).await.assert_ok()
+            .assert_json(json!({"revision":1,"result":{"ok":true}}));
+        first.post("/research/v1/header/read").header("authorization",auth(B)).json(read_body.clone()).await.assert_ok()
+            .assert_json(json!({"revision":1,"term":TERM,"archived":false,"header":expected("رشته آزمایشی")}));
+        first.post("/research/v1/header/write").header("authorization",auth(B)).json(body(TERM,0,"Stale")).await.assert_status(409);
+        // Two independent authenticated HTTP contenders with the same revision; one writer pool.
+        let (a,b) = tokio::join!(
+            first.post("/research/v1/header/write").header("authorization",auth(A)).json(body(TERM,1,"Synthetic A")),
+            first.post("/research/v1/header/write").header("authorization",auth(B)).json(body(TERM,1,"Synthetic B"))
+        );
+        // Determine the winner from durable revision/actor rather than completion order.
+        let rows = db.query("SELECT revision,actor,before_header,after_header FROM header_audit ORDER BY revision").select().await?;
+        assert_eq!(rows.len(),2);
+        let winner: String = rows[1].try_get("actor")?;
+        assert!(winner == "synthetic-a" || winner == "synthetic-b");
+        if winner == "synthetic-a" { a.assert_ok(); b.assert_status(409); } else { a.assert_status(409); b.assert_ok(); }
+        let major = if winner == "synthetic-a" {"Synthetic A"} else {"Synthetic B"};
+        assert_eq!(rows[0].try_get::<String>("before_header")?,"null");
+        assert_eq!(serde_json::from_str::<Value>(&rows[1].try_get::<String>("before_header")?)?,expected("رشته آزمایشی"));
+        assert_eq!(serde_json::from_str::<Value>(&rows[1].try_get::<String>("after_header")?)?,expected(major));
+        // A DB-level audit failure after the revision and header update must roll back both.
+        db.query("CREATE TRIGGER reject_audit BEFORE INSERT ON header_audit BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
+        first.post("/research/v1/header/write").header("authorization",auth(A)).json(body(TERM,2,"Must roll back")).await.assert_status(500);
+        db.query("DROP TRIGGER reject_audit").statement().await?;
+        assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(2));
+        assert_eq!(db.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?,Some(2));
+        db.query("UPDATE members SET active=0 WHERE id='synthetic-b'").update().await?;
+        first.post("/research/v1/header/read").header("authorization",auth(B)).json(read_body.clone()).await.assert_status(401);
+        first.post("/research/v1/header/write").header("authorization",auth(B)).json(body(TERM,2,"Revoked")).await.assert_status(401);
+        db.close().await;
+        drop(first);
+        let reopened = app(dir.path(),false);
+        reopened.command("migrate").await.assert_successful();
+        reopened.post("/research/v1/header/read").header("authorization",auth(A)).json(read_body).await.assert_ok()
+            .assert_json(json!({"revision":2,"term":TERM,"archived":false,"header":expected(major)}));
+        let db = connection(&reopened).await?;
+        assert_eq!(db.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?,Some(2));
+        assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(1));
+        db.close().await;
+        Ok(())
+    }
+}

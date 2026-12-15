@@ -496,6 +496,52 @@
       "limitations": "Short loopback test; no actual cgroup or host approval, no full Rust parity.",
       "next": "Freeze nonessential optimization; verify release UX and actual operational gates.",
       "rollback": "Benchmark only; no service limits or storage change."
+    },
+    {
+      "id": "ux-39",
+      "decision": "VC-008",
+      "pr": 39,
+      "head": "e32477294354c8e4bab11a1557cf230598ebd50a",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49436699087",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49436699121",
+          "outcome": "passed",
+          "scope": "Product, 20 screenshot artifact, keyboard/reflow"
+        }
+      ],
+      "scope": "Synthetic UX, merged",
+      "limitations": "Screenshots not visually reviewed; physical devices, assistive tech, contrast and formal approval open.",
+      "next": "Quality-first Rust storage qualification and visual review.",
+      "rollback": "Keep same identity and current Node authority."
+    },
+    {
+      "id": "storage-40-initial",
+      "decision": "VC-006",
+      "pr": 40,
+      "head": "27edb39cd0153f4a63cd6a14fe9a9d6d3cbd6d7a",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49437535215",
+          "outcome": "passed",
+          "scope": "Laravel SQLite migration and transactional HTTP integration"
+        },
+        {
+          "id": "49437535246",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Initial research-only feature resolution and single integration test",
+      "limitations": "One serialized pool and public synthetic credentials; captured lock digest and audit not yet verified on new head; no production auth, parity, recovery or host acceptance.",
+      "next": "Verify exact captured lock digest, rerun locked tests, independently audit expanded graph and review licenses.",
+      "rollback": "Keep existing Node authority and separate research-only crates."
     }
   ]
 }

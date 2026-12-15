@@ -42,3 +42,5 @@ The existing Apps Script pilot is isolated and synthetic. No public private-sour
 - [Rust dependency review](RUST_DEPENDENCY_REVIEW.md): independent research dependency advisory and license evidence.
 
 - [Version 1 release readiness](RELEASE_READINESS.md): current gates, evidence and acceptance boundaries.
+
+- [Laravel Rust storage research](LARAVEL_STORAGE_RESEARCH.md): first isolated transactional vertical slice and qualification gates.
