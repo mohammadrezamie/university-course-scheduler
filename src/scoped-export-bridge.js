@@ -30,7 +30,7 @@ function educationModel(s){
   const mains=o.participants.filter(p=>p.kind==="main");if(mains.length!==1)throw Error("Missing main participation");const main=mains[0];
   const eq=o.participants.filter(p=>p.kind==="equivalent");if(eq.length+1!==o.participants.length||eq.length>100)throw Error("Invalid equivalents");
   for(const p of o.participants)if(p.file===s.file)counts.set(p.course,(counts.get(p.course)||0)+1);
-  const notes=["پیش‌نویس؛ شناسه گروه "+o.id.slice(0,12),"ظرفیت‌ها را به ازای جلسات یا معادل‌ها جمع نکنید.",...eq.map(p=>"واحد معادل "+text(p.name)+": "+creditLabel(p)),text(o.groupNumber)&&"شماره گروه: "+text(o.groupNumber),text(o.details?.notes)].filter(Boolean);
+  const notes=["پیش‌نویس؛ شناسه گروه "+o.id.slice(0,12),"ظرفیت‌ها را به ازای جلسات یا معادل‌ها جمع نکنید.",...eq.map(p=>"واحد معادل "+text(p.name)+": "+creditLabel(p)),text(o.groupNumber)&&"شماره گروه: "+text(o.groupNumber),text(o.details?.notes),text(o.responsibleDepartment),...o.participants.map(p=>text(p.sourceDepartment))].filter(Boolean);
   if(!Array.isArray(o.components))throw Error("Invalid components");
   const missing=o.components.filter(c=>c.activeDraftSessions===0).length;if(missing)notes.push("اجزای بدون جلسه: "+missing);if(!o.components.length)notes.push("پوشش اجزای آموزشی نامشخص");
   const entries=o.sessions.length?o.sessions:[null];if(entries.length>100)throw Error("Too many sessions per group");
@@ -39,6 +39,11 @@ function educationModel(s){
    // Do not infer surname, program code, exam dates, teaching minutes or official group numbering.
    return {givenName:x?(x.details?.givenName??(!x.details?.familyName?text(x.instructor):"")):"",familyName:text(x?.details?.familyName),mainCapacity:sessionIndex===0?(main.seats??null):null,examDate:text(o.details?.examDate),examTime:text(o.details?.examTime),day:x?LABELS[x.day]:"",time:x?clock(x.startMinute)+" – "+clock(x.endMinute)+(linked?" | "+linked:"")+(x.coverageUnknown?" (پوشش نامشخص)":""):"",equivalents:eq.map(p=>{const d=o.details?.equivalents?.find(e=>key(e)===key(p));return {title:text(p.name),type:text(d?.type),programCode:text(d?.programCode),capacity:sessionIndex===0?(p.seats??null):null};}),pending:true};
   })});
+ }
+ for(const e of s.externalDeliveries||[]){
+  if(!["pending","confirmed"].includes(e.status)||!["inbound","outbound"].includes(e.direction)||e.resourceBooking!==false)throw Error("Invalid external delivery");
+  const note=["هماهنگی بیرونی؛ "+(e.direction==="inbound"?"درخواست ورودی":"درخواست خروجی"),e.status==="confirmed"?"تأیید گزارش‌شده":"در انتظار",text(e.sourceDepartment),text(e.responsibleDepartment),e.requestedSeats==null?"تقاضا نامشخص":"درخواست "+e.requestedSeats,e.reservedSeats==null?"رزرو نامشخص":"رزرو گزارش‌شده "+e.reservedSeats,"بدون تخصیص محلی"].filter(Boolean).join("؛ ");
+  push({id:"external:"+e.id,notes:note,course:text(e.name),credits:credits(e),offerings:[{givenName:text(e.reportedInstructor),familyName:"",mainCapacity:null,examDate:"",examTime:"",day:e.day==null?"":LABELS[e.day],time:e.startMinute==null?"":clock(e.startMinute)+" – "+clock(e.endMinute),equivalents:[],pending:true}]});
  }
  const demandIds=new Set();for(const d of s.demand){
   if(typeof d.course!=="string"||demandIds.has(d.course)||d.requested!==null&&!validInt(d.requested,0,1000000))throw Error("Invalid demand");demandIds.add(d.course);credits(d);
@@ -56,6 +61,10 @@ function studentModel(s){
   const title=linked.map(p=>text(p.name)+" ("+creditLabel(p)+")").join(" / ")+(x.coverageUnknown?" — پوشش نامشخص":"");
   const c=linked.length===1?credits(linked[0]):{theory:null,practical:null};
   items.push({id:x.id,course:title,instructor:text(x.instructor),group:text(o.groupNumber)||String(index+1),groupProvisional:!text(o.groupNumber),day:x.day,start:clock(x.startMinute),end:clock(x.endMinute),startMinute:x.startMinute,endMinute:x.endMinute,theoryCredits:c.theory,practicalCredits:c.practical,room:text(x.room),segments:[],aliases:linked.filter(p=>p.cohortLabel).map(p=>({name:text(p.name),curriculum:text(p.cohortLabel),entryFrom:"",entryThrough:""})),provisional:true});
+ }
+ for(const e of s.externalDeliveries||[]){
+  if(e.direction!=="outbound"||e.status!=="confirmed"||e.resourceBooking!==false||!validInt(e.day,0,6)||!validInt(e.startMinute,0,1439)||!validInt(e.endMinute,e.startMinute+1,1440))throw Error("Invalid reported external interval");
+  const c=credits(e);items.push({id:"external:"+e.id,course:text(e.name)+" — زمان گزارش‌شده بیرونی (بدون رزرو محلی)",instructor:text(e.reportedInstructor),group:text(e.groupNumber),groupProvisional:!text(e.groupNumber),day:e.day,start:clock(e.startMinute),end:clock(e.endMinute),startMinute:e.startMinute,endMinute:e.endMinute,theoryCredits:c.theory,practicalCredits:c.practical,room:"",segments:[],aliases:[],provisional:true});
  }
  const start=Math.min(480,...items.map(x=>x.startMinute)),end=Math.max(1110,...items.map(x=>x.endMinute));
  const days=DAYS.map((day,d)=>{const classes=items.filter(x=>x.day===d).sort((a,b)=>a.startMinute-b.startMinute||b.endMinute-a.endMinute||a.id.localeCompare(b.id));let cluster=[],ends=[],max=-1,lanes=1;

@@ -2,6 +2,7 @@
 use super::*;
 mod domain;
 mod offerings;
+mod offering_review;
 mod components;
 mod teaching;
 mod optimizer;
@@ -338,6 +339,9 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/offering/create",offerings::create);
             route.post("/scoped/v1/offering/components",components::configure);
             route.post("/scoped/v1/offering/read",offerings::read);
+            route.post("/scoped/v1/offering/review",offering_review::save);
+            route.post("/scoped/v1/external/save",domain::external::save);
+            route.post("/scoped/v1/external/page",domain::external::page);
             route.post("/scoped/v1/teaching/context/create",teaching::create_context);
             route.post("/scoped/v1/teaching/session/create",teaching::create_session);
             route.post("/scoped/v1/teaching/rules/create",teaching::create_rules);
