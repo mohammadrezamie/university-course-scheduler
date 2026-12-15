@@ -333,17 +333,28 @@ pub(super) async fn persist_theory(request:Request)->laravel::Result<Response>{
 #[tokio::test]
 async fn forward_migration_preserves_existing_sections_and_enables_generated_theory()->laravel::Result<()>{
     let dir=tempfile::tempdir()?;
-    let old=app_schema(dir.path(),true,true);old.command("migrate").await.assert_successful();
+    let old=app_schema(dir.path(),true,11);old.command("migrate").await.assert_successful();
     let db=connection(&old).await?;
     assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(11));
     let secret=accounts::seed(&db,"synthetic-root","root","root").await?;let token=accounts::login_token(&old,"root",&secret).await;
     let mut rev=sections::seed_world(&old,&token).await;
     let first="M_R_1_1_660_840_730_760";
     let c=|rev:i64,inst:&str,slot:&str|json!({"expectedRevision":rev,"term":"T-R-1","course":"C","instructor":inst,"day":"Saturday","slot":slot,"room":"R"});
-    let one=format!("S-R-{}",rev+1);
-    browser(&old,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(c(rev,"I",first)).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
-    browser(&old,"/research/v1/sections/cancel").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","id":one})).await.assert_ok();rev+=1;
-    browser(&old,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(c(rev,"I",first)).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
+    // Populate original schema representation; current handlers require v13.
+    for cancelled in [true,false]{
+        let id=format!("S-R-{}",rev+1);
+        let before=json!({"term":"T-R-1","id":id,"course":"C","instructor":"I","day":"Saturday","slot":first,"room":"R","state":"draft","revision":1});
+        db.query("INSERT INTO draft_sections VALUES('T-R-1',?,'C','I','Saturday',?,'R','draft',1)").bind(&id).bind(first).insert().await?;
+        rev+=1;
+        db.query("INSERT INTO section_audit VALUES(?,'T-R-1',?,'synthetic-root','create','null',?,unixepoch())").bind(rev).bind(&id).bind(serde_json::to_string(&before)?).insert().await?;
+        if cancelled{
+            let mut after=before.clone();after["state"]=json!("cancelled");after["revision"]=json!(2);
+            db.query("UPDATE draft_sections SET state='cancelled',revision=2 WHERE id=?").bind(&id).update().await?;
+            rev+=1;
+            db.query("INSERT INTO section_audit VALUES(?,'T-R-1',?,'synthetic-root','cancel',?,?,unixepoch())").bind(rev).bind(&id).bind(serde_json::to_string(&before)?).bind(serde_json::to_string(&after)?).insert().await?;
+        }
+    }
+    db.query("UPDATE workspace_revision SET revision=? WHERE id=1").bind(rev).update().await?;
     let slots_sql="SELECT json_group_array(json(row_json)) FROM (SELECT json_array(term,id,theory,practical,start_minute,end_minute,break_start,break_end) AS row_json FROM timing_slots ORDER BY term,id)";
     let sections_sql="SELECT json_group_array(json(row_json)) FROM (SELECT json_array(term,id,course,instructor,day,slot,room,state,revision) AS row_json FROM draft_sections ORDER BY term,id)";
     let audit_sql="SELECT json_group_array(json(row_json)) FROM (SELECT json_array(revision,term,section,actor,operation,before_value,after_value,at) AS row_json FROM section_audit ORDER BY revision)";
@@ -352,9 +363,16 @@ async fn forward_migration_preserves_existing_sections_and_enables_generated_the
     let old_sections=db.query(sections_sql).scalar::<String>().await?;
     let old_audit=db.query(audit_sql).scalar::<String>().await?;
     db.close().await;drop(old);
+    let intermediate=app_schema(dir.path(),false,12);intermediate.command("migrate").await.assert_successful();
+    let db=connection(&intermediate).await?;
+    assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(12));
+    assert_eq!(db.query(sections_sql).scalar::<String>().await?,old_sections);
+    assert_eq!(db.query(audit_sql).scalar::<String>().await?,old_audit);
+    db.close().await;drop(intermediate);
     let new=app(dir.path(),false);new.command("migrate").await.assert_successful();new.command("migrate").await.assert_successful();
     let db=connection(&new).await?;
-    assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(12));
+    assert_eq!(db.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(13));
+    assert_eq!(db.query("SELECT count(*) FROM draft_sections WHERE locked=1").scalar::<i64>().await?,Some(0));
     assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
     assert_eq!(db.query(slots_sql).scalar::<String>().await?,old_slots);
     assert_eq!(db.query(sections_sql).scalar::<String>().await?,old_sections);

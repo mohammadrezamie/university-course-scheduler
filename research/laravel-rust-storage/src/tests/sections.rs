@@ -8,7 +8,13 @@ use std::collections::BTreeMap;
 struct Command {expected_revision:i64,term:String,course:String,instructor:String,day:String,slot:String,room:Option<String>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct Cancel {expected_revision:i64,term:String,id:String}
+struct Cancel {expected_revision:i64,expected_section_revision:i64,term:String,id:String}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Edit {expected_revision:i64,expected_section_revision:i64,term:String,id:String,course:String,instructor:String,day:String,slot:String,room:Option<String>}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct Lock {expected_revision:i64,expected_section_revision:i64,term:String,id:String,locked:bool}
 fn valid_day(d:&str)->bool{matches!(d,"Saturday"|"Sunday"|"Monday"|"Tuesday"|"Wednesday"|"Thursday"|"Friday")}
 fn valid(input:&Command)->bool{
     (0..MAX_REV).contains(&input.expected_revision)&&term_valid(&input.term)&&term_valid(&input.course)&&term_valid(&input.instructor)&&term_valid(&input.slot)&&input.room.as_deref().is_none_or(term_valid)&&valid_day(&input.day)
@@ -19,7 +25,7 @@ fn covers(spans:Vec<(i64,i64)>,start:i64,end:i64)->bool{
     false
 }
 fn value(term:&str,id:&str,course:&str,instructor:&str,day:&str,slot:&str,room:Option<&str>,state:&str,revision:i64)->Value{
-    json!({"term":term,"id":id,"course":course,"instructor":instructor,"day":day,"slot":slot,"room":room,"state":state,"revision":revision})
+    json!({"term":term,"id":id,"course":course,"instructor":instructor,"day":day,"slot":slot,"room":room,"state":state,"revision":revision,"locked":false})
 }
 async fn validate(tx:&mut db::Transaction<'_>,c:&Command,exclude:Option<&str>)->laravel::Result<(Vec<&'static str>,Vec<&'static str>)>{
     let p=timing::load_profile(tx,&c.term).await?;
@@ -108,27 +114,67 @@ pub(super) async fn create(request:Request)->laravel::Result<Response>{
         laravel::abort_unless(tx.query("SELECT count(*) FROM draft_sections WHERE term=?").bind(&input.term).scalar::<i64>().await?.unwrap_or(10000)<10000,409)?;
         let id=format!("S-R-{}",input.expected_revision+1);
         let after=value(&input.term,&id,&input.course,&input.instructor,&input.day,&input.slot,input.room.as_deref(),"draft",1);
-        tx.query("INSERT INTO draft_sections VALUES(?,?,?,?,?,?,?,'draft',1)").bind(&input.term).bind(&id).bind(&input.course).bind(&input.instructor).bind(&input.day).bind(&input.slot).bind(input.room.as_deref()).insert().await?;
+        tx.query("INSERT INTO draft_sections(term,id,course,instructor,day,slot,room,state,revision) VALUES(?,?,?,?,?,?,?,'draft',1)").bind(&input.term).bind(&id).bind(&input.course).bind(&input.instructor).bind(&input.day).bind(&input.slot).bind(input.room.as_deref()).insert().await?;
         event(tx,input.expected_revision,&input.term,&id,&actor,"create",&Value::Null,&after).await?;
         Ok(json!({"scope":"provisional-draft-only","revision":input.expected_revision+1,"committed":true,"errors":[],"warnings":warnings,"section":after}))
     }).await?;
     Ok(Json(result).with_header("cache-control","no-store"))
 }
+async fn current(tx:&mut db::Transaction<'_>,term:&str,id:&str,expected:i64)->laravel::Result<Value>{
+    let raw=tx.query("SELECT json_object('term',term,'id',id,'course',course,'instructor',instructor,'day',day,'slot',slot,'room',room,'state',state,'revision',revision,'locked',json(CASE locked WHEN 1 THEN 'true' ELSE 'false' END)) FROM draft_sections WHERE term=? AND id=?").bind(term).bind(id).scalar::<String>().await?;
+    laravel::abort_unless(raw.is_some(),404)?;
+    let v:Value=serde_json::from_str(&raw.expect("section"))?;
+    laravel::abort_unless(v["state"]=="draft"&&v["revision"]==expected&&(1..MAX_REV).contains(&expected),409)?;
+    Ok(v)
+}
 pub(super) async fn cancel(request:Request)->laravel::Result<Response>{
     let token=session(&request)?;let input:Cancel=request.parse()?;
-    laravel::abort_unless(term_valid(&input.term)&&term_valid(&input.id),422)?;
+    laravel::abort_unless(term_valid(&input.term)&&term_valid(&input.id)&&(1..MAX_REV).contains(&input.expected_section_revision),422)?;
     let conn=db::default_connection()?;
     let result=conn.transaction(async |tx|{
         let actor=academic::begin(tx,&token,input.expected_revision).await?;
         academic::named_active(tx,&input.term).await?;
-        let raw=tx.query("SELECT json_object('term',term,'id',id,'course',course,'instructor',instructor,'day',day,'slot',slot,'room',room,'state',state,'revision',revision) FROM draft_sections WHERE term=? AND id=?").bind(&input.term).bind(&input.id).scalar::<String>().await?;
-        laravel::abort_unless(raw.is_some(),404)?;
-        let before:Value=serde_json::from_str(&raw.expect("section"))?;
-        laravel::abort_unless(before["state"]=="draft",409)?;
-        let mut after=before.clone();after["state"]=json!("cancelled");after["revision"]=json!(2);
-        laravel::abort_unless(tx.query("UPDATE draft_sections SET state='cancelled',revision=2 WHERE term=? AND id=? AND state='draft'").bind(&input.term).bind(&input.id).update().await?==1,409)?;
+        let before=current(tx,&input.term,&input.id,input.expected_section_revision).await?;
+        laravel::abort_unless(before["locked"]==false,409)?;
+        let mut after=before.clone();after["state"]=json!("cancelled");after["revision"]=json!(input.expected_section_revision+1);
+        laravel::abort_unless(tx.query("UPDATE draft_sections SET state='cancelled',revision=revision+1 WHERE term=? AND id=? AND state='draft' AND locked=0 AND revision=?").bind(&input.term).bind(&input.id).bind(input.expected_section_revision).update().await?==1,409)?;
         event(tx,input.expected_revision,&input.term,&input.id,&actor,"cancel",&before,&after).await?;
         Ok(json!({"scope":"provisional-draft-only","revision":input.expected_revision+1,"section":after}))
+    }).await?;
+    Ok(Json(result).with_header("cache-control","no-store"))
+}
+pub(super) async fn update(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:Edit=request.parse()?;
+    let c=Command{expected_revision:input.expected_revision,term:input.term,course:input.course,instructor:input.instructor,day:input.day,slot:input.slot,room:input.room};
+    laravel::abort_unless(valid(&c)&&term_valid(&input.id)&&(1..MAX_REV).contains(&input.expected_section_revision),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        let actor=academic::begin(tx,&token,c.expected_revision).await?;
+        academic::named_active(tx,&c.term).await?;
+        let before=current(tx,&c.term,&input.id,input.expected_section_revision).await?;
+        laravel::abort_unless(before["locked"]==false,409)?;
+        let (errors,warnings)=validate(tx,&c,Some(&input.id)).await?;
+        if !errors.is_empty(){return Ok(json!({"scope":"provisional-draft-only","revision":c.expected_revision,"committed":false,"errors":errors,"warnings":warnings}));}
+        let after=value(&c.term,&input.id,&c.course,&c.instructor,&c.day,&c.slot,c.room.as_deref(),"draft",input.expected_section_revision+1);
+        laravel::abort_unless(tx.query("UPDATE draft_sections SET course=?,instructor=?,day=?,slot=?,room=?,revision=revision+1 WHERE term=? AND id=? AND state='draft' AND locked=0 AND revision=?").bind(&c.course).bind(&c.instructor).bind(&c.day).bind(&c.slot).bind(c.room.as_deref()).bind(&c.term).bind(&input.id).bind(input.expected_section_revision).update().await?==1,409)?;
+        event(tx,c.expected_revision,&c.term,&input.id,&actor,"update",&before,&after).await?;
+        Ok(json!({"scope":"provisional-draft-only","revision":c.expected_revision+1,"committed":true,"errors":[],"warnings":warnings,"section":after}))
+    }).await?;
+    Ok(Json(result).with_header("cache-control","no-store"))
+}
+pub(super) async fn lock(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:Lock=request.parse()?;
+    laravel::abort_unless(term_valid(&input.term)&&term_valid(&input.id)&&(1..MAX_REV).contains(&input.expected_section_revision),422)?;
+    let conn=db::default_connection()?;
+    let result=conn.transaction(async |tx|{
+        let actor=academic::begin(tx,&token,input.expected_revision).await?;
+        academic::named_active(tx,&input.term).await?;
+        let before=current(tx,&input.term,&input.id,input.expected_section_revision).await?;
+        laravel::abort_unless(before["locked"]!=input.locked,409)?;
+        let mut after=before.clone();after["locked"]=json!(input.locked);after["revision"]=json!(input.expected_section_revision+1);
+        laravel::abort_unless(tx.query("UPDATE draft_sections SET locked=?,revision=revision+1 WHERE term=? AND id=? AND state='draft' AND locked=? AND revision=?").bind(i64::from(input.locked)).bind(&input.term).bind(&input.id).bind(i64::from(!input.locked)).bind(input.expected_section_revision).update().await?==1,409)?;
+        event(tx,input.expected_revision,&input.term,&input.id,&actor,if input.locked{"lock"}else{"unlock"},&before,&after).await?;
+        Ok(json!({"scope":"provisional-draft-only","revision":input.expected_revision+1,"section":after,"requiresRevalidation":true}))
     }).await?;
     Ok(Json(result).with_header("cache-control","no-store"))
 }
@@ -148,14 +194,14 @@ pub(super) async fn revalidate(request:Request)->laravel::Result<Response>{
         let term=tx.query("SELECT archived FROM terms WHERE id=?").bind(&input.term).select_one().await?;
         laravel::abort_unless(term.is_some(),404)?;
         let archived=term.expect("term").try_get::<i64>("archived")?==1;
-        let rows=tx.query("SELECT id,course,instructor,day,slot,room FROM draft_sections WHERE term=? AND state='draft' AND id>? ORDER BY id LIMIT ?").bind(&input.term).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
+        let rows=tx.query("SELECT id,course,instructor,day,slot,room,locked,revision FROM draft_sections WHERE term=? AND state='draft' AND id>? ORDER BY id LIMIT ?").bind(&input.term).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
         let more=rows.len()>input.limit as usize;
         let mut results=Vec::new();let mut cursor=None;
         for row in rows.into_iter().take(input.limit as usize){
             let id=row.try_get::<String>("id")?;
             let c=Command{expected_revision:revision,term:input.term.clone(),course:row.try_get("course")?,instructor:row.try_get("instructor")?,day:row.try_get("day")?,slot:row.try_get("slot")?,room:row.try_get("room")?};
             let (errors,warnings)=validate(tx,&c,Some(&id)).await?;
-            results.push(json!({"id":id,"checksPassed":errors.is_empty(),"errors":errors,"warnings":warnings}));
+            results.push(json!({"id":id,"locked":row.try_get::<i64>("locked")?==1,"sectionRevision":row.try_get::<i64>("revision")?,"checksPassed":errors.is_empty(),"errors":errors,"warnings":warnings}));
             cursor=Some(id);
         }
         Ok(json!({"scope":"provisional-draft-only","revision":revision,"term":input.term,"archived":archived,
@@ -175,7 +221,7 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
         let archived=term.expect("term").try_get::<i64>("archived")?==1;
         let revision=tx.query("SELECT revision FROM workspace_revision WHERE id=1").scalar::<i64>().await?.expect("migration");
         let mut sections=Vec::<Value>::new();
-        for row in tx.query("SELECT json_object('term',term,'id',id,'course',course,'instructor',instructor,'day',day,'slot',slot,'room',room,'state',state,'revision',revision) AS record FROM draft_sections WHERE term=? ORDER BY id").bind(&input.term).select().await?{
+        for row in tx.query("SELECT json_object('term',term,'id',id,'course',course,'instructor',instructor,'day',day,'slot',slot,'room',room,'state',state,'revision',revision,'locked',json(CASE locked WHEN 1 THEN 'true' ELSE 'false' END)) AS record FROM draft_sections WHERE term=? ORDER BY id").bind(&input.term).select().await?{
             sections.push(serde_json::from_str(&row.try_get::<String>("record")?)?);
         }
         Ok(json!({"scope":"provisional-draft-only","revision":revision,"term":input.term,"archived":archived,"sections":sections,"requiresRevalidation":true}))
@@ -185,25 +231,44 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
 
 // Verify immutable historical transitions and exact current state. Changed planning inputs can
 // invalidate a draft; restore retains it and never claims it is currently valid.
+fn section_shape(v:&Value,term:&str,id:&str)->bool{
+    term_valid(term)&&term_valid(id)&&v["term"]==term&&v["id"]==id&&v.as_object().is_some_and(|o|o.len()==10)
+        &&["course","instructor","slot"].iter().all(|k|v[*k].as_str().is_some_and(term_valid))
+        &&v["day"].as_str().is_some_and(valid_day)&&v.get("room").is_some_and(|r|r.is_null()||r.as_str().is_some_and(term_valid))
+        &&v["locked"].as_bool().is_some()&&v["revision"].as_i64().is_some_and(|n|(1..=MAX_REV).contains(&n))
+        &&(v["state"]=="draft"||(v["state"]=="cancelled"&&v["locked"]==false))
+}
 pub(super) fn validate_snapshot(tables:&BTreeMap<String,Vec<Vec<Value>>>)->laravel::Result<()>{
     let mut replay=BTreeMap::<(String,String),Value>::new();
     for row in &tables["section_audit"]{
         let term=row[1].as_str().unwrap_or_default();let id=row[2].as_str().unwrap_or_default();
-        let before:Value=serde_json::from_str(row[5].as_str().unwrap_or_default())?;
-        let after:Value=serde_json::from_str(row[6].as_str().unwrap_or_default())?;
-        let key=(term.to_owned(),id.to_owned());
-        laravel::abort_unless(term_valid(term)&&term_valid(id)&&after["term"]==term&&after["id"]==id&&after.as_object().is_some_and(|o|o.len()==9)&&["course","instructor","slot"].iter().all(|k|after[*k].as_str().is_some_and(term_valid))&&after["day"].as_str().is_some_and(valid_day)&&after.get("room").is_some_and(|r|r.is_null()||r.as_str().is_some_and(term_valid)),409)?;
-        match row[4].as_str(){
-            Some("create")=>{
-                let rev=row[0].as_i64().unwrap_or_default();
-                laravel::abort_unless(rev>0&&id==format!("S-R-{rev}")&&before.is_null()&&!replay.contains_key(&key)&&after["state"]=="draft"&&after["revision"]==1,409)?;
-            },
-            Some("cancel")=>{
-                laravel::abort_unless(replay.get(&key)==Some(&before)&&before["state"]=="draft"&&before["revision"]==1,409)?;
-                let mut expected=before;expected["state"]=json!("cancelled");expected["revision"]=json!(2);
-                laravel::abort_unless(after==expected,409)?;
-            },
-            _=>{laravel::abort_unless(false,409)?;}
+        let mut before:Value=serde_json::from_str(row[5].as_str().unwrap_or_default())?;
+        let mut after:Value=serde_json::from_str(row[6].as_str().unwrap_or_default())?;
+        let key=(term.to_owned(),id.to_owned());let op=row[4].as_str().unwrap_or_default();
+        // Preserve old audit bytes; normalize only original create/cancel shapes in memory.
+        if after.get("locked").is_none(){
+            laravel::abort_unless(after.as_object().is_some_and(|o|o.len()==9)&&
+                ((op=="create"&&after["revision"]==1&&before.is_null())||
+                 (op=="cancel"&&after["revision"]==2&&before["revision"]==1&&before.as_object().is_some_and(|o|o.len()==9)&&before.get("locked").is_none())),409)?;
+            after["locked"]=json!(false);if !before.is_null(){before["locked"]=json!(false);}
+        }
+        laravel::abort_unless(section_shape(&after,term,id),409)?;
+        if op=="create" {
+            let rev=row[0].as_i64().unwrap_or_default();
+            laravel::abort_unless(rev>0&&id==format!("S-R-{rev}")&&before.is_null()&&!replay.contains_key(&key)&&after["state"]=="draft"&&after["revision"]==1&&after["locked"]==false,409)?;
+        }else{
+            laravel::abort_unless(replay.get(&key)==Some(&before)&&section_shape(&before,term,id)&&before["state"]=="draft",409)?;
+            let previous=before["revision"].as_i64().expect("checked");
+            laravel::abort_unless(previous<MAX_REV&&after["revision"]==previous+1,409)?;
+            let mut expected=before.clone();expected["revision"]=json!(previous+1);
+            match op{
+                "update"=>{laravel::abort_unless(before["locked"]==false,409)?;for k in ["course","instructor","day","slot","room"]{expected[k]=after[k].clone();}},
+                "cancel"=>{laravel::abort_unless(before["locked"]==false,409)?;expected["state"]=json!("cancelled");},
+                "lock"=>{laravel::abort_unless(before["locked"]==false,409)?;expected["locked"]=json!(true);},
+                "unlock"=>{laravel::abort_unless(before["locked"]==true,409)?;expected["locked"]=json!(false);},
+                _=>{laravel::abort_unless(false,409)?;}
+            }
+            laravel::abort_unless(after==expected,409)?;
         }
         replay.insert(key,after);
     }
@@ -211,7 +276,8 @@ pub(super) fn validate_snapshot(tables:&BTreeMap<String,Vec<Vec<Value>>>)->larav
     for row in &tables["draft_sections"]{
         let term=row[0].as_str().unwrap_or_default().to_owned();let id=row[1].as_str().unwrap_or_default().to_owned();
         let count=counts.entry(term.clone()).or_default();*count+=1;laravel::abort_unless(*count<=10000,409)?;
-        let v=json!({"term":row[0],"id":row[1],"course":row[2],"instructor":row[3],"day":row[4],"slot":row[5],"room":row[6],"state":row[7],"revision":row[8]});
+        laravel::abort_unless(row[9]==0||row[9]==1,409)?;
+        let v=json!({"term":row[0],"id":row[1],"course":row[2],"instructor":row[3],"day":row[4],"slot":row[5],"room":row[6],"state":row[7],"revision":row[8],"locked":row[9]==1});
         laravel::abort_unless(current.insert((term,id),v).is_none(),409)?;
     }
     laravel::abort_unless(current==replay,409)?;
@@ -270,12 +336,12 @@ async fn draft_lifecycle_rejects_conflicts_load_capacity_and_stale_writes()->lar
     browser(&app,create).cookie(SESSION_COOKIE,&token).json(c(rev,"I",next,Some("R"))).await.assert_ok().assert_json(json!({"committed":false,"errors":["WORKLOAD"]}));
     browser(&app,check).cookie(SESSION_COOKIE,&token).json(c(rev,"J",next,Some("R"))).await.assert_ok().assert_json(json!({"checksPassed":true,"errors":[],"warnings":["TIMING_PROVISIONAL","DEMAND_FILLED","COHORT_NOT_CHECKED","QUALITY_UNKNOWN"]}));
     db.query("CREATE TRIGGER reject_section BEFORE INSERT ON section_audit BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
-    browser(&app,cancel).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","id":id})).await.assert_status(500);
+    browser(&app,cancel).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"expectedSectionRevision":1,"term":"T-R-1","id":id})).await.assert_status(500);
     assert_eq!(db.query("SELECT state FROM draft_sections WHERE term='T-R-1'").scalar::<String>().await?.as_deref(),Some("draft"));
     assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
     db.query("DROP TRIGGER reject_section").statement().await?;
-    browser(&app,cancel).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","id":id})).await.assert_ok().assert_json(json!({"section":{"state":"cancelled","revision":2}}));rev+=1;
-    browser(&app,cancel).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1","id":id})).await.assert_status(409);
+    browser(&app,cancel).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"expectedSectionRevision":1,"term":"T-R-1","id":id})).await.assert_ok().assert_json(json!({"section":{"state":"cancelled","revision":2}}));rev+=1;
+    browser(&app,cancel).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"expectedSectionRevision":1,"term":"T-R-1","id":id})).await.assert_status(409);
     browser(&app,create).cookie(SESSION_COOKIE,&token).json(c(rev,"I",first,Some("R"))).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
     browser(&app,"/research/v1/academic/term/archive").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1"})).await.assert_ok();rev+=1;
     browser(&app,create).cookie(SESSION_COOKIE,&token).json(c(rev,"J",next,Some("R"))).await.assert_status(403);
@@ -315,5 +381,50 @@ async fn shared_conflict_cases_and_revalidation_after_input_changes()->laravel::
     browser(&app,audit).cookie(SESSION_COOKIE,&token).json(page(rev,25,None)).await.assert_ok().assert_json(json!({"revision":rev,"complete":true,"results":[{"id":one,"checksPassed":false,"errors":["NOT_AVAILABLE"]},{"id":two,"checksPassed":true,"errors":[]}]}));
     assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
     assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(2));
+    db.close().await;Ok(())
+}
+
+#[tokio::test]
+async fn draft_edit_lock_dual_revision_conflict_and_atomic_history()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;let app=app(dir.path(),true);
+    app.command("migrate").await.assert_successful();let db=connection(&app).await?;
+    let secret=accounts::seed(&db,"synthetic-root","root","root").await?;let token=accounts::login_token(&app,"root",&secret).await;
+    let member_secret=accounts::seed(&db,"synthetic-member","member","member").await?;
+    let member=accounts::login_token(&app,"member",&member_secret).await;
+    let mut rev=seed_world(&app,&token).await;
+    let first="M_R_1_1_660_840_730_760";let next="M_R_1_1_840_990_-1_-1";
+    let c=|rev:i64,inst:&str,slot:&str|json!({"expectedRevision":rev,"term":"T-R-1","course":"C","instructor":inst,"day":"Saturday","slot":slot,"room":"R"});
+    let one=format!("S-R-{}",rev+1);
+    browser(&app,"/research/v1/sections/create").cookie(SESSION_COOKIE,&member).json(c(rev,"I",first)).await.assert_ok().assert_json(json!({"committed":true,"section":{"locked":false,"revision":1}}));rev+=1;
+    let two=format!("S-R-{}",rev+1);
+    browser(&app,"/research/v1/sections/create").cookie(SESSION_COOKIE,&token).json(c(rev,"J",next)).await.assert_ok().assert_json(json!({"committed":true}));rev+=1;
+    let edit=|rev:i64,srev:i64,inst:&str,slot:&str|{let mut v=c(rev,inst,slot);v["id"]=json!(one);v["expectedSectionRevision"]=json!(srev);v};
+    let lock=|rev:i64,srev:i64,locked:bool|json!({"expectedRevision":rev,"expectedSectionRevision":srev,"term":"T-R-1","id":one,"locked":locked});
+    let cancel=|rev:i64,srev:i64|json!({"expectedRevision":rev,"expectedSectionRevision":srev,"term":"T-R-1","id":one});
+    let u="/research/v1/sections/update";let l="/research/v1/sections/lock";let x="/research/v1/sections/cancel";
+    browser(&app,u).json(edit(rev,1,"I",first)).await.assert_status(401);
+    browser(&app,u).cookie(SESSION_COOKIE,&member).json(edit(rev-1,1,"I",first)).await.assert_status(409);
+    browser(&app,u).cookie(SESSION_COOKIE,&member).json(edit(rev,2,"I",first)).await.assert_status(409);
+    browser(&app,u).cookie(SESSION_COOKIE,&member).json(edit(rev,1,"J",next)).await.assert_ok().assert_json(json!({"committed":false,"revision":rev,"errors":["INSTRUCTOR_OVERLAP","ROOM_OVERLAP"]}));
+    browser(&app,l).cookie(SESSION_COOKIE,&member).json(lock(rev,1,true)).await.assert_ok().assert_json(json!({"section":{"locked":true,"revision":2},"requiresRevalidation":true}));rev+=1;
+    browser(&app,u).cookie(SESSION_COOKIE,&token).json(edit(rev,2,"I",first)).await.assert_status(409);
+    browser(&app,x).cookie(SESSION_COOKIE,&token).json(cancel(rev,2)).await.assert_status(409);
+    browser(&app,l).cookie(SESSION_COOKIE,&token).json(lock(rev,2,true)).await.assert_status(409);
+    browser(&app,l).cookie(SESSION_COOKIE,&token).json(lock(rev,2,false)).await.assert_ok().assert_json(json!({"section":{"locked":false,"revision":3}}));rev+=1;
+    db.query("CREATE TRIGGER reject_edit BEFORE INSERT ON section_audit BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
+    browser(&app,u).cookie(SESSION_COOKIE,&member).json(edit(rev,3,"J",first)).await.assert_status(500);
+    assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(rev));
+    assert_eq!(db.query("SELECT instructor FROM draft_sections WHERE id=?").bind(&one).scalar::<String>().await?.as_deref(),Some("I"));
+    db.query("DROP TRIGGER reject_edit").statement().await?;
+    browser(&app,u).cookie(SESSION_COOKIE,&member).json(edit(rev,3,"J",first)).await.assert_ok().assert_json(json!({"committed":true,"section":{"id":one,"instructor":"J","revision":4,"locked":false}}));rev+=1;
+    browser(&app,l).cookie(SESSION_COOKIE,&member).json(lock(rev,4,true)).await.assert_ok();rev+=1;
+    browser(&app,l).cookie(SESSION_COOKIE,&member).json(lock(rev,5,false)).await.assert_ok();rev+=1;
+    browser(&app,x).cookie(SESSION_COOKIE,&member).json(cancel(rev,6)).await.assert_ok().assert_json(json!({"section":{"state":"cancelled","revision":7,"locked":false}}));rev+=1;
+    browser(&app,l).cookie(SESSION_COOKIE,&token).json(lock(rev,7,true)).await.assert_status(409);
+    browser(&app,u).cookie(SESSION_COOKIE,&token).json(edit(rev,7,"I",first)).await.assert_status(409);
+    assert_eq!(db.query("SELECT count(*) FROM section_audit").scalar::<i64>().await?,Some(8));
+    assert_eq!(db.query("SELECT actor FROM section_audit WHERE operation='update'").scalar::<String>().await?.as_deref(),Some("synthetic-member"));
+    browser(&app,"/research/v1/academic/term/archive").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"term":"T-R-1"})).await.assert_ok();rev+=1;
+    browser(&app,l).cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":rev,"expectedSectionRevision":1,"term":"T-R-1","id":two,"locked":true})).await.assert_status(403);
     db.close().await;Ok(())
 }

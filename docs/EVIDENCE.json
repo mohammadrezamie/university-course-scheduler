@@ -1091,6 +1091,57 @@
       "limitations": "Provisional draft create/cancel and revalidation only; no approval or full parity.",
       "next": "Lower-credit generation, edit/lock, cohort and proposals.",
       "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "theory-preview-57",
+      "decision": "VC-006",
+      "pr": 57,
+      "head": "9abced2d42e9bd550b45ac9337a5510d9211f64b",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49447124491",
+          "outcome": "passed",
+          "scope": "20 locked groups and 54 shared patterns both Node versions, docs"
+        },
+        {
+          "id": "49447124593",
+          "outcome": "passed",
+          "scope": "20 locked groups and 54 shared patterns both Node versions, docs"
+        },
+        {
+          "id": "49447124637",
+          "outcome": "passed",
+          "scope": "20 locked groups and 54 shared patterns both Node versions, docs"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "Provisional timing, no live migration or full approval.",
+      "next": "Draft edit/lock and cohort/proposals.",
+      "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "generated-slots-58",
+      "decision": "VC-006",
+      "pr": 58,
+      "head": "65c9b3d18b767c594c83a966ca87baeb6d6180f8",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49447481830",
+          "outcome": "passed",
+          "scope": "21 locked groups, populated migration and actual generated allocation, docs"
+        },
+        {
+          "id": "49447481880",
+          "outcome": "passed",
+          "scope": "21 locked groups, populated migration and actual generated allocation, docs"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "Provisional timing, no live migration or full approval.",
+      "next": "Draft edit/lock and cohort/proposals.",
+      "rollback": "Keep Node reference and original paired recovery."
     }
   ]
 }
