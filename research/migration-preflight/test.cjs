@@ -88,6 +88,39 @@ try{
  for(const value of [root.secret,member.secret,session,...enabled.accounts.flatMap(a=>[a.salt,a.digest])])assert.ok(!privatePlan.includes(value));
  assert.ok(!privatePlan.includes("Synthetic next term")&&!privatePlan.includes("001"));
  assert.deepEqual(exportAccountRecord(accountFile),enabled);
+
+ // Actual isolated row staging, durable readback and exact private reconciliation.
+ const {createStage,verifyStage}=require("./staging.cjs");
+ const {DatabaseSync}=require("node:sqlite");
+ const fs=require("node:fs");
+ const stage=join(dir,"stage"),options={syntheticOnly:true};
+ assert.throws(()=>createStage(stage,before,enabled,enabledPlan));
+ assert.ok(!fs.existsSync(stage));
+ assert.throws(()=>createStage(stage,before,enabled,plan,options));
+ assert.ok(!fs.existsSync(stage));
+ const staged=createStage(stage,before,enabled,enabledPlan,options);
+ assert.equal(staged.reconciled,true);assert.equal(staged.importAllowed,false);assert.equal(staged.credentialTransfer,false);
+ assert.ok(staged.recordCount>report.counts.schedulingRows["دروس"]);
+ assert.deepEqual(verifyStage(stage,before,enabled,enabledPlan,options),staged);
+ assert.throws(()=>createStage(stage,before,enabled,enabledPlan,options)); // no overwrite
+ assert.deepEqual(verifyStage(stage,before,enabled,enabledPlan,options),staged);
+ const stagedFile=join(stage,"migration-stage.sqlite");
+ assert.equal(fs.statSync(stagedFile).mode&0o777,0o600);
+ const raw=new DatabaseSync(stagedFile);
+ const rows=raw.prepare("SELECT key,workspace,term,file,body FROM migration_records ORDER BY ordinal").all();
+ const payload=JSON.stringify(rows);
+ for(const value of [root.secret,member.secret,session,...enabled.accounts.flatMap(a=>[a.salt,a.digest])])assert.ok(!payload.includes(value));
+ for(const m of granted.terms){const termRows=rows.filter(x=>x.term===m.sourceTerm);assert.ok(termRows.length>0&&termRows.every(x=>x.workspace===m.workspaceId&&x.file===m.fileId));}
+ assert.ok(rows.some(x=>x.key===JSON.stringify(["registry","terms",0])));
+ assert.equal(rows.filter(x=>JSON.parse(x.key)[0]==="accounts"&&JSON.parse(x.key)[1]==="audit"&&Number.isInteger(JSON.parse(x.key)[2])).length,enabled.audit.length);
+ // A valid SQLite file with an altered row is not a valid reconciled staging copy.
+ raw.exec("UPDATE migration_records SET body='null' WHERE ordinal=0");raw.close();
+ assert.throws(()=>verifyStage(stage,before,enabled,enabledPlan,options));
+ // An independent second copy is possible; the original source remains byte/revision identical.
+ assert.deepEqual(createStage(join(dir,"stage-second"),before,enabled,enabledPlan,options),staged);
+ assert.deepEqual(exportAccountRecord(accountFile),enabled);
+ assert.deepEqual(exportSnapshotRecord(file,codec),before);
+ console.log("Migration staging: private SQLite row copy, exact readback, scope/account history, no credential transfer, tamper and overwrite refusal passed.");
  console.log("Scope migration plan: 2 complete term stores, explicit multi-scope grants, stale/ambiguous/disabled refusal, original histories untouched, import blocked.");
  assert.deepEqual(exportSnapshotRecord(file,codec),before);
  console.log("Migration preflight inventory: source unchanged, unknown fields refused, sensitive values excluded, import blocked.");
