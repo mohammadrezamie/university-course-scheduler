@@ -1783,6 +1783,29 @@
       "limitations": "CI pending; no component-bound sessions, time conversion, official approval/workload or production service.",
       "next": "Run exact Rust/doc CI; repair failures; then component-slot/session integration.",
       "rollback": "Branch-only additive migration and route; preserve main and Node reference."
+    },
+    {
+      "id": "scoped-exact-delivery-components-migration-retry",
+      "decision": "VC-010",
+      "pr": 89,
+      "head": "555abd4124f658ae8f8d55d99493cfdbc612974f",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49572567057",
+          "outcome": "failed",
+          "scope": "Exact head 555abd4124f658ae8f8d55d99493cfdbc612974f: migration 000008 table-level CHECK was placed before evidence_ref column, so SQLite rejected the migration and seven scoped tests could not start"
+        },
+        {
+          "id": "49572567004",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Second exact-head component qualification attempt; test helper issue was fixed, migration syntax error identified",
+      "limitations": "Migration did not apply; no component runtime behavior qualified.",
+      "next": "Move table CHECK after all column declarations and rerun complete migration/HTTP suite.",
+      "rollback": "Branch-only additive migration; main unchanged."
     }
   ]
 }

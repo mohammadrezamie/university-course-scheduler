@@ -310,3 +310,5 @@ Actual Apps Script deployment, concurrent/atomic live writes, functional Persian
 - First Rust qualification run `49571035061` reached compilation and found one test-only name error: the integrated optimizer test used `files(fr)` while its existing helper is `file(fr)`. Corrected the call and removed two unused post-configuration revision increments. The earlier docs run `49571035191` passed. New exact-head Rust/docs checks required; no passing Rust claim from the failed run.
 
 - Follow-up diagnosis: the first helper correction still called the local `file` String as a function. Replaced it with the explicit one-file revision array matching the component endpoint schema. The f345111 retry is recorded failed; this source correction needs a fresh exact-head Rust/docs run.
+
+- Second PR #89 Rust run `49572567057` compiled but SQLite rejected migration 000008: a table-level CHECK appeared before `evidence_ref`. Reordered the table definition so all columns precede table constraints. Seven scoped tests failed at migration startup; this is a migration syntax failure, not a component-coverage assertion result. New exact-head CI required.
