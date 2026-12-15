@@ -58,7 +58,12 @@ pub(crate) async fn save(request:Request)->laravel::Result<Response>{
    laravel::abort_unless(row.is_some(),404)?;let row=row.expect("local link");
    laravel::abort_unless(Some(row.try_get::<i64>("revision")?)==input.details.expected_offering_revision,409)?;
    let reserved=input.details.reserved_seats;let seats:Option<i64>=row.try_get("seats")?;let capacity:Option<i64>=row.try_get("capacity")?;
-   laravel::abort_unless(reserved.zip(seats).is_none_or(|(r,s)|r<=s)&&reserved.zip(capacity).is_none_or(|(r,s)|r<=s),422)?;
+   let pinned=input.details.expected_offering_revision;
+   // Bound aggregate known current linked reservations, excluding this record on correction.
+   let known=tx.query("SELECT coalesce(sum(CAST(json_extract(body,'$.reservedSeats') AS INTEGER)),0) FROM scoped_external_deliveries WHERE space=? AND term=? AND offering=? AND offering_revision=? AND id<>? AND json_extract(body,'$.status')='confirmed'").bind(&s.space).bind(&s.term).bind(o).bind(pinned).bind(&id).scalar::<i64>().await?.unwrap_or(0);
+   let known_part=tx.query("SELECT coalesce(sum(CAST(json_extract(body,'$.reservedSeats') AS INTEGER)),0) FROM scoped_external_deliveries WHERE space=? AND term=? AND file=? AND course=? AND offering=? AND offering_revision=? AND id<>? AND json_extract(body,'$.status')='confirmed'").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.course).bind(o).bind(pinned).bind(&id).scalar::<i64>().await?.unwrap_or(0);
+   let total=known.checked_add(reserved.unwrap_or(0));let part_total=known_part.checked_add(reserved.unwrap_or(0));
+   laravel::abort_unless(total.is_some_and(|n|capacity.is_none_or(|c|n<=c))&&part_total.is_some_and(|n|seats.is_none_or(|c|n<=c)),422)?;
   }
   laravel::abort_unless(before.is_null()||before["details"]!=body||before["localOffering"]!=json!(input.details.local_offering)||before["offeringRevision"]!=json!(input.details.expected_offering_revision),422)?;
   tx.query("INSERT INTO scoped_external_deliveries VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(space,term,file,id) DO UPDATE SET revision=excluded.revision,body=excluded.body,offering=excluded.offering,offering_revision=excluded.offering_revision").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.course).bind(&id).bind(rr+1).bind(&input.direction).bind(serde_json::to_string(&body)?).bind(input.details.local_offering.as_deref()).bind(input.details.expected_offering_revision).insert().await?;

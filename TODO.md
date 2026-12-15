@@ -79,3 +79,5 @@ All repository, institutional, operator and owner gates in [RELEASE_READINESS.md
 - [ ] #105 secure invitation/acceptance: independent review remains outstanding; reconcile after current main.
 
 - [ ] #110 shared review and external coordination; exact process and report parity required.
+
+- [ ] #110 exact actual external review/aggregate-reservation, report, rollback and restart regression pending.
