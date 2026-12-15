@@ -27,6 +27,22 @@ struct Cursor { space:String,term:String,revision:i64,term_revision:i64,after:St
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Page { space:String,term:String,expected_revision:i64,expected_term_revision:i64,limit:i64,cursor:Option<Cursor> }
 
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct ExistingGrant { space:String,expected_revision:i64,target:String,name:String,role:String }
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields)]
+struct FileKey { space:String,term:String,id:String }
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct FileChange { space:String,term:String,id:String,expected_revision:i64,expected_term_revision:i64,expected_file_revision:i64,operation:String,name:Option<String> }
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct HistoryCursor { space:String,revision:i64,after:i64 }
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct HistoryPage { space:String,expected_revision:i64,limit:i64,cursor:Option<HistoryCursor> }
+
 fn label(x:&str)->laravel::Result<String>{
     let s=x.trim_matches(js_space);
     laravel::abort_unless(!s.is_empty()&&s.encode_utf16().count()<=120&&!s.chars().any(|c|c.is_control()),422)?;
@@ -151,8 +167,8 @@ async fn create_file(request:Request)->laravel::Result<Response>{
         laravel::abort_unless(row.try_get::<i64>("archived")?==0,403)?;
         laravel::abort_unless(row.try_get::<i64>("revision")?==input.expected_term_revision,409)?;
         let next=bump(tx,&input.space,rev,input.expected_revision).await?;
-        let id=accounts::random();let file=json!({"id":id,"term":input.term,"name":name});
-        tx.query("INSERT INTO scope_files VALUES(?,?,?,?)").bind(&input.space).bind(&input.term).bind(&id).bind(&name).insert().await?;
+        let id=accounts::random();let file=json!({"id":id,"term":input.term,"name":name,"revision":1,"archived":false});
+        tx.query("INSERT INTO scope_files(space,term,id,name) VALUES(?,?,?,?)").bind(&input.space).bind(&input.term).bind(&id).bind(&name).insert().await?;
         event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"createFile",&id,Value::Null,file.clone()).await?;
         Ok(json!({"revision":next,"file":file}))
     }).await?;Ok(reply(v))
@@ -171,13 +187,104 @@ async fn list(request:Request)->laravel::Result<Response>{
             laravel::abort_unless(tx.query("SELECT id FROM scope_files WHERE space=? AND term=? AND id=?").bind(&input.space).bind(&input.term).bind(&c.after).select_one().await?.is_some(),422)?;
             c.after.as_str()
         }else{""};
-        let rows=tx.query("SELECT id,name FROM scope_files WHERE space=? AND term=? AND id>? ORDER BY id LIMIT ?").bind(&input.space).bind(&input.term).bind(after).bind(input.limit+1).select().await?;
+        let rows=tx.query("SELECT id,name,revision,archived FROM scope_files WHERE space=? AND term=? AND id>? ORDER BY id LIMIT ?").bind(&input.space).bind(&input.term).bind(after).bind(input.limit+1).select().await?;
         let more=rows.len()>input.limit as usize;let mut files=Vec::new();
-        for row in rows.iter().take(input.limit as usize){files.push(json!({"id":row.try_get::<String>("id")?,"name":row.try_get::<String>("name")?}));}
+        for row in rows.iter().take(input.limit as usize){files.push(json!({"id":row.try_get::<String>("id")?,"name":row.try_get::<String>("name")?,"revision":row.try_get::<i64>("revision")?,"archived":row.try_get::<i64>("archived")?==1}));}
         let cursor=if more{json!({"space":input.space,"term":input.term,"revision":rev,"termRevision":tr,"after":files.last().expect("page")["id"]})}else{Value::Null};
         Ok(json!({"revision":rev,"termRevision":tr,"archived":archived,"files":files,"cursor":cursor}))
     }).await?;Ok(reply(v))
 }
+// Root-mediated grant to a known stable identity; never a manager username lookup.
+async fn grant_existing(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:ExistingGrant=request.parse()?;let name=label(&input.name)?;let conn=db::default_connection()?;
+    let v=conn.transaction(async |tx|{
+        writer(tx).await?;let (actor,role,rev)=access(tx,&token,&input.space).await?;
+        laravel::abort_unless(role=="root",403)?;
+        laravel::abort_unless(matches!(input.role.as_str(),"manager"|"representative"),422)?;
+        let target=tx.query("SELECT a.id FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.id=? AND a.role='member' AND m.active=1").bind(&input.target).select_one().await?;
+        laravel::abort_unless(target.is_some(),404)?;
+        let old=tx.query("SELECT role,active,label FROM scope_memberships WHERE space=? AND actor=?").bind(&input.space).bind(&input.target).select_one().await?;
+        let before=if let Some(row)=old{
+            // Regrant inactive memberships only; active role changes require explicit revoke.
+            laravel::abort_unless(row.try_get::<i64>("active")?==0,409)?;
+            json!({"actor":input.target,"role":row.try_get::<String>("role")?,"name":row.try_get::<String>("label")?,"active":false})
+        }else{Value::Null};
+        let next=bump(tx,&input.space,rev,input.expected_revision).await?;
+        let after=json!({"actor":input.target,"role":input.role,"name":name,"active":true});
+        tx.query("INSERT INTO scope_memberships(space,actor,role,active,label) VALUES(?,?,?,1,?) ON CONFLICT(space,actor) DO UPDATE SET role=excluded.role,active=1,label=excluded.label").bind(&input.space).bind(&input.target).bind(&input.role).bind(&name).insert().await?;
+        event(tx,Some(&input.space),None,next,&actor,&role,"grantExisting",&input.target,before,after.clone()).await?;
+        Ok(json!({"revision":next,"membership":after}))
+    }).await?;Ok(reply(v))
+}
+async fn file_value(tx:&mut db::Transaction<'_>,space:&str,term:&str,id:&str)->laravel::Result<Value>{
+    let row=tx.query("SELECT id,name,revision,archived FROM scope_files WHERE space=? AND term=? AND id=?").bind(space).bind(term).bind(id).select_one().await?;
+    laravel::abort_unless(row.is_some(),404)?;let row=row.expect("file");
+    Ok(json!({"id":row.try_get::<String>("id")?,"term":term,"name":row.try_get::<String>("name")?,"revision":row.try_get::<i64>("revision")?,"archived":row.try_get::<i64>("archived")?==1}))
+}
+async fn read_file(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:FileKey=request.parse()?;let conn=db::default_connection()?;
+    let v=conn.transaction(async |tx|{
+        let (_,_,rev)=access(tx,&token,&input.space).await?;
+        let file=file_value(tx,&input.space,&input.term,&input.id).await?;
+        let row=tx.query("SELECT revision,archived FROM scope_terms WHERE id=?").bind(&input.term).select_one().await?.expect("file term FK");
+        Ok(json!({"revision":rev,"termRevision":row.try_get::<i64>("revision")?,"termArchived":row.try_get::<i64>("archived")?==1,"file":file}))
+    }).await?;Ok(reply(v))
+}
+async fn change_file(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:FileChange=request.parse()?;
+    let name=match (input.operation.as_str(),input.name.as_deref()){
+        ("rename",Some(x))=>Some(label(x)?),
+        ("archive",None)=>None,
+        _=>{laravel::abort_unless(false,422)?;unreachable!()}
+    };
+    let conn=db::default_connection()?;
+    let v=conn.transaction(async |tx|{
+        writer(tx).await?;let (actor,role,rev)=access(tx,&token,&input.space).await?;
+        // Resolve scoped file before stale checks to avoid foreign-file existence leakage.
+        let before=file_value(tx,&input.space,&input.term,&input.id).await?;
+        let row=tx.query("SELECT revision,archived FROM scope_terms WHERE id=?").bind(&input.term).select_one().await?.expect("file term FK");
+        laravel::abort_unless(row.try_get::<i64>("archived")?==0&&before["archived"]==false,403)?;
+        let fr=before["revision"].as_i64().expect("file revision");
+        laravel::abort_unless(fr==input.expected_file_revision&&fr<MAX_REV&&row.try_get::<i64>("revision")?==input.expected_term_revision,409)?;
+        let next=bump(tx,&input.space,rev,input.expected_revision).await?;
+        let mut after=before.clone();after["revision"]=json!(fr+1);
+        let op=if let Some(n)=&name{
+            laravel::abort_unless(before["name"]!=n.as_str(),422)?;
+            after["name"]=json!(n);"renameFile"
+        }else{after["archived"]=json!(true);"archiveFile"};
+        let changed=tx.query("UPDATE scope_files SET name=?,archived=?,revision=? WHERE space=? AND term=? AND id=? AND revision=? AND archived=0")
+            .bind(after["name"].as_str().expect("name")).bind(if after["archived"]==true{1_i64}else{0_i64}).bind(fr+1)
+            .bind(&input.space).bind(&input.term).bind(&input.id).bind(fr).update().await?;
+        laravel::abort_unless(changed==1,409)?;
+        event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,op,&input.id,before,after.clone()).await?;
+        Ok(json!({"revision":next,"file":after}))
+    }).await?;Ok(reply(v))
+}
+async fn history(request:Request)->laravel::Result<Response>{
+    let token=session(&request)?;let input:HistoryPage=request.parse()?;let conn=db::default_connection()?;
+    let v=conn.transaction(async |tx|{
+        let (_,_,rev)=access(tx,&token,&input.space).await?;
+        laravel::abort_unless(rev==input.expected_revision,409)?;
+        laravel::abort_unless((1..=100).contains(&input.limit),422)?;
+        let after=if let Some(c)=&input.cursor{
+            laravel::abort_unless(c.space==input.space&&c.revision==rev&&(1..=rev).contains(&c.after),422)?;
+            c.after
+        }else{0};
+        let rows=tx.query("SELECT id,term,revision,actor,role,operation,entity,before_value,after_value,changed_fields,at FROM scope_events WHERE space=? AND revision>? ORDER BY revision LIMIT ?").bind(&input.space).bind(after).bind(input.limit+1).select().await?;
+        let more=rows.len()>input.limit as usize;let mut events=Vec::new();
+        for row in rows.iter().take(input.limit as usize){
+            events.push(json!({"id":row.try_get::<String>("id")?,"term":row.try_get::<Option<String>>("term")?,"revision":row.try_get::<i64>("revision")?,
+                "actor":row.try_get::<String>("actor")?,"role":row.try_get::<String>("role")?,"operation":row.try_get::<String>("operation")?,
+                "entity":row.try_get::<String>("entity")?,"at":row.try_get::<String>("at")?,
+                "before":serde_json::from_str::<Value>(&row.try_get::<String>("before_value")?)?,
+                "after":serde_json::from_str::<Value>(&row.try_get::<String>("after_value")?)?,
+                "changedFields":serde_json::from_str::<Value>(&row.try_get::<String>("changed_fields")?)?}));
+        }
+        let cursor=if more{json!({"space":input.space,"revision":rev,"after":events.last().expect("page")["revision"]})}else{Value::Null};
+        Ok(json!({"revision":rev,"events":events,"cursor":cursor}))
+    }).await?;Ok(reply(v))
+}
+
 fn scoped_app(path:&std::path::Path,create:bool)->Application{
     let base=path.to_owned();
     Application::configure().replace_env(Env::from_iter([("APP_ENV","testing")]))
@@ -195,6 +302,10 @@ fn scoped_app(path:&std::path::Path,create:bool)->Application{
             route.post("/scoped/v1/terms",terms);
             route.post("/scoped/v1/invite",invite);
             route.post("/scoped/v1/revoke",revoke);
+            route.post("/scoped/v1/grant-existing",grant_existing);
+            route.post("/scoped/v1/file/read",read_file);
+            route.post("/scoped/v1/file/change",change_file);
+            route.post("/scoped/v1/history",history);
             route.post("/scoped/v1/file/create",create_file);
             route.post("/scoped/v1/files",list);
         });}).create()
@@ -272,5 +383,79 @@ async fn global_terms_scoped_invites_205_files_and_restart()->laravel::Result<()
     let manager=accounts::login_token(&reopened,ma["username"].as_str().unwrap(),ma["secret"].as_str().unwrap()).await;
     browser(&reopened,"/scoped/v1/files").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":term,"expectedRevision":rev,"expectedTermRevision":2,"limit":100})).await.assert_ok().assert_json(json!({"archived":true,"revision":rev}));
     assert_eq!(db.query("SELECT count(*) FROM scope_files").scalar::<i64>().await?,Some(207));
+    db.close().await;Ok(())
+}
+
+#[tokio::test]
+async fn scoped_file_lifecycle_multi_workspace_grant_and_private_history()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true);
+    app.command("migrate").await.assert_successful();
+    let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;
+    let root=accounts::login_token(&app,"root",&secret).await;
+    macro_rules! post {($who:expr,$path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,$who).json($body).await};}
+    let make_space=|name:&str|json!({"name":name});
+    let a=post!(&root,"/scoped/v1/workspace/create",make_space("A"));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
+    let b=post!(&root,"/scoped/v1/workspace/create",make_space("B"));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
+    let term=post!(&root,"/scoped/v1/term/publish",json!({"name":"Term"}));term.assert_ok();let term=term.json()["id"].as_str().unwrap().to_owned();
+    let invite=|space:&str,rev:i64,role:&str|json!({"space":space,"expectedRevision":rev,"role":role,"name":"Synthetic"});
+    let ma=post!(&root,"/scoped/v1/invite",invite(&a,1,"manager"));ma.assert_ok();let ma=ma.json();
+    let manager=accounts::login_token(&app,ma["username"].as_str().unwrap(),ma["secret"].as_str().unwrap()).await;
+    let rep=post!(&manager,"/scoped/v1/invite",invite(&a,2,"representative"));rep.assert_ok();let rep=rep.json();
+    let rid=rep["membership"]["actor"].as_str().unwrap();
+    let representative=accounts::login_token(&app,rep["username"].as_str().unwrap(),rep["secret"].as_str().unwrap()).await;
+    let grant=|space:&str,rev:i64|json!({"space":space,"expectedRevision":rev,"target":rid,"role":"representative","name":"Synthetic"});
+    post!(&manager,"/scoped/v1/grant-existing",grant(&a,3)).assert_status(403);
+    post!(&manager,"/scoped/v1/grant-existing",grant(&b,1)).assert_status(404);
+    post!(&root,"/scoped/v1/grant-existing",grant(&b,1)).assert_ok();
+    post!(&root,"/scoped/v1/grant-existing",grant(&b,2)).assert_status(409);
+    post!(&representative,"/scoped/v1/terms",json!({"space":b})).assert_ok();
+    let create=|space:&str,rev:i64|json!({"space":space,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"name":"Same title"});
+    let created=post!(&representative,"/scoped/v1/file/create",create(&a,3));created.assert_ok();let f=created.json()["file"]["id"].as_str().unwrap().to_owned();
+    let foreign=post!(&representative,"/scoped/v1/file/create",create(&b,2));foreign.assert_ok();let foreign=foreign.json()["file"]["id"].as_str().unwrap().to_owned();
+    let key=|space:&str,id:&str|json!({"space":space,"term":term,"id":id});
+    post!(&manager,"/scoped/v1/file/read",key(&a,&foreign)).assert_status(404);
+    post!(&manager,"/scoped/v1/file/read",key(&b,&foreign)).assert_status(404);
+    post!(&manager,"/scoped/v1/file/read",key(&a,&f)).assert_ok().assert_json(json!({"revision":4,"file":{"revision":1,"archived":false}}));
+    let change=|id:&str,rev:i64,fr:i64,op:&str,name:Option<&str>|json!({"space":a,"term":term,"id":id,"expectedRevision":rev,"expectedTermRevision":1,"expectedFileRevision":fr,"operation":op,"name":name});
+    post!(&manager,"/scoped/v1/file/change",change(&foreign,4,1,"rename",Some("Denied"))).assert_status(404);
+    post!(&manager,"/scoped/v1/file/change",change(&f,4,1,"rename",Some("Renamed"))).assert_ok().assert_json(json!({"revision":5,"file":{"revision":2,"name":"Renamed"}}));
+    post!(&representative,"/scoped/v1/file/change",change(&f,5,1,"rename",Some("Stale"))).assert_status(409);
+    db.query("CREATE TRIGGER reject_scope_change BEFORE INSERT ON scope_events BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
+    post!(&representative,"/scoped/v1/file/change",change(&f,5,2,"archive",None)).assert_status(500);
+    db.query("DROP TRIGGER reject_scope_change").statement().await?;
+    post!(&manager,"/scoped/v1/file/read",key(&a,&f)).assert_ok().assert_json(json!({"revision":5,"file":{"revision":2,"archived":false}}));
+    post!(&representative,"/scoped/v1/file/change",change(&f,5,2,"archive",None)).assert_ok().assert_json(json!({"revision":6,"file":{"revision":3,"archived":true}}));
+    post!(&manager,"/scoped/v1/file/change",change(&f,6,3,"rename",Some("Denied"))).assert_status(403);
+    let hp=|space:&str,rev:i64,cursor:Value|json!({"space":space,"expectedRevision":rev,"limit":2,"cursor":cursor});
+    let page=post!(&representative,"/scoped/v1/history",hp(&a,6,Value::Null));page.assert_ok();let page=page.json();
+    let cursor=page["cursor"].clone();assert!(!cursor.is_null());
+    post!(&representative,"/scoped/v1/history",hp(&b,3,cursor.clone())).assert_status(422);
+    post!(&manager,"/scoped/v1/history",hp(&b,3,Value::Null)).assert_status(404);
+    let mut events=page["events"].as_array().unwrap().clone();let mut next=cursor.clone();
+    while !next.is_null(){
+        let res=post!(&representative,"/scoped/v1/history",hp(&a,6,next));res.assert_ok();let p=res.json();
+        events.extend(p["events"].as_array().unwrap().iter().cloned());next=p["cursor"].clone();
+    }
+    assert_eq!(events.len(),6);
+    assert_eq!(events[4]["operation"],"renameFile");assert_eq!(events[4]["role"],"manager");
+    assert_eq!(events[4]["before"]["name"],"Same title");assert_eq!(events[4]["after"]["name"],"Renamed");
+    assert_eq!(events[4]["changedFields"],json!(["name","revision"]));
+    assert_eq!(events[5]["actor"],rid);assert_eq!(events[5]["changedFields"],json!(["archived","revision"]));
+    let encoded=serde_json::to_string(&events)?;
+    for v in [&ma,&rep]{for k in ["secret","username"]{assert!(!encoded.contains(v[k].as_str().unwrap()));}}
+    post!(&manager,"/scoped/v1/revoke",json!({"space":a,"target":rid,"expectedRevision":6})).assert_ok();
+    post!(&representative,"/scoped/v1/history",hp(&a,6,cursor.clone())).assert_status(404);
+    post!(&manager,"/scoped/v1/history",hp(&a,6,cursor)).assert_status(409);
+    post!(&representative,"/scoped/v1/file/read",key(&b,&foreign)).assert_ok();
+    post!(&representative,"/scoped/v1/file/read",key(&a,&f)).assert_status(404);
+    post!(&root,"/scoped/v1/grant-existing",grant(&a,7)).assert_ok();
+    post!(&representative,"/scoped/v1/file/read",key(&a,&f)).assert_ok().assert_json(json!({"revision":8,"file":{"archived":true,"revision":3}}));
+    assert_eq!(db.query("SELECT count(*) FROM auth_accounts").scalar::<i64>().await?,Some(3));
+    db.close().await;drop(app);
+    let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();
+    let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
+    let representative=accounts::login_token(&reopened,rep["username"].as_str().unwrap(),rep["secret"].as_str().unwrap()).await;
+    browser(&reopened,"/scoped/v1/file/read").cookie(SESSION_COOKIE,&representative).json(key(&a,&f)).await.assert_ok().assert_json(json!({"revision":8,"file":{"archived":true,"revision":3}}));
+    assert_eq!(db.query("SELECT count(*) FROM scope_events WHERE space=?").bind(&a).scalar::<i64>().await?,Some(8));
     db.close().await;Ok(())
 }
