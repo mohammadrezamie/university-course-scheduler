@@ -33,6 +33,37 @@ concurrency:
   group: laravel-storage-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  typed-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - name: Resolve isolated frontend lock and qualify exact build
+        working-directory: research/laravel-rust-storage/typed-ui
+        run: |
+          if [ ! -f package-lock.json ]; then npm install --package-lock-only --ignore-scripts --no-audit --fund=false; fi
+          npm ci --ignore-scripts --no-audit --fund=false
+          npm audit --audit-level=high
+          npm run check
+          npm run build
+          test -s dist/typed-views.js && test -s dist/typed-views.css
+          wc -c dist/typed-views.js dist/typed-views.css
+          sha256sum package-lock.json dist/typed-views.js dist/typed-views.css > typed-build.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scoped-typed-build-candidate
+          path: |
+            research/laravel-rust-storage/typed-ui/package-lock.json
+            research/laravel-rust-storage/typed-ui/typed-build.sha256
+            research/laravel-rust-storage/typed-ui/dist/
+          if-no-files-found: error
+          retention-days: 7
   browser-contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

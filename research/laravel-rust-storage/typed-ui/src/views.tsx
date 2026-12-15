@@ -1,0 +1,37 @@
+import { createRoot, type Root } from "react-dom/client";
+import { flushSync } from "react-dom";
+import type { Agenda, AgendaFilter, Day, Overview, Session, ViewBridge } from "./contracts";
+import "./theme.css";
+const weekdays=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"] as const;
+const fa=(n:number)=>n.toLocaleString("fa-IR");
+const clock=(n:number)=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+const label=(d:number)=>weekdays[d]??"نامشخص";
+function OverviewCards({model}:{model:Overview|null}){
+ if(!model)return null;
+ const cards=[["درس",model.courses],["استاد",model.instructors],["گروه فیزیکی",model.groups],["جلسه فعال محیط",model.contextSessions]] as const;
+ return <>{cards.map(([name,value])=><div key={name} className="bg-vc-canvas border-vc-line rounded-xl p-4"><span className="text-vc-muted">{name}</span><strong className="text-vc-ink tabular-nums">{fa(value)}</strong></div>)}</>;
+}
+function visibleDays(model:Agenda,filter:AgendaFilter):Day[]{
+ return model.days.filter(d=>filter.day==="all"||String(d.day)===filter.day).map(d=>({...d,sessions:d.sessions.filter(s=>!filter.instructor||s.instructor===filter.instructor)}));
+}
+function ticks(model:Agenda){const out:number[]=[];for(let n=Math.ceil(model.start/60)*60;n<model.end;n+=60)out.push(n);return out;}
+function Timeline({model,filter}:{model:Agenda;filter:AgendaFilter}){
+ const height=(model.end-model.start)*1.1,times=ticks(model);
+ return <><div className="agenda-axis"><div className="agenda-day-title">ساعت</div><div className="agenda-track" style={{height}}>{times.map(n=><span key={n} style={{top:(n-model.start)*1.1}}>{clock(n)}</span>)}</div></div>{visibleDays(model,filter).map(d=><div key={d.day} className="agenda-col"><h4 className="agenda-day-title">{label(d.day)}</h4><div className="agenda-track" style={{height}}>{times.map(n=><div key={n} className="agenda-line" style={{top:(n-model.start)*1.1}}/>)}{d.sessions.map(x=><div key={x.id} className={"agenda-event"+(x.external?" external":"")} style={{top:(x.startMinute-model.start)*1.1,height:(x.endMinute-x.startMinute)*1.1,insetInlineStart:(100*x.lane/x.lanes)+"%",width:(100/x.lanes)+"%"}}><span dir="ltr">{clock(x.startMinute)}–{clock(x.endMinute)}</span><strong>{x.title}</strong></div>)}</div></div>)}</>;
+}
+function SessionDetails({x}:{x:Session}){
+ return <li className="rounded-lg border-vc-line"><strong>{x.title}</strong><span><bdi dir="ltr">{clock(x.startMinute)} – {clock(x.endMinute)}</bdi>{" · "+(x.instructor||"استاد نامشخص")+" · "+(x.room||"اتاق نامشخص")+" · گروه "+(x.group||"نامشخص")+(x.provisional?" (موقت)":"")+(x.external?" · زمان گزارش‌شده بیرونی، بدون رزرو محلی":"")+(x.coverageUnknown?" · پوشش نامشخص":"")}</span></li>;
+}
+function AgendaList({model,filter}:{model:Agenda;filter:AgendaFilter}){
+ return <>{visibleDays(model,filter).map(d=><section key={d.day} className="border-0 p-0 mb-4"><h4>{label(d.day)} · {fa(d.sessions.length)} جلسه</h4><ul className="agenda-items">{d.sessions.length?d.sessions.map(x=><SessionDetails key={x.id} x={x}/>):<li>جلسه‌ای ثبت نشده است.</li>}</ul></section>)}</>;
+}
+// Each host has one rendering owner. Clear synchronously before scope/revision transitions.
+const roots=new WeakMap<HTMLElement,Root>();
+function root(host:HTMLElement){let r=roots.get(host);if(!r){r=createRoot(host);roots.set(host,r);}return r;}
+function clear(host:HTMLElement){const r=roots.get(host);if(r){flushSync(()=>r.unmount());roots.delete(host);}host.replaceChildren();delete host.dataset.renderer;}
+const bridge:ViewBridge=Object.freeze({
+ overview(host,model){if(!model){clear(host);return;}flushSync(()=>root(host).render(<OverviewCards model={model}/>));host.dataset.renderer="react";},
+ agenda(grid,list,model,filter){flushSync(()=>{root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});grid.dataset.renderer="react";list.dataset.renderer="react";},
+ clear
+});
+window.VahedchiTypedViews=bridge;

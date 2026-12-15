@@ -1,0 +1,6 @@
+/* Deliberately omit Tailwind preflight: legacy forms coexist until parity. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./views.tsx";
+@theme { --color-vc-ink:#0f1f5c; --color-vc-action:#006963; --color-vc-canvas:#f3f8fa; --color-vc-line:#cbdde1; --color-vc-muted:#40576a; }
