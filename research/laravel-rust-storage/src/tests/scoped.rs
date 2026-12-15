@@ -1,5 +1,6 @@
 // Separate test-only database and route graph. No global legacy planner routes.
 use super::*;
+mod domain;
 db::migrations!(fn scope_migrations = "migrations-scoped");
 const AUTH:&str="SELECT a.id,a.role FROM auth_accounts a JOIN members m ON m.id=a.id JOIN auth_sessions s ON s.account_id=a.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()";
 #[derive(Deserialize,laravel::validation::Validate)]
@@ -308,6 +309,11 @@ fn scoped_app(path:&std::path::Path,create:bool)->Application{
             route.post("/scoped/v1/history",history);
             route.post("/scoped/v1/file/create",create_file);
             route.post("/scoped/v1/files",list);
+            route.post("/scoped/v1/catalog/course/create",domain::create_course);
+            route.post("/scoped/v1/catalog/instructor/create",domain::create_instructor);
+            route.post("/scoped/v1/catalog/page",domain::catalog_page);
+            route.post("/scoped/v1/evaluation/save",domain::save_evaluation);
+            route.post("/scoped/v1/evaluation/read",domain::read_evaluation);
         });}).create()
 }
 #[tokio::test]
