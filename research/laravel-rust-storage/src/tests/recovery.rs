@@ -6,14 +6,15 @@ const FORMAT:&str="vahedchi-rust-research-backup";
 const SCHEMA:u32=3;
 const MAX_PLAIN:usize=4*1024*1024;
 const MAX_ENVELOPE:usize=8*1024*1024;
-const TABLES:[(&str,&str,&str,usize);7]=[
-    ("members","id,token_digest,active","id",100),
-    ("terms","id,archived,header","id",1000),
-    ("workspace_revision","id,revision","id",1),
-    ("auth_accounts","id,username,role,salt,generation","id",100),
-    ("header_audit","revision,term,actor,before_header,after_header","revision",100000),
-    ("auth_audit","id,actor,target,operation,at,before_active,after_active,before_generation,after_generation","id",100000),
-    ("root_recovery_audit","id,actor,target,at,before_generation,after_generation","id",100000),
+struct Table { name:&'static str, columns:&'static str, limit:usize, count:&'static str, size:&'static str, capture:&'static str, insert:&'static str }
+const TABLES:[Table;7]=[
+    Table { name:"members", columns:"id,token_digest,active", limit:100, count:"SELECT count(*) FROM members", size:"SELECT COALESCE(sum(length(CAST(json_array(id,token_digest,active) AS BLOB))),0) FROM members", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(id,token_digest,active) AS row_json FROM members ORDER BY id)", insert:"INSERT INTO members(id,token_digest,active) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]') FROM json_each(?)" },
+    Table { name:"terms", columns:"id,archived,header", limit:1000, count:"SELECT count(*) FROM terms", size:"SELECT COALESCE(sum(length(CAST(json_array(id,archived,header) AS BLOB))),0) FROM terms", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(id,archived,header) AS row_json FROM terms ORDER BY id)", insert:"INSERT INTO terms(id,archived,header) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]') FROM json_each(?)" },
+    Table { name:"workspace_revision", columns:"id,revision", limit:1, count:"SELECT count(*) FROM workspace_revision", size:"SELECT COALESCE(sum(length(CAST(json_array(id,revision) AS BLOB))),0) FROM workspace_revision", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(id,revision) AS row_json FROM workspace_revision ORDER BY id)", insert:"INSERT INTO workspace_revision(id,revision) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?)" },
+    Table { name:"auth_accounts", columns:"id,username,role,salt,generation", limit:100, count:"SELECT count(*) FROM auth_accounts", size:"SELECT COALESCE(sum(length(CAST(json_array(id,username,role,salt,generation) AS BLOB))),0) FROM auth_accounts", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(id,username,role,salt,generation) AS row_json FROM auth_accounts ORDER BY id)", insert:"INSERT INTO auth_accounts(id,username,role,salt,generation) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]') FROM json_each(?)" },
+    Table { name:"header_audit", columns:"revision,term,actor,before_header,after_header", limit:100000, count:"SELECT count(*) FROM header_audit", size:"SELECT COALESCE(sum(length(CAST(json_array(revision,term,actor,before_header,after_header) AS BLOB))),0) FROM header_audit", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(revision,term,actor,before_header,after_header) AS row_json FROM header_audit ORDER BY revision)", insert:"INSERT INTO header_audit(revision,term,actor,before_header,after_header) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]') FROM json_each(?)" },
+    Table { name:"auth_audit", columns:"id,actor,target,operation,at,before_active,after_active,before_generation,after_generation", limit:100000, count:"SELECT count(*) FROM auth_audit", size:"SELECT COALESCE(sum(length(CAST(json_array(id,actor,target,operation,at,before_active,after_active,before_generation,after_generation) AS BLOB))),0) FROM auth_audit", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(id,actor,target,operation,at,before_active,after_active,before_generation,after_generation) AS row_json FROM auth_audit ORDER BY id)", insert:"INSERT INTO auth_audit(id,actor,target,operation,at,before_active,after_active,before_generation,after_generation) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]'),json_extract(value,'$[6]'),json_extract(value,'$[7]'),json_extract(value,'$[8]') FROM json_each(?)" },
+    Table { name:"root_recovery_audit", columns:"id,actor,target,at,before_generation,after_generation", limit:100000, count:"SELECT count(*) FROM root_recovery_audit", size:"SELECT COALESCE(sum(length(CAST(json_array(id,actor,target,at,before_generation,after_generation) AS BLOB))),0) FROM root_recovery_audit", capture:"SELECT json_group_array(json(row_json)) FROM (SELECT json_array(id,actor,target,at,before_generation,after_generation) AS row_json FROM root_recovery_audit ORDER BY id)", insert:"INSERT INTO root_recovery_audit(id,actor,target,at,before_generation,after_generation) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),json_extract(value,'$[3]'),json_extract(value,'$[4]'),json_extract(value,'$[5]') FROM json_each(?)" },
 ];
 
 #[derive(Serialize,Deserialize,PartialEq)]
@@ -26,7 +27,7 @@ struct Snapshot {
 
 fn validate_shape(s:&Snapshot)->laravel::Result<()> {
     laravel::abort_unless(s.format==FORMAT && s.schema==SCHEMA && s.tables.len()==TABLES.len(),422)?;
-    for (name,columns,_,limit) in TABLES {
+    for Table {name,columns,limit,..} in TABLES {
         let rows=s.tables.get(name);
         laravel::abort_unless(rows.is_some(),422)?;
         let rows=rows.expect("checked");
@@ -61,18 +62,15 @@ async fn capture_tx(tx:&mut db::Transaction<'_>)->laravel::Result<Snapshot> {
     let mut tables=BTreeMap::new();
     let mut estimated=0usize;
     // Identifiers are hardcoded, never accepted from an archive or request.
-    for (name,columns,order,limit) in TABLES {
-        let sql=format!("SELECT count(*) FROM {name}");
-        let count=tx.query(sql.as_str()).scalar::<i64>().await?.unwrap_or(i64::MAX);
-        laravel::abort_unless(count>=0 && count<=limit as i64,422)?;
-        let sql=format!("SELECT COALESCE(sum(length(CAST(json_array({columns}) AS BLOB))),0) FROM {name}");
-        let bytes=tx.query(sql.as_str()).scalar::<i64>().await?.unwrap_or(i64::MAX);
+    for table in TABLES {
+        let count=tx.query(table.count).scalar::<i64>().await?.unwrap_or(i64::MAX);
+        laravel::abort_unless(count>=0 && count<=table.limit as i64,422)?;
+        let bytes=tx.query(table.size).scalar::<i64>().await?.unwrap_or(i64::MAX);
         laravel::abort_unless(bytes>=0 && bytes<=MAX_PLAIN as i64,422)?;
         estimated=estimated.saturating_add(bytes as usize).saturating_add(count as usize);
         laravel::abort_unless(estimated<=MAX_PLAIN,422)?;
-        let sql=format!("SELECT json_group_array(json(row_json)) FROM (SELECT json_array({columns}) AS row_json FROM {name} ORDER BY {order})");
-        let text=tx.query(sql.as_str()).scalar::<String>().await?.expect("aggregate");
-        tables.insert(name.to_owned(),serde_json::from_str::<Vec<Vec<Value>>>(&text)?);
+        let text=tx.query(table.capture).scalar::<String>().await?.expect("aggregate");
+        tables.insert(table.name.to_owned(),serde_json::from_str::<Vec<Vec<Value>>>(&text)?);
     }
     let snapshot=Snapshot{format:FORMAT.to_owned(),schema:SCHEMA,tables};
     validate_shape(&snapshot)?;
@@ -108,18 +106,15 @@ async fn restore(conn:&db::Connection,key:&[u8;32],envelope:&str)->laravel::Resu
         tx.query("UPDATE auth_throttle SET attempts=attempts WHERE id=1").update().await?;
         laravel::abort_unless(tx.query("SELECT count(*) FROM migrations").scalar::<i64>().await?==Some(SCHEMA as i64),409)?;
         laravel::abort_unless(tx.query("SELECT count(*) FROM workspace_revision WHERE id=1 AND revision=0").scalar::<i64>().await?==Some(1),409)?;
-        for (name,_,_,_) in TABLES {
-            if name=="workspace_revision" {continue;}
-            let sql=format!("SELECT count(*) FROM {name}");
-            laravel::abort_unless(tx.query(sql.as_str()).scalar::<i64>().await?==Some(0),409)?;
+        for table in TABLES {
+            if table.name=="workspace_revision" {continue;}
+            laravel::abort_unless(tx.query(table.count).scalar::<i64>().await?==Some(0),409)?;
         }
         laravel::abort_unless(tx.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?==Some(0),409)?;
         tx.query("DELETE FROM workspace_revision").delete().await?;
-        for (name,columns,_,_) in TABLES {
-            let expressions=(0..columns.split(',').count()).map(|i|format!("json_extract(value,'$[{i}]')")).collect::<Vec<_>>().join(",");
-            let sql=format!("INSERT INTO {name}({columns}) SELECT {expressions} FROM json_each(?)");
-            let rows=serde_json::to_string(&snapshot.tables[name])?;
-            tx.query(sql.as_str()).bind(rows).insert().await?;
+        for table in TABLES {
+            let rows=serde_json::to_string(&snapshot.tables[table.name])?;
+            tx.query(table.insert).bind(rows).insert().await?;
         }
         let restored=capture_tx(tx).await?;
         laravel::abort_unless(restored==snapshot,409)?;

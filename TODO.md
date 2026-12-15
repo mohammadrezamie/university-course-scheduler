@@ -132,3 +132,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] #42 integrated accounts/browser and #43 offline recovery tests passed; both merged research-only.
 - [x] Implement bounded authenticated logical backup and atomic independent restore candidate; CI pending.
 - [ ] Verify backup exact-head tests, full schema compatibility and production operator/file/key custody/retention/recovery rehearsal; no live activation.
+
+- [x] Record initial backup compile failure; replace dynamic SQL with static allowlisted descriptors.
+- [ ] Verify corrected recovery and shared contract CI before integration.

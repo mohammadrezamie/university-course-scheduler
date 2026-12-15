@@ -685,6 +685,29 @@
       "limitations": "No production release or actual HTTPS/stop/key custody acceptance.",
       "next": "Qualify encrypted independent logical recovery and remaining production gates.",
       "rollback": "Keep Node as reference and independent storage."
+    },
+    {
+      "id": "recovery-44-initial",
+      "decision": "VC-006",
+      "pr": 44,
+      "head": "772fef1efc7da828d13f8eb7b1d48ee4da2bdab2",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49439995902",
+          "outcome": "failed",
+          "scope": "Compilation E0597 static query constraint; tests not executed"
+        },
+        {
+          "id": "49439995928",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only encrypted recovery candidate",
+      "limitations": "No recovery assertions executed.",
+      "next": "Static allowlisted SQL and exact locked rerun.",
+      "rollback": "Keep merged root recovery and Node reference."
     }
   ]
 }
