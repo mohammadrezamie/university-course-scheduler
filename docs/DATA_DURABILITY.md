@@ -54,3 +54,5 @@ Education report details are included in the domain snapshot and encrypted logic
 
 ## Paired recovery reference
 The original domain-only envelope remains supported. The new coordinated VCHPAIR1 envelope covers logical workspace and account records including credential verifiers and audit, not session tokens or environment secrets. Captures both under SQLite write barriers with the application stopped; never replaces active files. See [procedure](COORDINATED_RECOVERY.md). Actual off-host recovery and key custody still require review. The paired file is not a target exchange/import format.
+
+Custom practical/mixed rehearsal slots are append-only within existing term slot/segment tables. The same durable snapshot transaction commits the slot, segments and audit together. Existing backup schema is unchanged; preserve all slot IDs and related sections. No automatic copy to a new term, no production approval.
