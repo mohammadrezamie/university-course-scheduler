@@ -22,3 +22,5 @@ NODE_PATH=/absolute/path/to/reviewed/node_modules node research/laravel-rust-sto
 The runner uses loopback only, a temporary HTTPS certificate and temporary synthetic storage, initializes synthetic accounts and runs the same authenticated workflow as CI. It removes its temporary storage on completion. It does not expose a persistent public application or import real data. No dependency installation or server changes are performed by the runner. Do not copy secrets into the package directory; unexpected files, symlinks, hashes or modes fail verification.
 
 The technical candidate is a debug build; this is not a production latency, portability, dependency-license, independent security or signed-release qualification. Keep #105, #109, #111, #112, #115–#119 acceptance gates separate. Never count the candidate as officially approved or deployed.
+
+The subsequent package allowlist also includes the existing DarsChin MIT notice alongside the repository and font licenses. This does not constitute a complete transitive-dependency or partner-logo rights review.

@@ -2,7 +2,7 @@
 // Exact-source, synthetic-only qualification artifact. No deployer or data/config copy.
 const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto"),assert=require("node:assert/strict"),{spawnSync}=require("node:child_process");
 const ROOT="research/laravel-rust-storage/",BIN="bin/vahedchi-laravel-storage-research",MANIFEST="candidate-manifest.json";
-const SOURCE=["LICENSE","assets/fonts/estedad/OFL.txt","assets/fonts/estedad/Estedad-variable.woff2",
+const SOURCE=["LICENSE","licenses/DarsChin-MIT.txt","assets/fonts/estedad/OFL.txt","assets/fonts/estedad/Estedad-variable.woff2",
  ...["vahedchi-icon.svg","aidarc.webp","azad-university.webp","science-research-branch.webp","takin.webp","takinpro.webp","takintech.webp"].map(n=>"assets/branding/"+n),
  ...["client.js","ui.js","index.html","style.css"].map(n=>ROOT+"browser/"+n),
  ...["scoped-browser-journey.cjs","scoped-report-client.cjs","scoped-rule-client.cjs","scoped-report-workbook.cjs","run-scoped-browser-candidate.cjs"].map(n=>ROOT+"tests/"+n),
