@@ -46,7 +46,8 @@ pub(super) async fn configure(request:Request)->laravel::Result<Response>{
    let mut seen=BTreeSet::new();
    for link in &component.participants{
     let key=(link.file.clone(),link.course.clone());
-    laravel::abort_unless(seen.insert(key.clone())&&expected.contains_key(&key),404)?;
+    laravel::abort_unless(expected.contains_key(&key),404)?;
+    laravel::abort_unless(seen.insert(key.clone()),422)?;
     let total=allocated.entry(key).or_insert((0,0));
     let theory=total.0.checked_add(component.theory100);let practical=total.1.checked_add(component.practical100);
     laravel::abort_unless(theory.is_some_and(|v|v<=1_000_000)&&practical.is_some_and(|v|v<=1_000_000),422)?;

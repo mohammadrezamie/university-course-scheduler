@@ -108,7 +108,6 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
   laravel::abort_unless(!parts.is_empty(),409)?;
   let capacity=offering["capacity"]["physicalCapacity"].as_i64();let cancelled=offering["state"]=="cancelled";
   let capacity_known=capacity.is_some_and(|c|c>0)&&offering["capacity"]["unknownAllocations"]==0;
-  let coverage_pending=parts.iter().any(|x|x["coverage"]!="common");
   let mut demand_known=true;let mut excess=false;
   for x in parts{
    let f=x["file"].as_str().expect("file").to_owned();let c=x["course"].as_str().expect("course").to_owned();

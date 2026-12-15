@@ -1737,6 +1737,41 @@
       "limitations": "Bounded selected additions only, no official workload or approved component coverage, full-term optimization, full constraint parity, executable service, security/recovery or publication.",
       "next": "Integrated lock/cancel/replanning candidate; complete approved component/workload and runtime/outputs packages.",
       "rollback": "Keep existing verified isolated schema/Node reference, no live store change."
+    },
+    {
+      "id": "scoped-draft-lifecycle-88",
+      "decision": "VC-016",
+      "pr": 88,
+      "head": "46510fd8edd64825b4db9cb1265e6ac37e40deb0",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49561690232",
+          "outcome": "passed",
+          "scope": "39 locked Rust groups including revisioned draft lock/unlock/cancellation, audit rollback, demand release, existing-group replan, replacement and reopen"
+        },
+        {
+          "id": "49561690289",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated draft lifecycle and replan merged 9683c706400375f9d177645ad4269b009fdf8b1c",
+      "limitations": "Draft-only; no institutional approval, component-bound sessions, official workload, executable service, security/recovery or publication.",
+      "next": "Exact delivery-component coverage, component-bound sessions and teaching-time validation; then service/security/recovery/outputs.",
+      "rollback": "Keep existing verified Node reference and scoped research schema; no live data changes."
+    },
+    {
+      "id": "scoped-exact-delivery-components-candidate",
+      "decision": "VC-010",
+      "pr": null,
+      "head": "04eb23da8dba15444dcc2a3217bdc305d40a079e",
+      "status": "pending",
+      "runs": [],
+      "scope": "Isolated scoped component migration, exact per-participant theory/practical hundredth-credit reconciliation, authenticated one-time setup, private audit, pending evidence, optimizer diagnostics and clone preservation",
+      "limitations": "CI pending; no component-bound sessions, time conversion, official approval/workload or production service.",
+      "next": "Run exact Rust/doc CI; repair failures; then component-slot/session integration.",
+      "rollback": "Branch-only additive migration and route; preserve main and Node reference."
     }
   ]
 }
