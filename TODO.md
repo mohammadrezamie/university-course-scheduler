@@ -125,3 +125,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Record initial #42 independent browser and domain test passes and account failure; reconcile corrected #41 and main into combined candidate.
 - [ ] Verify combined exact-head CI before merge; avoid further stacked PRs for the same workstream.
+
+- [x] Corrected #41 locked and docs tests passed; reconcile #42 and main. Add isolated offline-root recovery research with exact ID/generation and atomic audit/session retirement.
+- [ ] Verify combined #42 and root recovery exact-head CI, complete operator-only executable/backup/restore design, actual stop barrier and private terminal acceptance.

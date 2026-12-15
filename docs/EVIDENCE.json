@@ -616,6 +616,29 @@
       "limitations": "Account assertions after failure not executed; no actual browser/TLS verification.",
       "next": "Reconcile corrected account branch and main, rerun combined candidate.",
       "rollback": "Keep Node reference and merged isolated storage."
+    },
+    {
+      "id": "accounts-41-corrected",
+      "decision": "VC-006",
+      "pr": 41,
+      "head": "c193f569944f16a5dabd0c48672b2cd45c8df804",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49439123789",
+          "outcome": "passed",
+          "scope": "Both locked account and domain integration groups"
+        },
+        {
+          "id": "49439123896",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Test-only account lifecycle",
+      "limitations": "Bearer transport remains in #41; combined cookie candidate and production gates separate.",
+      "next": "Integrate #42 and qualify offline recovery.",
+      "rollback": "Keep merged research storage and Node reference."
     }
   ]
 }
