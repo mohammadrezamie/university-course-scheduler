@@ -247,6 +247,62 @@
       "limitations": "Provisional only, no institutional approval or actual instructor availability.",
       "next": "Integrated exact-head CI with #32.",
       "rollback": "Preserve slot and audit identity; verify older reader compatibility."
+    },
+    {
+      "id": "account-34",
+      "decision": "VC-003",
+      "pr": 34,
+      "head": "dba22dd1954a360cac81e57da1cf4a43ecaf6e46",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49432890312",
+          "outcome": "passed",
+          "scope": "Node 22/26, nine account groups, generated bundles and Chromium"
+        },
+        {
+          "id": "49432890243",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Synthetic account lifecycle and recoverable bounds; merged",
+      "limitations": "No live account review, deployment or capacity proof.",
+      "next": "Integrate timing branch and complete independent security/operational review.",
+      "rollback": "No schema change; retain exact audit and compatible backup, never truncate."
+    },
+    {
+      "id": "timing-33-first-integration",
+      "decision": "VC-002",
+      "pr": 33,
+      "head": "3f5f8b1581bdc749944f18b37dba697d51ccfc8e",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49432534238",
+          "outcome": "passed",
+          "scope": "Node 22/26, browser and generated files"
+        },
+        {
+          "id": "49432534363",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49432534746",
+          "outcome": "passed",
+          "scope": "Locked Laravel HTTP"
+        },
+        {
+          "id": "49432534433",
+          "outcome": "passed",
+          "scope": "Independent Rust supply-chain rerun"
+        }
+      ],
+      "scope": "Timing/report integration candidate before #34 merge",
+      "limitations": "Synthetic only; exact updated integration and audit details require verification.",
+      "next": "Combine merged account changes, verify exact new head.",
+      "rollback": "No runtime or backup version change."
     }
   ]
 }

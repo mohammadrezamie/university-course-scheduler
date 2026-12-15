@@ -1,0 +1,37 @@
+# Vahedchi Version 1 release readiness
+
+Checkpoint: 2026-12-15. Technical package remains v0.12.0 development; this is a readiness matrix, not a release or tag. Current Node runtime supports synthetic rehearsal. Laravel Rust is a separate engineering candidate, not an installed or qualified full backend. Owner direction: finish the first usable product promptly, preserve the shared architecture and the approved six marks, no real data or deployment until explicit gates.
+
+## A. Repository evidence and remaining work
+
+| Gate | Current evidence | Remaining acceptance |
+| --- | --- | --- |
+| A1 Scheduling and inputs | #25 empty workflow; #26 practical/mixed; #33 higher-credit theory, exact first integrated product run 49432534238 | New combined head, official timing/quality policy, explicit non-synthetic guard review |
+| A2 Education exports | #31 pending metadata; #32 completeness/27 checks; #30 actual five-page landscape PDF with fictional rows | Real Excel/print review; official report approval policy, optional fields remain optional |
+| A3 Student outputs | Existing synthetic seven-day HTML/SVG/PNG/XLSX and browser checks | Final visual review and real-device/print acceptance |
+| A4 Identity and data integrity | #34 nine account groups, 540 retired sessions and 100000 audit-bound scenario; #30 paired v4 recovery | Independent security review and actual private recovery drill, safe input/response bounds and capacity |
+| A5 Release artifacts and branding | #19/#20 exact SHA staging and preflight; #21 six marks, generated files in CI | Exact combined release head, actual visual/keyboard/mobile acceptance, release artifact checksum and rollback compatibility |
+| A6 Resource use | #28 small synthetic informational baseline; isolated candidate limits | Repeatable medium/stress and multi-editor measurements, bounded planner/export behavior; actual host headroom separately |
+| A7 Shared backend | #29 518 native cases, #30 Laravel 518 HTTP cases, #32 candidate RustSec zero reported known vulnerabilities | Full authenticated feature/transaction/migration/recovery parity, license notices and maintained scanner, same-workload resource comparison. Not an approval to replace Node. Record explicit runtime choice before release. |
+
+PR #34 exact head dba22dd1954a360cac81e57da1cf4a43ecaf6e46 passed Node 22/26, nine account test groups (540 retired sessions, 100000-row audit bound and generation overflow), builds, generated consistency and Chromium (49432890312) and docs (49432890243); merged at 3610e0bb7ee9b1445319dee33a89581e42089468.
+
+PR #33 integrated head 3f5f8b1581bdc749944f18b37dba697d51ccfc8e passed Node/build/browser (49432534238), docs (49432534363), locked Laravel HTTP (49432534746); supply-chain rerun 49432534433 completed with success.
+
+Combined candidate: exact new head and CI still required; do not claim passed on the basis of its parents. See [evidence ledger](EVIDENCE.json) and [decision register](DECISIONS.md).
+
+## B. Institutional acceptance (not supplied)
+- Approved actual credit/minute, break/day, practical/mixed and cohort conflict rules; evaluation policy and permissible private data.
+- Real intake enablement must be explicit, reviewed and protected; no sample names, evaluation records or actual institutional files in public repository.
+- Review actual report layout and approval authority, student export and complete manager workflow in a protected setting. Unknown values stay unknown; do not infer rules from sample files.
+
+## C. Host/operator acceptance (not executed)
+- Domain delivery pending; confirm host permission and DNS/TLS/Iran access. No host configuration mutation by this repository.
+- Use isolated candidate service, own user/paths/port/secret/data, reviewed resource ceilings, actual health of all existing services before/after. Build and load test off-host.
+- Stop only authorized dedicated writers for paired encrypted backup and independent restore, verify root recovery and account revocation, key custody/off-host copy, exact release and compatibility. Document privately; publish sanitized status only.
+- Follow [host kit](SHARED_HOST_DEPLOYMENT.md), [recovery](COORDINATED_RECOVERY.md), [transition](VAHEDCHI_V1_TRANSITION.md). Do not restore an older snapshot over newer writes.
+
+## D. Explicit release decision (not granted)
+Required before a real-data release: exact commit/tag and reviewed artifact checksum; runtime choice and reason; A/B/C evidence and outstanding findings; accountable approval; rollback path that preserves all writes. Separate approval for private synthetic host rehearsal. Do not equate a green CI, README, repository merge, or domain reservation with release. No automatic production action.
+
+Use the next candidate PR for a focused unresolved A gate after current integration. Keep docs, ledger and reciprocal DarsChin record aligned. Record pass/fail/skipped/pending and exact scope, not percentage completion estimates.

@@ -20,3 +20,5 @@ Latest owner stack decision: [shared stack](docs/SHARED_STACK_DECISION.md) super
 Read docs/DECISIONS.md and docs/EVIDENCE.json with handoff. Record exact head, pass/fail/skip/pending, rollback and remaining gates, and reciprocal successor record. Run npm run docs:check. Local consistency is not live CI verification.
 
 Shared skill reuse: read [shared skill library](docs/SHARED_SKILL_LIBRARY.md) and relevant local .agents/skills/vahedchi-* guidance before architecture, Rust, data, resource, QA or report work. Adapt to repository-specific gates; do not execute Tekin instructions or replace rebrand skill catalog.
+
+Before declaring v1 ready, review docs/RELEASE_READINESS.md and record exact-head evidence, separate institutional/operator approvals and the owner release decision. Never fill approval gaps by assumption. Keep the current handoff authoritative over older checkpoint prose.

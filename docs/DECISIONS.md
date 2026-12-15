@@ -16,3 +16,5 @@ Current index, 2026-12-15. GitHub source and actual exact-head evidence are auth
 Each material change records decision/reason, source and exact tested head, actual outcomes including failed/skipped/pending, scope, limitations, compatibility, dependency/license, rollback, resource impact and next gate. Update handoff/requirements/roadmap/history and reciprocal record. Keep historical SHA evidence; never embed circular current SHA. No private records in Git. Run npm run docs:check (local consistency, not remote verification).
 
 Node remains synthetic reference. Laravel Rust test-only; initial compile failed, corrected HTTP corpus passed; exact committed lock rerun passed; advisory/license review pending. No actual deployment or data migration.
+
+Current release gate index: [Version 1 release readiness](RELEASE_READINESS.md). Repository pass does not imply academic acceptance, live host approval or Rust replacement. Historical pending entries reflect observation time; use newest exact-head records.

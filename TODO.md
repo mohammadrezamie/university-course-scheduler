@@ -85,3 +85,7 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Higher-credit theory slot and timing coverage candidate passed PR #33 CI; integration with #32 and new exact-head tests pending.
 - [ ] Review license expressions/notices, scanner tool-lock yanked warnings and complete Rust runtime qualification; no adoption from audit alone.
+
+- [x] Account lifecycle bounds and retired-session cleanup; #34 passed and merged.
+- [x] Integrated #34 into timing candidate and recorded release-readiness matrix; new combined CI pending.
+- [ ] Resolve remaining repository, academic, operator and owner release gates in docs/RELEASE_READINESS.md. Avoid opening unrelated parallel work while integration is pending.
