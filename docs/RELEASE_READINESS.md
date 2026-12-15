@@ -41,3 +41,5 @@ Use [current roadmap](../TODO.md) and [handoff](../PROJECT_STATE.md) for next wo
 
 ## VC-011 owner output/brand gate
 A1/A2/A3/A5 require explicit cross-cohort/degree/major sharing with approved common substance and seat reconciliation, reference-matching editable print-ready XLSX first, separate readable student weekly PNG by major/degree, exact Vahedchi header/footer plus six original footer marks. Direct PDF deferred; prior synthetic exports are not final visual acceptance. See [full acceptance](EXPORT_AND_BRAND_ACCEPTANCE.md).
+
+A5 visual gate: [premium UI journeys](PREMIUM_UI_JOURNEYS.md) adds explicit screen hierarchy, empty/loading/error/stale states, shared offering edit and audit inspection, and actual screenshot review before acceptance. Prior prototypes are not final visual acceptance. Course-progress candidate 30-group synthetic evidence is recorded in [performance](PERFORMANCE.md); current scoped integration remains open.

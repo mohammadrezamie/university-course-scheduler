@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — reconcile verified course-progress source and visual acceptance
+- [PR #65](https://github.com/mohammadrezamie/university-course-scheduler/pull/65) combined head `e29247c1e7f0619b7fa08242895ccd556dd60382` passed [30 locked Rust groups](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49540339273) and [documentation](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49540339219). Actual synthetic HTTP setup and traversal: 500 courses, 125 instructors, 500 manual drafts, four complete 100-course-page traversals (20 authenticated reads). The test captured timing/payload internally, but successful test output was captured by the harness; numerical latency/payload values are not visible in the retrieved CI log. No numeric performance claim. The initial head `f374cb3878a6e12d36296918d9705a635d83b6da` separately passed 27 groups and 150-course traversal ([Rust](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539875814), [docs](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49539875665)).
+- Preserve exact prior source blobs while merging current owner VC-009/010/011 documentation; exact combined CI pending. Added detailed premium RTL journey/visual acceptance specification; no new UI or production implementation, no private data.
+
 ## Unreleased — owner export and brand acceptance
 - VC-011: explicit cross-cohort, cross-degree and cross-major consolidated offerings with institutional approval and exact capacity reconciliation; education-office reference-matching print-ready editable XLSX first, student weekly PNG by major/degree, native PDF deferred; exact Vahedchi header/footer mark plus six original footer logos. Detailed visual and functional acceptance recorded; no code/assets/private records changed.
 

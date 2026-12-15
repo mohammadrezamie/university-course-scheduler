@@ -29,6 +29,7 @@ mod tests {
     mod resources;
     mod sections;
     mod cohorts;
+    mod projection;
     const MAX_REV: i64 = 9_007_199_254_740_991;
     const TERM: &str = "T-1";
     const ARCHIVED: &str = "T-2";
@@ -188,6 +189,7 @@ mod tests {
                     route.post("/research/v1/planning/availability/save", planning::availability);
                     route.post("/research/v1/planning/demand/save", planning::demand);
                     route.post("/research/v1/catalog/read", catalog::read);
+                    route.post("/research/v1/planning/course-progress", projection::course_progress);
                     route.post("/research/v1/catalog/course/create", catalog::create);
                     route.post("/research/v1/academic/read", academic::read);
                     route.post("/research/v1/academic/term/create", academic::create_term);

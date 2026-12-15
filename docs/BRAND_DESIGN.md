@@ -21,3 +21,6 @@ Release UX increment: keyboard skip to workspace, restore active nav focus after
 
 ## VC-011 mandatory header/footer placement
 Exact approved Vahedchi mark and wordmark in header AND footer on landing, login, root admin and authenticated workspace/file screens. Footer contains all six original marks in addition to Vahedchi (seven total). Existing assets verified present; do not alter artwork or replace with text-only approximations. Premium responsive RTL, preserve proportions/contrast/alt text, actual desktop/mobile rendered acceptance. See [acceptance](EXPORT_AND_BRAND_ACCEPTANCE.md).
+
+## Premium UI implementation contract
+See [premium UI journeys](PREMIUM_UI_JOURNEYS.md). The owner explicitly prioritizes first-release visual quality; an unreviewed utilitarian screen or placeholder branding is not acceptable. Implement staged, typed and scoped journeys, actual visual/keyboard/phone acceptance and both real downloadable outputs before V1. No new UI implementation claimed here.
