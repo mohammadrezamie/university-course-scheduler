@@ -3,7 +3,7 @@ use super::*;
 use std::collections::{BTreeMap,BTreeSet};
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct FileRevision{file:String,expected_file_revision:i64}
+pub(super) struct FileRevision{pub(super) file:String,pub(super) expected_file_revision:i64}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
 struct RoomInput{name:String,capacity:Option<i64>}
@@ -12,7 +12,7 @@ struct RoomInput{name:String,capacity:Option<i64>}
 struct ContextCreate{space:String,term:String,expected_revision:i64,expected_term_revision:i64,name:String,files:Vec<FileRevision>,rooms:Vec<RoomInput>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct SessionCreate{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,files:Vec<FileRevision>,offering:String,instructor_file:String,instructor:String,room:String,day:i64,start_minute:i64,end_minute:i64}
+pub(super) struct SessionCreate{pub(super) space:String,pub(super) term:String,pub(super) context:String,pub(super) expected_revision:i64,pub(super) expected_term_revision:i64,pub(super) files:Vec<FileRevision>,pub(super) offering:String,pub(super) instructor_file:String,pub(super) instructor:String,pub(super) room:String,pub(super) day:i64,pub(super) start_minute:i64,pub(super) end_minute:i64}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct SessionPage{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,limit:i64,after:Option<String>}
@@ -26,7 +26,7 @@ struct Window{day:i64,start_minute:i64,end_minute:i64}
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct RulesCreate{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,files:Vec<FileRevision>,instructor_file:String,instructor:String,eligible:Vec<Eligible>,availability:Vec<Window>,max_occupied_minutes:Option<i64>}
 
-fn covers(windows:&[(i64,i64,i64)],day:i64,start:i64,end:i64)->bool{
+pub(super) fn covers(windows:&[(i64,i64,i64)],day:i64,start:i64,end:i64)->bool{
  let mut ranges=windows.iter().filter(|w|w.0==day).map(|w|(w.1,w.2)).collect::<Vec<_>>();
  ranges.sort_unstable();let mut reached=start;
  for (a,b) in ranges{
@@ -92,19 +92,19 @@ async fn teacher_checks(tx:&mut db::Transaction<'_>,input:&SessionCreate)->larav
  Ok((true,limit.is_some()))
 }
 
-fn revisions(files:&[FileRevision])->laravel::Result<BTreeMap<String,i64>>{
+pub(super) fn revisions(files:&[FileRevision])->laravel::Result<BTreeMap<String,i64>>{
  laravel::abort_unless((1..=100).contains(&files.len()),422)?;
  let mut map=BTreeMap::new();
  for f in files{laravel::abort_unless(map.insert(f.file.clone(),f.expected_file_revision).is_none(),422)?;}
  Ok(map)
 }
-async fn term_revision(tx:&mut db::Transaction<'_>,term:&str,write:bool)->laravel::Result<i64>{
+pub(super) async fn term_revision(tx:&mut db::Transaction<'_>,term:&str,write:bool)->laravel::Result<i64>{
  let row=tx.query("SELECT revision,archived FROM scope_terms WHERE id=?").bind(term).select_one().await?;
  laravel::abort_unless(row.is_some(),404)?;let row=row.expect("term");
  laravel::abort_unless(!write||row.try_get::<i64>("archived")?==0,403)?;
  Ok(row.try_get("revision")?)
 }
-async fn check_files(tx:&mut db::Transaction<'_>,space:&str,term:&str,files:&BTreeMap<String,i64>)->laravel::Result<(Vec<Value>,Vec<Value>)>{
+pub(super) async fn check_files(tx:&mut db::Transaction<'_>,space:&str,term:&str,files:&BTreeMap<String,i64>)->laravel::Result<(Vec<Value>,Vec<Value>)>{
  let mut before=Vec::new();let mut after=Vec::new();
  for (file,expected) in files{
   let f=file_value(tx,space,term,file).await?;
@@ -115,13 +115,13 @@ async fn check_files(tx:&mut db::Transaction<'_>,space:&str,term:&str,files:&BTr
  }
  Ok((before,after))
 }
-async fn bump_files(tx:&mut db::Transaction<'_>,space:&str,term:&str,files:&BTreeMap<String,i64>)->laravel::Result<()>{
+pub(super) async fn bump_files(tx:&mut db::Transaction<'_>,space:&str,term:&str,files:&BTreeMap<String,i64>)->laravel::Result<()>{
  for (file,expected) in files{
   let n=tx.query("UPDATE scope_files SET revision=revision+1 WHERE space=? AND term=? AND id=? AND revision=? AND archived=0").bind(space).bind(term).bind(file).bind(*expected).update().await?;
   laravel::abort_unless(n==1,409)?;
  }Ok(())
 }
-async fn context_exists(tx:&mut db::Transaction<'_>,space:&str,term:&str,id:&str)->laravel::Result<()>{
+pub(super) async fn context_exists(tx:&mut db::Transaction<'_>,space:&str,term:&str,id:&str)->laravel::Result<()>{
  laravel::abort_unless(tx.query("SELECT id FROM scoped_teaching_contexts WHERE space=? AND term=? AND id=?").bind(space).bind(term).bind(id).select_one().await?.is_some(),404)?;Ok(())
 }
 pub(super) async fn create_context(request:Request)->laravel::Result<Response>{
@@ -152,11 +152,15 @@ pub(super) async fn create_context(request:Request)->laravel::Result<Response>{
  }).await?;Ok(reply(v))
 }
 pub(super) async fn create_session(request:Request)->laravel::Result<Response>{
- let token=session(&request)?;let input:SessionCreate=request.parse()?;let files=revisions(&input.files)?;
- laravel::abort_unless((0..=6).contains(&input.day)&&(0..1440).contains(&input.start_minute)&&(1..=1440).contains(&input.end_minute)&&input.start_minute<input.end_minute,422)?;
+ let token=session(&request)?;let input:SessionCreate=request.parse()?;
  let conn=db::default_connection()?;
- let v=conn.transaction(async |tx|{
-  writer(tx).await?;let (actor,role,rev)=access(tx,&token,&input.space).await?;
+ let v=conn.transaction(async |tx|{insert_session(tx,&token,&input).await}).await?;
+ Ok(reply(v))
+}
+pub(super) async fn insert_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate)->laravel::Result<Value>{
+ let files=revisions(&input.files)?;
+ laravel::abort_unless((0..=6).contains(&input.day)&&(0..1440).contains(&input.start_minute)&&(1..=1440).contains(&input.end_minute)&&input.start_minute<input.end_minute,422)?;
+  writer(tx).await?;let (actor,role,rev)=access(tx,token,&input.space).await?;
   context_exists(tx,&input.space,&input.term,&input.context).await?;
   let tr=term_revision(tx,&input.term,true).await?;
   let row=tx.query("SELECT capacity FROM scoped_offerings WHERE space=? AND term=? AND id=?").bind(&input.space).bind(&input.term).bind(&input.offering).select_one().await?;
@@ -178,14 +182,14 @@ pub(super) async fn create_session(request:Request)->laravel::Result<Response>{
   laravel::abort_unless(tr==input.expected_term_revision&&rev==input.expected_revision,409)?;
   // Half-open occupied intervals: touching boundaries are allowed. No inferred identity from names.
   laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND day=? AND start_minute<? AND end_minute>? AND (instructor=? OR room=? OR offering=?) LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.day).bind(input.end_minute).bind(input.start_minute).bind(&input.instructor).bind(&input.room).bind(&input.offering).select_one().await?.is_none(),409)?;
-  let (rules_checked,limit_known)=teacher_checks(tx,&input).await?;
+  let (rules_checked,limit_known)=teacher_checks(tx,input).await?;
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;let id=accounts::random();
   tx.query("INSERT INTO scoped_draft_sessions(space,term,context,id,offering,instructor_file,instructor,room,day,start_minute,end_minute,rules_checked,occupied_limit_known) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&id).bind(&input.offering).bind(&input.instructor_file).bind(&input.instructor).bind(&input.room).bind(input.day).bind(input.start_minute).bind(input.end_minute).bind(i64::from(rules_checked)).bind(i64::from(limit_known)).insert().await?;
   bump_files(tx,&input.space,&input.term,&files).await?;
   let session=json!({"id":id,"context":input.context,"offering":input.offering,"instructorFile":input.instructor_file,"instructor":input.instructor,"room":input.room,"day":input.day,"startMinute":input.start_minute,"endMinute":input.end_minute,"occupiedMinutes":input.end_minute-input.start_minute,"capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),"eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,"officialWorkloadChecked":false,"state":"draft","publicationAllowed":false,"resourceBooking":false});
   event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"createDraftSession",&id,json!({"files":before,"session":null}),json!({"files":after,"session":session})).await?;
   Ok(json!({"revision":next,"termRevision":tr,"files":after,"session":session}))
- }).await?;Ok(reply(v))
+
 }
 pub(super) async fn sessions(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:SessionPage=request.parse()?;let conn=db::default_connection()?;

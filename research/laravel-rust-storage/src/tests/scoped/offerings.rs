@@ -21,7 +21,7 @@ async fn term(tx:&mut db::Transaction<'_>,id:&str)->laravel::Result<(i64,bool)>{
  laravel::abort_unless(row.is_some(),404)?;let row=row.expect("term");
  Ok((row.try_get("revision")?,row.try_get::<i64>("archived")?==1))
 }
-async fn value(tx:&mut db::Transaction<'_>,space:&str,term:&str,id:&str)->laravel::Result<Value>{
+pub(super) async fn value(tx:&mut db::Transaction<'_>,space:&str,term:&str,id:&str)->laravel::Result<Value>{
  let row=tx.query("SELECT capacity FROM scoped_offerings WHERE space=? AND term=? AND id=?").bind(space).bind(term).bind(id).select_one().await?;
  laravel::abort_unless(row.is_some(),404)?;let capacity:Option<i64>=row.expect("offering").try_get("capacity")?;
  let rows=tx.query("SELECT p.file,p.course,p.kind,p.seats,p.coverage,p.approval_ref,p.approver,p.program_label,p.cohort_label,c.code,c.name,c.theory100,c.practical100 FROM scoped_participations p JOIN scoped_courses c ON c.space=p.space AND c.term=p.term AND c.file=p.file AND c.id=p.course WHERE p.space=? AND p.term=? AND p.offering=? ORDER BY CASE p.kind WHEN 'main' THEN 0 ELSE 1 END,p.file,p.course").bind(space).bind(term).bind(id).select().await?;
