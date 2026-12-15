@@ -23,7 +23,7 @@ fn valid_name(s: &str) -> bool {
     (3..=40).contains(&s.len()) && s.as_bytes()[0].is_ascii_lowercase()
         && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
 }
-fn verifier(salt: &str, secret: &str) -> String {
+pub(super) fn verifier(salt: &str, secret: &str) -> String {
     digest(&format!("vahedchi-research-credential:{salt}:{secret}"))
 }
 pub(super) async fn add(tx: &mut db::Transaction<'_>, id: &str, username: &str, role: &str) -> laravel::Result<String> {

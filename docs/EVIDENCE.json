@@ -1829,6 +1829,52 @@
       "limitations": "One assertion in the new synthetic component test used a nondeterministic category-only selector; no component runtime failure observed.",
       "next": "Select the shared component by its exact theory/practical signature and rerun.",
       "rollback": "Branch-only additive schema and endpoint; main unchanged."
+    },
+    {
+      "id": "scoped-global-account-lifecycle-90",
+      "decision": "VC-013",
+      "pr": 90,
+      "head": "086fe0dd5d7243927fac318198a622ddce022807",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49573405565",
+          "outcome": "passed",
+          "scope": "40 locked Rust groups including global account lifecycle"
+        },
+        {
+          "id": "49573405595",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated research merged 6948e8d5709a913d42f5dac64c87e601e6678031",
+      "limitations": "No production service or recovery qualification.",
+      "next": "Scoped root recovery and encrypted stopped-file restore.",
+      "rollback": "Keep Node reference; no live changes."
+    },
+    {
+      "id": "scoped-components-exact-verified-89",
+      "decision": "VC-010",
+      "pr": 89,
+      "head": "9bf2893f9c64b487b171cc79dfc4415f0959d260",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49574182344",
+          "outcome": "passed",
+          "scope": "40 locked groups including exact shared/fractional component reconciliation and optimizer clone"
+        },
+        {
+          "id": "49574182352",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Exact standalone component branch passed; not merged. Combined main #90 requires rerun.",
+      "limitations": "No component-bound sessions, official timing/workload, production service or recovery.",
+      "next": "Qualify combined main/account and component branch; then component-bound session planning.",
+      "rollback": "Keep verified main and Node reference; no live changes."
     }
   ]
 }
