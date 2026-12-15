@@ -19,7 +19,7 @@ const readMethods = new Set([
   "schedulerStudentExport","schedulerStudentExportFile","schedulerPropose"
 ]);
 const writeMethods = new Set([
-  "schedulerAcademicSave","schedulerIntakeSave","schedulerCommand",
+  "schedulerAcademicSave","schedulerIntakeSave","schedulerCustomSlotSave","schedulerCommand",
   "schedulerAcceptProposal","schedulerQualityEntrySave","schedulerEducationDetailsSave"
 ]);
 function fail(code,message){return Object.assign(new Error(message),{code});}

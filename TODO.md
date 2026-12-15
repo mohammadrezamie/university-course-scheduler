@@ -29,8 +29,9 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Paired encrypted domain/account recovery and exact-root offline credential recovery source; eight regression groups; PR #23 passed and merged.
 - [x] Read-only successor schema mapping gap inventory; see docs/SUCCESSOR_MAPPING.md.
 - [ ] Implement versioned synthetic exchange contract, actual target mapping/import and reconciliation; verify feature parity and cutover/rollback. Plan integration of the existing manager scheduler module, not a mandatory rewrite.
-- [x] Empty named synthetic initializer, guided manager setup, one-call local bootstrap and six-mark login/admin footer; CI pending.
-- [ ] Complete reviewed time profile for practical/mixed signatures, non-synthetic intake/quality release guards and persisted education report header.
+- [x] Empty named synthetic initializer, guided manager setup, one-call local bootstrap and six-mark login/admin footer; PR #25 passed and merged.
+- [x] Provisional practical/mixed slot authoring and audited durable validation source; final CI pending.
+- [ ] Complete institution-approved time profile, non-synthetic intake/quality release guards and persisted education report header.
 - [x] Shared-host rehearsal fix, protected health probe, exact-SHA staging, restricted systemd/Nginx templates and operator runbook; PR #19 passed and merged.
 - [x] Read-only isolation/capacity preflight, stricter staging boundary and low runtime priority; PR #20 passed and merged.
 - [ ] Verify owner-prepared host and DNS/TLS when ready; isolated synthetic deployment only after explicit approval. Operational paired backup/restore and key custody, root recovery drill and reviewed real-data initialization remain release gates. Apps Script remains optional fallback.

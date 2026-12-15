@@ -118,6 +118,15 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await blankPage.getByText("اطلاعات ذخیره شد.",{exact:true}).waitFor();
  await blankPage.locator("#nav").getByRole("button",{name:"نمای کلی",exact:true}).click();
  assert.ok((await blankPage.locator(".setup-step").first().textContent()).includes("۱ درس ثبت شده"));
+ await blankPage.locator("#nav").getByRole("button",{name:"قواعد زمانی",exact:true}).click();
+ await blankPage.getByRole("heading",{name:"بازه عملی و ترکیبی"}).waitFor();
+ await blankPage.getByLabel("واحد نظری بازه",{exact:true}).fill("1");
+ await blankPage.getByLabel("واحد عملی بازه",{exact:true}).fill("1");
+ await blankPage.getByLabel("شروع بازه",{exact:true}).fill("08:00");
+ await blankPage.getByLabel("پایان بازه",{exact:true}).fill("10:30");
+ await blankPage.getByRole("button",{name:"ثبت بازه موقت",exact:true}).click();
+ await blankPage.getByText("بازه موقت ذخیره شد.",{exact:true}).waitFor();
+ assert.equal(await blankPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
  await blankPage.close();await local.close();local=null;
  const gasPage=await browser.newPage({viewport:{width:1366,height:900}});
  const api=require("../src/local-workspace").openLocalWorkspace(file);

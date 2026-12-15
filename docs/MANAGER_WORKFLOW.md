@@ -19,10 +19,14 @@ The first empty workspace opens the overview. Seven task links expose the curren
 
 The local HTTP adapter now returns term selection, role, scoped academic registry and intake from one consistent SQLite snapshot through schedulerBootstrap. Initial null request selects the first active term; existing revision required for subsequent named-term reads. Member/root role derives from authenticated identity. Startup, refresh and term switch use one call instead of the former four/three/three; no field latency claim. Offline demo and Apps Script use their previous adapters. No shared private cache. Existing stale-write rejection remains.
 
-Login and root-account administration now include the same six static supplied footer marks as the landing and workspace. No remote asset dependency. Tests exercise empty creation, data entry, durable schedule/report and actor history, exact IDs, stale/bootstrap rejection, browser first-step interaction and the footer invariant. CI pending.
+Login and root-account administration now include the same six static supplied footer marks as the landing and workspace. No remote asset dependency. Tests exercise empty creation, data entry, durable schedule/report and actor history, exact IDs, stale/bootstrap rejection, browser first-step interaction and the footer invariant. PR #25 passed push and PR CI (49425820266), including Node, builds, artifact consistency and Chromium; merged at 91adac81c4f7d89b0218c24b0a380e7dc02c0933.
 
 ## Immediate remaining release gates
 
 1. Approved institution time policy, including unsupported mixed/practical credit signatures; no fabricated official slot definitions. Non-synthetic intake and quality-policy configuration must be explicit, reviewed and tested. Existing demo-only scope intentionally remains.
 2. Finish persisted education report header, official print/XLSX and task/visual acceptance, security review of independent accounts and actual operational encrypted recovery.
 3. Owner-authorized host preflight, private synthetic rehearsal, DNS/TLS and ordinary Iran access; explicit real-data release authorization. Future full-product module integration and versioned data/identity mapping are separate reviewed stages.
+
+## Practical and mixed time slots
+
+In the multi-term demo/local workspace's time-rules page, enter theory units (0–20), practical units (1–20), start/end and optional paired break endpoints. The server verifies exact teaching duration against the current synthetic per-credit rules, configured day bounds, declared break and all engine invariants. Newly added slots are provisional, have stable IDs derived from signature/segments, are append-only (no history rewrite), and are not copied into a new term. Maximum 100 added slots per term. The ordinary assignment engine selects matching credit signatures and rejects conflicts, missing eligibility or availability. Approval remains blocked in synthetic mode. The Apps Script intake form does not expose this new authoring action; existing parser compatibility is retained. Five Node groups and a Chromium interaction added, CI pending. Actual academic rule review remains mandatory.

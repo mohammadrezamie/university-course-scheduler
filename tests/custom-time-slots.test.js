@@ -1,0 +1,22 @@
+"use strict";
+const assert=require("node:assert/strict"),{mkdtempSync,rmSync}=require("node:fs"),{tmpdir}=require("node:os"),{join}=require("node:path");
+const {initializeLocalWorkspace,openLocalWorkspace,codec}=require("../src/local-workspace");
+const {exportSnapshotRecord}=require("../src/transactional-store");
+const dir=mkdtempSync(join(tmpdir(),"vch-slots-")),file=join(dir,"workspace.sqlite");
+let w,n=0;const check=(label,fn)=>{fn();console.log("ok - "+label);n++;};
+try{
+ initializeLocalWorkspace(file,{initialTermName:"Synthetic slots"});w=openLocalWorkspace(file);
+ const actor={id:"synthetic-member",role:"member"},first=w.call("schedulerBootstrap",[null],null,actor),t=first.result.term;
+ let revision=0,state=first.result.intake;
+ function refresh(){state=w.call("schedulerBootstrap",[t],revision,actor).result.intake;}
+ function save(table,values){const out=w.call("schedulerIntakeSave",[t,{table,values,row:null,revision:state.revision}],revision,actor);revision=out.revision;refresh();}
+ function slot(cmd){const out=w.call("schedulerCustomSlotSave",[t,{...cmd,revision:state.revision}],revision,actor);revision=out.revision;refresh();return out.result.id;}
+ const mixed={theoryCredits:1,practicalCredits:1,start:"11:00",end:"14:00",breakStart:"12:10",breakEnd:"12:40"},practical={theoryCredits:0,practicalCredits:1,start:"08:00",end:"09:40"};
+ let m,p;
+ check("explicit practical and mixed slots are persisted and provisional",()=>{m=slot(mixed);p=slot(practical);const ms=state.workspace.profile.slots.find(s=>s.id===m),ps=state.workspace.profile.slots.find(s=>s.id===p);assert.deepEqual(ms.segments,[["11:00","12:10"],["12:40","14:00"]]);assert.equal(ms.provisional,true);assert.equal(ps.provisional,true);});
+ check("duration, breaks, boundaries, pure theory, duplicate and stale rejection are atomic",()=>{const before=exportSnapshotRecord(file,codec);for(const bad of [{...practical,end:"09:30"},{...mixed,breakStart:"",breakEnd:""},{...practical,start:"07:00",end:"08:40"},{...practical,theoryCredits:2,practicalCredits:0},mixed,{...mixed,breakEnd:""}])assert.throws(()=>slot(bad));assert.throws(()=>w.call("schedulerCustomSlotSave",[t,{...mixed,revision:state.revision}],revision-1,actor),{code:"STALE_REVISION"});assert.deepEqual(exportSnapshotRecord(file,codec),before);});
+ check("mixed course can be scheduled in its matching slot, never approved in synthetic mode",()=>{save("courses",["C_M","001","Synthetic mixed","1","1"]);save("instructors",["I_M","Synthetic teacher","مدعو","","","خیر"]);save("eligibility",["I_M","C_M","تأیید آزمایشی",""]);save("availability",["I_M","دوشنبه","08:00","18:30","تأیید آزمایشی"]);save("demand",["C_M","1"]);const base={course:"C_M",instructor:"I_M",day:"Monday",room:null};const bad=w.call("schedulerCommand",[{term:t,action:"create",assignment:{...base,slot:p}}],revision,actor);assert.equal(bad.result.ok,false);const ok=w.call("schedulerCommand",[{term:t,action:"create",assignment:{...base,slot:m}}],revision,actor);assert.equal(ok.result.ok,true);revision=ok.revision;refresh();const id=ok.result.section.id;const approve=w.call("schedulerCommand",[{term:t,action:"approve",id,expectedRevision:1}],revision,actor);assert.equal(approve.result.ok,false);assert.equal(approve.revision,revision);});
+ check("restart, backup compatibility and history retain slot identity",()=>{w.close();w=openLocalWorkspace(file);refresh();assert.ok(state.workspace.profile.slots.some(s=>s.id===m&&s.provisional));assert.equal(state.workspace.sections[0].slot,m);const raw=exportSnapshotRecord(file,codec).payload;assert.equal(JSON.parse(raw).schemaVersion,1);assert.ok(codec.decode(raw).schedulerIntakeRead(t).workspace.profile.slots.some(s=>s.id===m));assert.ok(w.call("schedulerHistory",[t],revision,actor).result.events.some(e=>e.action==="ثبت بازه عملی یا ترکیبی"&&e.actor===actor.id));});
+ check("new term does not copy manual time slots and archive rejects append",()=>{const other=w.call("schedulerAcademicSave",[t,{action:"createTerm",name:"Other synthetic",copyCatalog:true}],revision,actor);revision=other.revision;assert.ok(!w.call("schedulerBootstrap",[other.result.id],revision,actor).result.intake.workspace.profile.slots.some(s=>s.id===m));const archived=w.call("schedulerAcademicSave",[t,{action:"archiveTerm"}],revision,actor);revision=archived.revision;refresh();assert.throws(()=>slot({...practical,start:"09:40",end:"11:20"}));});
+ console.log(n+" custom time slot checks passed");
+}finally{w?.close();rmSync(dir,{recursive:true,force:true});}

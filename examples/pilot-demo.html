@@ -143,12 +143,12 @@ function parseWorkspace(tabs,term,options){
   const seg=records("بخش‌های تدریس",["شناسه قوانین","شناسه بازه","شماره بخش","شروع","پایان"]).filter(r=>str(r["شناسه قوانین"])===profileId);
   const slotRows=unique(records("بازه‌های کلاس",["شناسه قوانین","شناسه بازه","نوع درس","واحد نظری","واحد عملی","شروع اشغال","پایان اشغال","دقیقه تدریس","وضعیت"]).filter(r=>str(r["شناسه قوانین"])===profileId),r=>str(r["شناسه بازه"]),"بازه");
   for(const r of seg)if(!slotRows.has(str(r["شناسه بازه"])))fail("بخش بدون بازه");
-  profile.slots=[...slotRows.values()].filter(r=>options.demo||confirmed(r["وضعیت"])).map(r=>{const id=str(r["شناسه بازه"]),theoryCredits=num(r["واحد نظری"],"واحد بازه"),practicalCredits=num(r["واحد عملی"],"واحد بازه");if(kind(r["نوع درس"])!==(theoryCredits&&practicalCredits?"mixed":theoryCredits?"theory":"practical"))fail("نوع بازه");if(num(r["دقیقه تدریس"],"دقیقه تدریس")!==theoryCredits*profile.theoryMinutesPerCredit+practicalCredits*profile.practicalMinutesPerCredit)fail("دقیقه تدریس");const parts=unique(seg.filter(x=>str(x["شناسه بازه"])===id),x=>String(num(x["شماره بخش"],"شماره بخش")),"بخش تدریس");return {id,theoryCredits,practicalCredits,start:clock(r["شروع اشغال"]),end:clock(r["پایان اشغال"]),segments:[...parts.values()].sort((a,b)=>num(a["شماره بخش"],"بخش")-num(b["شماره بخش"],"بخش")).map(x=>[clock(x["شروع"]),clock(x["پایان"])])}});
+  profile.slots=[...slotRows.values()].filter(r=>options.demo||confirmed(r["وضعیت"])).map(r=>{const id=str(r["شناسه بازه"]),theoryCredits=num(r["واحد نظری"],"واحد بازه"),practicalCredits=num(r["واحد عملی"],"واحد بازه");if(kind(r["نوع درس"])!==(theoryCredits&&practicalCredits?"mixed":theoryCredits?"theory":"practical"))fail("نوع بازه");if(num(r["دقیقه تدریس"],"دقیقه تدریس")!==theoryCredits*profile.theoryMinutesPerCredit+practicalCredits*profile.practicalMinutesPerCredit)fail("دقیقه تدریس");const parts=unique(seg.filter(x=>str(x["شناسه بازه"])===id),x=>String(num(x["شماره بخش"],"شماره بخش")),"بخش تدریس");return {id,theoryCredits,practicalCredits,...(str(r["وضعیت"])==="پیشنهادی"?{provisional:true}:{}),start:clock(r["شروع اشغال"]),end:clock(r["پایان اشغال"]),segments:[...parts.values()].sort((a,b)=>num(a["شماره بخش"],"بخش")-num(b["شماره بخش"],"بخش")).map(x=>[clock(x["شروع"]),clock(x["پایان"])])}});
   if(tabs["قوانین واحدی"]){
     if(!slotBuilder)fail("موتور بازه‌های واحدی موجود نیست");
     const perCredit=unique(records("قوانین واحدی",["شناسه قوانین","واحد نظری","پایان مجاز","شروع وقفه","پایان وقفه","بدون وقفه"]).filter(r=>str(r["شناسه قوانین"])===profileId),r=>String(num(r["واحد نظری"],"واحد نظری")),"قوانین واحدی");
     const optClock=v=>str(v)===""?null:clock(v);
-    profile.slots=profile.slots.map(s=>({...s,breaks:s.theoryCredits===3&&s.practicalCredits===0?profile.breaks:[],provisional:s.theoryCredits===3&&s.practicalCredits===0?s.provisional===true||profile.breaks.length===0:s.provisional===true||!options.demo}));
+    profile.slots=profile.slots.map(s=>({...s,breaks:s.provisional===true||s.theoryCredits===3&&s.practicalCredits===0?profile.breaks:[],provisional:s.theoryCredits===3&&s.practicalCredits===0?s.provisional===true||profile.breaks.length===0:s.provisional===true||!options.demo}));
     for(const credits of [1,2]){const r=perCredit.get(String(credits))||{},noBreak=str(r["بدون وقفه"]);if(noBreak&&!["بله","خیر"].includes(noBreak))fail("بدون وقفه");const end=optClock(r["پایان مجاز"]),breakStart=optClock(r["شروع وقفه"]),breakEnd=optClock(r["پایان وقفه"]);
       const built=slotBuilder({credits,start:profile.start,end,breakStart,breakEnd,noBreak:noBreak==="بله",draftEnd:profile.end,minutesPerCredit:profile.theoryMinutesPerCredit});
       const explicit=profile.slots.filter(s=>s.theoryCredits===credits&&s.practicalCredits===0);if(explicit.length)fail("برای واحد نظری هم بازه دستی و هم قانون خودکار تعریف شده است");
@@ -894,6 +894,32 @@ function createSyntheticPilotApi(deps,{termId="T-DEMO",termName="ترم ساخت
  schedulerAccessRead(t){assertTerm(t);return {demoOnly:true,users:[{email:"manager@example.invalid",role:"admin",editable:false},{email:"representative@example.invalid",role:"member",editable:false},{email:"viewer@example.invalid",role:"member",editable:false}]}},
  schedulerIntakeRead(t){assertTerm(t);return {...copy(read()),revision:revise()}},
  schedulerIntakeSave(t,cmd){assertTerm(t);if(cmd.revision!==revise())throw Error("اطلاعات تغییر کرده است.");const change=intake.apply(data,term,opts,cmd);data=change.tabs;invalidate();audit.push({timestamp:new Date(clock()).toISOString(),actor:actor.id,action:"ویرایش ورودی",id:change.tab+":"+change.row,before:change.before,after:change.after});return {ok:true}},
+ schedulerCustomSlotSave(t,cmd){
+  assertTerm(t);
+  const keys=["theoryCredits","practicalCredits","start","end","breakStart","breakEnd","revision"];
+  if(!cmd||typeof cmd!=="object"||Array.isArray(cmd)||Object.keys(cmd).some(k=>!keys.includes(k)))throw Error("درخواست بازه نامعتبر است.");
+  if(cmd.revision!==revise())throw Error("اطلاعات تغییر کرده است.");
+  const {theoryCredits:a,practicalCredits:b,start,end}=cmd;
+  const time=x=>typeof x==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+  if(!Number.isSafeInteger(a)||a<0||a>20||!Number.isSafeInteger(b)||b<1||b>20||!time(start)||!time(end)||start>=end)throw Error("واحد یا ساعت بازه عملی و ترکیبی نامعتبر است.");
+  const bs=cmd.breakStart??"",be=cmd.breakEnd??"";
+  if((bs||be)&&(!time(bs)||!time(be)||!(start<bs&&bs<be&&be<end)))throw Error("هر دو ساعت وقفه باید داخل بازه و به ترتیب باشند.");
+  const segments=bs?[[start,bs],[be,end]]:[[start,end]],w=read().workspace;
+  const rule=k=>String(data["قوانین"].find(r=>r[0]===w.profile.id&&r[1]===k)?.[2]??"");
+  if(!time(rule("شروع روز"))||!time(rule("پایان روز"))||start<rule("شروع روز")||end>rule("پایان روز"))throw Error("بازه خارج از ساعات روز تعریف‌شده است.");
+  const id="M_"+[a,b,start,end,bs,be].map(x=>String(x).replace(/:/g,"")).join("_");
+  if(w.profile.slots.some(s=>s.id===id||s.theoryCredits===a&&s.practicalCredits===b&&s.start===start&&s.end===end&&JSON.stringify(s.segments)===JSON.stringify(segments)))throw Error("این بازه قبلاً ثبت شده است.");
+  if(data["بازه‌های کلاس"].length>=105||audit.length>=100000)throw Error("سقف بازه یا تاریخچه تکمیل است.");
+  const candidate=copy(data),minutes=a*w.profile.theoryMinutesPerCredit+b*w.profile.practicalMinutesPerCredit;
+  candidate["بازه‌های کلاس"].push([w.profile.id,id,a?"ترکیبی":"عملی",a,b,start,end,minutes,"پیشنهادی"]);
+  for(const [index,[from,to]] of segments.entries())candidate["بخش‌های تدریس"].push([w.profile.id,id,index+1,from,to]);
+  const checked=intake.describe(candidate,term,opts),slot=checked.workspace.profile.slots.find(s=>s.id===id);
+  if(!slot||slot.provisional!==true)throw Error("بازه موقت معتبر نیست.");
+  // Append-only: historical slots and allocations never change. The existing engine checks
+  // exact teaching minutes, day boundaries, breaks and all referenced section integrity.
+  data=candidate;invalidate();audit.push({timestamp:new Date(clock()).toISOString(),actor:actor.id,action:"ثبت بازه عملی یا ترکیبی",id,before:null,after:copy(slot)});
+  return {ok:true,id};
+ },
  schedulerCommand(cmd){assertTerm(cmd.term);return assignment.execute(actor,cmd)},
  schedulerRead(t,c){assertTerm(t);return {candidates:createScheduler(read().workspace).candidates(c)}},
  schedulerPropose(t){assertTerm(t);const w=read().workspace,r=generateProposals(w,{engine:createScheduler,quality:quality(),summarize:summarizeQuality});return {...r,proposals:r.proposals.map(p=>({...p,ticket:p.additions.length?proposal.issue(actor,w,qualityStamp(),p.additions):null}))}},
@@ -1039,7 +1065,7 @@ function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
   schedulerStudentExportFile(t,format,confirmedOnly=false,programs=null){if(!["xlsx","svg"].includes(format))throw Error("نوع فایل نامعتبر است.");const files=deps.exportStudentFiles(model(t,programs,confirmedOnly));return format==="svg"?{mime:"image/svg+xml",text:files.svg()}:{mime:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes:Array.from(files.xlsx())}}
  };
  for(const name of ["schedulerAccessRead","schedulerIntakeRead","schedulerRead","schedulerQualityEntryRead","schedulerQualityOverview"])api[name]=(t,...args)=>store(t)[name](t,...args);
- for(const name of ["schedulerIntakeSave","schedulerPropose","schedulerQualityEntrySave"])api[name]=(t,...args)=>store(t,true)[name](t,...args);
+ for(const name of ["schedulerIntakeSave","schedulerCustomSlotSave","schedulerPropose","schedulerQualityEntrySave"])api[name]=(t,...args)=>store(t,true)[name](t,...args);
  return api;
 }
 
@@ -1099,6 +1125,18 @@ async function reload(){if(window.localPilot){await loadLocalWorkspace(term);ret
 function renderNav(){$("nav").replaceChildren(...allowedNav().map(([id,label])=>{const b=button("",()=>{if(busy)return;tab=id;editRow=null;msg();render()});const icon=el("span",navIcons[id],"nav-icon");icon.setAttribute("aria-hidden","true");b.append(icon,document.createTextNode(label));if(id===tab)b.setAttribute("aria-current","page");return b}))}
 function render(){renderNav();const p=$("panel");p.replaceChildren();if(tab==="overview")renderOverview(p);else if(tab==="academic")renderAcademic(p);else if(tab==="backup")renderBackup(p);else if(tab==="access")renderAccess(p);else if(tab==="history")renderHistory(p);else if(tab==="schedule")renderSchedule(p);else if(tab==="export")renderExport(p);else if(tab==="quality")renderQuality(p);else renderIntake(p)}
 function fieldInput(spec,value,editing){const [label,type,choices]=spec;let x;if(type==="choice")x=select(choices.map(v=>[v,v||"نامشخص"]),value);else if(type==="course"||type==="instructor"){const list=type==="course"?state.workspace.courses:state.workspace.instructors;x=select([["","انتخاب کنید"],...list.map(i=>[i.id,i.name||i.id])],value)}else{x=el("input");x.type=type==="time"||type==="optionalTime"?"time":type==="number"||type==="optionalNumber"?"number":"text";if(x.type==="number"){x.min="0";x.step="1"}x.value=value??"";if(type==="id"&&editing)x.readOnly=true;if(type==="id"&&!editing)x.placeholder="شناسه لاتین یکتا (اختیاری)";if(["required","course","instructor","time","number"].includes(type))x.required=true}return x}
+function renderCustomSlots(p){
+ if(!window.pilotDemo||archived)return;
+ const w=state.workspace,form=el("form",null,"formbox"),grid=el("div",null,"fields");
+ form.append(el("h3","بازه عملی و ترکیبی"),el("p","بازه را مطابق ساعات واقعی موردنظر وارد کنید. مدت تدریس بر اساس الگوی آزمایشی فعلی محاسبه می‌شود؛ همه این بازه‌ها موقت هستند و تأیید نهایی ندارند. برای حفاظت از سوابق، بازه‌های ثبت‌شده تغییر یا حذف نمی‌شوند.","muted"),grid);
+ const theory=el("input"),practical=el("input"),start=el("input"),end=el("input"),bs=el("input"),be=el("input");
+ for(const [x,min,value] of [[theory,0,"0"],[practical,1,"1"]]){x.type="number";x.min=String(min);x.max="20";x.step="1";x.value=value;x.required=true;}
+ for(const x of [start,end,bs,be])x.type="time";start.required=end.required=true;
+ for(const [label,x] of [["واحد نظری بازه",theory],["واحد عملی بازه",practical],["شروع بازه",start],["پایان بازه",end],["شروع وقفه بازه",bs],["پایان وقفه بازه",be]])field(label,x,grid);
+ const duration=el("p","","muted");function updateDuration(){duration.textContent="مدت تدریس لازم: "+fa((Number(theory.value)||0)*w.profile.theoryMinutesPerCredit+(Number(practical.value)||0)*w.profile.practicalMinutesPerCredit)+" دقیقه؛ وقفه جزو تدریس نیست."}theory.oninput=practical.oninput=updateDuration;updateDuration();form.append(duration);
+ const save=el("button","ثبت بازه موقت","primary");save.type="submit";form.append(save);form.onsubmit=e=>{e.preventDefault();action(async()=>{showResult(await rpc("schedulerCustomSlotSave",term,{theoryCredits:Number(theory.value),practicalCredits:Number(practical.value),start:start.value,end:end.value,breakStart:bs.value,breakEnd:be.value,revision:state.revision}));await reload();msg("بازه موقت ذخیره شد.")})};p.append(form);
+ const slots=w.profile.slots.filter(s=>s.id.startsWith("M_"));if(slots.length)p.append(table(["واحد نظری","واحد عملی","زمان","بخش‌های تدریس","وضعیت"],slots.map(s=>[fa(s.theoryCredits),fa(s.practicalCredits),slotName(s.id),s.segments.map(([a,b])=>fa(a)+" – "+fa(b)).join(" / "),"موقت"])));
+}
 function renderIntake(p){
  const data=state.tables[tab];p.append(el("h2",data.title));
  if(tab==="timing")p.append(el("p","اگر ساعت پایان یا وقفه را نمی‌دانید، خالی بگذارید. بازه‌های مربوط موقت خواهند بود.","muted"));
@@ -1113,7 +1151,7 @@ function renderIntake(p){
  const indexed=data.rows.map(r=>({row:r.row,values:r.values.map((v,i)=>data.fields[i][1]==="course"?courseLabels.get(v)||v:data.fields[i][1]==="instructor"?instructorLabels.get(v)||v:v)})).map(r=>({...r,searchText:r.values.join(" ").toLowerCase()}));
  const pagination=el("div",null,"toolbar");p.append(pagination);
  const show=()=>{const rows=indexed.filter(r=>r.searchText.includes(search.value.trim().toLowerCase()));const pages=Math.max(1,Math.ceil(rows.length/limit));page=Math.max(0,Math.min(page,pages-1));out.replaceChildren(rows.length?table([...data.fields.map(f=>f[0]),"عملیات"],rows.slice(page*limit,(page+1)*limit).map(r=>[...r.values,button("ویرایش",()=>{editRow=r.row;render();p.querySelector("form")?.scrollIntoView({block:"start"})})])):el("p","رکوردی وجود ندارد.","muted"));const prev=button("قبلی",()=>{page--;show()}),next=button("بعدی",()=>{page++;show()});prev.disabled=page===0;next.disabled=page>=pages-1;pagination.replaceChildren(el("span",fa(rows.length)+" رکورد · صفحه "+fa(page+1)+" از "+fa(pages),"muted"),prev,next)};
- search.oninput=()=>{page=0;show()};show();
+ search.oninput=()=>{page=0;show()};show();if(tab==="timing")renderCustomSlots(p);
 }
 function showResult(r){if(!r?.ok)throw Error((r?.errors||[]).map(x=>x.message).join("؛ ")||"عملیات انجام نشد.");return (r.warnings||[]).map(x=>x.message).join("؛ ")}
 function renderSchedule(p){
