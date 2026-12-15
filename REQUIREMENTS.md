@@ -125,3 +125,5 @@ Owner quality-first reaffirmation: do not sacrifice security, maintainability, a
 Every candidate feature-specific Cargo.lock must be committed, checked against its observed qualification digest, and scanned independently for advisories and license inventory. Missing or changed locks fail CI; no silent resolution or acceptance of unreviewed dependencies.
 
 Rust account candidates must deny legacy direct bearer fixtures, require server-issued expiring generation-bound sessions for domain transactions, limit failed login attempts durably, and commit account audit, mutation and revocation atomically. Root is protected; members have equal operational access. No session secret or verifier in account listings or audit. Research bearer transport is not production browser authentication.
+
+Account list requires authenticated root but no target username; account mutations require a valid target username. Preserve permission and input-denial tests.

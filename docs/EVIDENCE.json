@@ -542,6 +542,29 @@
       "limitations": "One serialized pool and public synthetic credentials; captured lock digest and audit not yet verified on new head; no production auth, parity, recovery or host acceptance.",
       "next": "Verify exact captured lock digest, rerun locked tests, independently audit expanded graph and review licenses.",
       "rollback": "Keep existing Node authority and separate research-only crates."
+    },
+    {
+      "id": "accounts-41-initial",
+      "decision": "VC-006",
+      "pr": 41,
+      "head": "076b41c723a66a035c0568dfd946c8759e61efb8",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49438583871",
+          "outcome": "failed",
+          "scope": "Account integration fails at list input validation; domain integration passed"
+        },
+        {
+          "id": "49438583714",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Test-only account lifecycle",
+      "limitations": "List username incorrectly required; remaining account assertions after failure not executed.",
+      "next": "Correct optional username, retain denial and rerun locked CI.",
+      "rollback": "Keep merged research storage and Node reference."
     }
   ]
 }

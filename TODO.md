@@ -116,3 +116,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Add test-only account lifecycle source and versioned session migration, root-only management and revocation integrated with header transactions; exact CI pending.
 - [ ] Verify parent PR #40 and stacked lifecycle CI; review credential comparison, browser session cookies/CSRF, rate controls, startup invalidation and offline recovery before runtime adoption.
+
+- [x] #40 locked storage and advisory lanes passed; merged. Record #41 list validation failure and correct optional username contract.
+- [ ] Verify corrected account CI; reconcile stacked branches before merging.

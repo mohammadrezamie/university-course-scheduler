@@ -9,7 +9,7 @@ struct Login { username: String, secret: String }
 
 #[derive(Deserialize, laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
-struct Manage { operation: String, #[serde(default)] username: String }
+struct Manage { operation: String, username: Option<String> }
 
 fn random() -> String {
     // Exact pinned framework generates a 32-byte OS-random AES-256 key;
@@ -99,16 +99,17 @@ pub(super) async fn manage(request: Request) -> laravel::Result<Json<Value>> {
             }
             return Ok(json!({"accounts":list}));
         }
-        laravel::abort_unless(valid_name(&input.username),422)?;
+        let username=input.username.as_deref().unwrap_or("");
+        laravel::abort_unless(valid_name(username),422)?;
         laravel::abort_unless(tx.query("SELECT count(*) FROM auth_audit").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
         let (target,before_active,before_gen,after_active,after_gen,result)=if input.operation=="create" {
             laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts").scalar::<i64>().await?.unwrap_or(100)<100,409)?;
-            laravel::abort_unless(tx.query("SELECT id FROM auth_accounts WHERE username=?").bind(&input.username).select_one().await?.is_none(),409)?;
-            let id=random(); let secret=add(tx,&id,&input.username,"member").await?;
-            (id,None,None,1,1,json!({"username":input.username,"secret":secret}))
+            laravel::abort_unless(tx.query("SELECT id FROM auth_accounts WHERE username=?").bind(username).select_one().await?.is_none(),409)?;
+            let id=random(); let secret=add(tx,&id,username,"member").await?;
+            (id,None,None,1,1,json!({"username":username,"secret":secret}))
         } else {
             laravel::abort_unless(matches!(input.operation.as_str(),"reset"|"disable"|"enable"),422)?;
-            let row=tx.query("SELECT a.id,a.generation,m.active FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.username=? AND a.role='member'").bind(&input.username).select_one().await?;
+            let row=tx.query("SELECT a.id,a.generation,m.active FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.username=? AND a.role='member'").bind(username).select_one().await?;
             laravel::abort_unless(row.is_some(),403)?;
             let row=row.expect("checked"); let id:String=row.try_get("id")?;
             let generation:i64=row.try_get("generation")?; let active:i64=row.try_get("active")?;
@@ -118,7 +119,7 @@ pub(super) async fn manage(request: Request) -> laravel::Result<Json<Value>> {
                 let secret=random(); let salt=random();
                 tx.query("UPDATE members SET token_digest=? WHERE id=?").bind(verifier(&salt,&secret)).bind(&id).update().await?;
                 tx.query("UPDATE auth_accounts SET salt=? WHERE id=?").bind(&salt).bind(&id).update().await?;
-                json!({"username":input.username,"secret":secret})
+                json!({"username":username,"secret":secret})
             } else { json!({"ok":true}) };
             tx.query("UPDATE members SET active=? WHERE id=?").bind(new_active).bind(&id).update().await?;
             tx.query("UPDATE auth_accounts SET generation=generation+1 WHERE id=?").bind(&id).update().await?;
@@ -149,15 +150,16 @@ async fn invite_login_reset_revoke_and_atomic_account_audit() -> laravel::Result
     let op=|operation:&str,username:&str|json!({"operation":operation,"username":username});
     app.post("/research/v1/auth/manage").json(op("create","member")).await.assert_status(401);
     app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(op("disable","root")).await.assert_status(403);
+    app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(json!({"operation":"create"})).await.assert_status(422);
     let response=app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(op("create","member")).await;
     response.assert_ok();
     let member_secret=response.json()["secret"].as_str().unwrap().to_owned();
     assert!(valid_secret(&member_secret));
     let member=login_token(&app,"member",&member_secret).await;
-    app.post("/research/v1/auth/manage").header("authorization",auth(&member)).json(op("list","")).await.assert_status(403);
+    app.post("/research/v1/auth/manage").header("authorization",auth(&member)).json(json!({"operation":"list"})).await.assert_status(403);
     app.post("/research/v1/header/write").header("authorization",auth(&member)).json(body(TERM,0,"Member write")).await.assert_ok();
     app.post("/research/v1/header/read").header("authorization",auth(&root)).json(json!({"term":TERM})).await.assert_ok().assert_json(json!({"revision":1,"header":expected("Member write")}));
-    let list=app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(op("list","")).await;
+    let list=app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(json!({"operation":"list"})).await;
     list.assert_ok(); assert_eq!(list.json()["accounts"].as_array().unwrap().len(),2);
     assert!(!list.text().contains(&member_secret)); assert!(!list.text().contains("token_digest")); assert!(!list.text().contains("salt"));
     db.query("CREATE TRIGGER reject_account_audit BEFORE INSERT ON auth_audit BEGIN SELECT RAISE(ABORT,'synthetic account audit failure'); END").statement().await?;
