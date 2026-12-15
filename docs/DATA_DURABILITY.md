@@ -72,3 +72,6 @@ Preserve academic identity, historical title/code/credit signature, chart applic
 ## Explicit ownership plan candidate
 VC-009/012 explicit legacy ownership plan candidate: validate actual Node source snapshot/account records, bind the plan to source revision/checksum and non-secret account lifecycle state; require one explicit workspace/file per entire legacy term, preserve archive state and original identities by reference, require explicit active-member grants, reject missing/duplicate/foreign/stale mappings and unresolved historical actors are counted rather than reassigned. No implicit term split, automatic consolidation or grant inference. Original history remains in source; no target database or importer, importAllowed always false. Exact Node 22/26 inventory CI pending. Next: session-bound persistent scoped Rust contract and reviewed row/identity/audit migration.
 See [research](../research/migration-preflight/README.md).
+
+## VC-013 global term mapping
+Map old term stores explicitly to a global term ID plus scoped file; preserve original source term IDs, histories and archive semantics. Do not infer identity by label or collapse separate source terms. Preserve invitation/grant provenance and audit; scoped revocation does not erase unrelated membership or identity. See [global terms and delegation](GLOBAL_TERMS_AND_DELEGATION.md).

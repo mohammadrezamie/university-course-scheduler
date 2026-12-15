@@ -18,3 +18,6 @@ Preflight: base `deffdb4b36717d9fb9f12afd67576a5e074c329f`; prior checkpoint ret
 
 ## Verified exact-head evidence
 [PR #73](https://github.com/mohammadrezamie/university-course-scheduler/pull/73), exact head `025518d5e325c1778f64fe114451b4fcfc84bf61`, merge `12d20fae780b341ac33486a64f041651bacca36f`: [Node 22.24.0 and 26.15.0 scope contract](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49545837961) and [documentation](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49545838037) passed. Two workspaces, five fictional principals, 202+2 independent files, scope-bound file cursor, revocation, exact audit and injected audit failure rollback. Memory-only proof; no session authority, disk persistence/recovery, actual concurrent connections, consolidated offering or migration qualification.
+
+## Supersession (VC-013)
+This historical in-memory implementation retains root-only grants and opaque term metadata; it is not the current target contract. See [global terms and delegation](../../docs/GLOBAL_TERMS_AND_DELEGATION.md) for root-published terms and manager-scoped representative delegation; qualify these in the new persistent session-bound candidate before use.
