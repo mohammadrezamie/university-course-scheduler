@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — owner backend-first sequencing
+- VC-012 (owner, 2026-12-15): backend and infrastructure first. Finish and qualify all required functional workflows, secure scope/identity, consolidated offerings, scheduling correctness, transactional storage, recovery, migration and the two actual output generators before discretionary frontend redesign, aesthetic polish or additional animation. Preserve working UI, existing branding, accessibility and regression tests; make only minimal functional UI changes needed for end-to-end verification or safety. Premium visual quality and motion remain mandatory before V1 release, but follow backend functional acceptance. No premature release, deployment or relaxed security gates.
+- Corrected misplaced #73 evidence in the native UI handoff; no code or data change.
+
 ## Unreleased — verified workspace scope experiment
 - [PR #73](https://github.com/mohammadrezamie/university-course-scheduler/pull/73), exact head `025518d5e325c1778f64fe114451b4fcfc84bf61`, merge `12d20fae780b341ac33486a64f041651bacca36f`: [Node 22.24.0 and 26.15.0 scope contract](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49545837961) and [documentation](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49545838037) passed. Two workspaces, five fictional principals, 202+2 independent files, scope-bound file cursor, revocation, exact audit and injected audit failure rollback. Memory-only proof; no session authority, disk persistence/recovery, actual concurrent connections, consolidated offering or migration qualification.
 

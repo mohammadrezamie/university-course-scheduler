@@ -26,3 +26,6 @@ Scope and consolidated offering contracts first; independently build/review synt
 
 ## Motion quality
 [Motion design](MOTION_DESIGN.md) is mandatory alongside visual QA. Use intentional transitions and feedback, not decorative delay. Respect reduced motion, cancel stale transitions on scope change, preserve keyboard focus and actual acknowledgment. No animation may obscure academic data or replace clear status. Actual implementation and visual acceptance remain open.
+
+## Latest owner sequencing — VC-012
+VC-012 (owner, 2026-12-15): backend and infrastructure first. Finish and qualify all required functional workflows, secure scope/identity, consolidated offerings, scheduling correctness, transactional storage, recovery, migration and the two actual output generators before discretionary frontend redesign, aesthetic polish or additional animation. Preserve working UI, existing branding, accessibility and regression tests; make only minimal functional UI changes needed for end-to-end verification or safety. Premium visual quality and motion remain mandatory before V1 release, but follow backend functional acceptance. No premature release, deployment or relaxed security gates.
