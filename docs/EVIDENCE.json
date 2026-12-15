@@ -1471,6 +1471,29 @@
       "limitations": "No importer, target persistent scoped runtime, real session authority, full row/identity/audit byte reconciliation, consolidated offering or recovery qualification.",
       "next": "Authenticated durable Rust scope boundary and explicit complete identity/history mapping.",
       "rollback": "Keep exact legacy source and verified fallback; no target writes."
+    },
+    {
+      "id": "persistent-scoped-77",
+      "decision": "VC-013",
+      "pr": 77,
+      "head": "ef278468be2ae64e493eee492b3859a4218ef772",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49550062936",
+          "outcome": "passed",
+          "scope": "31 locked groups including 205-file authenticated scoped global term/representative/reopen test"
+        },
+        {
+          "id": "49550062906",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated persistent scoped research merged 8e2676a8f96ff18be2868fdcb4d7c96dc6b88e3c",
+      "limitations": "No production runtime, complete account/invite lifecycle, multi-workspace existing-account grant, full migration/recovery or concurrency/performance qualification.",
+      "next": "Scoped file lifecycle/history and existing-account root grant, account/invite lifecycle, recovery, consolidated offerings.",
+      "rollback": "Keep isolated legacy research and Node reference; no live schema change."
     }
   ]
 }
