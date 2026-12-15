@@ -90,3 +90,5 @@ Education draft header fields must be explicitly saveable per term, preserved in
 
 ## Modern technology and zero mandatory additional cost
 Use current security-maintained LTS/stable tools, portable domain contracts, explicit compatibility and measured performance rather than framework churn. Modernize v1 first; keep reusable module boundaries for full Vahedchi. No alpha/beta production runtimes, paid dependencies, unrelated host upgrades or data-loss risk. Maintain six logos, Persian UX, privacy, migration and access constraints. See docs/TECHNOLOGY_STRATEGY.md.
+
+Use a common modular-monolith architecture and language-neutral, versioned domain contracts in both Vahedchi products. Compiled backend candidates (Rust/Axum, Go/net/http, official Laravel Rust/Go) must demonstrate semantics, security, recovery, license and resource gates before replacement; beta framework candidates are non-production. Do not fork academic rule semantics or authorize competing writers. See docs/COMPILED_BACKEND_ADR.md.

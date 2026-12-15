@@ -59,3 +59,12 @@ Initial call-count improvement: Apps Script startup now makes one authorized sch
 
 ## Modern runtime baseline
 Run `npm run perf:baseline` on a disposable checkout. It opens a temporary seeded synthetic SQLite workspace and reports first timed call, 20 repeat samples, p50/p95 and serialized first-response bytes for bootstrap, manual candidate read, student SVG and education XLSX. Includes Node/V8/SQLite/fixture inventory and does not issue writes or network traffic. It is an in-process small-fixture sample, not a browser, concurrency or real host benchmark. CI compares patched Node 22 and 26 with no hard timing gate. Medium/stress fixtures, write/worker profiling and browser Web Vitals remain required. See [technology strategy](TECHNOLOGY_STRATEGY.md).
+
+### Recorded small synthetic baseline (PR #28)
+| Operation | p95 Node 22.24.0 (ms) | p95 Node 26.15.0 (ms) | Response JSON bytes |
+| --- | ---: | ---: | ---: |
+| Bootstrap | 2.92 | 3.95 | 14402 |
+| Manual candidates | 4.65 | 5.72 | 398 |
+| Student SVG | 4.99 | 4.80 | 6413 |
+| Education XLSX | 7.98 | 10.30 | 68115 |
+Run 49427637181, jobs 152144103334 and 152144104970, 20 repeat samples, Linux x64, SQLite 3.54.1, 3 courses/3 instructors/0 sections. Different CI runners; no causal speed comparison, HTTP, browser, concurrent writes or live host measurement. Both passed. Native kernel conformance is correctness-only and not a performance benchmark. Full same-host controlled comparison is required.
