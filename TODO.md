@@ -116,3 +116,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Add test-only account lifecycle source and versioned session migration, root-only management and revocation integrated with header transactions; exact CI pending.
 - [ ] Verify parent PR #40 and stacked lifecycle CI; review credential comparison, browser session cookies/CSRF, rate controls, startup invalidation and offline recovery before runtime adoption.
+
+- [x] Parent #40 locked storage test passed; add cookie-only research transport with exact Origin/JSON guards, rotation, logout and negative HTTP tests.
+- [ ] Verify parent audit/account tests and browser-session exact-head checks; qualify TLS/proxy and browser behavior, constant-time credential verification, rate controls and offline root recovery before production.

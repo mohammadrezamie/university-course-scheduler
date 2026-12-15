@@ -5,7 +5,8 @@ mod tests {
     use laravel::{Application, db};
     use laravel::config::{Env, database::ConnectionConfig};
     use laravel::crypt::{Cipher, Encrypter};
-    use laravel::http::{Json, Request};
+    use laravel::http::{IntoResponse, Json, Request, Response};
+    use laravel::cookie::{Cookie, SameSite};
     use laravel::testing::{MakesHttpRequests, MakesConsoleRequests};
     use serde::{Deserialize, Serialize};
     use serde_json::{json, Value};
@@ -31,10 +32,24 @@ mod tests {
     struct Write { term: String, expected_revision: i64, header: Header }
 
     fn digest(token: &str) -> String { hex::encode(Sha256::digest(token.as_bytes())) }
-    fn bearer(request: &Request) -> laravel::Result<String> {
-        let token = request.bearer_token().unwrap_or("");
-        laravel::abort_unless(token.len() == 64 && token.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)), 401)?;
-        Ok(digest(token))
+    // Fixed fictional origin, not derived from untrusted Host or forwarded headers.
+    const ORIGIN: &str = "https://example.invalid";
+    const SESSION_COOKIE: &str = "__Host-vahedchi-research";
+    fn browser_guard(request: &Request) -> laravel::Result<()> {
+        laravel::abort_unless(request.headers().get_all("origin").iter().count()==1
+            && request.header("origin")==Some(ORIGIN),403)?;
+        laravel::abort_unless(request.header("content-type").and_then(|v|v.split(';').next()).is_some_and(|v|v.trim().eq_ignore_ascii_case("application/json")),415)?;
+        laravel::abort_unless(!request.headers().contains_key("authorization"),401)?;
+        Ok(())
+    }
+    fn session_cookie(token: &str) -> Cookie {
+        Cookie::new(SESSION_COOKIE,token).path("/").secure(true).http_only(true).same_site(SameSite::Strict)
+    }
+    fn session(request: &Request) -> laravel::Result<String> {
+        browser_guard(request)?;
+        let token = request.cookie(SESSION_COOKIE).unwrap_or_default();
+        laravel::abort_unless(token.len() == 64 && token.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),401)?;
+        Ok(digest(&token))
     }
     fn term_valid(term: &str) -> bool {
         !term.is_empty() && term.len() <= 100 && term.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
@@ -50,8 +65,8 @@ mod tests {
         }
         Ok(h)
     }
-    async fn read(request: Request) -> laravel::Result<Json<Value>> {
-        let token = bearer(&request)?;
+    async fn read(request: Request) -> laravel::Result<Response> {
+        let token = session(&request)?;
         let input: Read = request.parse()?;
         laravel::abort_unless(term_valid(&input.term), 422)?;
         let conn = db::default_connection()?;
@@ -66,10 +81,10 @@ mod tests {
             let header: Value = serde_json::from_str(&row.try_get::<String>("header")?)?;
             Ok(json!({"revision":revision,"term":input.term,"archived":row.try_get::<i64>("archived")? == 1,"header":header}))
         }).await?;
-        Ok(Json(result))
+        Ok(Json(result).with_header("cache-control","no-store"))
     }
-    async fn write(request: Request) -> laravel::Result<Json<Value>> {
-        let token = bearer(&request)?;
+    async fn write(request: Request) -> laravel::Result<Response> {
+        let token = session(&request)?;
         let input: Write = request.parse()?;
         laravel::abort_unless(term_valid(&input.term) && (0..MAX_REV).contains(&input.expected_revision), 422)?;
         let header = normalize(input.header)?;
@@ -95,7 +110,7 @@ mod tests {
                 .bind(revision).bind(&input.term).bind(&actor).bind(&before).bind(&encoded).insert().await?;
             Ok(revision)
         }).await?;
-        Ok(Json(json!({"revision":revision,"result":{"ok":true}})))
+        Ok(Json(json!({"revision":revision,"result":{"ok":true}})).with_header("cache-control","no-store"))
     }
 
     fn app(path: &std::path::Path, create: bool) -> Application {
@@ -103,7 +118,7 @@ mod tests {
         Application::configure()
             .replace_env(Env::from_iter([("APP_ENV","testing")]))
             .with_config(move |config, _| {
-                config.app.url = "http://example.invalid".to_owned();
+                config.app.url = ORIGIN.to_owned();
                 config.app.base_path = base.clone();
                 config.app.key = Some(Encrypter::generate_key(Cipher::Aes256Cbc));
                 config.database.default = "primary".into();
@@ -125,7 +140,9 @@ mod tests {
     async fn connection(app: &Application) -> laravel::Result<db::Connection> {
         app.resolve::<db::DatabaseManager>().await.default_connection()
     }
-    fn auth(token: &str) -> String { format!("Bearer {token}") }
+    fn browser(app: &Application,path: &str) -> laravel::testing::TestRequest {
+        app.post(path).header("origin",ORIGIN)
+    }
     fn body(term: &str, rev: i64, major: &str) -> Value {
         json!({"term":term,"expectedRevision":rev,"header":{"major":major,"programCode":"001"}})
     }
@@ -146,8 +163,8 @@ mod tests {
         let b_token = accounts::login_token(&first,"member",&b_secret).await;
         db.query("INSERT INTO terms VALUES (?,0,NULL),(?,1,NULL)").bind(TERM).bind(ARCHIVED).insert().await?;
         let read_body = json!({"term":TERM});
-        first.post("/research/v1/header/read").json(read_body.clone()).await.assert_status(401);
-        first.post("/research/v1/header/read").header("authorization",auth(&a_token)).json(read_body.clone()).await.assert_ok()
+        browser(&first,"/research/v1/header/read").json(read_body.clone()).await.assert_status(401);
+        browser(&first,"/research/v1/header/read").cookie(SESSION_COOKIE,&a_token).json(read_body.clone()).await.assert_ok()
             .assert_json(json!({"revision":0,"term":TERM,"archived":false,"header":null}));
         for invalid in [
             json!({"term":TERM,"expectedRevision":0,"header":{"major":null}}),
@@ -156,20 +173,20 @@ mod tests {
             json!({"term":TERM,"expectedRevision":0,"header":{"major":"x\u{0000}y"}}),
             json!({"term":TERM,"expectedRevision":0,"header":{},"actor":"synthetic-b"}),
         ] {
-            first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(invalid).await.assert_status(422);
+            browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,&a_token).json(invalid).await.assert_status(422);
         }
-        first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(body(ARCHIVED,0,"Denied")).await.assert_status(403);
-        first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(body("missing",0,"Denied")).await.assert_status(404);
-        first.post("/research/v1/header/write").header("authorization",auth("cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc")).json(body(TERM,0,"Denied")).await.assert_status(401);
-        first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(body(TERM,0,"\u{FEFF} رشته آزمایشی \u{00A0}")).await.assert_ok()
+        browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,&a_token).json(body(ARCHIVED,0,"Denied")).await.assert_status(403);
+        browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,&a_token).json(body("missing",0,"Denied")).await.assert_status(404);
+        browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc").json(body(TERM,0,"Denied")).await.assert_status(401);
+        browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,&a_token).json(body(TERM,0,"\u{FEFF} رشته آزمایشی \u{00A0}")).await.assert_ok()
             .assert_json(json!({"revision":1,"result":{"ok":true}}));
-        first.post("/research/v1/header/read").header("authorization",auth(&b_token)).json(read_body.clone()).await.assert_ok()
+        browser(&first,"/research/v1/header/read").cookie(SESSION_COOKIE,&b_token).json(read_body.clone()).await.assert_ok()
             .assert_json(json!({"revision":1,"term":TERM,"archived":false,"header":expected("رشته آزمایشی")}));
-        first.post("/research/v1/header/write").header("authorization",auth(&b_token)).json(body(TERM,0,"Stale")).await.assert_status(409);
+        browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,&b_token).json(body(TERM,0,"Stale")).await.assert_status(409);
         // Two independent authenticated HTTP contenders with the same revision; one writer pool.
         let (a,b) = tokio::join!(
-            first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(body(TERM,1,"Synthetic A")),
-            first.post("/research/v1/header/write").header("authorization",auth(&b_token)).json(body(TERM,1,"Synthetic B"))
+            browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,&a_token).json(body(TERM,1,"Synthetic A")),
+            browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,&b_token).json(body(TERM,1,"Synthetic B"))
         );
         // Determine the winner from durable revision/actor rather than completion order.
         let rows = db.query("SELECT revision,actor,before_header,after_header FROM header_audit ORDER BY revision").select().await?;
@@ -183,22 +200,22 @@ mod tests {
         assert_eq!(serde_json::from_str::<Value>(&rows[1].try_get::<String>("after_header")?)?,expected(major));
         // A DB-level audit failure after the revision and header update must roll back both.
         db.query("CREATE TRIGGER reject_audit BEFORE INSERT ON header_audit BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
-        first.post("/research/v1/header/write").header("authorization",auth(&a_token)).json(body(TERM,2,"Must roll back")).await.assert_status(500);
+        browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,&a_token).json(body(TERM,2,"Must roll back")).await.assert_status(500);
         db.query("DROP TRIGGER reject_audit").statement().await?;
         assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(2));
         assert_eq!(db.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?,Some(2));
         db.query("UPDATE members SET active=0 WHERE id='synthetic-b'").update().await?;
-        first.post("/research/v1/header/read").header("authorization",auth(&b_token)).json(read_body.clone()).await.assert_status(401);
-        first.post("/research/v1/header/write").header("authorization",auth(&b_token)).json(body(TERM,2,"Revoked")).await.assert_status(401);
+        browser(&first,"/research/v1/header/read").cookie(SESSION_COOKIE,&b_token).json(read_body.clone()).await.assert_status(401);
+        browser(&first,"/research/v1/header/write").cookie(SESSION_COOKIE,&b_token).json(body(TERM,2,"Revoked")).await.assert_status(401);
         db.close().await;
         drop(first);
         let reopened = app(dir.path(),false);
         reopened.command("migrate").await.assert_successful();
         let reopened_db = connection(&reopened).await?;
         accounts::clear_sessions(&reopened_db).await?;
-        reopened.post("/research/v1/header/read").header("authorization",auth(&a_token)).json(read_body.clone()).await.assert_status(401);
+        browser(&reopened,"/research/v1/header/read").cookie(SESSION_COOKIE,&a_token).json(read_body.clone()).await.assert_status(401);
         let a_token = accounts::login_token(&reopened,"root",&a_secret).await;
-        reopened.post("/research/v1/header/read").header("authorization",auth(&a_token)).json(read_body).await.assert_ok()
+        browser(&reopened,"/research/v1/header/read").cookie(SESSION_COOKIE,&a_token).json(read_body).await.assert_ok()
             .assert_json(json!({"revision":2,"term":TERM,"archived":false,"header":expected(major)}));
         let db = connection(&reopened).await?;
         assert_eq!(db.query("SELECT count(*) FROM header_audit").scalar::<i64>().await?,Some(2));

@@ -542,6 +542,29 @@
       "limitations": "One serialized pool and public synthetic credentials; captured lock digest and audit not yet verified on new head; no production auth, parity, recovery or host acceptance.",
       "next": "Verify exact captured lock digest, rerun locked tests, independently audit expanded graph and review licenses.",
       "rollback": "Keep existing Node authority and separate research-only crates."
+    },
+    {
+      "id": "storage-40-locked",
+      "decision": "VC-006",
+      "pr": 40,
+      "head": "cebdf3d008b20263542592d62fe22c8625dbbfe2",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49438132060",
+          "outcome": "passed",
+          "scope": "Verified committed storage lock and locked integration"
+        },
+        {
+          "id": "49438132086",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only storage lock and integration",
+      "limitations": "Supply-chain workflow still in progress; no production authorization or full feature parity.",
+      "next": "Review both audit lanes and stacked account/session research.",
+      "rollback": "Keep Node as reference and independent storage."
     }
   ]
 }

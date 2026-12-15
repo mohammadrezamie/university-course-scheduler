@@ -1,4 +1,4 @@
-// Test-only account lifecycle. Bearer transport is not a browser session contract.
+// Test-only account lifecycle. Cookie-only research browser transport; fixed fictional origin.
 use super::*;
 
 const AUTH_SQL: &str = "SELECT m.id AS id,a.role AS role FROM members m JOIN auth_accounts a ON a.id=m.id JOIN auth_sessions s ON s.account_id=m.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()";
@@ -44,7 +44,9 @@ pub(super) async fn clear_sessions(conn: &db::Connection) -> laravel::Result<()>
     Ok(())
 }
 
-pub(super) async fn login(request: Request) -> laravel::Result<Json<Value>> {
+pub(super) async fn login(request: Request) -> laravel::Result<Response> {
+    browser_guard(&request)?;
+    let previous=request.cookie(SESSION_COOKIE).filter(|s|valid_secret(s)).map(|s|digest(&s));
     let input: Login=request.parse()?;
     let conn=db::default_connection()?;
     // Return denials as transaction values so failed attempts are committed.
@@ -62,6 +64,10 @@ pub(super) async fn login(request: Request) -> laravel::Result<Json<Value>> {
         if matched.is_none() { return Ok((401,None)); }
         tx.query("DELETE FROM auth_sessions WHERE expires_at<=unixepoch()").delete().await?;
         if tx.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?.unwrap_or(500)>=500 { return Ok((409,None)); }
+        // Rotate a presented valid session only after credential verification.
+        if let Some(previous)=&previous {
+            tx.query("DELETE FROM auth_sessions WHERE token_digest=?").bind(previous).delete().await?;
+        }
         let token=random();
         tx.query("INSERT INTO auth_sessions VALUES(?,?,?,unixepoch()+28800)").bind(digest(&token)).bind(&id).bind(generation).insert().await?;
         Ok((200,Some(token)))
@@ -69,18 +75,18 @@ pub(super) async fn login(request: Request) -> laravel::Result<Json<Value>> {
     laravel::abort_unless(outcome.0 != 429,429)?;
     laravel::abort_unless(outcome.0 != 409,409)?;
     laravel::abort_unless(outcome.0 == 200,401)?;
-    Ok(Json(json!({"token":outcome.1.expect("successful login")})))
+    Ok(Json(json!({"ok":true})).with_cookie(session_cookie(&outcome.1.expect("successful login"))).with_header("cache-control","no-store"))
 }
 
-pub(super) async fn logout(request: Request) -> laravel::Result<Json<Value>> {
-    let token=bearer(&request)?;
+pub(super) async fn logout(request: Request) -> laravel::Result<Response> {
+    let token=session(&request)?;
     let conn=db::default_connection()?;
     conn.query("DELETE FROM auth_sessions WHERE token_digest=?").bind(&token).delete().await?;
-    Ok(Json(json!({"ok":true})))
+    Ok(Json(json!({"ok":true})).without_cookie(session_cookie("")).with_header("cache-control","no-store"))
 }
 
-pub(super) async fn manage(request: Request) -> laravel::Result<Json<Value>> {
-    let token=bearer(&request)?;
+pub(super) async fn manage(request: Request) -> laravel::Result<Response> {
+    let token=session(&request)?;
     let input: Manage=request.parse()?;
     let conn=db::default_connection()?;
     let result=conn.transaction(async |tx| {
@@ -129,13 +135,14 @@ pub(super) async fn manage(request: Request) -> laravel::Result<Json<Value>> {
             .bind(&actor_id).bind(&target).bind(&input.operation).bind(before_active).bind(after_active).bind(before_gen).bind(after_gen).insert().await?;
         Ok(result)
     }).await?;
-    Ok(Json(result))
+    Ok(Json(result).with_header("cache-control","no-store"))
 }
 
 pub(super) async fn login_token(app:&Application,name:&str,secret:&str)->String {
-    let response=app.post("/research/v1/auth/login").json(json!({"username":name,"secret":secret})).await;
+    let response=browser(app,"/research/v1/auth/login").json(json!({"username":name,"secret":secret})).await;
     response.assert_ok();
-    response.json()["token"].as_str().expect("token").to_owned()
+    response.assert_exact_json(json!({"ok":true}));
+    response.cookie(SESSION_COOKIE).expect("session cookie")
 }
 
 #[tokio::test]
@@ -147,50 +154,111 @@ async fn invite_login_reset_revoke_and_atomic_account_audit() -> laravel::Result
     let root=login_token(&app,"root",&secret).await;
     db.query("INSERT INTO terms VALUES (?,0,NULL)").bind(TERM).insert().await?;
     let op=|operation:&str,username:&str|json!({"operation":operation,"username":username});
-    app.post("/research/v1/auth/manage").json(op("create","member")).await.assert_status(401);
-    app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(op("disable","root")).await.assert_status(403);
-    let response=app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(op("create","member")).await;
+    browser(&app,"/research/v1/auth/manage").json(op("create","member")).await.assert_status(401);
+    browser(&app,"/research/v1/auth/manage").cookie(SESSION_COOKIE,&root).json(op("disable","root")).await.assert_status(403);
+    let response=browser(&app,"/research/v1/auth/manage").cookie(SESSION_COOKIE,&root).json(op("create","member")).await;
     response.assert_ok();
     let member_secret=response.json()["secret"].as_str().unwrap().to_owned();
     assert!(valid_secret(&member_secret));
     let member=login_token(&app,"member",&member_secret).await;
-    app.post("/research/v1/auth/manage").header("authorization",auth(&member)).json(op("list","")).await.assert_status(403);
-    app.post("/research/v1/header/write").header("authorization",auth(&member)).json(body(TERM,0,"Member write")).await.assert_ok();
-    app.post("/research/v1/header/read").header("authorization",auth(&root)).json(json!({"term":TERM})).await.assert_ok().assert_json(json!({"revision":1,"header":expected("Member write")}));
-    let list=app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(op("list","")).await;
+    browser(&app,"/research/v1/auth/manage").cookie(SESSION_COOKIE,&member).json(op("list","")).await.assert_status(403);
+    browser(&app,"/research/v1/header/write").cookie(SESSION_COOKIE,&member).json(body(TERM,0,"Member write")).await.assert_ok();
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&root).json(json!({"term":TERM})).await.assert_ok().assert_json(json!({"revision":1,"header":expected("Member write")}));
+    let list=browser(&app,"/research/v1/auth/manage").cookie(SESSION_COOKIE,&root).json(op("list","")).await;
     list.assert_ok(); assert_eq!(list.json()["accounts"].as_array().unwrap().len(),2);
     assert!(!list.text().contains(&member_secret)); assert!(!list.text().contains("token_digest")); assert!(!list.text().contains("salt"));
     db.query("CREATE TRIGGER reject_account_audit BEFORE INSERT ON auth_audit BEGIN SELECT RAISE(ABORT,'synthetic account audit failure'); END").statement().await?;
-    app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(op("disable","member")).await.assert_status(500);
-    app.post("/research/v1/header/read").header("authorization",auth(&member)).json(json!({"term":TERM})).await.assert_ok();
+    browser(&app,"/research/v1/auth/manage").cookie(SESSION_COOKIE,&root).json(op("disable","member")).await.assert_status(500);
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&member).json(json!({"term":TERM})).await.assert_ok();
     db.query("DROP TRIGGER reject_account_audit").statement().await?;
-    let reset=app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(op("reset","member")).await;
+    let reset=browser(&app,"/research/v1/auth/manage").cookie(SESSION_COOKIE,&root).json(op("reset","member")).await;
     reset.assert_ok(); let new_secret=reset.json()["secret"].as_str().unwrap().to_owned();
     assert_ne!(new_secret,member_secret);
-    app.post("/research/v1/header/read").header("authorization",auth(&member)).json(json!({"term":TERM})).await.assert_status(401);
-    app.post("/research/v1/auth/login").json(json!({"username":"member","secret":member_secret})).await.assert_status(401);
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&member).json(json!({"term":TERM})).await.assert_status(401);
+    browser(&app,"/research/v1/auth/login").json(json!({"username":"member","secret":member_secret})).await.assert_status(401);
     let member=login_token(&app,"member",&new_secret).await;
-    app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(op("disable","member")).await.assert_ok();
-    app.post("/research/v1/header/write").header("authorization",auth(&member)).json(body(TERM,1,"Denied")).await.assert_status(401);
-    app.post("/research/v1/auth/login").json(json!({"username":"member","secret":new_secret})).await.assert_status(401);
-    app.post("/research/v1/auth/manage").header("authorization",auth(&root)).json(op("enable","member")).await.assert_ok();
+    browser(&app,"/research/v1/auth/manage").cookie(SESSION_COOKIE,&root).json(op("disable","member")).await.assert_ok();
+    browser(&app,"/research/v1/header/write").cookie(SESSION_COOKIE,&member).json(body(TERM,1,"Denied")).await.assert_status(401);
+    browser(&app,"/research/v1/auth/login").json(json!({"username":"member","secret":new_secret})).await.assert_status(401);
+    browser(&app,"/research/v1/auth/manage").cookie(SESSION_COOKIE,&root).json(op("enable","member")).await.assert_ok();
     let member=login_token(&app,"member",&new_secret).await;
-    app.post("/research/v1/auth/logout").header("authorization",auth(&member)).json(json!({})).await.assert_ok();
-    app.post("/research/v1/header/read").header("authorization",auth(&member)).json(json!({"term":TERM})).await.assert_status(401);
+    browser(&app,"/research/v1/auth/logout").cookie(SESSION_COOKIE,&member).json(json!({})).await.assert_ok();
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&member).json(json!({"term":TERM})).await.assert_status(401);
     let member=login_token(&app,"member",&new_secret).await;
     db.query("UPDATE auth_sessions SET expires_at=unixepoch()-1 WHERE token_digest=?").bind(digest(&member)).update().await?;
-    app.post("/research/v1/header/read").header("authorization",auth(&member)).json(json!({"term":TERM})).await.assert_status(401);
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&member).json(json!({"term":TERM})).await.assert_status(401);
     assert_eq!(db.query("SELECT count(*) FROM auth_audit").scalar::<i64>().await?,Some(4));
     let actor:String=db.query("SELECT actor FROM header_audit WHERE revision=1").scalar::<String>().await?.unwrap();
     assert_ne!(actor,"synthetic-root");
     assert_eq!(db.query("SELECT count(*) FROM auth_audit WHERE actor='synthetic-root'").scalar::<i64>().await?,Some(4));
-    // Exercise committed failed attempts deterministically within the current minute.
-    db.query("UPDATE auth_throttle SET window=unixepoch()/60,attempts=19").update().await?;
-    app.post("/research/v1/auth/login").json(json!({"username":"member","secret":"invalid"})).await.assert_status(401);
-    app.post("/research/v1/auth/login").json(json!({"username":"root","secret":secret})).await.assert_status(429);
-    assert_eq!(db.query("SELECT attempts FROM auth_throttle").scalar::<i64>().await?,Some(21));
+    // Exercise committed failed attempts within the current minute.
+    // Avoid a flaky minute rollover by retrying the test setup on a boundary.
+    let mut verified=false;
+    for _ in 0..3 {
+        let start=db.query("SELECT unixepoch()/60").scalar::<i64>().await?.unwrap();
+        db.query("UPDATE auth_throttle SET window=?,attempts=19").bind(start).update().await?;
+        let denied=browser(&app,"/research/v1/auth/login").json(json!({"username":"member","secret":"invalid"})).await;
+        let limited=browser(&app,"/research/v1/auth/login").json(json!({"username":"root","secret":secret})).await;
+        let end=db.query("SELECT unixepoch()/60").scalar::<i64>().await?.unwrap();
+        if start==end {
+            denied.assert_status(401); limited.assert_status(429);
+            assert_eq!(db.query("SELECT attempts FROM auth_throttle").scalar::<i64>().await?,Some(21));
+            verified=true; break;
+        }
+    }
+    assert!(verified,"could not exercise stable throttle window");
     clear_sessions(&db).await?;
-    app.post("/research/v1/header/read").header("authorization",auth(&root)).json(json!({"term":TERM})).await.assert_status(401);
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&root).json(json!({"term":TERM})).await.assert_status(401);
+    db.close().await;
+    Ok(())
+}
+
+#[tokio::test]
+async fn cookie_only_origin_guard_rotation_and_no_store() -> laravel::Result<()> {
+    let dir=tempfile::tempdir()?; let app=app(dir.path(),true);
+    app.command("migrate").await.assert_successful();
+    let db=connection(&app).await?;
+    let secret=seed(&db,"synthetic-root","root","root").await?;
+    db.query("INSERT INTO terms VALUES (?,0,NULL)").bind(TERM).insert().await?;
+    let login=json!({"username":"root","secret":secret});
+    let read=json!({"term":TERM});
+    let write=body(TERM,0,"Denied");
+    // Login CSRF must fail even without any existing cookie.
+    app.post("/research/v1/auth/login").json(login.clone()).await.assert_status(403);
+    app.post("/research/v1/auth/login").header("origin","https://other.invalid").json(login.clone()).await.assert_status(403);
+    app.post("/research/v1/auth/login").header("origin","null").json(login.clone()).await.assert_status(403);
+    browser(&app,"/research/v1/auth/login").form(login.clone()).await.assert_status(415);
+    let response=browser(&app,"/research/v1/auth/login").json(login.clone()).await;
+    response.assert_ok().assert_exact_json(json!({"ok":true})).assert_header("cache-control","no-store");
+    let token=response.cookie(SESSION_COOKIE).expect("session cookie");
+    assert!(valid_secret(&token));
+    assert_ne!(token,secret);
+    let set=response.header("set-cookie").expect("Set-Cookie").to_ascii_lowercase();
+    assert!(set.starts_with("__host-vahedchi-research="));
+    for flag in ["; secure","; httponly","; samesite=strict","; path=/"] { assert!(set.contains(flag),"missing cookie attribute {flag}"); }
+    assert!(!set.contains("; domain="));
+    assert!(!response.text().contains(&token));
+    // Reject old transport and forged or absent Origin on reads, writes and management.
+    browser(&app,"/research/v1/header/read").header("authorization",format!("Bearer {token}")).json(read.clone()).await.assert_status(401);
+    app.post("/research/v1/header/read").cookie(SESSION_COOKIE,&token).json(read.clone()).await.assert_status(403);
+    app.post("/research/v1/header/write").header("origin","https://other.invalid").cookie(SESSION_COOKIE,&token).json(write).await.assert_status(403);
+    app.post("/research/v1/auth/manage").header("origin","https://other.invalid").cookie(SESSION_COOKIE,&token).json(json!({"operation":"create","username":"member"})).await.assert_status(403);
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&token).json(read.clone()).await.assert_ok().assert_header("cache-control","no-store").assert_json(json!({"revision":0,"header":null}));
+    // Failed re-login must not invalidate an existing valid session.
+    browser(&app,"/research/v1/auth/login").cookie(SESSION_COOKIE,&token).json(json!({"username":"root","secret":"invalid"})).await.assert_status(401);
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&token).json(read.clone()).await.assert_ok();
+    let rotated=browser(&app,"/research/v1/auth/login").cookie(SESSION_COOKIE,&token).json(login).await;
+    rotated.assert_ok();
+    let new_token=rotated.cookie(SESSION_COOKIE).expect("rotated cookie");
+    assert_ne!(new_token,token);
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&token).json(read.clone()).await.assert_status(401);
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&new_token).json(read.clone()).await.assert_ok();
+    app.post("/research/v1/auth/logout").header("origin","https://other.invalid").cookie(SESSION_COOKIE,&new_token).json(json!({})).await.assert_status(403);
+    let logout=browser(&app,"/research/v1/auth/logout").cookie(SESSION_COOKIE,&new_token).json(json!({})).await;
+    logout.assert_ok().assert_cookie_expired(SESSION_COOKIE).assert_header("cache-control","no-store");
+    browser(&app,"/research/v1/header/read").cookie(SESSION_COOKIE,&new_token).json(read).await.assert_status(401);
+    assert_eq!(db.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?,Some(0));
+    assert_eq!(db.query("SELECT count(*) FROM auth_audit").scalar::<i64>().await?,Some(0));
     db.close().await;
     Ok(())
 }
