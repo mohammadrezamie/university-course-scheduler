@@ -42,7 +42,28 @@
    received(Array.isArray(offerings.items)&&offerings.items.length<=LIMIT&&offerings.items.every(x=>typeof x.id==="string"&&rev(x.revision)&&Array.isArray(x.courses)));
    let sessions=[],policy=null,sessionAfter=null;
    if(ctx){const at={...base(),context:ctx.id};const [s,r]=await Promise.all([api("teaching/sessions",{...at,limit:LIMIT,after:null}),api("teaching/policy/read",at)]);pinned(s,p);pinned(r,p);received(Array.isArray(s.items)&&s.items.length<=LIMIT);sessions=s.items;sessionAfter=s.nextAfter??null;policy=r.record;}
-   details={courses:page(courses.items),instructors:page(instructors.items),demand:page(demand.items),context:ctx,offerings:offerings.items,sessions,policy,more:{courses:courses.nextAfter??null,instructors:instructors.nextAfter??null,demand:demand.nextAfter??null,offerings:offerings.nextAfter??null,sessions:sessionAfter}};return copy(details);}
+   details={pages:{courses:[null],instructors:[null],demand:[null],offerings:[null],sessions:[null]},courses:page(courses.items),instructors:page(instructors.items),demand:page(demand.items),context:ctx,offerings:offerings.items,sessions,policy,more:{courses:courses.nextAfter??null,instructors:instructors.nextAfter??null,demand:demand.nextAfter??null,offerings:offerings.nextAfter??null,sessions:sessionAfter}};return copy(details);}
+  // Independent, revision-pinned pages; previous cursors are bounded by the visited pages.
+  const detailKeys=["courses","instructors","demand","offerings","sessions"];
+  function checkedCursor(v,prior){received(v==null||typeof v==="string"&&v.length>0&&v!==prior);return v??null;}
+  async function detailPage(kind,direction){
+   need(details&&detailKeys.includes(kind)&&["next","previous","first"].includes(direction));
+   const p=stamp(), stack=details.pages[kind];
+   const after=direction==="next"?details.more[kind]:direction==="first"?null:stack[stack.length-2];
+   need(direction==="next"?!!after:stack.length>1);
+   const request={stamp:p,limit:LIMIT,after};let v;
+   if(kind==="courses"||kind==="instructors")v=pinned(await api("catalog/page",{...request,kind:kind==="courses"?"course":"instructor"}),p,true);
+   else if(kind==="demand"||kind==="offerings")v=pinned(await api(kind==="demand"?"demand/page":"offering/page",request),p,true);
+   else {need(details.context);v=pinned(await api("teaching/sessions",{...base(),context:details.context.id,limit:LIMIT,after}),p);}
+   let items;
+   if(kind==="offerings"||kind==="sessions"){received(Array.isArray(v.items)&&v.items.length<=LIMIT&&new Set(v.items.map(x=>x?.id)).size===v.items.length&&v.items.every(x=>typeof x?.id==="string"&&rev(x.revision)&&(kind!=="offerings"||Array.isArray(x.courses))));items=v.items;}
+   else items=page(v.items);
+   const next=checkedCursor(v.nextAfter,after);
+   received(direction!=="next"||!stack.includes(after)&&(next===null||!stack.includes(next)));
+   clearTransient();details[kind]=items;details.more[kind]=next;
+   details.pages[kind]=direction==="next"?[...stack,after]:direction==="first"?[null]:stack.slice(0,-1);
+   return copy(details);
+  }
   function localContext(){need(details?.context?.files.length===1&&details.context.files[0].file===file.id,"Use a complete coordinated-file editor for shared contexts");return {...base(),context:details.context.id};}
   function localPins(){writable();return [{file:file.id,expectedFileRevision:file.revision}];}
   function localOffering(id){const o=details?.offerings.find(x=>x.id===id);need(o&&!o.shared&&o.state==="draft","Select a local active offering");return o;}
@@ -66,6 +87,10 @@
    chooseFile:id=>run(async()=>{const x=files.find(f=>f.id===id);need(x);const p=base(),v=pinned(await api("file/read",{space:p.space,term:p.term,id}),p);if(v.file?.id!==id||v.file.revision!==x.revision||v.termArchived!==term.archived)throw new ApiError(409);file=copy(v.file);details=null;return loadDetails();}),
    createFile:name=>run(async()=>{const p=base();need(!term.archived);const v=await api("file/create",{...p,name});if(v.revision!==p.expectedRevision+1||!v.file?.id||v.file.revision!==1){const e=Error("Invalid create acknowledgement");e.transport=true;throw e;}workspace.revision=v.revision;file=copy(v.file);files=[copy(file)];fileCursor=null;details=null;return copy(file);}),
    loadDetails:()=>run(loadDetails),
+   detailPage:(kind,direction)=>run(()=>detailPage(kind,direction)),
+   firstFiles:()=>run(()=>loadFiles(null)),
+   firstTerms:()=>run(()=>loadTerms(null)),
+   firstWorkspaces:()=>run(()=>loadWorkspaces(null)),
    createCourse:(code,name,theory100,practical100)=>run(async()=>adopt(await api("catalog/course/create",{stamp:writable(),code,name,theory100,practical100}))),
    createInstructor:(name,appointment,max100)=>run(async()=>adopt(await api("catalog/instructor/create",{stamp:writable(),name,appointment,max100,external:false,department:null}))),
    saveDemand:(course,requested)=>run(async()=>{const row=details?.demand.find(x=>x.id===course);need(row);return adopt(await api("demand/save",{stamp:writable(),course,expectedDemandRevision:row.demandRevision??0,requested}));}),

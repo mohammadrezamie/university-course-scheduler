@@ -88,6 +88,22 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await call("revoke",{space:space.id,target:rep.membership.actor,expectedRevision:rev},mgr);
   await b.locator("#new-course input[name=name]").fill("Synthetic unsaved private input");await b.locator("#report").click();await wait(b,"دسترسی برقرار نیست");assert.equal(await b.locator("#details").isVisible(),false);assert.equal(await b.locator("#courses tr").count(),0);assert.equal(await b.locator("#new-course input[name=name]").inputValue(),"");
   assert.equal(await a.evaluate(()=>localStorage.length+sessionStorage.length),0);assert.equal(await a.evaluate(()=>document.cookie.includes("__Host-vahedchi-research")),false);
+  // A second file with more than one real page, independent catalog/demand cursors,
+  // then a concurrent revision change while page two is selected.
+  const latestArchived=await call("file/read",{space:space.id,term:term.id,id},mgr);
+  const large=await call("file/create",{space:space.id,term:term.id,expectedRevision:latestArchived.revision,expectedTermRevision:latestArchived.termRevision,name:"Synthetic paginated file"},mgr);
+  let largePin={space:space.id,term:term.id,file:large.file.id,expectedRevision:large.revision,expectedTermRevision:latestArchived.termRevision,expectedFileRevision:large.file.revision};
+  for(let i=0;i<51;i++){const v=await call("catalog/course/create",{stamp:largePin,code:"P"+String(i).padStart(3,"0"),name:"Synthetic page course "+i,theory100:100,practical100:0},mgr);largePin={...largePin,expectedRevision:v.revision,expectedFileRevision:v.fileRevision};}
+  await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a,large.file.id);
+  assert.equal(await a.locator("#courses tr").count(),50);
+  await a.locator("#detail-next").click();await wait(a,"انجام شد");assert.equal(await a.locator("#courses tr").count(),1);
+  assert.match(await a.locator("#courses").textContent(),/در صفحه تقاضا نیست/);
+  await a.locator("#detail-kind").selectOption("demand");await a.locator("#detail-next").click();await wait(a,"انجام شد");
+  assert.doesNotMatch(await a.locator("#courses").textContent(),/در صفحه تقاضا نیست/);
+  await a.locator("#detail-kind").selectOption("courses");await a.locator("#detail-previous").click();await wait(a,"انجام شد");assert.equal(await a.locator("#courses tr").count(),50);
+  await a.locator("#detail-next").click();await wait(a,"انجام شد");assert.equal(await a.locator("#courses tr").count(),1);
+  await call("catalog/course/create",{stamp:largePin,code:"P051",name:"Synthetic concurrent page course",theory100:100,practical100:0},mgr);
+  await a.locator("#detail-first").click();await wait(a,"اطلاعات تغییر کرده");assert.equal(await a.locator("#details").isVisible(),false);assert.equal(await a.locator("#courses tr").count(),0);
   await a.locator("#logout").click();await wait(a,"خروج انجام شد");assert.ok(!(await managerContext.cookies()).some(c=>c.name==="__Host-vahedchi-research"));
   await managerContext.close();await repContext.close();
   console.log("Actual scoped functional browser: manager/representative discovery, file/catalog/demand, stale and revoked denial, student PNG/education XLSX downloads and logout passed.");
