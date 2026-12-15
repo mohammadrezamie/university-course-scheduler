@@ -805,6 +805,52 @@
       "limitations": "Import remains blocked; no target data writes.",
       "next": "Complete academic/catalog mapping and isolated reconciliation.",
       "rollback": "Keep Node source and paired backup unchanged."
+    },
+    {
+      "id": "academic-47",
+      "decision": "VC-006",
+      "pr": 47,
+      "head": "f5ed0ce60987351785dec773fa11b7e7ff19acf7",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49441374371",
+          "outcome": "passed",
+          "scope": "Academic registry and schema-4 recovery"
+        },
+        {
+          "id": "49441374399",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production runtime or full feature/migration parity.",
+      "next": "Extend instructor catalog and planning inputs.",
+      "rollback": "Keep Node reference and original paired recovery."
+    },
+    {
+      "id": "catalog-48",
+      "decision": "VC-006",
+      "pr": 48,
+      "head": "22f4865694fe8f4e0de1aafed4293ae1a062e935",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49441739390",
+          "outcome": "passed",
+          "scope": "Term-scoped course catalog and schema-5 recovery"
+        },
+        {
+          "id": "49441739382",
+          "outcome": "passed",
+          "scope": "Documentation"
+        }
+      ],
+      "scope": "Research-only merged",
+      "limitations": "No production runtime or full feature/migration parity.",
+      "next": "Extend instructor catalog and planning inputs.",
+      "rollback": "Keep Node reference and original paired recovery."
     }
   ]
 }

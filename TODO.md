@@ -147,3 +147,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] #46 reconciled preflight passed and merged; implement immutable course creation/read and schema-5 recovery candidate.
 - [ ] Verify parent #47 and catalog CI; add explicit compatible edits/aliases/instructors and full domain parity.
+
+- [x] #47 academic registry and #48 course catalog passed and merged; implement instructor catalog and schema-6 recovery candidate.
+- [ ] Verify instructor/recovery CI; extend aliases, eligibility, availability and explicit edits; preserve full mapping and historical records.
