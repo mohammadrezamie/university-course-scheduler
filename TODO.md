@@ -73,8 +73,13 @@ VC-012 (owner, 2026-12-15): backend and infrastructure first. Finish and qualify
 
 All repository, institutional, operator and owner gates in [RELEASE_READINESS.md](docs/RELEASE_READINESS.md) must be satisfied. Keep missing inputs visibly provisional. Never load real data or change live host before explicit approval. Avoid unrelated parallel work; preserve tested fallback.
 
-- [x] #107 scoped executable operator recovery: #124 exact process and docs passed; production operator approval remains separate.
+- [x] #107 scoped stopped-writer encrypted recovery and root rotation passed and merged; operator approval remains separate.
+- [x] #106 synthetic historical migration on copy: exact source/target readback, scoped archive, stable crosswalk, rollback and encrypted recovery passed; merged and issue closed. See current handoff.
+- [x] #108 versioned scoped catalog/teacher/alias/metadata and explicit source-to-target copy: isolated exact CI passed, combined main qualification pending.
+- [ ] #105 secure invitation/acceptance: independent review remains outstanding; reconcile after current main.
 
-- [ ] #105 expiring single-use invitation, independent bcrypt password and scoped authentication candidate awaiting exact CI and independent security/browser review.
 
-- [ ] #105 concurrency qualification: prior exact browser/CI passed; new bounded password work and competing acceptance fixture require exact-head CI and independent security review. No issue closure yet.
+- [ ] #105 secure invitation candidate: exact combined tests and independent review required; no release waiver.
+
+- [x] #108 merged and verified; #120: 13/25 closed, 12 open. [Exact integrated CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49622659627).
+- [ ] #105 combined invitation, historical migration and catalog regression; independent security review mandatory.
