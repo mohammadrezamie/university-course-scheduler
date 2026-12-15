@@ -35,3 +35,7 @@ Combined candidate: exact new head and CI still required; do not claim passed on
 Required before a real-data release: exact commit/tag and reviewed artifact checksum; runtime choice and reason; A/B/C evidence and outstanding findings; accountable approval; rollback path that preserves all writes. Separate approval for private synthetic host rehearsal. Do not equate a green CI, README, repository merge, or domain reservation with release. No automatic production action.
 
 Use the next candidate PR for a focused unresolved A gate after current integration. Keep docs, ledger and reciprocal DarsChin record aligned. Record pass/fail/skipped/pending and exact scope, not percentage completion estimates.
+
+A6 follow-up: bounded authenticated 1/3/5-editor synthetic capacity profile added, exact-head CI pending. Review timings, payload and resource results and remaining planner/browser/full runtime comparisons before acceptance. No live Tekin load or release approval.
+
+PR #33 exact combined head 3828758adca88658c59210c362daf986d21c7e22 passed product (49433341017), docs (49433341035), locked Laravel HTTP (49433341079) and supply-chain (49433341000); squash merged d339ffc760d8ac4168b0c480d80068b5c26d2bcf. A6 initial small and medium profiles passed; stress failed with HTTP 400. See [performance evidence](PERFORMANCE.md). Corrected diagnostic and alternative-export gate pending; do not mark A6 accepted. No live approval.

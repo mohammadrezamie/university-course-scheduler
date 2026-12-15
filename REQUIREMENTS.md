@@ -107,3 +107,7 @@ Custom provisional theory slots for 4–20 credits may be explicitly authored in
 Account mutations must preserve recoverable audit/generation bounds, reject atomically at limits and revoke affected sessions after durable commit. No automatic history truncation. Read-only account listing remains available at the audit limit.
 
 Use the release-readiness matrix to distinguish synthetic repository evidence, independent acceptance and live authorization; no gate may be waived merely to reach version 1. See docs/RELEASE_READINESS.md.
+
+Capacity evidence must include bounded synthetic authenticated HTTP reads and same-revision concurrent durable writes, exact one-winner/stale-rejection behavior, retained actor and restart state, fixture and response sizes and resource measurements. No live host load test or fixed performance claim from CI.
+
+Oversized student images must refuse safely with actionable Excel/HTML fallback, without silently truncating classes or raising resource caps. Capacity tests distinguish expected size refusal from unexpected HTTP errors and require complete alternative output.

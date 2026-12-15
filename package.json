@@ -17,6 +17,7 @@
     "recovery": "node scripts/recovery.js",
     "local:init-empty": "node scripts/local-workspace.js init-empty",
     "perf:baseline": "node scripts/performance-baseline.cjs",
+    "perf:editors": "node scripts/performance-multi-editor.cjs",
     "docs:check": "node scripts/check-documentation.cjs"
   },
   "engines": {

@@ -303,6 +303,67 @@
       "limitations": "Synthetic only; exact updated integration and audit details require verification.",
       "next": "Combine merged account changes, verify exact new head.",
       "rollback": "No runtime or backup version change."
+    },
+    {
+      "id": "timing-33-final",
+      "decision": "VC-002",
+      "pr": 33,
+      "head": "3828758adca88658c59210c362daf986d21c7e22",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49433341017",
+          "outcome": "passed",
+          "scope": "Node 22/26 product and browser"
+        },
+        {
+          "id": "49433341035",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49433341079",
+          "outcome": "passed",
+          "scope": "Locked Laravel HTTP"
+        },
+        {
+          "id": "49433341000",
+          "outcome": "passed",
+          "scope": "Rust supply-chain"
+        }
+      ],
+      "scope": "Combined account and timing baseline, merged",
+      "limitations": "Synthetic only, no approved policy or runtime replacement.",
+      "next": "Capacity and release gates.",
+      "rollback": "Keep compatible reader and exact history."
+    },
+    {
+      "id": "capacity-35-initial",
+      "decision": "VC-004",
+      "pr": 35,
+      "head": "1289103280a1e5f7e4ebfddcf99da31050a38e16",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49433849200",
+          "outcome": "passed",
+          "scope": "Product regression"
+        },
+        {
+          "id": "49433849150",
+          "outcome": "passed",
+          "scope": "Documentation"
+        },
+        {
+          "id": "49433849317",
+          "outcome": "failed",
+          "scope": "Small/medium completed; stress unexpected 400, operation not logged"
+        }
+      ],
+      "scope": "Bounded authenticated loopback capacity",
+      "limitations": "Small samples; stress incomplete; image width hypothesis not yet confirmed.",
+      "next": "Assert explicit guard and complete alternative exports with diagnostics.",
+      "rollback": "Benchmark only; retain existing image bound."
     }
   ]
 }

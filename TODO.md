@@ -87,5 +87,11 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [ ] Review license expressions/notices, scanner tool-lock yanked warnings and complete Rust runtime qualification; no adoption from audit alone.
 
 - [x] Account lifecycle bounds and retired-session cleanup; #34 passed and merged.
-- [x] Integrated #34 into timing candidate and recorded release-readiness matrix; new combined CI pending.
+- [x] Integrated #34 into timing candidate and recorded release-readiness matrix; #33 all four gates passed and merged.
 - [ ] Resolve remaining repository, academic, operator and owner release gates in docs/RELEASE_READINESS.md. Avoid opening unrelated parallel work while integration is pending.
+
+- [x] Add bounded synthetic 30/150/500-course authenticated HTTP 1/3/5-editor profile and correctness assertions; exact CI pending.
+- [ ] Review measured profile results, planner/worker and browser measurements, and complete same-workload runtime comparison before live release.
+
+- [x] Preserve initial capacity failure and small/medium measurements; add explicit SVG size refusal and verify full XLSX/HTML fallback, corrected CI pending.
+- [ ] Review stress measurements and identify actionable bottleneck; no live performance claim.
