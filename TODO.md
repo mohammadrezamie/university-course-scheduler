@@ -82,3 +82,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 
 - [x] Report completeness indicators and bounded indexed export builder; regression/CI pending.
 - [x] Separate pinned RustSec advisory and license-inventory workflow; result and manual review pending.
+
+- [x] Reclaim revoked sessions and enforce account recovery bounds before mutation; regression source added, CI pending.
+- [ ] Verify lifecycle hardening and integrate with #33 before release; independent account/security and actual operational recovery remain gates.

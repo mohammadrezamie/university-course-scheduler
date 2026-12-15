@@ -37,6 +37,7 @@ function openAccounts(file){
  try{configure(db);if(db.prepare("PRAGMA user_version").get().user_version!==1||db.prepare("SELECT count(*) n FROM accounts WHERE role='root' AND active=1").get().n!==1)throw Error("Invalid account database.");}catch(e){db.close();throw e;}
  const sessions=new Map(),lifetime=8*60*60*1000;
  let attempts=0,windowStart=Date.now();
+ const revoke=id=>{for(const [key,s] of sessions)if(s.id===id)sessions.delete(key);};
  const get=id=>db.prepare("SELECT * FROM accounts WHERE id=?").get(id);
  const publicRow=row=>({id:row.id,username:row.username,role:row.role,active:row.active===1});
  const sessionKey=token=>hash("session:",token);
@@ -61,16 +62,19 @@ function openAccounts(file){
   const token=random();sessions.set(sessionKey(token),{id:row.id,generation:row.generation,expires:now+lifetime});return token;
  }
  function manage(token,operation,name){
-  return tx(db,()=>{
+  let revokedId=null;
+  const result=tx(db,()=>{
    const actor=identity(token);if(actor?.role!=="root")throw denied();
    if(operation==="list")return db.prepare("SELECT * FROM accounts ORDER BY username").all().map(publicRow);
    username(name);let result;
+   if(db.prepare("SELECT count(*) n FROM account_audit").get().n>=100000)throw fail("AUDIT_LIMIT","سقف تاریخچه حساب‌ها تکمیل است.");
    if(operation==="create"){
     if(db.prepare("SELECT count(*) n FROM accounts").get().n>=100)throw fail("ACCOUNT_LIMIT","سقف حساب‌ها تکمیل است.");
     result=insert(db,name,"member");
    }else{
     const row=db.prepare("SELECT * FROM accounts WHERE username=?").get(name);
     if(!row||row.role!=="member")throw denied();
+    if(row.generation>=Number.MAX_SAFE_INTEGER)throw fail("GENERATION_LIMIT","سقف نسل اعتبارنامه تکمیل است.");
     if(operation==="reset"){
      const secret=random(),salt=random();db.prepare("UPDATE accounts SET salt=?,digest=?,generation=generation+1 WHERE id=?").run(salt,hash(salt,secret),row.id);
      result={username:name,secret};
@@ -78,10 +82,14 @@ function openAccounts(file){
      db.prepare("UPDATE accounts SET active=?,generation=generation+1 WHERE id=?").run(operation==="enable"?1:0,row.id);
      result={ok:true};
     }else throw denied();
+    revokedId=row.id;
    }
    db.prepare("INSERT INTO account_audit(actor,operation,target,time) VALUES (?,?,?,?)").run(actor.id,operation,name,new Date().toISOString());
    return result;
   });
+  // Revoke only after a successful durable commit. No stale entries consume session capacity.
+  if(revokedId)revoke(revokedId);
+  return result;
  }
  return {login,identity,manage,logout(token){if(typeof token==="string")sessions.delete(sessionKey(token));},close(){sessions.clear();db.close();}};
 }

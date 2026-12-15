@@ -1,6 +1,7 @@
 "use strict";
 const assert=require("node:assert/strict"),{mkdtempSync,rmSync}=require("node:fs"),{tmpdir}=require("node:os"),{join}=require("node:path");
-const {initializeAccounts,openAccounts}=require("../src/local-accounts");
+const {initializeAccounts,openAccounts,exportAccountRecord}=require("../src/local-accounts");
+const {DatabaseSync}=require("node:sqlite");
 const {initializeLocalWorkspace}=require("../src/local-workspace");
 const {startLocalServer}=require("../src/local-server");
 async function main(){
@@ -20,6 +21,41 @@ async function main(){
   accounts.close();accounts=openAccounts(file);
   check("accounts persist but sessions do not survive restart",()=>{assert.equal(accounts.identity(rt),null);assert.ok(accounts.identity(accounts.login(reset.username,reset.secret)));});
   accounts.close();accounts=null;
+  // Independent capacity fixture: exercise the 500-session bound without waiting or weakening the login limiter.
+  const capacityFile=join(dir,"capacity.sqlite"),owner=initializeAccounts(capacityFile,"capacity-owner");
+  const actualNow=Date.now;let time=actualNow(),cap;
+  try{
+   Date.now=()=>time;cap=openAccounts(capacityFile);
+   const rootToken=cap.login(owner.username,owner.secret),first=cap.manage(rootToken,"create","capacity-member");
+   let current=first,previous=[];
+   for(let cycle=0;cycle<30;cycle++){
+    // At most 18 attempts per virtual minute, all below the real eight-hour expiry.
+    time+=61000;
+    previous=Array.from({length:18},()=>cap.login(current.username,current.secret));
+    current=cap.manage(rootToken,"reset",current.username);
+    assert.ok(previous.every(x=>cap.identity(x)===null));
+   }
+   assert.equal(cap.identity(cap.login(current.username,current.secret)).role,"member");
+   assert.equal(cap.identity(rootToken).role,"root");
+   n++;console.log("ok - repeated durable resets reclaim revoked session capacity");
+  }finally{cap?.close();Date.now=actualNow;}
+  const boundFile=join(dir,"audit-limit.sqlite"),boundRoot=initializeAccounts(boundFile,"audit-owner");
+  let bound=openAccounts(boundFile);const rootToken=bound.login(boundRoot.username,boundRoot.secret),boundedMember=bound.manage(rootToken,"create","audit-member");bound.close();
+  const db=new DatabaseSync(boundFile);
+  try{
+   const rootId=db.prepare("SELECT id FROM accounts WHERE role='root'").get().id;
+   db.prepare("UPDATE accounts SET generation=? WHERE username=?").run(Number.MAX_SAFE_INTEGER,boundedMember.username);
+   bound=openAccounts(boundFile);const t=bound.login(boundRoot.username,boundRoot.secret),before=exportAccountRecord(boundFile);
+   assert.throws(()=>bound.manage(t,"reset",boundedMember.username),{code:"GENERATION_LIMIT"});assert.deepEqual(exportAccountRecord(boundFile),before);bound.close();bound=null;
+   db.prepare("UPDATE accounts SET generation=1 WHERE username=?").run(boundedMember.username);
+   db.prepare("WITH RECURSIVE seq(n) AS (SELECT 2 UNION ALL SELECT n+1 FROM seq WHERE n<100000) INSERT INTO account_audit(id,actor,operation,target,time) SELECT n,?,'enable',?,? FROM seq").run(rootId,boundedMember.username,new Date().toISOString());
+   bound=openAccounts(boundFile);const token=bound.login(boundRoot.username,boundRoot.secret),snapshot=exportAccountRecord(boundFile);
+   assert.equal(bound.manage(token,"list").length,2);
+   for(const op of ["reset","disable","enable"])assert.throws(()=>bound.manage(token,op,boundedMember.username),{code:"AUDIT_LIMIT"});
+   assert.throws(()=>bound.manage(token,"create","new-member"),{code:"AUDIT_LIMIT"});
+   assert.deepEqual(exportAccountRecord(boundFile),snapshot);
+   n++;console.log("ok - audit and generation bounds reject writes atomically, recovery remains readable");
+  }finally{bound?.close();db.close();}
   initializeLocalWorkspace(workspace);server=await startLocalServer(workspace,{accountsFile:file});
   const html=await(await fetch(server.url)).text(),csrf=html.match(/"X-Vahedchin-Local":"([a-f0-9]{64})"/)[1];
   const rpc=(method,args=[],revision=null,cookie="")=>fetch(server.url+"/rpc",{method:"POST",headers:{"Content-Type":"application/json",Origin:server.url,"X-Vahedchin-Local":csrf,Cookie:cookie},body:JSON.stringify({method,args,revision})});

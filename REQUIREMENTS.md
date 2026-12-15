@@ -101,3 +101,5 @@ Record material decisions and supersessions, exact test outcomes, outstanding ga
 Pending education drafts may store term/course defaults for notes and proposed per-class capacity, without implying an allocation or transferring fields automatically to newly assigned classes. Preserve credit signature and history, archive guard, unknown vs zero, student privacy and backup compatibility.
 
 Report completeness review must expose counts of unresolved assignments and blank administrative fields without treating optional exam/equivalence information as mandatory or marking approval. Zero capacity is known, not missing. Bound expanded export rows consistently and preserve 15 data columns. Rust candidate advisory and license checks must be reproducible and independent of the working Node product.
+
+Account mutations must preserve recoverable audit/generation bounds, reject atomically at limits and revoke affected sessions after durable commit. No automatic history truncation. Read-only account listing remains available at the audit limit.
