@@ -127,6 +127,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   const corrupt=path.join(temp,"corrupt");cli(["init"],true,{VAHEDCHI_DATA_DIR:corrupt});fs.writeFileSync(path.join(corrupt,"scope.sqlite"),"not sqlite");
   cli(["serve"],false,{VAHEDCHI_DATA_DIR:corrupt,VAHEDCHI_PORT:String(await freePort())});cli(["migrate","--force"],false,{VAHEDCHI_DATA_DIR:corrupt});
   const loose=path.join(temp,"loose");cli(["init"],true,{VAHEDCHI_DATA_DIR:loose});fs.chmodSync(loose,0o755);cli(["migrate","--force"],false,{VAHEDCHI_DATA_DIR:loose});
+  await require("./migration-catalog-smoke.cjs")({temp,cli,start,stop,post,login});
   console.log("Actual scoped process: initialization/migration/bootstrap, health, writer exclusion, HTTP scope/stale denial, graceful restart/session retirement, schema and corruption refusal passed.");
  }finally{if(proc&&proc.exitCode===null&&proc.signalCode===null){proc.kill("SIGKILL");await once(proc,"exit")}fs.rmSync(temp,{recursive:true,force:true})}
 })().catch(error=>{console.error(error.message);process.exitCode=1});

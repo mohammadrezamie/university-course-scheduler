@@ -22,8 +22,9 @@ const JOURNAL:&[&str]=&[
  "2026_12_15_000009_protect_global_account_audit",
  "2026_12_15_000010_scoped_root_recovery",
  "2026_12_15_000011_bind_draft_session_components",
+ "2026_12_15_000013_legacy_archive",
 ];
-const TABLES:&[&str]=&["members","auth_accounts","auth_sessions","auth_audit","auth_throttle","scope_spaces","scope_terms","scope_memberships","scope_files","scope_events","scoped_courses","scoped_instructors","scoped_manual_evaluations","scoped_offerings","scoped_participations","scoped_teaching_contexts","scoped_context_files","scoped_context_rooms","scoped_draft_sessions","scoped_teacher_rules","scoped_course_demand","scoped_offering_components","scoped_component_participations","root_recovery_audit","scoped_session_components","migrations"];
+const TABLES:&[&str]=&["members","auth_accounts","auth_sessions","auth_audit","auth_throttle","scope_spaces","scope_terms","scope_memberships","scope_files","scope_events","scoped_courses","scoped_instructors","scoped_manual_evaluations","scoped_offerings","scoped_participations","scoped_teaching_contexts","scoped_context_files","scoped_context_rooms","scoped_draft_sessions","scoped_teacher_rules","scoped_course_demand","scoped_offering_components","scoped_component_participations","root_recovery_audit","scoped_session_components","scoped_legacy_manifest","scoped_legacy_records","migrations"];
 fn fail()->io::Error{io::Error::other("candidate precondition failed")}
 fn require(ok:bool)->io::Result<()> {if ok{Ok(())}else{Err(fail())}}
 fn owner()->io::Result<u32>{Ok(fs::metadata("/proc/self")?.uid())}
@@ -83,6 +84,7 @@ async fn check_store(conn:&db::Connection,retire_sessions:bool)->laravel::Result
   laravel::abort_unless(tx.query("SELECT s.id FROM scope_spaces s LEFT JOIN scope_events e ON e.space=s.id GROUP BY s.id,s.revision HAVING count(e.id)<>s.revision OR min(e.revision)<>1 OR max(e.revision)<>s.revision LIMIT 1").select_one().await?.is_none(),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_audit h JOIN auth_accounts a ON a.id=h.actor JOIN auth_accounts t ON t.id=h.target WHERE a.role<>'root' OR t.role<>'member'").scalar::<i64>().await?==Some(0),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM root_recovery_audit h JOIN auth_accounts a ON a.id=h.target WHERE a.role<>'root'").scalar::<i64>().await?==Some(0),409)?;
+  laravel::abort_unless(tx.query("SELECT count(*) FROM scoped_legacy_records").scalar::<i64>().await?==Some(tx.query("SELECT record_count FROM scoped_legacy_manifest WHERE id=1").scalar::<i64>().await?.unwrap_or(0)),409)?;
   if retire_sessions{tx.query("DELETE FROM auth_sessions").delete().await?;}
   Ok(())
  }).await
