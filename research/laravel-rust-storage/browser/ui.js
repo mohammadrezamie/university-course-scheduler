@@ -1,6 +1,6 @@
 "use strict";
 (()=>{
- const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
+ const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows,scopeOverview,studentAgenda}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
  const status=(text,code="ok")=>{$("status").textContent=text;$("status").dataset.state=code;};
  const values=(select,items,label="انتخاب کنید",chosen="")=>{select.replaceChildren(new Option(label,""));for(const i of items)select.add(new Option(i.name,i.id));select.value=chosen;};
  let running=false,previousScope=null,historyCursor=null,historyRevision=null,evalKey=null,ruleKey=null,editKey=null,sharedRuleKey=null;
@@ -87,13 +87,30 @@
   $("report-detail-save").disabled=locked||!!v.record&&!v.current&&!e.confirmStale.checked;
  }
  function detailButtons(){const d=c.state().details,k=$("detail-kind").value,stack=d?.pages[k];$("detail-position").textContent=stack?"صفحه "+stack.length+" · "+d[k].length+" مورد":"";$("detail-first").disabled=$("detail-previous").disabled=!stack||stack.length===1;$("detail-next").disabled=!d?.more[k];}
+ let agendaView=null;
+ function clearAgenda(){agendaView=null;$("agenda").hidden=true;$("agenda-grid").replaceChildren();$("agenda-list").replaceChildren();$("agenda-meta").textContent="";$("agenda-day").value="all";}
+ function renderOverview(s){const v=scopeOverview(s),box=$("overview-metrics");box.replaceChildren();$("overview-demand").textContent="";if(!v){$("overview-note").textContent="پرونده را انتخاب و اطلاعات آن را بازخوانی کنید.";return;}
+  $("overview-note").textContent="فقط داده‌های صفحه جاری · جلسات مربوط به صفحه محیط مشترک"+(v.archived?" · بایگانی و فقط خواندن":"");
+  for(const [label,num] of [["درس",v.courses],["استاد",v.instructors],["گروه فیزیکی",v.groups],["جلسه فعال محیط",v.contextSessions]]){const card=document.createElement("div"),name=document.createElement("span"),value=document.createElement("strong");name.textContent=label;value.textContent=num.toLocaleString("fa-IR");card.append(name,value);box.append(card);}
+  const d=v.demand;$("overview-demand").textContent="صفحه "+d.page.toLocaleString("fa-IR")+" تقاضا: "+d.known+" درس با تقاضای مشخص، "+d.unknown+" نامشخص؛ "+d.requested+" گروه درخواستی، "+d.assigned+" گروه ثبت‌شده برای تقاضای مشخص، "+d.remaining+" باقی‌مانده، "+d.excess+" مازاد."+(d.more?" صفحات بیشتری وجود دارد.":"");
+ }
+ function renderAgenda(){const v=agendaView;if(!v)return;const grid=$("agenda-grid"),list=$("agenda-list");grid.replaceChildren();list.replaceChildren();const choice=$("agenda-day").value,shown=v.days.filter(d=>choice==="all"||String(d.day)===choice),height=(v.end-v.start)*1.1;
+  const axis=document.createElement("div");axis.className="agenda-axis";const spacer=document.createElement("div");spacer.className="agenda-day-title";spacer.textContent="ساعت";axis.append(spacer);const ticks=document.createElement("div");ticks.className="agenda-track";ticks.style.height=height+"px";for(let min=Math.ceil(v.start/60)*60;min<v.end;min+=60){const tick=document.createElement("span");tick.textContent=clock(min);tick.style.top=(min-v.start)*1.1+"px";ticks.append(tick);}axis.append(ticks);grid.append(axis);
+  for(const d of shown){const col=document.createElement("div"),title=document.createElement("h4"),track=document.createElement("div"),heading=document.createElement("h4"),ul=document.createElement("ul");col.className="agenda-col";title.className="agenda-day-title";title.textContent=days[d.day];track.className="agenda-track";track.style.height=height+"px";heading.textContent=days[d.day]+" · "+d.sessions.length+" جلسه";ul.className="agenda-items";
+   for(let min=Math.ceil(v.start/60)*60;min<v.end;min+=60){const line=document.createElement("div");line.className="agenda-line";line.style.top=(min-v.start)*1.1+"px";track.append(line);}
+   for(const x of d.sessions){const card=document.createElement("div"),time=document.createElement("span"),name=document.createElement("strong"),li=document.createElement("li"),label=document.createElement("strong"),detail=document.createElement("span");card.className="agenda-event"+(x.external?" external":"");card.style.top=(x.startMinute-v.start)*1.1+"px";card.style.height=(x.endMinute-x.startMinute)*1.1+"px";card.style.insetInlineStart=(100*x.lane/x.lanes)+"%";card.style.width=(100/x.lanes)+"%";time.textContent=clock(x.startMinute)+"–"+clock(x.endMinute);time.dir="ltr";name.textContent=x.title;card.append(time,name);track.append(card);
+    label.textContent=x.title;detail.textContent=clock(x.startMinute)+" – "+clock(x.endMinute)+" · "+(x.instructor||"استاد نامشخص")+" · "+(x.room||"اتاق نامشخص")+" · گروه "+(x.group||"نامشخص")+(x.provisional?" (موقت)":"")+(x.external?" · زمان گزارش‌شده بیرونی، بدون رزرو محلی":"")+(x.coverageUnknown?" · پوشش نامشخص":"");li.append(label,detail);ul.append(li);}
+   if(!d.sessions.length){const li=document.createElement("li");li.textContent="جلسه‌ای ثبت نشده است.";ul.append(li);}col.append(title,track);grid.append(col);list.append(heading,ul);}
+  $("agenda-meta").textContent=v.termLabel+" · "+v.fileLabel+" · نسخه "+v.revision+" · "+v.count+" جلسه";$("agenda").hidden=false;
+ }
+ $("agenda-day").onchange=renderAgenda;
  function render(){const s=c.state(),d=s.details,scopeKey=s.session&&s.workspace?JSON.stringify([s.workspace.id,s.term?.id??null,s.file?.id??null]):null;
   if(scopeKey!==previousScope||!s.session||s.stale){for(const id of ["new-file","new-course","new-teacher","demand",...planForms])$(id).reset();evalKey=null;ruleKey=null;editKey=null;sharedRuleKey=null;historyCursor=null;historyRevision=null;$("history-list").replaceChildren();}previousScope=scopeKey;
-  if(!s.session)$("signin").reset(); $("signin").hidden=s.session;$("workspace").hidden=!s.session;$("details").hidden=!s.file;
+  if(!s.session)$("signin").reset(); $("welcome").hidden=s.session;$("signin").hidden=s.session;$("workspace").hidden=!s.session;$("details").hidden=!s.file;
   values($("spaces"),s.workspaces,"انتخاب فضا",s.workspace?.id);values($("terms"),s.terms,"انتخاب ترم",s.term?.id);values($("files"),s.files,"انتخاب پرونده",s.file?.id);
   $("more-spaces").hidden=!s.workspaceAfter;$("more-terms").hidden=!s.termAfter;$("more-files").hidden=!s.fileCursor;$("new-file").hidden=!s.term||s.term.archived;
   $("scope").textContent=s.file?[s.workspace.name,s.term.name,s.file.name,"نسخه "+s.workspace.revision+"/"+s.term.revision+"/"+s.file.revision,s.term.archived||s.file.archived?"بایگانی؛ فقط خواندن":"پیش‌نویس"].join(" · "):"";
-  $("courses").replaceChildren();$("teachers").replaceChildren();$("report-summary").textContent="";$("context").textContent=d?.context?.name||"";
+  $("courses").replaceChildren();$("teachers").replaceChildren();$("report-summary").textContent="";clearAgenda();renderOverview(s);$("context").textContent=d?.context?.name||"";
   const demands=new Map((d?.demand||[]).map(x=>[x.id,x]));
   for(const x of d?.courses||[]){const tr=document.createElement("tr"),row=demands.get(x.id);for(const v of [x.code,x.name,x.theory100/100,x.practical100/100,row?(row.requested??"نامشخص"):"در صفحه تقاضا نیست",row?.draftGroups??"—"]){const td=document.createElement("td");td.textContent=v;tr.append(td);}$("courses").append(tr);}
   for(const x of d?.instructors||[]){const li=document.createElement("li");li.textContent=x.name;$("teachers").append(li);}
@@ -164,7 +181,7 @@
  form("report-detail").confirmStale.onchange=()=>renderReportEditor(c.state());
  $("report-detail-read").onclick=()=>act(()=>{const e=form("report-detail"),kind=e.kind.value;clearReportFields();return c.readReportDetail(kind,kind==="header"?null:e.entity.value);},"اطلاعات آموزش خوانده شد");
  submit("report-detail",(v,f)=>act(()=>{const s=c.state(),kind=v.kind,entity=kind==="header"?null:v.entity,fields={};for(const [name] of reportKeys[kind])fields[name]=name==="capacity"?bound(v[name],1000000):textField(v[name]);if(kind==="offering")fields.equivalents=s.reportDetail.equivalents.map((x,i)=>({file:x.file,course:x.course,type:textField(v["eqType"+i]),programCode:textField(v["eqCode"+i])}));return c.saveReportDetail(kind,entity,fields,f.elements.confirmStale.checked);},"اطلاعات آموزش ثبت شد",true));
- $("report").onclick=async()=>{let report;await act(async()=>{report=await c.report("student");},"گزارش پیش‌نویس دریافت شد");if(report)$("report-summary").textContent=report.termLabel+" · "+report.fileLabel+" · "+report.offerings.reduce((n,o)=>n+o.sessions.length,0)+" جلسه";}
+ $("report").onclick=async()=>{let v;await act(async()=>{v=studentAgenda(await c.report("student"));},"گزارش پیش‌نویس دریافت شد");if(v){agendaView=v;renderAgenda();$("report-summary").textContent=v.count+" جلسه در برنامه دانشجویی (پیش‌نویس)";}}
  const download=(kind,format)=>act(async()=>{const result=await c.download(kind,format),url=URL.createObjectURL(result.blob),a=document.createElement("a");a.href=url;a.download=result.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},"فایل دریافت شد");
  $("png").onclick=()=>download("student");$("mobile-png").onclick=()=>download("student","mobile");$("xlsx").onclick=()=>download("education");render();
 })();

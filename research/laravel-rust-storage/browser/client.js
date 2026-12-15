@@ -47,6 +47,39 @@
   const shift=x=>({...x,startMinute:x.startMinute+delta,endMinute:x.endMinute+delta});
   return {...copy(source),day,startMinute,endMinute,segments:source.segments.map(shift),breaks:source.breaks.map(shift)};
  }
+ // Read-only, page-local summary. Never turn a partial page or unknown demand into a whole-file total.
+ function scopeOverview(s){
+  if(!s?.session||s.stale||!s.file||!s.details)return null;
+  const d=s.details,rows=d.demand;need(Array.isArray(rows));
+  let requested=0,assigned=0,unknown=0,remaining=0,excess=0,known=0;
+  for(const x of rows){need(Number.isSafeInteger(x.draftGroups)&&x.draftGroups>=0);if(x.requested===null){unknown++;continue;}
+   need(Number.isSafeInteger(x.requested)&&x.requested>=0);known++;requested+=x.requested;assigned+=x.draftGroups;remaining+=Math.max(0,x.requested-x.draftGroups);excess+=Math.max(0,x.draftGroups-x.requested);}
+  return {courses:d.courses.length,instructors:d.instructors.length,groups:d.offerings.length,contextSessions:d.sessions.filter(x=>x.state==="draft").length,
+   demand:{known,unknown,requested,assigned,remaining,excess,page:d.pages.demand.length,more:!!d.more.demand},archived:!!(s.file.archived||s.term.archived)};
+ }
+ // Only the revision-pinned student projection is accepted. Copy an explicit allowlist into the view.
+ function studentAgenda(snapshot){
+  need(snapshot?.schema==="scoped-report-v1"&&snapshot.audience==="student"&&snapshot.publicationAllowed===false&&typeof snapshot.file==="string"&&Array.isArray(snapshot.offerings)&&snapshot.offerings.length<=1000);
+  const items=[],ids=new Set(),key=x=>JSON.stringify([x.file,x.course]),str=x=>typeof x==="string"?x:"",valid=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+  function add(x){need(typeof x.id==="string"&&!ids.has(x.id)&&items.length<3000&&valid(x.day,0,6)&&valid(x.startMinute,0,1439)&&valid(x.endMinute,x.startMinute+1,1440));ids.add(x.id);items.push(x);}
+  const groups=snapshot.offerings.slice().sort((a,b)=>a.id.localeCompare(b.id));
+  need(new Set(groups.map(x=>x.id)).size===groups.length);
+  for(const [index,o] of groups.entries()){
+   need(Array.isArray(o.participants)&&o.participants.length>0&&o.participants.every(x=>x.file===snapshot.file)&&new Set(o.participants.map(key)).size===o.participants.length&&Array.isArray(o.sessions));
+   for(const x of o.sessions){need(Array.isArray(x.courses)&&x.courses.length>0&&new Set(x.courses.map(key)).size===x.courses.length);
+    const linked=x.courses.map(y=>{const p=o.participants.find(p=>key(p)===key(y));need(p,"Nonlocal course link");return p;});
+    add({id:x.id,day:x.day,startMinute:x.startMinute,endMinute:x.endMinute,title:linked.map(p=>str(p.name)).join(" / "),instructor:str(x.instructor),room:str(x.room),group:str(o.groupNumber)||String(index+1),provisional:!str(o.groupNumber),external:false,coverageUnknown:x.coverageUnknown===true});
+   }
+  }
+  for(const x of snapshot.externalDeliveries||[]){need(x.direction==="outbound"&&x.status==="confirmed"&&x.resourceBooking===false);
+   add({id:"external:"+x.id,day:x.day,startMinute:x.startMinute,endMinute:x.endMinute,title:str(x.name),instructor:str(x.reportedInstructor),room:"",group:str(x.groupNumber),provisional:!str(x.groupNumber),external:true,coverageUnknown:false});
+  }
+  const start=Math.min(480,...items.map(x=>x.startMinute)),end=Math.max(1110,...items.map(x=>x.endMinute));
+  const days=Array.from({length:7},(_,day)=>{const sessions=items.filter(x=>x.day===day).sort((a,b)=>a.startMinute-b.startMinute||b.endMinute-a.endMinute||a.id.localeCompare(b.id));let cluster=[],ends=[],max=-1;
+   const flush=()=>{for(const x of cluster)x.lanes=ends.length;cluster=[];ends=[];max=-1;};
+   for(const x of sessions){if(cluster.length&&x.startMinute>=max)flush();let lane=ends.findIndex(t=>t<=x.startMinute);if(lane<0)lane=ends.length;ends[lane]=x.endMinute;max=Math.max(max,x.endMinute);x.lane=lane;cluster.push(x);}flush();return {day,sessions};});
+  return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
+ }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
   let session=false,busy=false,stale=false,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null;
   const clearTransient=()=>{selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;};
@@ -245,6 +278,6 @@
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&type==="image/png"?"png":kind==="student"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);

@@ -5,6 +5,7 @@ on:
       - 'research/laravel-rust-storage/**'
       - 'scripts/scoped-candidate-artifact.cjs'
       - 'tests/scoped-candidate-artifact.test.cjs'
+      - 'tests/scoped-workspace-view.test.cjs'
       - 'docs/SCOPED_CANDIDATE_REHEARSAL.md'
       - 'src/scoped-export-http.cjs'
       - 'assets/branding/**'
@@ -51,6 +52,7 @@ jobs:
           node research/laravel-rust-storage/tests/scoped-report-client.cjs
           node research/laravel-rust-storage/tests/scoped-rule-client.cjs
           node tests/scoped-candidate-artifact.test.cjs
+          node tests/scoped-workspace-view.test.cjs
   storage:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
