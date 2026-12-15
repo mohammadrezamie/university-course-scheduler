@@ -25,7 +25,7 @@ struct Teacher{file:String,id:String,eligible:BTreeSet<Course>,windows:Vec<(i64,
 #[derive(Clone,Serialize)]
 #[serde(rename_all="camelCase")]
 struct Candidate{target:usize,part:usize,instructor_file:String,instructor:String,room:String,slot:Slot,quality:Vec<Option<i64>>,estimated:Vec<bool>,#[serde(skip_serializing_if="Option::is_none")] policy_timing:Option<Value>}
-struct Occupied{offering:String,instructor_file:String,instructor:String,room:String,slot:Slot,courses:Vec<Course>,quality:Vec<Option<i64>>}
+struct Occupied{offering:String,instructor:String,room:String,slot:Slot,courses:Vec<Course>,quality:Vec<Option<i64>>}
 #[derive(Clone,Default)]
 struct Node{chosen:Vec<Candidate>,soft_conflicts:i64}
 struct Search{targets:Vec<Target>,base:Vec<Occupied>,proposals:Vec<Node>,quality_enabled:bool,pruned:bool,expansions:usize,diagnostics:Vec<Value>}
@@ -77,6 +77,7 @@ fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target]
 }
 // Scores use thousandths of a normalized point for deterministic ranking only.
 // No evidence is imputed; the objective is disabled if any eligible candidate has unknown evidence.
+fn rounded_ratio(num:i128,den:i128)->i64{((num+den/2)/den) as i64}
 fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;5]{
  let mut wanted:BTreeMap<&Course,i64>=BTreeMap::new();
  let mut allocated:BTreeMap<&Course,i64>=BTreeMap::new();
@@ -102,10 +103,12 @@ fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;5]{
  let coverage=wanted.iter().map(|(c,w)|allocated.get(c).copied().unwrap_or(0)*1_000_000/w).min().unwrap_or(0);
  let mut result=[complete.len() as i64,coverage,0,0,0];
  if quality&&!scores.is_empty(){
-  let means=scores.values().map(|v|v.iter().sum::<i64>()/v.len() as i64).collect::<Vec<_>>();
-  let min=*means.iter().min().unwrap();let max=*means.iter().max().unwrap();
-  let total=scores.values().flatten().sum::<i64>();let count=scores.values().map(Vec::len).sum::<usize>() as i64;
-  result[2]=min;result[3]=total/count;result[4]=min-max;
+  let means=scores.values().map(|v|(v.iter().sum::<i64>() as i128,v.len() as i128)).collect::<Vec<_>>();
+  let min=means.iter().min_by(|a,b|(a.0*b.1).cmp(&(b.0*a.1))).unwrap();
+  let max=means.iter().max_by(|a,b|(a.0*b.1).cmp(&(b.0*a.1))).unwrap();
+  let total=scores.values().flatten().sum::<i64>() as i128;let count=scores.values().map(Vec::len).sum::<usize>() as i128;
+  result[2]=rounded_ratio(min.0,min.1);result[3]=rounded_ratio(total,count);
+  result[4]=-rounded_ratio(max.0*min.1-min.0*max.1,max.1*min.1);
  }
  result
 }
@@ -258,7 +261,7 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
    base_scores.insert(key.clone(),scores.clone());scores
   };
   let quality=courses.iter().map(|(file,course)|if file==&instructor_file{direct.get(course).copied()}else{None}).collect::<Vec<_>>();
-  base.push(Occupied{offering,instructor_file,instructor,room:row.try_get("room")?,slot:Slot{day:row.try_get("day")?,start_minute:row.try_get("start_minute")?,end_minute:row.try_get("end_minute")?},courses,quality});
+  base.push(Occupied{offering,instructor,room:row.try_get("room")?,slot:Slot{day:row.try_get("day")?,start_minute:row.try_get("start_minute")?,end_minute:row.try_get("end_minute")?},courses,quality});
  }
  // Do not generate against an already conflicting base; instructor IDs are globally unique across eligible files.
  for (i,x) in base.iter().enumerate(){for y in base.iter().skip(i+1){
@@ -553,9 +556,9 @@ fn quality_metrics_match_section_weighted_node_reference(){
  let b:Course=("file-b".to_owned(),"course-b".to_owned());
  let slot=Slot{day:0,start_minute:480,end_minute:530};
  let base=vec![
-  Occupied{offering:"O1".to_owned(),instructor_file:"file-a".to_owned(),instructor:"I1".to_owned(),room:"R1".to_owned(),slot:slot.clone(),courses:vec![a.clone()],quality:vec![Some(100_000)]},
-  Occupied{offering:"O1".to_owned(),instructor_file:"file-a".to_owned(),instructor:"I2".to_owned(),room:"R2".to_owned(),slot:slot.clone(),courses:vec![a.clone()],quality:vec![Some(0)]},
-  Occupied{offering:"O2".to_owned(),instructor_file:"file-b".to_owned(),instructor:"I3".to_owned(),room:"R3".to_owned(),slot,courses:vec![b.clone()],quality:vec![Some(0)]}
+  Occupied{offering:"O1".to_owned(),instructor:"I1".to_owned(),room:"R1".to_owned(),slot:slot.clone(),courses:vec![a.clone()],quality:vec![Some(100_000)]},
+  Occupied{offering:"O1".to_owned(),instructor:"I2".to_owned(),room:"R2".to_owned(),slot:slot.clone(),courses:vec![a.clone()],quality:vec![Some(0)]},
+  Occupied{offering:"O2".to_owned(),instructor:"I3".to_owned(),room:"R3".to_owned(),slot,courses:vec![b.clone()],quality:vec![Some(0)]}
  ];
  let rank=metrics(&Node::default(),&[],&base,true);
  // Course A: two sections at 100 and 0 => mean 50; course B: one section at 0.
@@ -563,6 +566,24 @@ fn quality_metrics_match_section_weighted_node_reference(){
  assert_eq!(rank[2],0);
  assert_eq!(rank[3],33_333);
  assert_eq!(rank[4],-50_000);
+}
+
+#[cfg(test)]
+#[test]
+fn quality_metrics_round_like_node_at_thousandth_boundaries(){
+ let a:Course=("file-a".to_owned(),"course-a".to_owned());
+ let b:Course=("file-b".to_owned(),"course-b".to_owned());
+ let slot=Slot{day:0,start_minute:480,end_minute:530};
+ let base=vec![
+  Occupied{offering:"O1".to_owned(),instructor:"I1".to_owned(),room:"R1".to_owned(),slot:slot.clone(),courses:vec![a.clone()],quality:vec![Some(66_500)]},
+  Occupied{offering:"O1".to_owned(),instructor:"I2".to_owned(),room:"R2".to_owned(),slot:slot.clone(),courses:vec![a],quality:vec![Some(66_501)]},
+  Occupied{offering:"O2".to_owned(),instructor:"I3".to_owned(),room:"R3".to_owned(),slot,courses:vec![b],quality:vec![Some(66_501)]}
+ ];
+ let rank=metrics(&Node::default(),&[],&base,true);
+ // Node rounds minimum, weighted overall mean and spread independently to thousandths.
+ assert_eq!(rank[2],66_501);
+ assert_eq!(rank[3],66_501);
+ assert_eq!(rank[4],-1);
 }
 
 #[cfg(test)]
@@ -600,13 +621,14 @@ async fn globally_unique_instructor_credit_cap_spans_eligible_files()->laravel::
  let saved_policy=post!("/scoped/v1/teaching/policy/save",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"expectedPolicyRevision":0,"files":pins!(),"policy":{"evidenceReference":"Synthetic global instructor cap","minutesPerTheoryCredit":50,"minutesPerPracticalCredit":100,"requireKnownCreditCap":true,"minimumDirectQuality":null,"templates":[{"day":0,"startMinute":480,"endMinute":530,"theory100":100,"practical100":0,"segments":[{"startMinute":480,"endMinute":530,"kind":"theory"}],"breaks":[]},{"day":0,"startMinute":540,"endMinute":590,"theory100":100,"practical100":0,"segments":[{"startMinute":540,"endMinute":590,"kind":"theory"}],"breaks":[]}],"cohorts":[]}}));saved_policy.assert_ok();
  let rules=post!("/scoped/v1/teaching/rules/create",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),"instructorFile":file_a,"instructor":instructor,"eligible":[{"file":file_a,"course":course_a},{"file":file_b,"course":course_b}],"availability":[{"day":0,"startMinute":480,"endMinute":600}],"maxOccupiedMinutes":100}));rules.assert_ok();
  let session_a=post!("/scoped/v1/teaching/session/create",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":[{"file":file_a,"expectedFileRevision":file_revision!(&file_a)}],"offering":offering_a,"component":component_a,"instructorFile":file_a,"instructor":instructor,"room":room_a,"day":0,"startMinute":480,"endMinute":530}));session_a.assert_ok();
+ let cross_file_overlap=post!("/scoped/v1/teaching/session/create",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),"offering":offering_b,"component":component_b,"instructorFile":file_a,"instructor":instructor,"room":room_b,"day":0,"startMinute":480,"endMinute":530}));cross_file_overlap.assert_status(409);
  let policy_review=post!("/scoped/v1/teaching/policy/revalidate",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1}));policy_review.assert_ok();assert_eq!(policy_review.json()["valid"],true);assert_eq!(policy_review.json()["checkedSessions"],1);
  let plan=json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),"targets":[{"offering":offering_b,"newGroups":0}],"slots":[{"day":0,"startMinute":540,"endMinute":590}]});
  let preview=post!("/scoped/v1/plan/preview",plan);preview.assert_ok();let preview=preview.json();
  assert_eq!(preview["qualityRankingEnabled"],false);
  assert!(preview["proposals"].as_array().unwrap().is_empty(),"the global credit cap must include the same instructor's course in File A");
  let rejected=post!("/scoped/v1/teaching/session/create",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),"offering":offering_b,"component":component_b,"instructorFile":file_a,"instructor":instructor,"room":room_b,"day":0,"startMinute":540,"endMinute":590}));rejected.assert_status(422);
- let page=post!("/scoped/v1/teaching/sessions",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"limit":10,"after":null}));page.assert_ok();let sessions=page.json()["items"].as_array().unwrap();
+ let page=post!("/scoped/v1/teaching/sessions",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"limit":10,"after":null}));page.assert_ok();let page_value=page.json();let sessions=page_value["items"].as_array().unwrap();
  assert_eq!(sessions.len(),1);assert_eq!(sessions[0]["instructorFile"],file_a);assert_eq!(sessions[0]["instructor"],instructor);assert_eq!(sessions[0]["offering"],offering_a);
  let policy_after=post!("/scoped/v1/teaching/policy/revalidate",json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1}));policy_after.assert_ok();assert_eq!(policy_after.json()["valid"],true);assert_eq!(policy_after.json()["checkedSessions"],1);
  assert_eq!(db.query("SELECT count(*) FROM scoped_teacher_rules WHERE space=? AND term=? AND context=?").bind(&space).bind(&term).bind(&context).scalar::<i64>().await?,Some(1));

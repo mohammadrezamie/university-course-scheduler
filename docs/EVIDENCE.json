@@ -2202,7 +2202,7 @@
       "id": "planner-identity-quality-parity-candidate",
       "decision": "VC-017",
       "pr": 135,
-      "head": "e88aac56af9019c01494d0eb3f065aaaa3187ff7",
+      "head": "981a276918b40ea8c0da706e1cc0aacbe5e7226a",
       "status": "pending",
       "runs": [
         {
@@ -2279,11 +2279,26 @@
           "id": "49675632812",
           "outcome": "failed",
           "scope": "Exact-head Rust qualification: compile error at optimizer.rs:256 because teacher map keyed by global instructor ID received file/ID tuple; lookup corrected, rerun required"
+        },
+        {
+          "id": "49677650539",
+          "outcome": "passed",
+          "scope": "Exact-head decision/evidence documentation consistency"
+        },
+        {
+          "id": "49677650818",
+          "outcome": "passed",
+          "scope": "Exact-head Node 22.24.0/26.15.0 synthetic pilot, planner tests, profile and Chromium"
+        },
+        {
+          "id": "49677650607",
+          "outcome": "failed",
+          "scope": "Exact-head Rust qualification: app compiled; test compilation failed at optimizer.rs:609 because regression borrowed an array from a temporary JSON response; fix binds owned response"
         }
       ],
       "scope": "Unmerged research candidate: globally unique instructor identity across eligible files, direct-measured section-weighted and weighted-manual-policy Node/Rust quality objective",
-      "limitations": "Exact-head Node 22/26 and documentation consistency passed on e88aac. Rust/process failed to compile because a global-ID teacher map lookup retained a file/ID tuple; corrected but not yet rerun. Weighted manual parity, common-workload resource artifact inspection, full 205-file workload acceptance and independent review remain outstanding. No production authorization.",
-      "next": "Run exact-head Rust/process after the global-ID lookup correction; verify global cross-file credit and occupied-minute constraints, non-uniform manual-weight parity, common-workload Node/Rust quality and CPU/RSS/HWM evidence, then full 205-file/18-context/five-editor acceptance and independent review before #111 can close.",
+      "limitations": "Exact-head Node 22/26 and documentation consistency passed on 981a276. Rust application compilation passed, but test compilation failed on a temporary JSON borrow in the new cross-file identity regression; corrected but not yet rerun. Exact rational thousandth rounding, cross-file overlap, weighted manual parity, common-workload resource artifact inspection, full 205-file workload acceptance and independent review remain outstanding. No production authorization.",
+      "next": "Run exact-head Rust/process after fixing the test's owned JSON lifetime; verify cross-file overlap and credit-cap behavior, exact rational Node-compatible rounding, non-uniform manual-weight parity, common-workload Node/Rust quality and CPU/RSS/HWM evidence, then full 205-file/18-context/five-editor acceptance and independent review before #111 can close.",
       "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
     }
   ]
