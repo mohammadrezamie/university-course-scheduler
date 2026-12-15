@@ -40,6 +40,12 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await page.getByLabel("تاریخ امتحان",{exact:true}).fill("1405/01/01");
  await page.getByRole("button",{name:"ذخیره جزئیات آموزش"}).click();
  await page.getByText("جزئیات آموزش ذخیره شد. پیش‌نمایش را دوباره بسازید.",{exact:true}).waitFor();
+ await page.getByLabel("درس تخصیص‌نیافته",{exact:true}).selectOption("C01");
+ await page.getByRole("button",{name:"بازخوانی جزئیات درس",exact:true}).click();
+ await page.getByLabel("توضیحات درس تخصیص‌نیافته",{exact:true}).fill("Synthetic pending note");
+ await page.getByLabel("ظرفیت پیشنهادی هر کلاس",{exact:true}).fill("0");
+ await page.getByRole("button",{name:"ذخیره جزئیات درس تخصیص‌نیافته",exact:true}).click();
+ await page.getByText("جزئیات درس تخصیص‌نیافته ذخیره شد.",{exact:true}).waitFor();
  const educationDownload=page.waitForEvent("download");
  await page.getByRole("button",{name:"دریافت Excel آموزش (.xlsx)",exact:true}).click();
  const education=await educationDownload;
@@ -50,6 +56,7 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  assert.ok(educationBytes.includes(Buffer.from("ظرفیت درس اصلی")));
  assert.ok(educationBytes.includes(Buffer.from("1405/01/01")));
  assert.ok(educationBytes.includes(Buffer.from("Synthetic head")));
+ assert.ok(educationBytes.includes(Buffer.from("Synthetic pending note")));
  await nav.getByRole("button",{name:"ترم و رشته"}).click();
  await page.getByLabel("عنوان ترم",{exact:true}).fill("ترم جدید آزمایشی");
  await page.getByText("استفاده از بانک دروس، استادان و نام‌های جایگزین ترم جاری (اختیاری)",{exact:true}).click();
@@ -62,7 +69,8 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  const backupPath=await download.path();
  const backup=JSON.parse(require("node:fs").readFileSync(backupPath,"utf8"));
  assert.equal(backup.payload.registry.terms.length,2);
- assert.equal(backup.schemaVersion,3);
+ assert.equal(backup.schemaVersion,4);
+ assert.equal(backup.payload.pendingEducation[0].details.mainCapacity,0);
  assert.equal(backup.payload.educationHeaders[0].header.headName,"Synthetic head");
  await page.getByLabel("انتخاب پشتیبان واحدچی").setInputFiles(backupPath);
  page.once("dialog",d=>d.accept());
@@ -155,6 +163,27 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await gasPage.setViewportSize({width:390,height:844});
  assert.equal(await gasPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true);
  await gasPage.close();
+ // Actual print-to-PDF smoke, not a physical print or visual sign-off.
+ const {buildEducationReport,renderEducationReport}=require("../src/education-report");
+ const printPage=await browser.newPage({viewport:{width:1366,height:900}});
+ try{
+  const w={term:"TEST",termLabel:"ترم فرضی چاپ",courses:Array.from({length:120},(_,i)=>({id:"P"+i,name:"درس نمونه "+i,demand:1,theoryCredits:3,practicalCredits:0})),instructors:[],profile:{slots:[]},sections:[],aliases:[]};
+  const report=buildEducationReport(w,{major:"رشته فرضی"});
+  const font=await page.locator("#vahedchin-font").textContent();
+  await printPage.setContent(renderEducationReport(report).replace("</style>",font+"</style>"));
+  await printPage.emulateMedia({media:"print"});
+  await printPage.evaluate(()=>document.fonts.ready);
+  assert.equal(await printPage.locator("colgroup col").count(),15);
+  assert.equal(await printPage.locator("tbody tr").count(),120);
+  assert.equal(await printPage.locator("html").getAttribute("dir"),"rtl");
+  assert.equal(await printPage.locator("thead").evaluate(x=>getComputedStyle(x).display),"table-header-group");
+  const pdf=await printPage.pdf({preferCSSPageSize:true,printBackground:true});
+  assert.equal(pdf.subarray(0,5).toString(),"%PDF-");
+  const text=pdf.toString("latin1"),pages=[...text.matchAll(/\/Type\s*\/Page\b/g)],boxes=[...text.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)];
+  assert.ok(pages.length>1,"Expected multiple PDF pages");
+  assert.ok(boxes.length>0&&boxes.every(m=>Number(m[1])>Number(m[2])),"Expected landscape PDF geometry");
+  console.log("Education PDF smoke: "+pages.length+" pages; landscape, 15 columns, 120 fictional rows.");
+ }finally{await printPage.close();}
  console.log("Browser smoke passed: demo and durable local restart.");
  }finally{await browser.close();if(local)await local.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

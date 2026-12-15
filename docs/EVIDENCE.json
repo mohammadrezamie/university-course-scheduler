@@ -112,6 +112,57 @@
       "limitations": "Initial resolved lock; no full scheduler/auth/storage or advisory acceptance.",
       "next": "Commit exact lock and rerun locked CI; review license and RustSec advisories.",
       "rollback": "Research only; Node authority unchanged."
+    },
+    {
+      "id": "laravel-30-locked",
+      "decision": "VC-006",
+      "pr": 30,
+      "head": "abb8e83997ee62629e4e5d3f26b5e9c4febc98af",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49430678612",
+          "outcome": "passed",
+          "scope": "Committed Cargo.lock digest and 518 HTTP cases plus malformed-input test"
+        },
+        {
+          "id": "49430678564",
+          "outcome": "passed",
+          "scope": "Node/build/browser"
+        },
+        {
+          "id": "49430679149",
+          "outcome": "passed",
+          "scope": "Native conformance"
+        },
+        {
+          "id": "49430678446",
+          "outcome": "passed",
+          "scope": "Decision consistency"
+        }
+      ],
+      "scope": "Research-only Laravel",
+      "limitations": "No license/advisory signoff, authenticated application, data storage or production capacity.",
+      "next": "Integrate main #31 and qualify dependency security before runtime adoption.",
+      "rollback": "Keep Node authority."
+    },
+    {
+      "id": "pending-education-31",
+      "decision": "VC-003",
+      "pr": 31,
+      "head": "5caf82a44f613a33c77d76bcd6708520b8ef5885",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49430562751",
+          "outcome": "passed",
+          "scope": "Node 22/26, seven pending checks, generated artifacts and Chromium"
+        }
+      ],
+      "scope": "Synthetic pending report defaults, merged",
+      "limitations": "Common course-level defaults, not individual offering approval. Older readers reject v4.",
+      "next": "Paired v4 recovery and print smoke, formal acceptance.",
+      "rollback": "Keep v4-compatible reader and protected backups; never discard newer data."
     }
   ]
 }

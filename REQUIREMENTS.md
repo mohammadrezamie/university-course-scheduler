@@ -97,3 +97,5 @@ The common primary backend engineering candidate is Laravel Rust; preserve porta
 
 ## Documentation continuity
 Record material decisions and supersessions, exact test outcomes, outstanding gates, migration and rollback in the repository and reciprocal successor record. See docs/DECISIONS.md and docs/EVIDENCE.json. Do not equate merged source with live deployment or put private data in public records.
+
+Pending education drafts may store term/course defaults for notes and proposed per-class capacity, without implying an allocation or transferring fields automatically to newly assigned classes. Preserve credit signature and history, archive guard, unknown vs zero, student privacy and backup compatibility.
