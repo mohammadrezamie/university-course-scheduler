@@ -5,7 +5,7 @@ use super::*;
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Create {
     expected_revision:i64,term:String,course:String,alias:String,curriculum:String,
-    status:String,entry_from:String,entry_through:String,
+    status:String,entry_from:Option<String>,entry_through:Option<String>,
 }
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
@@ -40,7 +40,7 @@ pub(super) async fn create(request:Request)->laravel::Result<Response>{
     let token=session(&request)?;let input:Create=request.parse()?;
     let course=catalog::text(&input.course,true)?;let alias=catalog::text(&input.alias,true)?;
     let chart=catalog::text(&input.curriculum,true)?;let status=catalog::text(&input.status,true)?;
-    let from=catalog::text(&input.entry_from,false)?;let through=catalog::text(&input.entry_through,false)?;
+    let from=catalog::text(input.entry_from.as_deref().unwrap_or(""),false)?;let through=catalog::text(input.entry_through.as_deref().unwrap_or(""),false)?;
     laravel::abort_unless(term_valid(&input.term)&&term_valid(&course)&&matches!(status.as_str(),"تأییدشده"|"تأیید آزمایشی"|"نیازمند تأیید"|"ردشده"),422)?;
     let conn=db::default_connection()?;
     let result=conn.transaction(async |tx|{
@@ -120,7 +120,8 @@ async fn explicit_alias_resolution_scope_and_rollback()->laravel::Result<()> {
     assert_eq!(db.query("SELECT count(*) FROM catalog_aliases").scalar::<i64>().await?,Some(3));
     assert_eq!(db.query("SELECT revision FROM workspace_revision").scalar::<i64>().await?,Some(8));
     db.query("DROP TRIGGER reject_alias").statement().await?;
-    browser(&app,create).cookie(SESSION_COOKIE,&token).json(input(8,"C1","Rejected","A","ردشده")).await.assert_ok();
+    let mut rejected=input(8,"C1","Rejected","A","ردشده");rejected["entryFrom"]=json!("");rejected.as_object_mut().expect("object").remove("entryThrough");
+    browser(&app,create).cookie(SESSION_COOKIE,&token).json(rejected).await.assert_ok().assert_json(json!({"result":{"entryFrom":"","entryThrough":""}}));
     browser(&app,resolve).cookie(SESSION_COOKIE,&token).json(json!({"term":"T-R-1","reference":"Rejected"})).await.assert_status(404);
     browser(&app,"/research/v1/academic/term/archive").cookie(SESSION_COOKIE,&token).json(json!({"expectedRevision":9,"term":"T-R-1"})).await.assert_ok();
     browser(&app,create).cookie(SESSION_COOKIE,&token).json(input(10,"C1","New","A","تأییدشده")).await.assert_status(403);

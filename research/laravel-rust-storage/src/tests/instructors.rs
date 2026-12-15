@@ -5,7 +5,7 @@ use super::*;
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Create {
     expected_revision:i64,term:String,id:String,name:String,appointment:String,
-    department:String,max_credits:Option<i64>,external:bool,
+    department:Option<String>,max_credits:Option<i64>,external:bool,
 }
 
 fn value(term:&str,id:&str,name:&str,appointment:&str,department:&str,max:Option<i64>,external:bool)->Value{
@@ -33,7 +33,7 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
 pub(super) async fn create(request:Request)->laravel::Result<Response>{
     let token=session(&request)?;let input:Create=request.parse()?;
     let id=catalog::text(&input.id,true)?;let name=catalog::text(&input.name,true)?;
-    let appointment=catalog::text(&input.appointment,true)?;let department=catalog::text(&input.department,false)?;
+    let appointment=catalog::text(&input.appointment,true)?;let department=catalog::text(input.department.as_deref().unwrap_or(""),false)?;
     laravel::abort_unless(term_valid(&input.term)&&term_valid(&id)
         && matches!(appointment.as_str(),"هیئت علمی"|"مدعو"|"دستیار آموزشی"|"نامشخص")
         && input.max_credits.is_none_or(|n|(0..=10000).contains(&n))
@@ -71,6 +71,7 @@ async fn instructor_scope_nullable_load_and_atomic_denials()->laravel::Result<()
         "department":department,"maxCredits":max,"external":external
     });
     let unknown=input("T-R-1","I1",2,"نامشخص","",None,false);
+    let mut omitted=unknown.clone();omitted.as_object_mut().expect("object").remove("department");
     browser(&app,create).json(unknown.clone()).await.assert_status(401);
     browser(&app,read).json(json!({"term":"T-R-1"})).await.assert_status(401);
     for invalid in [
@@ -79,13 +80,16 @@ async fn instructor_scope_nullable_load_and_atomic_denials()->laravel::Result<()
         input("T-R-1","I1",2,"مدعو","",Some(-1),false),
         input("T-R-1","I1",2,"مدعو","",Some(10001),false),
     ] {browser(&app,create).cookie(SESSION_COOKIE,&member).json(invalid).await.assert_status(422);}
+    let mut external=omitted;external["external"]=json!(true);
+    browser(&app,create).cookie(SESSION_COOKIE,&member).json(external).await.assert_status(422);
     let mut forged=unknown.clone();forged["actor"]=json!("synthetic-root");
     browser(&app,create).cookie(SESSION_COOKIE,&member).json(forged).await.assert_status(422);
     browser(&app,create).cookie(SESSION_COOKIE,&member).json(unknown).await.assert_ok().assert_exact_json(json!({"revision":3,"result":value("T-R-1","I1","استاد فرضی","نامشخص","",None,false)}));
     browser(&app,create).cookie(SESSION_COOKIE,&root).json(input("T-R-1","I1",3,"مدعو","",Some(0),false)).await.assert_status(409);
     browser(&app,create).cookie(SESSION_COOKIE,&root).json(input("T-R-1","I2",2,"مدعو","",Some(0),false)).await.assert_status(409);
     browser(&app,create).cookie(SESSION_COOKIE,&root).json(input("T-R-1","I2",3,"مدعو","گروه نمونه",Some(0),true)).await.assert_ok();
-    browser(&app,create).cookie(SESSION_COOKIE,&member).json(input("T-R-2","I1",4,"هیئت علمی","",Some(12),false)).await.assert_ok();
+    let mut internal=input("T-R-2","I1",4,"هیئت علمی","",Some(12),false);internal.as_object_mut().expect("object").remove("department");
+    browser(&app,create).cookie(SESSION_COOKIE,&member).json(internal).await.assert_ok();
     db.query("CREATE TRIGGER reject_instructor BEFORE INSERT ON instructor_audit BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
     browser(&app,create).cookie(SESSION_COOKIE,&root).json(input("T-R-2","I2",5,"دستیار آموزشی","",None,false)).await.assert_status(500);
     assert_eq!(db.query("SELECT count(*) FROM catalog_instructors").scalar::<i64>().await?,Some(3));
