@@ -4,13 +4,15 @@ Current index, 2026-12-15. GitHub source and actual exact-head evidence are auth
 
 | ID | Status | Decision | Remaining gate |
 | --- | --- | --- | --- |
-| VC-001 | Accepted | [V1 and successor](VAHEDCHI_V1_TRANSITION.md): manager release then full Vahedchi | preserve six logos, stable IDs, history; domain pending |
+| VC-001 | Accepted | [V1 and successor](VAHEDCHI_V1_TRANSITION.md): manager release then full Vahedchi | preserve six logos, stable IDs, history; domain target VC-014; activation pending |
 | VC-002 | Accepted | [Accounts and academic scope](ACCOUNT_AND_ACADEMIC_SCOPE.md): equal invited members, protected root, multi-term history | reviewed policy and security |
 | VC-003 | Accepted | [Durability](DATA_DURABILITY.md), [recovery](COORDINATED_RECOVERY.md), [mapping](SUCCESSOR_MAPPING.md): one writer, explicit migration and paired recovery | no live import or credential/session transfer |
 | VC-004 | Accepted | [Host kit](SHARED_HOST_DEPLOYMENT.md): Iran access, isolated host and zero mandatory additional cost | preflight, other-service health, TLS, recovery, owner approval |
 | VC-005 | Partially superseded by VC-006 | [Compiled ADR](COMPILED_BACKEND_ADR.md): original stable-only restriction | Node reference and narrow native parity retained |
 | VC-006 | Accepted architecture / candidate runtime | [Shared stack](SHARED_STACK_DECISION.md): Laravel Rust 0.3.0 candidate, beta permitted if best; shared modular monolith, versioned contracts, React/TS/Vite/Tailwind, SQLite first | full parity, lock/license/security, capacity, recovery and release |
 | VC-007 | Accepted | [Reuse](REFERENCE_REUSE.md): approved DarsChin/Tekin skills, provenance and license | no private settings or unrelated edits |
+| VC-015 | Accepted owner scope / proposed ranking policy | [Faculty evaluation and balance](FACULTY_EVALUATION_AND_BALANCE.md): direct course rating, instructor average fallback, balanced parallel groups and future student aggregate source | privacy, approved policy, shared corpus and scoped planner parity |
+| VC-014 | Accepted deployment target, not activation | [ArvanCloud deployment](ARVAN_DEPLOYMENT_TARGET.md): vahedchi.ir, CDN and servers owner-reported; configure after V1 | verify actual DNS/host/TLS, cache privacy, recovery and separate approval |
 | VC-013 | Accepted owner scope / proposed least-privilege implementation | [Global terms and delegated representatives](GLOBAL_TERMS_AND_DELEGATION.md): root-published common terms, unlimited logical files per active term, root and scoped manager representative invitations | authenticated persistence, delegation denial, global term lifecycle, audit and recovery |
 | VC-012 | Accepted owner sequencing | Backend/infrastructure and functional acceptance first; discretionary visual and animation work only afterwards | P0 functional gate, then full V1 visual acceptance; no release waiver |
 | VC-011 | Accepted owner scope | [Two outputs and brand acceptance](EXPORT_AND_BRAND_ACCEPTANCE.md): explicit cross-degree/cohort/major sharing, XLSX first, student PNG, header/footer marks | #68/#4/#6 functional and actual visual acceptance |
