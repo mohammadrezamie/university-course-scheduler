@@ -1737,6 +1737,144 @@
       "limitations": "Bounded selected additions only, no official workload or approved component coverage, full-term optimization, full constraint parity, executable service, security/recovery or publication.",
       "next": "Integrated lock/cancel/replanning candidate; complete approved component/workload and runtime/outputs packages.",
       "rollback": "Keep existing verified isolated schema/Node reference, no live store change."
+    },
+    {
+      "id": "scoped-draft-lifecycle-88",
+      "decision": "VC-016",
+      "pr": 88,
+      "head": "46510fd8edd64825b4db9cb1265e6ac37e40deb0",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49561690232",
+          "outcome": "passed",
+          "scope": "39 locked Rust groups including revisioned draft lock/unlock/cancellation, audit rollback, demand release, existing-group replan, replacement and reopen"
+        },
+        {
+          "id": "49561690289",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated draft lifecycle and replan merged 9683c706400375f9d177645ad4269b009fdf8b1c",
+      "limitations": "Draft-only; no institutional approval, component-bound sessions, official workload, executable service, security/recovery or publication.",
+      "next": "Exact delivery-component coverage, component-bound sessions and teaching-time validation; then service/security/recovery/outputs.",
+      "rollback": "Keep existing verified Node reference and scoped research schema; no live data changes."
+    },
+    {
+      "id": "scoped-exact-delivery-components-candidate",
+      "decision": "VC-010",
+      "pr": 89,
+      "head": "f345111b104d019ff6d85c0a3371c866b79a67d0",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49571035061",
+          "outcome": "failed",
+          "scope": "Exact head f345111b104d019ff6d85c0a3371c866b79a67d0: Rust compilation found the component integration test passed a String named file as a function; replaced with an explicit one-file revision array."
+        },
+        {
+          "id": "49571035191",
+          "outcome": "passed",
+          "scope": "Documentation consistency after positive PR number and exact run ledger were added"
+        }
+      ],
+      "scope": "Isolated scoped component migration, exact per-participant theory/practical hundredth-credit reconciliation, authenticated one-time setup, private audit, pending evidence, optimizer diagnostics and clone preservation",
+      "limitations": "CI pending; no component-bound sessions, time conversion, official approval/workload or production service.",
+      "next": "Run exact Rust/doc CI; repair failures; then component-slot/session integration.",
+      "rollback": "Branch-only additive migration and route; preserve main and Node reference."
+    },
+    {
+      "id": "scoped-exact-delivery-components-migration-retry",
+      "decision": "VC-010",
+      "pr": 89,
+      "head": "555abd4124f658ae8f8d55d99493cfdbc612974f",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49572567057",
+          "outcome": "failed",
+          "scope": "Exact head 555abd4124f658ae8f8d55d99493cfdbc612974f: migration 000008 table-level CHECK was placed before evidence_ref column, so SQLite rejected the migration and seven scoped tests could not start"
+        },
+        {
+          "id": "49572567004",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Second exact-head component qualification attempt; test helper issue was fixed, migration syntax error identified",
+      "limitations": "Migration did not apply; no component runtime behavior qualified.",
+      "next": "Move table CHECK after all column declarations and rerun complete migration/HTTP suite.",
+      "rollback": "Branch-only additive migration; main unchanged."
+    },
+    {
+      "id": "scoped-exact-delivery-components-shared-link-retry",
+      "decision": "VC-010",
+      "pr": 89,
+      "head": "7f5330d3936098ce09c9709e0d55d002516cc758",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49573357629",
+          "outcome": "failed",
+          "scope": "Exact head 7f5330d3936098ce09c9709e0d55d002516cc758: 39 tests passed; the new component test selected the first random-ID mixed component, which was the single-participant half-credit component, instead of filtering by the shared 200/100 signature"
+        },
+        {
+          "id": "49573358065",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Migration now applies and all other Rust tests, including optimizer component cloning, pass",
+      "limitations": "One assertion in the new synthetic component test used a nondeterministic category-only selector; no component runtime failure observed.",
+      "next": "Select the shared component by its exact theory/practical signature and rerun.",
+      "rollback": "Branch-only additive schema and endpoint; main unchanged."
+    },
+    {
+      "id": "scoped-global-account-lifecycle-90",
+      "decision": "VC-013",
+      "pr": 90,
+      "head": "086fe0dd5d7243927fac318198a622ddce022807",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49573405565",
+          "outcome": "passed",
+          "scope": "40 locked Rust groups including global account lifecycle"
+        },
+        {
+          "id": "49573405595",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated research merged 6948e8d5709a913d42f5dac64c87e601e6678031",
+      "limitations": "No production service or recovery qualification.",
+      "next": "Scoped root recovery and encrypted stopped-file restore.",
+      "rollback": "Keep Node reference; no live changes."
+    },
+    {
+      "id": "scoped-components-exact-verified-89",
+      "decision": "VC-010",
+      "pr": 89,
+      "head": "9bf2893f9c64b487b171cc79dfc4415f0959d260",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49574182344",
+          "outcome": "passed",
+          "scope": "40 locked groups including exact shared/fractional component reconciliation and optimizer clone"
+        },
+        {
+          "id": "49574182352",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Exact standalone component branch passed; not merged. Combined main #90 requires rerun.",
+      "limitations": "No component-bound sessions, official timing/workload, production service or recovery.",
+      "next": "Qualify combined main/account and component branch; then component-bound session planning.",
+      "rollback": "Keep verified main and Node reference; no live changes."
     }
   ]
 }

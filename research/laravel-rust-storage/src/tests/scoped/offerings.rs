@@ -29,8 +29,17 @@ pub(super) async fn value(tx:&mut db::Transaction<'_>,space:&str,term:&str,id:&s
  for row in rows{
   parts.push(json!({"file":row.try_get::<String>("file")?,"course":row.try_get::<String>("course")?,"kind":row.try_get::<String>("kind")?,"seats":row.try_get::<Option<i64>>("seats")?,"coverage":row.try_get::<String>("coverage")?,"approvalRef":row.try_get::<Option<String>>("approval_ref")?,"approver":row.try_get::<Option<String>>("approver")?,"programLabel":row.try_get::<String>("program_label")?,"cohortLabel":row.try_get::<String>("cohort_label")?,"code":row.try_get::<String>("code")?,"name":row.try_get::<String>("name")?,"theory100":row.try_get::<i64>("theory100")?,"practical100":row.try_get::<i64>("practical100")?}));
  }
+ let rows=tx.query("SELECT id,theory100,practical100,evidence_ref FROM scoped_offering_components WHERE space=? AND term=? AND offering=? ORDER BY id").bind(space).bind(term).bind(id).select().await?;
+ let mut components=Vec::new();
+ for row in rows{
+  let component:String=row.try_get("id")?;let theory:i64=row.try_get("theory100")?;let practical:i64=row.try_get("practical100")?;
+  let links=tx.query("SELECT file,course FROM scoped_component_participations WHERE space=? AND term=? AND offering=? AND component=? ORDER BY file,course").bind(space).bind(term).bind(id).bind(&component).select().await?;
+  let mut linked=Vec::new();for link in links{linked.push(json!({"file":link.try_get::<String>("file")?,"course":link.try_get::<String>("course")?}));}
+  components.push(json!({"id":component,"theory100":theory,"practical100":practical,"kind":if theory>0&&practical>0{"mixed"}else if theory>0{"theory"}else{"practical"},"participants":linked,"evidenceReference":row.try_get::<Option<String>>("evidence_ref")?,"reviewState":"pending","institutionApproved":false}));
+ }
+ let component_status=if components.is_empty(){"missing"}else{"pending"};
  let summary=totals(capacity,&parts);
- Ok(json!({"id":id,"term":term,"state":if cancelled{"cancelled"}else{"draft"},"revision":revision,"physicalOfferings":1,"capacity":summary,"participants":parts,"publicationAllowed":false,"resourceBooking":false}))
+ Ok(json!({"id":id,"term":term,"state":if cancelled{"cancelled"}else{"draft"},"revision":revision,"physicalOfferings":1,"capacity":summary,"participants":parts,"components":components,"componentCoverageStatus":component_status,"institutionApproved":false,"publicationAllowed":false,"resourceBooking":false}))
 }
 pub(super) async fn create(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:Create=request.parse()?;
