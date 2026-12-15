@@ -269,3 +269,6 @@ Automatic clone planning must reserve remaining requested groups per linked cour
 
 
 Full-term synthetic qualification must distinguish scheduled files from merely populated files and independent contexts from cross-context physical booking. Compare common supported constraints against the Node reference, preserve unknowns outside that shared domain, and state incomparable service/solver boundaries. Verify the stopped-store backup limit without publishing a partial backup.
+
+
+After authentication, users must discover only their authorized workspaces and files; root/manager membership administration is distinct from representative operational access. Context and offering read projections must be revision-pinned and bounded, with no cross-workspace details or credential/provenance leakage. Pages without a global membership/term revision must explicitly state that the complete list is not pinned.

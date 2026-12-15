@@ -314,6 +314,9 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/auth/accept-invitation",auth::accept);
             route.post("/research/v1/auth/logout",accounts::logout);
             route.post("/scoped/v1/workspace/create",create_space);
+            route.post("/scoped/v1/workspace/page",domain::discovery::workspaces);
+            route.post("/scoped/v1/workspace/members/page",domain::discovery::members);
+            route.post("/scoped/v1/term/page",domain::discovery::terms);
             route.post("/scoped/v1/term/publish",publish);
             route.post("/scoped/v1/term/archive",archive);
             route.post("/scoped/v1/terms",terms);
@@ -342,12 +345,14 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/evaluation/save",domain::save_evaluation);
             route.post("/scoped/v1/evaluation/read",domain::read_evaluation);
             route.post("/scoped/v1/offering/create",offerings::create);
+            route.post("/scoped/v1/offering/page",domain::discovery::offerings);
             route.post("/scoped/v1/offering/components",components::configure);
             route.post("/scoped/v1/offering/read",offerings::read);
             route.post("/scoped/v1/offering/review",offering_review::save);
             route.post("/scoped/v1/external/save",domain::external::save);
             route.post("/scoped/v1/external/page",domain::external::page);
             route.post("/scoped/v1/teaching/context/create",teaching::create_context);
+            route.post("/scoped/v1/teaching/context/read",domain::discovery::teaching_context);
             route.post("/scoped/v1/teaching/session/create",teaching::create_session);
             route.post("/scoped/v1/teaching/rules/create",teaching::create_rules);
             route.post("/scoped/v1/teaching/policy/save",policy::save);

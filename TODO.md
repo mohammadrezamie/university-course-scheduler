@@ -107,3 +107,5 @@ Workload correction: exact head `9fc272fb9b3047030a97f0e75e27d84640ac8f48` [CI 4
 - [ ] #111: competing-template demand-budget correction and atomic preview/apply regression; exact CI and full workload qualification required.
 
 - [ ] #111: exact integrated 205-file/five-editor baseline passed; full 205-file independent-context planning, common Node reference audit, measured comparison and scaled recovery candidate added; exact new CI required. Joint cross-context resource booking and full service parity remain open.
+
+- [ ] #114: bounded authorized workspace/term/membership/context/offering discovery and real HTTP coverage; integrate browser workflow and exports after exact CI.

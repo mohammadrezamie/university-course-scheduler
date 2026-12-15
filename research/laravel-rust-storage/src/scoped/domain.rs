@@ -3,6 +3,7 @@ use super::*;
 pub(super) mod catalog_edit;
 pub(super) mod report_meta;
 pub(super) mod external;
+pub(super) mod discovery;
 use std::collections::BTreeMap;
 const MANUAL_POLICY:&str="research-manual-100-v1";
 #[derive(Deserialize,laravel::validation::Validate)]
