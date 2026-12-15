@@ -20,7 +20,7 @@ struct Apply{plan:Plan,proposal:String}
 #[derive(Clone)]
 struct ComponentTask{source:Option<String>,courses:Vec<Course>,signature:Option<(i64,i64)>}
 #[derive(Clone)]
-struct Target{template:String,new_group:bool,capacity:Option<i64>,courses:Vec<Course>,files:BTreeSet<String>,blocked:Option<&'static str>,coverage_pending:bool,component_count:i64,parts:Vec<ComponentTask>}
+struct Target{template:String,new_group:bool,capacity:Option<i64>,courses:Vec<Course>,files:BTreeSet<String>,clone_limits:BTreeMap<Course,i64>,blocked:Option<&'static str>,coverage_pending:bool,component_count:i64,parts:Vec<ComponentTask>}
 struct Teacher{file:String,id:String,eligible:BTreeSet<Course>,windows:Vec<(i64,i64,i64)>,cap:i64,credit_cap:Option<i64>,direct:BTreeMap<String,i64>,overall:Option<i64>}
 #[derive(Clone,Serialize)]
 #[serde(rename_all="camelCase")]
@@ -32,8 +32,20 @@ struct Search{targets:Vec<Target>,proposals:Vec<Node>,quality_enabled:bool,prune
 fn overlap(a:&Slot,b:&Slot)->bool{a.day==b.day&&a.start_minute<b.end_minute&&b.start_minute<a.end_minute}
 fn duration(s:&Slot)->i64{s.end_minute-s.start_minute}
 fn valid_slot(s:&Slot)->bool{(0..=6).contains(&s.day)&&(0..1440).contains(&s.start_minute)&&(1..=1440).contains(&s.end_minute)&&s.start_minute<s.end_minute}
+// A new physical offering consumes demand once per linked course, not per component.
+// A skipped template consumes nothing. Competing templates share the original snapshot budget.
+fn clone_budget_available(index:usize,n:&Node,targets:&[Target])->bool{
+ let target=&targets[index];
+ if !target.new_group||n.chosen.iter().any(|c|c.target==index){return true}
+ let chosen=n.chosen.iter().map(|c|c.target).collect::<BTreeSet<_>>();
+ target.courses.iter().all(|course|{
+  let used=chosen.iter().filter(|i|targets[**i].new_group&&targets[**i].courses.contains(course)).count() as i64;
+  used<target.clone_limits.get(course).copied().unwrap_or(0)
+ })
+}
 fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target],configured:Option<&policy::Policy>,facts:&[policy::Fact])->bool{
  let target=&targets[c.target];
+ if !clone_budget_available(c.target,n,targets){return false}
  let mut used=duration(&c.slot);
  for b in base{
   if b.instructor==c.instructor{used+=duration(&b.slot);}
@@ -183,11 +195,11 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
    parts.push(ComponentTask{source:Some(c["id"].as_str().expect("component").to_owned()),courses:linked,signature:Some((c["theory100"].as_i64().expect("theory"),c["practical100"].as_i64().expect("practical")))});
   }
   if component_count==0{parts.push(ComponentTask{source:None,courses:courses.clone(),signature:None});}
-  for _ in 0..t.new_groups.max(1){
+  let clone_limits=courses.iter().map(|k|(k.clone(),remaining[k].unwrap_or(0))).collect::<BTreeMap<_,_>>();
+  for ordinal in 0..t.new_groups.max(1){
    laravel::abort_unless(targets.len()<12,422)?;
-   let blocked=if cancelled{Some("offering-cancelled")}else if configured.is_some()&&component_count==0{Some("policy-requires-components")}else if t.new_groups==0&&component_count>0&&unbound>0{Some("unbound-existing-session")}else if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&((component_count==0&&has_session)||parts.is_empty()){Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|remaining[k].is_none_or(|n|n<=0)){Some("no-remaining-demand")}else{None};
-   if blocked.is_none()&&t.new_groups>0{for k in &courses{if let Some(n)=remaining.get_mut(k).and_then(Option::as_mut){*n-=1;}}}
-   targets.push(Target{template:t.offering.clone(),new_group:t.new_groups>0,capacity,courses:courses.clone(),files:target_files.clone(),blocked,coverage_pending:true,component_count,parts:parts.clone()});
+   let blocked=if cancelled{Some("offering-cancelled")}else if configured.is_some()&&component_count==0{Some("policy-requires-components")}else if t.new_groups==0&&component_count>0&&unbound>0{Some("unbound-existing-session")}else if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&((component_count==0&&has_session)||parts.is_empty()){Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|clone_limits[k]<=ordinal){Some("no-remaining-demand")}else{None};
+   targets.push(Target{template:t.offering.clone(),new_group:t.new_groups>0,capacity,courses:courses.clone(),files:target_files.clone(),clone_limits:clone_limits.clone(),blocked,coverage_pending:true,component_count,parts:parts.clone()});
   }
  }
  let rows=tx.query("SELECT id,capacity FROM scoped_context_rooms WHERE space=? AND term=? AND context=? ORDER BY id LIMIT 101").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
@@ -275,7 +287,7 @@ pub(super) async fn preview(request:Request)->laravel::Result<Response>{
   let best=s.proposals.first();
   let outcomes=s.diagnostics.iter().enumerate().map(|(i,d)|{
    let assigned=best.is_some_and(|n|n.chosen.iter().any(|c|c.target==i));
-   let reason=if assigned{"scheduled-in-best-proposal"}else if d["reason"].is_string(){d["reason"].as_str().expect("reason")}else if s.pruned{"not-selected-bounded-search"}else{"not-selected-joint-constraints"};
+   let reason=if assigned{"scheduled-in-best-proposal"}else if d["reason"].is_string(){d["reason"].as_str().expect("reason")}else if best.is_some_and(|n|!clone_budget_available(i,n,&s.targets)){"demand-reserved-by-best-proposal"}else if s.pruned{"not-selected-bounded-search"}else{"not-selected-joint-constraints"};
    json!({"target":i,"assigned":assigned,"reason":reason})
   }).collect::<Vec<_>>();
   Ok(json!({"bestProposalOutcomes":outcomes,"diagnosticCountsAreStageLocal":true,"revision":p.expected_revision,"proposals":proposals,"targets":s.diagnostics,"qualityRankingEnabled":s.quality_enabled,"searchPruned":s.pruned,"expansions":s.expansions,"publicationAllowed":false,"syntheticOnly":true}))
@@ -482,5 +494,47 @@ async fn scoped_preview_balances_two_courses_and_applies_all_or_nothing()->larav
  browser(&reopened,"/scoped/v1/demand/page").cookie(SESSION_COOKIE,&manager).json(page).await.assert_ok();
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(6));
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE cancelled=0").scalar::<i64>().await?,Some(4));
+ db.close().await;Ok(())
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn competing_templates_reserve_only_selected_physical_groups()->laravel::Result<()>{
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();let db=connection(&app).await?;
+ let secret=accounts::seed(&db,"root-id","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
+ macro_rules! post {($path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,&root).json($body).await};}
+ let s=post!("/scoped/v1/workspace/create",json!({"name":"Synthetic"}));s.assert_ok();let space=s.json()["id"].as_str().unwrap().to_owned();
+ let t=post!("/scoped/v1/term/publish",json!({"name":"Synthetic"}));t.assert_ok();let term=t.json()["id"].as_str().unwrap().to_owned();
+ let f=post!("/scoped/v1/file/create",json!({"space":space,"term":term,"expectedRevision":1,"expectedTermRevision":1,"name":"Synthetic file"}));f.assert_ok();let file=f.json()["file"]["id"].as_str().unwrap().to_owned();
+ let mut rev=2;let mut fr=1;
+ let stamp=|r:i64,f:i64|json!({"space":space,"term":term,"file":file,"expectedRevision":r,"expectedTermRevision":1,"expectedFileRevision":f});
+ let pins=|f:i64|json!([{"file":file,"expectedFileRevision":f}]);
+ let c=post!("/scoped/v1/catalog/course/create",json!({"stamp":stamp(rev,fr),"code":"SYN","name":"Synthetic","theory100":100,"practical100":0}));c.assert_ok();let course=c.json()["course"]["id"].as_str().unwrap().to_owned();rev+=1;fr+=1;
+ post!("/scoped/v1/demand/save",json!({"stamp":stamp(rev,fr),"course":course,"expectedDemandRevision":0,"requested":4})).assert_ok();rev+=1;fr+=1;
+ let teacher=post!("/scoped/v1/catalog/instructor/create",json!({"stamp":stamp(rev,fr),"name":"Synthetic teacher","appointment":"faculty","department":null,"external":false,"max100":300}));teacher.assert_ok();let teacher=teacher.json()["instructor"]["id"].as_str().unwrap().to_owned();rev+=1;fr+=1;
+ let mut templates=Vec::new();
+ for capacity in [100,20,20]{
+  let o=post!("/scoped/v1/offering/create",json!({"space":space,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"capacity":capacity,"participants":[{"file":file,"course":course,"expectedFileRevision":fr,"kind":"main","seats":capacity,"coverage":"pending","approvalRef":null,"approver":null,"programLabel":"Synthetic","cohortLabel":"Synthetic cohort"}]}));o.assert_ok();let oid=o.json()["offering"]["id"].as_str().unwrap().to_owned();rev+=1;fr+=1;
+  post!("/scoped/v1/offering/components",json!({"space":space,"term":term,"offering":oid,"expectedRevision":rev,"expectedTermRevision":1,"expectedOfferingRevision":1,"files":pins(fr),"components":[{"theory100":100,"practical100":0,"participants":[{"file":file,"course":course}],"evidenceRef":null}]})).assert_ok();rev+=1;fr+=1;templates.push(oid);
+ }
+ let ctx=post!("/scoped/v1/teaching/context/create",json!({"space":space,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"name":"Synthetic context","files":pins(fr),"rooms":[{"name":"Room","capacity":20}]}));ctx.assert_ok();let context=ctx.json()["context"]["id"].as_str().unwrap().to_owned();rev+=1;fr+=1;
+ post!("/scoped/v1/teaching/rules/create",json!({"space":space,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":pins(fr),"instructorFile":file,"instructor":teacher,"eligible":[{"file":file,"course":course}],"availability":[{"day":0,"startMinute":480,"endMinute":660}],"maxOccupiedMinutes":150})).assert_ok();rev+=1;fr+=1;
+ let plan=json!({"space":space,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":pins(fr),"targets":templates.iter().map(|o|json!({"offering":o,"newGroups":1})).collect::<Vec<_>>(),"slots":[{"day":0,"startMinute":480,"endMinute":530},{"day":0,"startMinute":540,"endMinute":590}]});
+ let preview=post!("/scoped/v1/plan/preview",plan.clone());preview.assert_ok();let preview=preview.json();
+ assert_eq!(preview["targets"][0]["reason"],"no-feasible-candidate");
+ assert!(preview["targets"][1]["candidates"].as_u64().unwrap()>0);assert!(preview["targets"][2]["candidates"].as_u64().unwrap()>0);
+ let proposals=preview["proposals"].as_array().unwrap();assert!(!proposals.is_empty());
+ for p in proposals{assert_eq!(p["rank"][0],1);assert_eq!(p["assignments"].as_array().unwrap().len(),1);assert_ne!(p["assignments"][0]["template"],templates[0]);}
+ let outcomes=preview["bestProposalOutcomes"].as_array().unwrap();
+ assert_eq!(outcomes.iter().filter(|x|x["reason"]=="demand-reserved-by-best-proposal").count(),1);
+ assert_eq!(outcomes.iter().filter(|x|x["assigned"]==true).count(),1);
+ let again=post!("/scoped/v1/plan/preview",plan.clone());again.assert_ok();assert_eq!(again.json(),preview);
+ let mut reversed=plan.clone();reversed["targets"].as_array_mut().unwrap().reverse();
+ let alt=post!("/scoped/v1/plan/preview",reversed);alt.assert_ok();assert_eq!(alt.json()["proposals"][0]["rank"][0],1);
+ let apply=post!("/scoped/v1/plan/apply",json!({"plan":plan,"proposal":proposals[0]["proposal"]}));apply.assert_ok();let applied=apply.json();
+ assert_eq!(applied["createdOfferings"].as_array().unwrap().len(),1);assert_eq!(applied["sessions"].as_array().unwrap().len(),1);
+ assert_eq!(db.query("SELECT count(*) FROM scoped_offerings WHERE cancelled=0").scalar::<i64>().await?,Some(4));
+ let progress=post!("/scoped/v1/demand/page",json!({"stamp":stamp(rev+2,fr+2),"limit":10}));progress.assert_ok();
+ assert_eq!(progress.json()["items"][0]["draftGroups"],4);assert_eq!(progress.json()["items"][0]["remainingDraftGroups"],0);
  db.close().await;Ok(())
 }

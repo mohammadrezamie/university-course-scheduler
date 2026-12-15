@@ -263,3 +263,6 @@ Planner diagnostics must distinguish known precondition failures from an omitted
 
 
 Scoped executable integration must use explicit invitation acceptance before manager/representative login, including in all synthetic scheduler and report fixtures. No legacy generated invite secret may bypass account activation. Preserve the tested fallback and keep deployment gated.
+
+
+Automatic clone planning must reserve remaining requested groups per linked course only for selected new physical offerings, once per group, not per component or skipped template. Competing templates share the same revision-pinned demand budget. Existing-group completion consumes no new-group demand.
