@@ -41,6 +41,53 @@ async fn advance(tx:&mut db::Transaction<'_>,s:&Stamp,rev:i64,fr:i64)->laravel::
  let n=tx.query("UPDATE scope_files SET revision=revision+1 WHERE space=? AND term=? AND id=? AND revision=? AND archived=0").bind(&s.space).bind(&s.term).bind(&s.file).bind(fr).update().await?;
  laravel::abort_unless(n==1,409)?;Ok(next)
 }
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct DemandSave{stamp:Stamp,course:String,expected_demand_revision:i64,requested:Option<i64>}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields)]
+struct DemandPage{stamp:Stamp,limit:i64,after:Option<String>}
+
+pub(super) async fn save_demand(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:DemandSave=request.parse()?;let s=&input.stamp;
+ laravel::abort_unless(input.requested.is_none_or(|v|(0..=1000000).contains(&v)),422)?;
+ let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{
+  let (actor,role,rev,fr,_)=context(tx,&token,s,true).await?;
+  laravel::abort_unless(tx.query("SELECT id FROM scoped_courses WHERE space=? AND term=? AND file=? AND id=?").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.course).select_one().await?.is_some(),404)?;
+  let old=tx.query("SELECT requested,revision FROM scoped_course_demand WHERE space=? AND term=? AND file=? AND course=?").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.course).select_one().await?;
+  let (before,dr)=if let Some(row)=old{
+   let prior:Option<i64>=row.try_get("requested")?;let dr:i64=row.try_get("revision")?;
+   laravel::abort_unless(dr==input.expected_demand_revision,409)?;
+   laravel::abort_unless(prior!=input.requested,422)?;
+   (json!({"course":input.course,"requested":prior,"revision":dr}),dr)
+  }else{(Value::Null,0)};
+  laravel::abort_unless(dr==input.expected_demand_revision&&dr<MAX_REV,409)?;
+  let next=advance(tx,s,rev,fr).await?;
+  tx.query("INSERT INTO scoped_course_demand VALUES(?,?,?,?,?,?) ON CONFLICT(space,term,file,course) DO UPDATE SET requested=excluded.requested,revision=excluded.revision").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.course).bind(input.requested).bind(dr+1).insert().await?;
+  let after=json!({"course":input.course,"requested":input.requested,"revision":dr+1});
+  event(tx,Some(&s.space),Some(&s.term),next,&actor,&role,"saveCourseDemand",&input.course,json!({"file":s.file,"fileRevision":fr,"record":before}),json!({"file":s.file,"fileRevision":fr+1,"record":after})).await?;
+  Ok(json!({"revision":next,"fileRevision":fr+1,"demand":after}))
+ }).await?;Ok(reply(v))
+}
+pub(super) async fn demand_page(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:DemandPage=request.parse()?;let s=&input.stamp;let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{
+  let (_,_,rev,fr,archived)=context(tx,&token,s,false).await?;
+  laravel::abort_unless((1..=100).contains(&input.limit),422)?;
+  if let Some(after)=&input.after{laravel::abort_unless(tx.query("SELECT id FROM scoped_courses WHERE space=? AND term=? AND file=? AND id=?").bind(&s.space).bind(&s.term).bind(&s.file).bind(after).select_one().await?.is_some(),422)?;}
+  let rows=tx.query("WITH page AS (SELECT space,term,file,id,code,name FROM scoped_courses WHERE space=? AND term=? AND file=? AND id>? ORDER BY id LIMIT ?) SELECT c.id,c.code,c.name,d.requested,d.revision AS demand_revision,count(p.offering) AS draft_groups,coalesce(sum(CASE WHEN p.offering IS NOT NULL AND EXISTS (SELECT 1 FROM scoped_draft_sessions s WHERE s.space=p.space AND s.term=p.term AND s.offering=p.offering) THEN 1 ELSE 0 END),0) AS groups_with_session FROM page c LEFT JOIN scoped_course_demand d ON d.space=c.space AND d.term=c.term AND d.file=c.file AND d.course=c.id LEFT JOIN scoped_participations p ON p.space=c.space AND p.term=c.term AND p.file=c.file AND p.course=c.id GROUP BY c.id,c.code,c.name,d.requested,d.revision ORDER BY c.id").bind(&s.space).bind(&s.term).bind(&s.file).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
+  let more=rows.len()>input.limit as usize;let mut items=Vec::new();
+  for row in rows.iter().take(input.limit as usize){
+   let requested:Option<i64>=row.try_get("requested")?;
+   let demand_revision:Option<i64>=row.try_get("demand_revision")?;
+   let drafts:i64=row.try_get("draft_groups")?;let sessions:i64=row.try_get("groups_with_session")?;
+   items.push(json!({"id":row.try_get::<String>("id")?,"code":row.try_get::<String>("code")?,"name":row.try_get::<String>("name")?,"requested":requested,"demandRevision":demand_revision,"draftGroups":drafts,"groupsWithDraftSession":sessions,"groupsWithoutDraftSession":drafts-sessions,"remainingDraftGroups":requested.map(|n|(n-drafts).max(0)),"excessDraftGroups":requested.map(|n|(drafts-n).max(0)),"fulfilledGroups":null}));
+  }
+  let after=if more{items.last().expect("page")["id"].clone()}else{Value::Null};
+  Ok(json!({"revision":rev,"fileRevision":fr,"archived":archived,"items":items,"nextAfter":after,"requiresRevalidation":true,"publicationAllowed":false}))
+ }).await?;Ok(reply(v))
+}
 fn course_json(id:&str,code:&str,name:&str,t:i64,p:i64)->Value{
  json!({"id":id,"code":code,"name":name,"theory100":t,"practical100":p,"type":if t>0&&p>0{"mixed"}else if t>0{"theory"}else{"practical"}})
 }

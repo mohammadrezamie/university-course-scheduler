@@ -314,6 +314,8 @@ fn scoped_app(path:&std::path::Path,create:bool)->Application{
             route.post("/scoped/v1/catalog/course/create",domain::create_course);
             route.post("/scoped/v1/catalog/instructor/create",domain::create_instructor);
             route.post("/scoped/v1/catalog/page",domain::catalog_page);
+            route.post("/scoped/v1/demand/save",domain::save_demand);
+            route.post("/scoped/v1/demand/page",domain::demand_page);
             route.post("/scoped/v1/evaluation/save",domain::save_evaluation);
             route.post("/scoped/v1/evaluation/read",domain::read_evaluation);
             route.post("/scoped/v1/offering/create",offerings::create);

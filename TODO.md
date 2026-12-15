@@ -4,7 +4,7 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 
 ## P0 — safe first usable private release
 
-- [ ] [#68](https://github.com/mohammadrezamie/university-course-scheduler/issues/68) VC-010 consolidated offering foundation (same-workspace draft participation/capacity passed #82; draft teaching-context and interval conflicts passed #83; scoped teacher-rule candidate in CI): course/chart identity vs physical offering/participation, institution-approved cross-cohort/degree/major sharing, explicit credit/type coverage, exact capacity reconciliation and fractional credits, external requests and instructor group separation, allocation reconciliation, scoped audit/restore and 15-column/weekly export acceptance. Coordinate with #66 before schema/API work. Full advanced curriculum graph remains deferred.
+- [ ] [#68](https://github.com/mohammadrezamie/university-course-scheduler/issues/68) VC-010 consolidated offering foundation (same-workspace draft participation/capacity passed #82; draft teaching-context and interval conflicts passed #83; scoped teacher rules passed #84; course demand/progress candidate in CI): course/chart identity vs physical offering/participation, institution-approved cross-cohort/degree/major sharing, explicit credit/type coverage, exact capacity reconciliation and fractional credits, external requests and instructor group separation, allocation reconciliation, scoped audit/restore and 15-column/weekly export acceptance. Coordinate with #66 before schema/API work. Full advanced curriculum graph remains deferred.
 
 - [ ] [#66](https://github.com/mohammadrezamie/university-course-scheduler/issues/66) Workspace isolation (VC-009; mandatory first): global root-published terms automatically visible to all authorized teams; root and scoped manager representative invitation/revocation (VC-013); equal manager/representative file operations; 200+ files per term acceptance, no fixed file quota; explicit shared offering/independent scenario model; exact private actor audit, scoped authorization, revocation, migration and recovery, RTL workflow. Isolated workspace-scope contract qualified in memory; explicit whole-term ownership mapping preflight passed; persistent scoped Rust term/representative/file create/list qualified (#77); existing-account grant and file lifecycle/history passed (#78); next invitation/account lifecycle and scoped recovery, full row/identity/audit mapping and scoped routes and consolidated offering integration. Complete security boundaries before executable service adoption; all dependent release gates remain open.
 
@@ -56,6 +56,8 @@ VC-012 (owner, 2026-12-15): backend and infrastructure first. Finish and qualify
 - [x] #82: scoped draft consolidated participation/capacity, exact credits, denial/rollback/reopen; 36 locked Rust tests and docs passed.
 
 - [x] #83: scoped teaching contexts, instructor/room/offering conflict checks, capacity, physical occupied minutes, denial/rollback/reopen; 37 locked Rust tests and docs passed.
+
+- [x] #84: scoped eligibility/availability, occupied-minute cap and unchecked drafts; 38 locked Rust tests and docs passed.
 
 ## Release gate
 

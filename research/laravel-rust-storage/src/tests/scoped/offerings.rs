@@ -149,11 +149,36 @@ async fn consolidated_draft_capacity_scope_and_atomic_file_revisions()->laravel:
  let audit=db.query("SELECT actor,after_value FROM scope_events WHERE space=? AND revision=8").bind(&a).select_one().await?.unwrap();
  assert_eq!(audit.try_get::<String>("actor")?,rep["membership"]["actor"].as_str().unwrap());
  let after:Value=serde_json::from_str(&audit.try_get::<String>("after_value")?)?;assert_eq!(after["offering"],offering);
+ let stamp=|s:&str,f:&str,r:i64,fr:i64|json!({"space":s,"term":t,"file":f,"expectedRevision":r,"expectedTermRevision":1,"expectedFileRevision":fr});
+ let page=|s:&str,f:&str,r:i64,fr:i64|json!({"stamp":stamp(s,f,r,fr),"limit":10});
+ let demand=|s:&str,f:&str,c:&str,r:i64,fr:i64,dr:i64,n:Option<i64>|json!({"stamp":stamp(s,f,r,fr),"course":c,"expectedDemandRevision":dr,"requested":n});
+ post!(&manager,"/scoped/v1/demand/page",page(&a,&f1,9,4)).assert_ok().assert_json(json!({"items":[{"id":c1,"requested":null,"demandRevision":null,"draftGroups":2,"groupsWithDraftSession":0,"groupsWithoutDraftSession":2,"remainingDraftGroups":null,"excessDraftGroups":null,"fulfilledGroups":null}]}));
+ post!(&other_token,"/scoped/v1/demand/page",page(&a,&f1,9,4)).assert_status(404);
+ post!(&manager,"/scoped/v1/demand/save",demand(&a,&f1,&c3,9,4,0,Some(3))).assert_status(404);
+ post!(&manager,"/scoped/v1/demand/save",demand(&a,&f1,&c1,9,4,0,Some(-1))).assert_status(422);
+ post!(&rep_token,"/scoped/v1/demand/save",demand(&a,&f1,&c1,9,4,0,Some(5))).assert_ok().assert_json(json!({"revision":10,"fileRevision":5,"demand":{"requested":5,"revision":1}}));
+ post!(&manager,"/scoped/v1/demand/page",page(&a,&f1,10,5)).assert_ok().assert_json(json!({"items":[{"id":c1,"draftGroups":2,"remainingDraftGroups":3,"excessDraftGroups":0}]}));
+ post!(&manager,"/scoped/v1/demand/page",page(&a,&f2,10,4)).assert_ok().assert_json(json!({"items":[{"id":c2,"draftGroups":2,"requested":null}]}));
+ post!(&manager,"/scoped/v1/demand/save",demand(&a,&f2,&c2,10,4,0,Some(0))).assert_ok();
+ post!(&manager,"/scoped/v1/demand/page",page(&a,&f2,11,5)).assert_ok().assert_json(json!({"items":[{"id":c2,"requested":0,"remainingDraftGroups":0,"excessDraftGroups":2}]}));
+ post!(&manager,"/scoped/v1/demand/save",demand(&a,&f1,&c1,11,5,0,Some(1))).assert_status(409);
+ db.query("CREATE TRIGGER reject_demand_event BEFORE INSERT ON scope_events BEGIN SELECT RAISE(ABORT,'audit failure'); END").statement().await?;
+ post!(&manager,"/scoped/v1/demand/save",demand(&a,&f1,&c1,11,5,1,Some(1))).assert_status(500);
+ db.query("DROP TRIGGER reject_demand_event").statement().await?;
+ post!(&manager,"/scoped/v1/demand/page",page(&a,&f1,11,5)).assert_ok().assert_json(json!({"items":[{"requested":5,"demandRevision":1}]}));
+ post!(&manager,"/scoped/v1/demand/save",demand(&a,&f1,&c1,11,5,1,Some(1))).assert_ok();
+ post!(&manager,"/scoped/v1/demand/page",page(&a,&f1,12,6)).assert_ok().assert_json(json!({"items":[{"requested":1,"draftGroups":2,"excessDraftGroups":1,"remainingDraftGroups":0}]}));
+ let mut foreign_cursor=page(&a,&f1,12,6);foreign_cursor["after"]=json!(c3);
+ post!(&manager,"/scoped/v1/demand/page",foreign_cursor).assert_status(422);
+ let audit=db.query("SELECT before_value,after_value FROM scope_events WHERE space=? AND revision=12").bind(&a).select_one().await?.unwrap();
+ let before:Value=serde_json::from_str(&audit.try_get::<String>("before_value")?)?;let after:Value=serde_json::from_str(&audit.try_get::<String>("after_value")?)?;
+ assert_eq!(before["record"]["requested"],5);assert_eq!(after["record"]["requested"],1);
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false);reopened.command("migrate").await.assert_successful();
  let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=accounts::login_token(&reopened,m["username"].as_str().unwrap(),m["secret"].as_str().unwrap()).await;
- let res=browser(&reopened,"/scoped/v1/offering/read").cookie(SESSION_COOKIE,&manager).json(read(&a,&oid,9)).await;res.assert_ok();assert_eq!(res.json()["offering"],offering);
+ let res=browser(&reopened,"/scoped/v1/offering/read").cookie(SESSION_COOKIE,&manager).json(read(&a,&oid,12)).await;res.assert_ok();assert_eq!(res.json()["offering"],offering);
  assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(2));
+ browser(&reopened,"/scoped/v1/demand/page").cookie(SESSION_COOKIE,&manager).json(page(&a,&f1,12,6)).await.assert_ok().assert_json(json!({"items":[{"requested":1,"excessDraftGroups":1,"demandRevision":2}]}));
  db.close().await;Ok(())
 }
