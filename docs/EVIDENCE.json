@@ -1575,6 +1575,34 @@
       "limitations": "No persisted scoped evaluation, approved policy, quality planner or student integration at verified head.",
       "next": "Scoped academic intake/manual evidence persistence, then approved policy and planning integration.",
       "rollback": "Existing Node model and isolated verified Rust reference remain unchanged."
+    },
+    {
+      "id": "scoped-academic-manual-81",
+      "decision": "VC-015",
+      "pr": 81,
+      "head": "9f91ef0761dc489d23c9e7efb537bed6c989fb4a",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49554155081",
+          "outcome": "passed",
+          "scope": "35 locked groups including immutable manual policy and scoped fractional catalog/manual evaluation HTTP/reopen"
+        },
+        {
+          "id": "49554154997",
+          "outcome": "passed",
+          "scope": "Node 22/26 scoring contract"
+        },
+        {
+          "id": "49554154934",
+          "outcome": "passed",
+          "scope": "Documentation consistency"
+        }
+      ],
+      "scope": "Isolated persistent research merged 0724ed7a2b329e40354254f4210b7b6dd21a5c06",
+      "limitations": "Same-file identity/average only; no production approval, cross-file identity, full migration, recovery or planner qualification.",
+      "next": "Scoped draft participation/capacity, actual teaching context and planner integration.",
+      "rollback": "Keep existing isolated verified schema and Node reference; no live store change."
     }
   ]
 }
