@@ -6,7 +6,7 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 
 - [ ] [#68](https://github.com/mohammadrezamie/university-course-scheduler/issues/68) VC-010 consolidated offering foundation: course/chart identity vs physical offering/participation, institution-approved cross-cohort/degree/major sharing, explicit credit/type coverage, exact capacity reconciliation and fractional credits, external requests and instructor group separation, allocation reconciliation, scoped audit/restore and 15-column/weekly export acceptance. Coordinate with #66 before schema/API work. Full advanced curriculum graph remains deferred.
 
-- [ ] [#66](https://github.com/mohammadrezamie/university-course-scheduler/issues/66) Workspace isolation (VC-009; mandatory first): root workspace and membership lifecycle; equal manager/representative file operations; 200-file acceptance; explicit shared offering/independent scenario model; exact private actor audit, scoped authorization, revocation, migration and recovery, RTL workflow. Complete security boundaries before executable service adoption; all dependent release gates remain open.
+- [ ] [#66](https://github.com/mohammadrezamie/university-course-scheduler/issues/66) Workspace isolation (VC-009; mandatory first): root workspace and membership lifecycle; equal manager/representative file operations; 200-file acceptance; explicit shared offering/independent scenario model; exact private actor audit, scoped authorization, revocation, migration and recovery, RTL workflow. Qualify isolated workspace-scope contract candidate, then explicit migration mapping, session-bound scoped routes and consolidated offering integration. Complete security boundaries before executable service adoption; all dependent release gates remain open.
 
 - [ ] [#1 Transactional storage and versioned migrations](https://github.com/mohammadrezamie/university-course-scheduler/issues/1): extract qualified research into executable single-writer service; atomic apply qualified in research; executable audit, stale/rollback/restart; full synthetic Node→Rust migration with reconciliation and preserved IDs; no live overwrite.
 - [ ] [#2 Invite-only accounts](https://github.com/mohammadrezamie/university-course-scheduler/issues/2): production browser/TLS/proxy/cookie/CSRF behavior, constant-time credential verification and scoped rate controls, startup/session revocation, offline root recovery and independent security review. Keep root-only account management.
@@ -17,7 +17,7 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 
 ## P1 — quality alongside P0
 
-- [ ] [#6 Persian UX, branding and performance](https://github.com/mohammadrezamie/university-course-scheduler/issues/6): incremental typed API/domain boundary and accessible RTL React/TS/Vite/Tailwind client, preserve current offline/App Script path, exact Vahedchi header/footer mark plus all six original footer logos; implement [premium visual journeys](docs/PREMIUM_UI_JOURNEYS.md) in stages with authorized scoped APIs; qualify first native motion/footer candidate, then implement remaining [motion acceptance](docs/MOTION_DESIGN.md) with reduced-motion fallback and real interaction/browser checks; actual screen review, keyboard/reflow, WCAG 2.2 AA and LCP/INP/CLS targets; measured asset/interaction and service cost. Isolated builds; no host-wide upgrade or new mandatory costs.
+- [ ] [#6 Persian UX, branding and performance](https://github.com/mohammadrezamie/university-course-scheduler/issues/6): incremental typed API/domain boundary and accessible RTL React/TS/Vite/Tailwind client, preserve current offline/App Script path, exact Vahedchi header/footer mark plus all six original footer logos; implement [premium visual journeys](docs/PREMIUM_UI_JOURNEYS.md) in stages with authorized scoped APIs; first native motion/footer candidate passed; implement remaining [motion acceptance](docs/MOTION_DESIGN.md) with reduced-motion fallback and real interaction/browser checks; actual screen review, keyboard/reflow, WCAG 2.2 AA and LCP/INP/CLS targets; measured asset/interaction and service cost. Isolated builds; no host-wide upgrade or new mandatory costs.
 - [ ] Review pinned Rust dependency/license texts/notices and scanner tool-lock warnings; rerun fresh advisories before integration. Compare complete authenticated plan/export service under identical workload against Node reference; SQLite first, PostgreSQL only if measured need. No arbitrary beta upgrade or new dependency.
 
 ## P2 — after MVP
@@ -34,6 +34,8 @@ Current handoff: [PROJECT_STATE.md](PROJECT_STATE.md). Product scope: [REQUIREME
 - [x] #64: 27 locked tests; atomic explicit additions, second-event rollback, competing sessions, exact recovery and stale replay. Full runtime acceptance remains open.
 
 - [x] #65: 30 locked research tests, populated 500-course/500-draft page traversal, reconciled exact head passed and merged. Numeric performance and scoped integration remain open.
+
+- [x] #72: native motion/footer, Node 22/26, browser and documentation/contract checks passed and merged. Full visual acceptance remains open.
 
 ## Release gate
 
