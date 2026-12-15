@@ -302,3 +302,6 @@ Actual Apps Script deployment, concurrent/atomic live writes, functional Persian
 
 ## Unreleased — exact delivery-component coverage
 - Add scoped immutable component definitions and participant links in hundredth-credit integers; require exact per-course theory/practical sum reconciliation across shared and additional components. Record optional evidence references without implying institutional approval; expose pending status. Add component plan diagnostics to proposals and preserve component structure when cloning groups while clearing evidence references. Synthetic HTTP test covers same-title distinct-credit identities, shared/additional components, fractional half-credit, foreign scope, under-coverage refusal, audit rollback, persistence/reopen. CI pending. Component-bound session scheduling, exact timing conversion, approved coverage/workload, external requests and full output parity remain open.
+
+## CI correction — PR #89 evidence ledger
+- The first docs consistency run rejected the new candidate row because `pr` was null; the schema requires a positive PR number and at least one run reference. Corrected the row to PR 89 and recorded both exact run IDs/outcomes. Re-run docs consistency before merge. No claim that the initial docs check passed.

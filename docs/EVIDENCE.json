@@ -1764,10 +1764,21 @@
     {
       "id": "scoped-exact-delivery-components-candidate",
       "decision": "VC-010",
-      "pr": null,
-      "head": "04eb23da8dba15444dcc2a3217bdc305d40a079e",
+      "pr": 89,
+      "head": "ef8ad2bd13c612c8a357e183d14718acf0465f87",
       "status": "pending",
-      "runs": [],
+      "runs": [
+        {
+          "id": "49570551554",
+          "outcome": "pending",
+          "scope": "Laravel Rust SQLite migration and authenticated HTTP qualification in progress"
+        },
+        {
+          "id": "49570551544",
+          "outcome": "failed",
+          "scope": "First docs:check rejected this candidate evidence record because its PR number was null; corrected in this commit and rerun required"
+        }
+      ],
       "scope": "Isolated scoped component migration, exact per-participant theory/practical hundredth-credit reconciliation, authenticated one-time setup, private audit, pending evidence, optimizer diagnostics and clone preservation",
       "limitations": "CI pending; no component-bound sessions, time conversion, official approval/workload or production service.",
       "next": "Run exact Rust/doc CI; repair failures; then component-slot/session integration.",
