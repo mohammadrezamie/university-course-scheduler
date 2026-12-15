@@ -167,3 +167,7 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] #51 planning inputs and #52 faculty screen passed and merged.
 - [x] Implement explicit provisional timing profile and custom slots with schema-9 recovery candidate.
 - [ ] Verify timing CI; implement lower-credit rule patterns, room/resource availability and canonical section lifecycle; qualify full planner/output/runtime parity.
+
+- [x] #53 timing and schema-9 tests passed and merged.
+- [x] Implement resource rooms, availability and expected enrollment with schema-10 recovery candidate.
+- [ ] Verify resource CI; add transactional provisional section lifecycle, occupied-interval conflicts and accumulated workload; qualify lower-credit slots and full planner/output parity.
