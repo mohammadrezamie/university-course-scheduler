@@ -952,6 +952,10 @@ function normalizeEducationDetails(value){
  return result;
 }
 
+function normalizePendingEducation(value){
+ if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(k=>!["notes","mainCapacity"].includes(k)))throw Error("جزئیات ردیف تخصیص‌نیافته نامعتبر است.");
+ const d=normalizeEducationDetails(value);return {notes:d.notes,mainCapacity:d.mainCapacity};
+}
 function normalizeEducationHeader(value){
  const keys=["major","degree","track","programCode","headName","version"];
  if(!value||typeof value!=="object"||Array.isArray(value)||Object.keys(value).some(k=>!keys.includes(k)))throw Error("سربرگ گزارش نامعتبر است.");
@@ -965,7 +969,7 @@ function normalizeEducationHeader(value){
 function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
  const clone=x=>JSON.parse(JSON.stringify(x));
  if(backup&&(!backup.registry||!Array.isArray(backup.registry.terms)||!Array.isArray(backup.registry.programs)||!Array.isArray(backup.registry.links)||!Array.isArray(backup.stores)||!Array.isArray(backup.events)||!Number.isSafeInteger(backup.seq)||backup.seq<0||backup.events.length>100000))throw Error("پشتیبان نامعتبر است.");
- const registry=deps.createAcademicRegistry(),stores=new Map(),events=[],education=new Map(),educationHeaders=new Map();let seq=0;
+ const registry=deps.createAcademicRegistry(),stores=new Map(),events=[],education=new Map(),educationHeaders=new Map(),pendingEducation=new Map();let seq=0;
  const actor=deps.actorId||"synthetic-admin",now=()=>new Date().toISOString();
  function apply(cmd){const e=registry.apply(cmd,actor,now());events.push(e);return e}
  if(backup&&initialTermName!==null)throw Error("Cannot initialize an existing workspace.");
@@ -1002,6 +1006,15 @@ function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
     education.set(key,{term:e.term,section:e.section,course:e.course,instructor:e.instructor,details:normalizeEducationDetails(e.details)});
    }
   }
+  if(Object.hasOwn(backup,"pendingEducation")){
+   if(!Array.isArray(backup.pendingEducation)||backup.pendingEducation.length>20000)throw Error("پشتیبان ردیف‌های تخصیص‌نیافته نامعتبر است.");
+   for(const e of backup.pendingEducation){
+    if(!e||Object.keys(e).some(k=>!["term","course","theoryCredits","practicalCredits","details"].includes(k))||!stores.has(e.term)||!Number.isSafeInteger(e.theoryCredits)||e.theoryCredits<0||!Number.isSafeInteger(e.practicalCredits)||e.practicalCredits<0||e.theoryCredits+e.practicalCredits===0)throw Error("ارجاع ردیف تخصیص‌نیافته نامعتبر است.");
+    if(!stores.get(e.term).schedulerIntakeRead(e.term).workspace.courses.some(c=>c.id===e.course))throw Error("درس ردیف تخصیص‌نیافته پیدا نشد.");
+    const key=JSON.stringify([e.term,e.course]);if(pendingEducation.has(key))throw Error("ردیف تخصیص‌نیافته تکراری است.");
+    pendingEducation.set(key,{term:e.term,course:e.course,theoryCredits:e.theoryCredits,practicalCredits:e.practicalCredits,details:normalizePendingEducation(e.details)});
+   }
+  }
   if(Object.hasOwn(backup,"educationHeaders")){
    if(!Array.isArray(backup.educationHeaders)||backup.educationHeaders.length>terms.length)throw Error("سربرگ پشتیبان نامعتبر است.");
    for(const e of backup.educationHeaders){
@@ -1025,14 +1038,18 @@ function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
   return result;
  };
  function educationEntry(t,section){return education.get(JSON.stringify([t,section]));}
+ function pendingEntry(t,c){return pendingEducation.get(JSON.stringify([t,c.id]));}
+ function pendingMatches(e,c){return !!e&&e.theoryCredits===c.theoryCredits&&e.practicalCredits===c.practicalCredits;}
+ function remaining(w,c){return Math.max(0,c.demand-w.sections.filter(s=>s.course===c.id&&(s.state==="draft"||s.state==="approved")).length);}
  function educationDetails(t,w){
   const details=Object.create(null);
   for(const section of w.sections){const entry=educationEntry(t,section.id);if(entry&&entry.course===section.course&&entry.instructor===section.instructor){const d={...entry.details};if(!d.givenName&&!d.familyName){delete d.givenName;delete d.familyName;}details[section.id]=d;}}
+  for(const c of w.courses){const entry=pendingEntry(t,c);if(!pendingMatches(entry,c))continue;for(let k=0;k<Math.min(3000,remaining(w,c));k++)details["pending:"+c.id+":"+k]={...entry.details};}
   return details;
  }
  function educationReport(t,metadata){const w=read(t).workspace;return deps.buildEducationReport(w,{...educationHeaders.get(t),...metadata},educationDetails(t,w));}
  const api={
-  exportState:()=>clone({registry:registry.list(),stores:[...stores].map(([term,api])=>({term,state:api.exportState()})),events,seq,...(education.size?{education:[...education.values()]}:{}),...(educationHeaders.size?{educationHeaders:[...educationHeaders].map(([term,header])=>({term,header}))}:{})}),
+  exportState:()=>clone({registry:registry.list(),stores:[...stores].map(([term,api])=>({term,state:api.exportState()})),events,seq,...(education.size?{education:[...education.values()]}:{}),...(educationHeaders.size?{educationHeaders:[...educationHeaders].map(([term,header])=>({term,header}))}:{}),...(pendingEducation.size?{pendingEducation:[...pendingEducation.values()]}:{})}),
   schedulerPilotTerms:()=>registry.list().terms.map(x=>x.id),
   schedulerAcademicRead:t=>registry.list(t),
   schedulerAcademicSave(t,cmd){
@@ -1065,6 +1082,22 @@ function createMultiTermDemoApi(deps,backup=null,{initialTermName=null}={}){
    if(events.length>=100000)throw Error("سقف تاریخچه تکمیل است.");
    const header=normalizeEducationHeader(value),before=educationHeaders.get(t)||null;
    educationHeaders.set(t,header);events.push({term:t,time:now(),actor,action:"ویرایش سربرگ آموزش",record:t,before:clone(before),after:clone(header)});
+   return {ok:true};
+  },
+  schedulerPendingEducationRead(t,courseId){
+   const w=read(t).workspace,c=w.courses.find(x=>x.id===courseId);
+   if(!c)throw Error("درس پیدا نشد.");
+   const e=pendingEntry(t,c),matches=pendingMatches(e,c);
+   return clone({details:matches?e.details:null,needsReview:!!e&&!matches,remaining:remaining(w,c),readOnly:registry.term(t).archived||remaining(w,c)===0});
+  },
+  schedulerPendingEducationSave(t,courseId,value){
+   store(t,true);const w=read(t).workspace,c=w.courses.find(x=>x.id===courseId);
+   if(!c||!remaining(w,c))throw Error("درس دارای نیاز تخصیص‌نیافته نیست.");
+   if(events.length>=100000)throw Error("سقف تاریخچه تکمیل است.");
+   const details=normalizePendingEducation(value),key=JSON.stringify([t,courseId]),before=pendingEducation.get(key)||null;
+   if(!before&&pendingEducation.size>=20000)throw Error("سقف جزئیات گزارش تکمیل است.");
+   const after={term:t,course:courseId,theoryCredits:c.theoryCredits,practicalCredits:c.practicalCredits,details};
+   pendingEducation.set(key,after);events.push({term:t,time:now(),actor,action:"ویرایش ردیف تخصیص‌نیافته آموزش",record:courseId,before:clone(before),after:clone(after)});
    return {ok:true};
   },
   schedulerEducationDetailsRead(t,sectionId){
@@ -1102,15 +1135,15 @@ function createDemoBackupCodec({stableJson,restore}){
  function checksum(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16).padStart(8,"0")}
  function encode(api){
   const payload=api.exportState(),json=stableJson(payload);if(json.length>limit)throw Error("حجم پشتیبان بیش از حد مجاز است.");
-  return JSON.stringify({format:"vahedchin-synthetic",schemaVersion:Object.hasOwn(payload,"educationHeaders")?3:Object.hasOwn(payload,"education")?2:1,checksum:checksum(json),payload});
+  return JSON.stringify({format:"vahedchin-synthetic",schemaVersion:Object.hasOwn(payload,"pendingEducation")?4:Object.hasOwn(payload,"educationHeaders")?3:Object.hasOwn(payload,"education")?2:1,checksum:checksum(json),payload});
  }
  function decode(raw){
   if(typeof raw!=="string"||raw.length>limit+1000)throw Error("حجم فایل پشتیبان نامعتبر است.");
   let b;try{b=JSON.parse(raw)}catch{throw Error("فایل پشتیبان JSON معتبر نیست.")}
   if(b?.format!=="vahedchin-synthetic")throw Error("فقط پشتیبان نسخه آزمایشی واحدچی پذیرفته می‌شود.");
-  if(![1,2,3].includes(b.schemaVersion))throw Error("نسخه پشتیبان پشتیبانی نمی‌شود؛ فایل اصلی را نگه دارید.");
+  if(![1,2,3,4].includes(b.schemaVersion))throw Error("نسخه پشتیبان پشتیبانی نمی‌شود؛ فایل اصلی را نگه دارید.");
   if(!b.payload||checksum(stableJson(b.payload))!==b.checksum)throw Error("فایل پشتیبان ناقص یا تغییر یافته است.");
-  if((b.schemaVersion===3)!==Object.hasOwn(b.payload,"educationHeaders")||(b.schemaVersion!==3&&(b.schemaVersion===2)!==Object.hasOwn(b.payload,"education")))throw Error("نسخه جزئیات پشتیبان نامعتبر است.");
+  if((b.schemaVersion===4)!==Object.hasOwn(b.payload,"pendingEducation")||(b.schemaVersion!==4&&((b.schemaVersion===3)!==Object.hasOwn(b.payload,"educationHeaders")||(b.schemaVersion!==3&&(b.schemaVersion===2)!==Object.hasOwn(b.payload,"education")))))throw Error("نسخه جزئیات پشتیبان نامعتبر است.");
   // Restore constructs an independent candidate. Never replace the current API on failure.
   return restore(b.payload);
  }
@@ -1353,6 +1386,27 @@ function renderEducationDetailsEditor(section,invalidate){
  })));container.append(panel);section.append(container);
 }
 
+function renderPendingEducationEditor(section,invalidate){
+ if(!window.pilotDemo)return;
+ const pending=state.demand.filter(d=>d.remaining>0);
+ const box=el("div",null,"formbox");box.append(el("h3","جزئیات دروس تخصیص‌نیافته"),el("p","توضیحات و ظرفیت پیشنهادی برای هر کلاس باقی‌مانده از یک درس؛ این اطلاعات به کلاس‌های ثبت‌شده منتقل نمی‌شود و تعیین استاد یا زمان نیست.","muted"));
+ if(!pending.length){box.append(el("p","همه نیازهای درسی تخصیص داده شده‌اند."));section.append(box);return;}
+ const choose=select(pending.map(d=>[d.id,courseName(d.id)+" · "+d.remaining+" کلاس باقی‌مانده"]),pending[0].id),panel=el("div");
+ field("درس تخصیص‌نیافته",choose,box);choose.onchange=()=>panel.replaceChildren();
+ box.append(button("بازخوانی جزئیات درس",()=>action(async()=>{
+  const id=choose.value,res=await rpc("schedulerPendingEducationRead",term,id);panel.replaceChildren();
+  if(choose.value!==id)return;
+  if(res.needsReview)panel.append(el("p","تعداد یا نوع واحد تغییر کرده است. جزئیات قبلی در تاریخچه محفوظ‌اند؛ دوباره بررسی کنید.","access-note"));
+  const grid=el("div",null,"fields"),notes=el("textarea"),capacity=el("input");
+  notes.maxLength=2000;notes.value=res.details?.notes??"";capacity.type="number";capacity.min="0";capacity.max="100000";capacity.step="1";capacity.value=res.details?.mainCapacity??"";
+  notes.disabled=capacity.disabled=res.readOnly;field("توضیحات درس تخصیص‌نیافته",notes,grid);field("ظرفیت پیشنهادی هر کلاس",capacity,grid);panel.append(grid);
+  const save=button("ذخیره جزئیات درس تخصیص‌نیافته",()=>action(async()=>{
+   if(choose.value!==id)throw Error("ابتدا جزئیات درس را بازخوانی کنید.");
+   showResult(await rpc("schedulerPendingEducationSave",term,id,{notes:notes.value,mainCapacity:capacity.value===""?null:Number(capacity.value)}));invalidate();msg("جزئیات درس تخصیص‌نیافته ذخیره شد.");
+  }),"primary");save.disabled=res.readOnly;panel.append(save);
+ })));box.append(panel);section.append(box);
+}
+
 function renderEducationExport(p){
  const section=el("section",null,"education-export");section.append(el("h2","گزارش رسمی آموزش"),el("p","پیش‌نویس قابل چاپ A4 افقی، با ردیف‌های تخصیص‌نیافته و ستون‌های ظرفیت، معادل و امتحان. در نسخه چندترمی، جزئیات کلاس‌ها قابل ثبت است. این گزارش فعلاً برای کل ترم است.","muted"));
  const grid=el("div",null,"fields"),inputs={};for(const [key,label] of [["major","رشته"],["degree","مقطع"],["track","گرایش"],["programCode","کد رشته / گروه"],["headName","نام و نام خانوادگی مدیر گروه"],["version","نسخه گزارش"]]){const x=el("input");x.maxLength=120;x.value=state.educationHeader?.[key]??"";inputs[key]=x;field(label,x,grid)}section.append(grid);
@@ -1365,6 +1419,7 @@ function renderEducationExport(p){
   if(!archived)section.append(button("ذخیره سربرگ آموزش",()=>action(async()=>{const meta=Object.fromEntries(Object.entries(inputs).map(([k,x])=>[k,x.value]));showResult(await rpc("schedulerEducationHeaderSave",term,meta));await reload();msg("سربرگ آموزش ذخیره شد.")}),"primary"));
  }
  renderEducationDetailsEditor(section,invalidate);
+ renderPendingEducationEditor(section,invalidate);
  const bar=el("div",null,"toolbar");bar.append(button("ساخت پیش‌نویس آموزش",()=>action(async()=>{const meta=Object.fromEntries(Object.entries(inputs).map(([k,x])=>[k,x.value]));html=await rpc("schedulerEducationReport",term,meta);const font=document.getElementById("vahedchin-font")?.textContent||"";html=html.replace("</style>",font+"</style>");frame.srcdoc=html;download.disabled=false;download.dataset.wasDisabled="0"}),"primary"),download,button("دریافت Excel آموزش (.xlsx)",()=>action(async()=>{const meta=Object.fromEntries(Object.entries(inputs).map(([k,x])=>[k,x.value]));const r=await rpc("schedulerEducationReportFile",term,meta),bytes=r.bytes?Uint8Array.from(r.bytes):Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0)),u=URL.createObjectURL(new Blob([bytes],{type:r.mime})),a=el("a");a.href=u;a.download="vahedchi-education-report.xlsx";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)})));
  section.append(bar,el("p","فایل دانلودشده را در مرورگر باز کنید و چاپ / Save as PDF را انتخاب کنید. صفحه‌بندی نهایی هنوز نیازمند آزمون است.","muted"),frame);p.append(section);
 }

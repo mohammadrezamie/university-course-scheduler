@@ -40,6 +40,12 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  await page.getByLabel("تاریخ امتحان",{exact:true}).fill("1405/01/01");
  await page.getByRole("button",{name:"ذخیره جزئیات آموزش"}).click();
  await page.getByText("جزئیات آموزش ذخیره شد. پیش‌نمایش را دوباره بسازید.",{exact:true}).waitFor();
+ await page.getByLabel("درس تخصیص‌نیافته",{exact:true}).selectOption("C01");
+ await page.getByRole("button",{name:"بازخوانی جزئیات درس",exact:true}).click();
+ await page.getByLabel("توضیحات درس تخصیص‌نیافته",{exact:true}).fill("Synthetic pending note");
+ await page.getByLabel("ظرفیت پیشنهادی هر کلاس",{exact:true}).fill("0");
+ await page.getByRole("button",{name:"ذخیره جزئیات درس تخصیص‌نیافته",exact:true}).click();
+ await page.getByText("جزئیات درس تخصیص‌نیافته ذخیره شد.",{exact:true}).waitFor();
  const educationDownload=page.waitForEvent("download");
  await page.getByRole("button",{name:"دریافت Excel آموزش (.xlsx)",exact:true}).click();
  const education=await educationDownload;
@@ -50,6 +56,7 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  assert.ok(educationBytes.includes(Buffer.from("ظرفیت درس اصلی")));
  assert.ok(educationBytes.includes(Buffer.from("1405/01/01")));
  assert.ok(educationBytes.includes(Buffer.from("Synthetic head")));
+ assert.ok(educationBytes.includes(Buffer.from("Synthetic pending note")));
  await nav.getByRole("button",{name:"ترم و رشته"}).click();
  await page.getByLabel("عنوان ترم",{exact:true}).fill("ترم جدید آزمایشی");
  await page.getByText("استفاده از بانک دروس، استادان و نام‌های جایگزین ترم جاری (اختیاری)",{exact:true}).click();
@@ -62,7 +69,8 @@ const assert=require("node:assert/strict"),path=require("node:path"),{pathToFile
  const backupPath=await download.path();
  const backup=JSON.parse(require("node:fs").readFileSync(backupPath,"utf8"));
  assert.equal(backup.payload.registry.terms.length,2);
- assert.equal(backup.schemaVersion,3);
+ assert.equal(backup.schemaVersion,4);
+ assert.equal(backup.payload.pendingEducation[0].details.mainCapacity,0);
  assert.equal(backup.payload.educationHeaders[0].header.headName,"Synthetic head");
  await page.getByLabel("انتخاب پشتیبان واحدچی").setInputFiles(backupPath);
  page.once("dialog",d=>d.accept());

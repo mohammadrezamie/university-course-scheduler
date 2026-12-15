@@ -63,3 +63,6 @@ Issues track execution and acceptance criteria; [REQUIREMENTS.md](REQUIREMENTS.m
 - [x] Research official Laravel Rust/Go and stable native alternatives; define shared modular architecture and isolated portable time-rule conformance spike (CI pending).
 - [ ] Verify native kernel parity CI; then compare complete authenticated read/write/plan/export prototypes under identical fixture and resource budget. Record dependency/advisory, recovery and release maturity; no production beta.
 - [ ] Establish versioned shared DTO/API and domain corpus for full successor, full feature equivalence and migration before choosing replacement runtime.
+
+- [x] Course-scoped pending education draft notes and capacity, private audit, v4 backup and UI (CI pending).
+- [ ] Verify pending defaults end-to-end, add distinct per-offering pending metadata only with stable identity design; approved reporting and real print/Excel review remain.
