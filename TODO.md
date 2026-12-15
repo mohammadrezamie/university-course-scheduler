@@ -73,6 +73,7 @@ VC-012 (owner, 2026-12-15): backend and infrastructure first. Finish and qualify
 
 All repository, institutional, operator and owner gates in [RELEASE_READINESS.md](docs/RELEASE_READINESS.md) must be satisfied. Keep missing inputs visibly provisional. Never load real data or change live host before explicit approval. Avoid unrelated parallel work; preserve tested fallback.
 
-- [ ] #107 scoped executable operator recovery candidate: exact process tests pending; retain production operator approval separately.
-
-- [ ] #108 versioned scoped catalog/teacher/alias/metadata and explicit source-to-target copy candidate; exact process CI and issue acceptance required.
+- [x] #107 scoped stopped-writer encrypted recovery and root rotation passed and merged; operator approval remains separate.
+- [x] #106 synthetic historical migration on copy: exact source/target readback, scoped archive, stable crosswalk, rollback and encrypted recovery passed; merged and issue closed. See current handoff.
+- [ ] #108 versioned scoped catalog/teacher/alias/metadata and explicit source-to-target copy: isolated exact CI passed, combined main qualification pending.
+- [ ] #105 secure invitation/acceptance: independent review remains outstanding; reconcile after current main.

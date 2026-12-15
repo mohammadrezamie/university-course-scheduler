@@ -9,6 +9,7 @@ mod lifecycle;
 mod account_lifecycle;
 pub(crate) mod file_recovery;
 mod report;
+mod legacy_archive;
 db::migrations!(fn scope_migrations = "migrations-scoped");
 const AUTH:&str="SELECT a.id,a.role FROM auth_accounts a JOIN members m ON m.id=a.id JOIN auth_sessions s ON s.account_id=a.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()";
 #[derive(Deserialize,laravel::validation::Validate)]
@@ -319,6 +320,8 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/file/read",read_file);
             route.post("/scoped/v1/file/change",change_file);
             route.post("/scoped/v1/history",history);
+            route.post("/scoped/v1/legacy/file/page",legacy_archive::file_page);
+            route.post("/scoped/v1/legacy/global/page",legacy_archive::global_page);
             route.post("/scoped/v1/file/create",create_file);
             route.post("/scoped/v1/files",list);
             route.post("/scoped/v1/catalog/course/create",domain::create_course);
