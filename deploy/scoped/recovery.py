@@ -54,6 +54,13 @@ def publish(target, data):
     require(envelope(target) == data)
 
 
+def backup_destinations(archive, remote):
+    """Refuse occupied outputs before invoking the offline backup writer."""
+    receipt = archive.with_name(archive.name + ".sha256")
+    require(all(not os.path.lexists(path) for path in (archive, remote, receipt)))
+    return receipt
+
+
 def recover(args):
     require(os.geteuid() != 0 and args.binary.is_absolute() and args.binary.resolve() == args.binary)
     with args.binary.open("rb") as executable:
@@ -74,6 +81,7 @@ def recover(args):
         require(len(set(parents)) == len(parents))
         require(args.remote.parent.stat().st_dev != args.archive.parent.stat().st_dev)
         if args.action == "backup":
+            receipt = backup_destinations(args.archive, args.remote)
             run(args.archive, "backup")
             data = envelope(args.archive)
             # Authenticate exactly the bytes to be transferred, before copying off host.
@@ -94,7 +102,6 @@ def recover(args):
                 run(snapshot, "restore")
         checksum = hashlib.sha256(data).hexdigest()
         if args.action == "backup":
-            receipt = args.archive.with_name(args.archive.name + ".sha256")
             publish(receipt, (checksum + "\n").encode("ascii"))
         print(checksum)
 

@@ -1,5 +1,9 @@
 # Scoped ArvanCloud rehearsal
 
+## Offline backup destination preflight — #118 / #119
+
+On the separate `validation/v1-parallel-hardening` lane, refuse an occupied local envelope, remote envelope or adjacent checksum receipt (including dangling symlinks and directories) before invoking the backup writer. Preserve exclusive publication and authentication, which remain necessary against races after preflight. Existing artifacts are never removed or overwritten; a mid-operation failure still requires quarantine and reconciliation. New synthetic regression covers all three output paths and an empty destination set. No actual host execution or data access; local/CI validation pending at this commit. The sole PR #143 exact `0b581db08cef45a18551cde70e90637178dd32f8` retains all nine green workflow categories; this staged successor is not yet qualified. Independent review, institutional/operator and release approvals remain outstanding. 17/25 delivery issues closed by count.
+
 ## Parallel offline deployment and report qualification — #105 / #112 / #118
 
 Preserve the active PR's exact `93cbb451bbcd75a0d6e31f5e95c19792c8e925b8` CI. Add optional `python3 tests/test_scoped_nginx_rehearsal.py` in a disposable Linux environment as a non-root user with local nginx and openssl. Exact test blob b54aa7e43d84bcfbc5b9231823260f83822f2351 and template blob 8892ba298ac4f6bd56f24937e3afd39cb778e0c9 were executed under an unprivileged identity with nginx 1.26.3: configuration test and all 11/11 real TLS request cases passed. Use an ephemeral loopback port and temporary IP-SAN certificate trusted only by the fixture; no system nginx changes, real domain lookup, upstream service, cloud or account access. Check deny-all on public, authentication, report/download and font paths, hidden health, wrong-host 421 and no-store/frame/security headers. This proves only local template behavior, not actual CDN, operator isolation or host acceptance.
