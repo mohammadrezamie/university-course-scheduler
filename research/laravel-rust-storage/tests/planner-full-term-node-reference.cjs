@@ -9,6 +9,9 @@ const criteria=policy.criteria.map(c=>({id:c.id,weight:c.weight,min:policy.scale
 const hashes=[],samples=[],perContext=[],seenCourses=new Set(),seenInstructors=new Set();let cpuUs=0,audited=0,expanded=0,repeatChecked=0;
 const digest=x=>createHash("sha256").update(JSON.stringify(x)).digest("hex");
 const close=(a,b)=>typeof a==="number"&&Math.abs(a-b)<0.001;
+const spreadRank=spread=>0-Math.round(spread*1000);
+// Rust JSON integer zero must compare strictly with positive JavaScript zero.
+assert.equal(spreadRank(0),0);assert.equal(spreadRank(-0),0);assert.equal(spreadRank(19.2),-19200);
 for(const {workspace:w,rustProposals} of fixtures){
  assert.equal(w.synthetic,true);assert.equal(w.courses.length,12);assert.equal(w.instructors.length,12);assert.equal(w.rooms.length,2);assert.equal(w.profile.slots.length,6);assert.deepEqual(w.sections,[]);
  for(const c of w.courses){assert.ok(!seenCourses.has(c.id));seenCourses.add(c.id);assert.equal(c.demand,1);assert.equal(c.theoryCredits,1);assert.equal(c.practicalCredits,0);assert.equal(c.expectedSize,20);}
@@ -17,7 +20,7 @@ for(const {workspace:w,rustProposals} of fixtures){
  const quality=createQualityModel({criteria,aggregates:w.instructors.flatMap(i=>criteria.map(k=>({instructor:i.id,course:i.eligible[0],criterion:k.id,term:"T",source:"S",mean:80,sampleCount:1,verified:true}))),terms:["T"],sources:["S"],demo:true});
  const audit=assignments=>{const engine=createScheduler({...w,sections:assignments});assert.ok(engine.audit().every(x=>x.ok),"Node rejected a full-term common-domain assignment");assert.ok(w.courses.every(c=>engine.demand(c.id).excess===0));const q=summarizeQuality(assignments,quality);return {added:assignments.length,remaining:w.courses.reduce((n,c)=>n+engine.demand(c.id).remaining,0),q};};
  assert.ok(rustProposals.length>0&&rustProposals.length<=3);
- const rust=rustProposals.map(p=>{const x=audit(p.assignments);assert.equal(p.rank[0],x.added);assert.equal(p.qualityMetrics.enabled,true);assert.ok(close(p.qualityMetrics.minimumCourseMean,x.q.minimum));assert.ok(close(p.qualityMetrics.overallMean,x.q.mean));assert.ok(close(p.qualityMetrics.crossCourseSpread,x.q.spread));assert.equal(p.rank[2],Math.round(x.q.minimum*1000));assert.equal(p.rank[3],Math.round(x.q.mean*1000));assert.equal(p.rank[4],0-Math.round(x.q.spread*1000));return x;});
+ const rust=rustProposals.map(p=>{const x=audit(p.assignments);assert.equal(p.rank[0],x.added);assert.equal(p.qualityMetrics.enabled,true);assert.ok(close(p.qualityMetrics.minimumCourseMean,x.q.minimum));assert.ok(close(p.qualityMetrics.overallMean,x.q.mean));assert.ok(close(p.qualityMetrics.crossCourseSpread,x.q.spread));assert.equal(p.rank[2],Math.round(x.q.minimum*1000));assert.equal(p.rank[3],Math.round(x.q.mean*1000));assert.equal(p.rank[4],spreadRank(x.q.spread));return x;});
  audited+=rust.length;
  const options={engine:createScheduler,quality,summarize:summarizeQuality,beamWidth:24,maxExpansions:50000,maxAdded:12};
  const cpu=process.cpuUsage(),start=performance.now(),node=generateProposals(w,options);samples.push(performance.now()-start);const delta=process.cpuUsage(cpu);cpuUs+=delta.user+delta.system;
