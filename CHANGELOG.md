@@ -1,5 +1,14 @@
 # Changelog
 
+## Owner release sequence: V1.0.0 first, premium export follow-up in V1.0.1
+
+All 13 PR workflow runs passed for frozen V1.0.0 candidate `2c65fa7a531fa0ca570b2d0f6573f4ae8d5cd490` (#143), including [native storage](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49913976287), [combined TLS](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49913976187), and [optimized qualification](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49913976018). Owner requests V1.0.0 first and enhanced exports in V1.0.1. Preserve the exact green PR head; this is a separate post-V1 planning branch, not a feature change or a new release gate. The private Word reference was located and read; the current generic 15-column ordering matches its header structure (including grouped capacity). Full layout/print parity is not yet demonstrated. No reference file, private link or real data is stored here.
+
+- #152: one editable RTL education worksheet matching the private Word layout and column order, approved product logo, premium styling, reliable A4 landscape printing, repeated headers/page numbers.
+- #153: premium consistent student PNG/PDF/styled XLSX, product logo above and all six approved partner marks below, mobile/dense and overlap readability, privacy and revision integrity.
+
+These enhancements do not block V1.0.0; existing independent engineering/security/license, institutional report and academic acceptance, authorized host rehearsal and final owner release gates are not waived. Do not tag, publish, activate or admit real data before applicable authorization. No code change in this planning commit; no new V1 delivery issue counted.
+
 ## Verified combined TLS journey and integrated candidate evidence — #105 / #111 / #112 / #116 / #118
 
 Exact successor `631637495733c27bf026be9ecc8207a42da75a10` passed both push workflows: [combined TLS qualification](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49912696605) and [pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49912696619). Independently downloaded and rehashed evidence ZIP 17052795861 (SHA-256 `2c89e0b1d597c306a807249a424523c037781a3610101cf94ade5652fc0dde7f`), checked all 14 members/CRCs and exact JSON commit. Real transferred renderer/native debug binary through verified HTTPS: 13 direct health/denial probes, eight TLS probes, authenticated report journeys, exact education XLSX, student XLSX/privacy, weekly PNG, seven mobile PNG entries, seven attachment denials, graceful stop. Renderer archive remains `2ae851b0a04960e55a53088a7ab4385b6dd614b3bc91a4f23c3820ca57755d74`; debug binary `6a6e3ddf85deb5fa4c047f0092440f3b2fb56b75338ffea5d854ce1b9529b20c`. No TLS verification bypass or public ingress.
