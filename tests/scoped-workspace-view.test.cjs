@@ -83,3 +83,15 @@ assert.deepEqual(proposalReviewSummary({targets:[{target:0}],bestProposalOutcome
   assert.throws(()=>explicitComponents(parts,invalid));
  }
 }
+{
+ const {instructorGroups}=require("../research/laravel-rust-storage/browser/client");
+ const rows=instructorGroups([
+  {id:"1",name:"Shared name",external:true,appointment:"faculty",max100:0,department:"A",directScore:99},
+  {id:"2",name:"Shared name",external:false,appointment:"faculty",max100:null},
+  {id:"3",name:"Other",external:true,appointment:"unknown",department:"B"}
+ ]);
+ assert.deepEqual(rows.map(x=>[x.id,x.people.length]),[["faculty",1],["external",2]]);
+ assert.match(rows[1].people[0].detail,/هیئت علمی/);
+ assert.match(rows[1].people[1].detail,/نوع همکاری نامشخص/);
+ assert.doesNotMatch(JSON.stringify(rows),/directScore/);
+}

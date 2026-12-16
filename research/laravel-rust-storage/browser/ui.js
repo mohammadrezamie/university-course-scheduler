@@ -1,6 +1,6 @@
 "use strict";
 (()=>{
- const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
+ const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows,instructorGroups,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
  const status=(text,code="ok")=>{$("status").textContent=text;$("status").dataset.state=code;};
  const navLinks=[...document.querySelectorAll(".section-nav a")];
  const clearNav=()=>navLinks.forEach(link=>link.removeAttribute("aria-current"));
@@ -152,7 +152,10 @@
   batch.replaceChildren();for(const x of choices.values()){if(x.state!=="draft"||x.componentCount===0)continue;const option=new Option(x.courses.map(y=>y.name).join(" / ")+" · "+x.id.slice(0,8),x.id);option.selected=chosen.has(x.id);batch.add(option);}
   setEnabled("batch-plan",ok&&!!d.context&&!!d.policy&&d.context.files.every(x=>!x.archived)&&batch.options.length>0);
   const ek=s.evaluation&&form("evaluation").instructor.value&&form("evaluation").course.value?JSON.stringify([form("evaluation").instructor.value,form("evaluation").course.value]):null;
-  $("evaluation-save").disabled=!ok||!ek||ek!==evalKey;$("evaluation-result").textContent=s.evaluation&&ek===evalKey?"امتیاز مستقیم: "+(s.evaluation.directScore??"نامشخص")+" · "+s.evaluation.status:"";
+  $("evaluation-save").disabled=!ok||!ek||ek!==evalKey;$("evaluation-result").textContent=s.evaluation&&ek===evalKey?"امتیاز مستقیم: "+(s.evaluation.directScore??"نامشخص")+" · میانگین درس‌های ارزیابی‌شده: "+(s.evaluation.overallScore??"نامشخص")+
+   " · تعداد درس‌ها: "+s.evaluation.evaluatedCourses+" · "+
+   (s.evaluation.status==="estimated"?"برآورد از میانگین: "+s.evaluation.effectiveScore:
+    s.evaluation.status==="measured"?"ارزیابی مستقیم":"بدون شواهد کافی"):"";
   for(const k of scoreIds)form("evaluation")[k].disabled=!ok||!ek||ek!==evalKey;
   $("rule-save").disabled=!local||s.rule?.instructor!==form("teacher-rule").instructor.value||ruleKey!==form("teacher-rule").instructor.value;
   $("rule-result").textContent=s.rule&&s.rule.instructor===ruleKey?(s.rule.record?"شرایط ثبت‌شده":"شرایط ثبت نشده"):"";
@@ -191,6 +194,7 @@
  function renderOverview(s){let v;try{v=scopeOverview(s);}catch{v=null;}const box=$("overview-metrics");clearView(box);$("overview-demand").textContent="";if(!v){$("overview-note").textContent="پرونده را انتخاب و اطلاعات آن را بازخوانی کنید.";return;}
   $("overview-note").textContent="فقط داده‌های صفحه جاری · جلسات مربوط به صفحه محیط مشترک"+(v.archived?" · بایگانی و فقط خواندن":"");
   if(window.VahedchiTypedViews)window.VahedchiTypedViews.overview(box,v);else for(const [label,num] of [["درس",v.courses],["استاد",v.instructors],["گروه فیزیکی",v.groups],["جلسه فعال محیط",v.contextSessions]]){const card=document.createElement("div"),name=document.createElement("span"),value=document.createElement("strong");name.textContent=label;value.textContent=num.toLocaleString("fa-IR");card.append(name,value);box.append(card);}
+  $("overview-note").textContent+=" · جلسات قفل‌شده از میان فعال‌ها "+v.locked+" · جلسات لغوشده "+v.cancelled;
   const d=v.demand;$("overview-demand").textContent="صفحه "+d.page.toLocaleString("fa-IR")+" تقاضا: "+d.known+" درس با تقاضای مشخص، "+d.unknown+" نامشخص؛ "+d.requested+" گروه درخواستی، "+d.assigned+" گروه ثبت‌شده برای تقاضای مشخص، "+d.remaining+" باقی‌مانده، "+d.excess+" مازاد."+(d.more?" صفحات بیشتری وجود دارد.":"");
  }
  function renderAgenda(){
@@ -244,7 +248,17 @@
   clearView($("courses"));clearView($("teachers"));$("report-summary").textContent="";clearAgenda();clearEducationReview();renderOverview(s);$("context").textContent=d?.context?.name||"";
   const demands=new Map((d?.demand||[]).map(x=>[x.id,x]));
   tableRows("courses",(d?.courses||[]).map(x=>{const row=demands.get(x.id);return [x.code,x.name,x.theory100/100,x.practical100/100,row?(row.requested??"نامشخص"):"در صفحه تقاضا نیست",row?.draftGroups??"—"];}));
-  if(window.VahedchiTypedViews)window.VahedchiTypedViews.names($("teachers"),(d?.instructors||[]).map(x=>({id:x.id,name:x.name})));else for(const x of d?.instructors||[]){const li=document.createElement("li");li.textContent=x.name;$("teachers").append(li);}
+  const groups=instructorGroups(d?.instructors||[]);
+  if(window.VahedchiTypedViews)window.VahedchiTypedViews.faculty($("teachers"),groups);
+  else for(const group of groups){
+   const li=document.createElement("li"),title=document.createElement("strong"),list=document.createElement("ul");
+   title.textContent=group.title+" · "+group.people.length.toLocaleString("fa-IR");
+   for(const person of group.people){
+    const row=document.createElement("li"),name=document.createElement("bdi");
+    name.textContent=person.name;row.append(name," · "+person.detail);list.append(row);
+   }
+   li.append(title,list);$("teachers").append(li);
+  }
   values($("demand").elements.course,d?.demand||[],"انتخاب درس");
   $("page-note").textContent=d?"فهرست‌ها مستقل صفحه‌بندی می‌شوند؛ نبودن تقاضا در صفحه جاری به معنای نامشخص بودن آن نیست. تغییر صفحه انتخاب‌های عملیاتی را بازخوانی می‌کند.":"";
   detailButtons();$("first-spaces").disabled=!s.session;$("first-terms").disabled=!s.workspace;$("first-files").disabled=!s.term;
@@ -645,7 +659,7 @@
    agendaView=v;
    const courses=new Map(v.days.flatMap(d=>d.sessions.flatMap(x=>x.courses||[])).map(x=>[x.id,x]));
    values($("agenda-course"),[...courses.values()].map(x=>({id:x.id,name:x.name+" · "+x.id.slice(0,8)})),"همه درس‌ها");
-   const cohorts=[...new Set([...courses.values()].map(x=>x.cohort).filter(Boolean))];
+   const cohorts=[...new Set(v.days.flatMap(d=>d.sessions.flatMap(x=>(x.courses||[]).map(p=>p.cohort))).filter(Boolean))];
    values($("agenda-cohort"),cohorts.map(id=>({id,name:id})),"همه ورودی‌ها");
    $("agenda-mode").value=window.matchMedia("(max-width: 768px)").matches?"list":"both";const names=[...new Set(v.days.flatMap(d=>d.sessions.map(x=>x.instructor)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fa"));$("agenda-instructor").replaceChildren(new Option("همه استادان",""),...names.map(n=>new Option(n,n)));renderAgenda();$("report-summary").textContent=v.count+" جلسه در برنامه دانشجویی (پیش‌نویس)";}}
  function clearEducationReview(){$("education-review").hidden=true;$("education-review-scope").textContent="";clearView($("education-review-rows"));}

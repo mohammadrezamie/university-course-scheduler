@@ -108,6 +108,18 @@
   return copy({revision:v.revision,events:v.events,cursor:next});
  }
  // Read-only, page-local summary. Never turn a partial page or unknown demand into a whole-file total.
+ function instructorGroups(rows){
+  const labels={faculty:"هیئت علمی",visiting:"مدعو",assistant:"دستیار",external:"بیرون از گروه",unknown:"نوع همکاری نامشخص"};
+  const groups=new Map(Object.entries(labels).map(([id,title])=>[id,{id,title,people:[]}]));
+  for(const x of rows){
+   const appointment=["faculty","visiting","assistant"].includes(x.appointment)?x.appointment:"unknown";
+   const category=x.external?"external":appointment;
+   groups.get(category).people.push({id:x.id,name:x.name,
+    detail:[x.external?labels[appointment]:"",x.department||"گروه آموزشی نامشخص",
+     x.max100==null?"سقف واحد نامشخص":"سقف واحد "+(x.max100/100).toLocaleString("fa-IR")].filter(Boolean).join(" · ")});
+  }
+  return [...groups.values()].filter(x=>x.people.length);
+ }
  function scopeOverview(s){
   if(!s?.session||s.stale||!s.file||!s.details)return null;
   const d=s.details,rows=d.demand;need(Array.isArray(rows));
@@ -115,6 +127,8 @@
   for(const x of rows){need(Number.isSafeInteger(x.draftGroups)&&x.draftGroups>=0);if(x.requested===null){unknown++;continue;}
    need(Number.isSafeInteger(x.requested)&&x.requested>=0);known++;requested+=x.requested;assigned+=x.draftGroups;remaining+=Math.max(0,x.requested-x.draftGroups);excess+=Math.max(0,x.draftGroups-x.requested);}
   return {courses:d.courses.length,instructors:d.instructors.length,groups:d.offerings.length,contextSessions:d.sessions.filter(x=>x.state==="draft").length,
+   locked:d.sessions.filter(x=>x.state==="draft"&&x.locked).length,
+   cancelled:d.sessions.filter(x=>x.state==="cancelled").length,
    demand:{known,unknown,requested,assigned,remaining,excess,page:d.pages.demand.length,more:!!d.more.demand},archived:!!(s.file.archived||s.term.archived)};
  }
  // Exact session timing: reserve the whole occupied interval, do not infer missing teaching evidence.
@@ -711,6 +725,6 @@
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));need(kind==="student"||format==="weekly");const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&format==="weekly"&&type==="image/png"?"png":kind==="student"&&format==="mobile"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,explicitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,explicitComponents,planDeltas,parseRuleWindows,shiftTemplate,instructorGroups,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);

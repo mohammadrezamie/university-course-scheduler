@@ -36,3 +36,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #allocation-parts legend, #cohort-summary, #policy-result { overflow-wrap: anywhere; }
 #policy-revision textarea { inline-size: 100%; font: inherit; }
 #legacy-items pre { white-space: pre-wrap; overflow-wrap: anywhere; max-block-size: 24rem; overflow: auto; unicode-bidi: plaintext; }
+#teachers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap:1rem; padding:0; list-style:none; }
+#teachers > li { padding:1rem; background:var(--surface); border:1px solid var(--line); border-radius:12px; overflow-wrap:anywhere; }
+#teachers ul { margin-block:.5rem 0; padding-inline-start:1rem; }
+#teachers ul li + li { border-block-start:1px solid var(--line); margin-block-start:.5rem; padding-block-start:.5rem; }

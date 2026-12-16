@@ -15,7 +15,14 @@ export type ViewBridge=Readonly<{
  overview:(host:HTMLElement,model:Overview|null)=>void;
  agenda:(grid:HTMLElement,list:HTMLElement,model:Agenda,filter:AgendaFilter)=>void;
  table:(host:HTMLElement,rows:readonly (readonly (string|number)[])[])=>void;
+ faculty:(host:HTMLElement,groups:readonly FacultyGroup[])=>void;
  names:(host:HTMLElement,rows:readonly Readonly<{id:string;name:string}>[])=>void;
  clear:(host:HTMLElement)=>void;
 }>;
 declare global { interface Window { VahedchiTypedViews?:ViewBridge } }
+
+export type FacultyGroup=Readonly<{
+ id:string;
+ title:string;
+ people:readonly Readonly<{id:string;name:string;detail:string}>[];
+}>;
