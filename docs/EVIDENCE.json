@@ -2417,6 +2417,44 @@
       "limitations": "No complete notice coverage, independent license/security/institutional/host approval or release; service measurement boundaries differ.",
       "next": "Bounded nested and declared notice discovery; unresolved entries require manual provenance; fresh exact-head checks and independent review.",
       "rollback": "Keep existing main; retain historical branch and exact evidence."
+    },
+    {
+      "id": "integrated-143-nested-notice-result",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "9265b98aaf1cdb8ef39c97cac65bbf95d7c80b1a",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49701953506",
+          "outcome": "passed",
+          "scope": "Locked Rust, actual authenticated process, XLSX and extracted debug profiles"
+        },
+        {
+          "id": "49701953499",
+          "outcome": "passed",
+          "scope": "Public shell and login browser matrix"
+        },
+        {
+          "id": "49701953549",
+          "outcome": "passed",
+          "scope": "Rust supply-chain audit"
+        },
+        {
+          "id": "49701953481",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot"
+        },
+        {
+          "id": "49701953520",
+          "outcome": "failed",
+          "scope": "Optimized executable passed, three collector tests passed, nine provisional notice candidates missing"
+        }
+      ],
+      "scope": "Exact synthetic integration and notice discovery",
+      "limitations": "Nine missing notice candidates; no independent legal/security/institutional/host approvals or release",
+      "next": "Pinned upstream text and package provenance, parallel notice lane, exact checks, independent review",
+      "rollback": "Retain main and previous evidence; no live data or deployment change."
     }
   ]
 }

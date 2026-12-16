@@ -1,11 +1,12 @@
 import hashlib
+import json
 import sys
 import tempfile
 from pathlib import Path
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from scoped_notices import collect, REGISTRY
+from scoped_notices import collect, git_blob, REGISTRY
 
 
 class NoticeInput(unittest.TestCase):
@@ -76,6 +77,70 @@ class NoticeInput(unittest.TestCase):
             (package / "LICENSES").symlink_to(root, target_is_directory=True)
             with self.assertRaises(ValueError):
                 collect(metadata, root, lock)
+
+
+    def test_pinned_fallback_provenance(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            registry = root / "registry"
+            package = registry / "example-1.0.0"
+            package.mkdir(parents=True)
+            sources = root / "candidates"
+            sources.mkdir()
+            data = b"Actual upstream license candidate"
+            blob = git_blob(data)
+            (sources / (blob + ".txt")).write_bytes(data)
+            item = dict(name="example", version="1.0.0", source=REGISTRY,
+                        manifest_path=str(package / "Cargo.toml"), checksum="a" * 64, license="MIT")
+            entry = dict(name="example", version="1.0.0", checksum="a" * 64,
+                         repository="example/project", commit="b" * 40, packagePath="crate",
+                         mode="cargo-vcs", files=[dict(path="LICENSE", blob=blob, kind="upstream")])
+            vcs = package / ".cargo_vcs_info.json"
+            vcs.write_text(json.dumps({"git": {"sha1": "b" * 40}, "path_in_vcs": "crate"}))
+            metadata, lock = dict(packages=[item]), dict(package=[item])
+            coverage = []
+            text, missing = collect(metadata, registry, lock, coverage,
+                                    {("example", "1.0.0"): entry}, sources)
+            self.assertEqual(missing, [])
+            self.assertIn(data.decode(), text)
+            self.assertEqual(coverage[0]["files"][0]["provenance"]["mode"], "cargo-vcs")
+            self.assertNotIn(str(root), str(coverage))
+            for bad in [{"checksum": "c" * 64}, {"commit": "c" * 40}, {"packagePath": "other"}]:
+                with self.assertRaises(ValueError):
+                    collect(metadata, registry, lock, [], {("example", "1.0.0"): dict(entry, **bad)}, sources)
+            (sources / (blob + ".txt")).write_bytes(b"Tampered")
+            with self.assertRaises(ValueError):
+                collect(metadata, registry, lock, [], {("example", "1.0.0"): entry}, sources)
+
+    def test_legacy_matches_are_candidates_not_release_proof(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            registry = root / "registry"
+            package = registry / "example-1.0.0"
+            (package / "src").mkdir(parents=True)
+            sources = root / "candidates"
+            sources.mkdir()
+            data = b"Notice"
+            blob = git_blob(data)
+            (sources / (blob + ".txt")).write_bytes(data)
+            item = dict(name="example", version="1.0.0", source=REGISTRY,
+                        manifest_path=str(package / "Cargo.toml"), checksum="a" * 64, license="MIT")
+            (package / "build.rs").write_bytes(b"build")
+            (package / "src/lib.rs").write_bytes(b"lib")
+            entry = dict(name="example", version="1.0.0", checksum="a" * 64,
+                         repository="example/project", commit="b" * 40, packagePath="crate",
+                         mode="legacy-source-match", files=[dict(path="LICENSE", blob=blob, kind="upstream")],
+                         sourceMatches=[dict(path="build.rs", blob=git_blob(b"build")),
+                                        dict(path="src/lib.rs", blob=git_blob(b"lib"))])
+            metadata, lock = dict(packages=[item]), dict(package=[item])
+            coverage = []
+            _, missing = collect(metadata, registry, lock, coverage,
+                                 {("example", "1.0.0"): entry}, sources)
+            self.assertEqual(missing, [])
+            self.assertEqual(coverage[0]["files"][0]["provenance"]["mode"], "legacy-source-match")
+            (package / "build.rs").write_bytes(b"different")
+            with self.assertRaises(ValueError):
+                collect(metadata, registry, lock, [], {("example", "1.0.0"): entry}, sources)
 
 
 if __name__ == "__main__":

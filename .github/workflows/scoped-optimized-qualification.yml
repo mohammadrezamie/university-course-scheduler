@@ -10,6 +10,8 @@ on:
       - 'src/export-files.js'
       - 'scripts/scoped_release.py'
       - 'scripts/scoped_notices.py'
+      - 'tests/test_scoped_notices.py'
+      - 'docs/third-party-notice-candidates/**'
       - 'scripts/rust-license-inventory.cjs'
       - 'deploy/scoped/**'
       - 'contracts/release-review/**'
@@ -97,13 +99,39 @@ jobs:
           sha256sum "$crate/Cargo.lock" "$crate/typed-ui/package-lock.json" > "$evidence/source-locks.sha256"
           cp "$crate/typed-ui/typed-build.sha256" "$evidence/"
           git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-optimized-synthetic-evidence
+          path: ${{ runner.temp }}/optimized-evidence/
+          retention-days: 7
+          if-no-files-found: warn
+
+  notices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Verify the exact reviewed storage lock
+        working-directory: research/laravel-rust-storage
+        run: |
+          echo '3bd7b169745d4170cc2ac814c392ae44c47278b9331425b10f8778a6bc9c5292  Cargo.lock' | sha256sum --check --strict
       - name: Generate sanitized inventory and collect provisional license notices
         run: |
           set -eu
           umask 077
-          evidence="$RUNNER_TEMP/optimized-evidence"
+          evidence="$RUNNER_TEMP/notice-evidence"
           private="$RUNNER_TEMP/optimized-private"
-          mkdir "$private"
+          mkdir "$private" "$evidence"
+          git rev-parse HEAD > "$evidence/tested-commit.txt"
+          sha256sum research/laravel-rust-storage/Cargo.lock > "$evidence/source-lock.sha256"
           cargo +1.100.1 metadata --locked --format-version 1 --manifest-path research/laravel-rust-storage/Cargo.toml > "$private/metadata.json"
           node scripts/rust-license-inventory.cjs < "$private/metadata.json" > "$evidence/rust-inventory.json"
           registry="$(python3 - "$private/metadata.json" <<'PY'
@@ -121,7 +149,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-optimized-synthetic-evidence
-          path: ${{ runner.temp }}/optimized-evidence/
+          name: scoped-notice-candidate-evidence
+          path: ${{ runner.temp }}/notice-evidence/
           retention-days: 7
           if-no-files-found: warn
