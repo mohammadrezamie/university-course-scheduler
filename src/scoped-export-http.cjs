@@ -26,16 +26,24 @@ function snapshot(port,host,origin,cookie,query,signal){
  return new Promise((resolve,reject)=>{
   const data=JSON.stringify(query);
   const req=http.request({hostname:"127.0.0.1",port,path:"/scoped/v1/report/snapshot",method:"POST",signal,headers:{host,origin,cookie,"content-type":"application/json","content-length":Buffer.byteLength(data),accept:"application/json"}},res=>{
+   const upstreamFailure=()=>reject(new HttpError(502));
+   res.on("error",upstreamFailure);res.on("aborted",upstreamFailure);
    if(res.statusCode!==200){res.resume();return reject(new HttpError([401,403,404,409,422,429].includes(res.statusCode)?res.statusCode:502));}
-   if(res.headers["cache-control"]!=="no-store"||!String(res.headers["content-type"]).startsWith("application/json")){res.destroy();return reject(new HttpError(502));}
+   const mime=String(res.headers["content-type"]||"").split(";")[0].trim().toLowerCase();
+   if(!oneHeader(res,"cache-control")||res.headers["cache-control"]!=="no-store"||
+      !oneHeader(res,"content-type")||mime!=="application/json"||
+      res.headers["set-cookie"]!==undefined||res.headers["content-disposition"]!==undefined){
+    res.destroy();return reject(new HttpError(502));
+   }
    const chunks=[];let total=0;
    res.on("data",chunk=>{total+=chunk.length;if(total>MAX_SNAPSHOT){res.destroy();reject(new HttpError(413));}else chunks.push(chunk);});
-   res.on("error",reject);res.on("end",()=>{try{
+   res.on("end",()=>{try{
+    requireStatus(res.complete,502);
     const x=JSON.parse(Buffer.concat(chunks).toString("utf8"));
     requireStatus(x.schema==="scoped-report-v1"&&x.publicationAllowed===false&&x.audience===query.audience&&x.space===query.space&&x.term===query.term&&x.file===query.file&&x.revision===query.expectedRevision&&x.termRevision===query.expectedTermRevision&&x.fileRevision===query.expectedFileRevision,502);
     resolve(x);
    }catch(e){reject(e instanceof HttpError?e:new HttpError(502));}});
-  });req.on("error",reject);req.end(data);
+  });req.on("error",()=>reject(new HttpError(502)));req.end(data);
  });
 }
 function attachment(audience,body,rev){
