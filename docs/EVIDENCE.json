@@ -2341,10 +2341,43 @@
           "scope": "55 locked Rust tests, browser contract, actual 205-file/18-context/210-session process, five-editor workload, encrypted backup/verify/restore, exact all-report readback and independent synthetic executable package/browser journey"
         }
       ],
-      "scope": "Unmerged research candidate PR #135; globally unique instructor identity across eligible files, section-weighted direct-measured quality parity, complete-physical-group scarcity-first bounded search, 205-file/18-context/210-session workload, five-editor rollback, encrypted restore and exact report readback. Common Node/Rust best plan matches analytic 46.8/50/19.2 oracle. Candidate artifact 16947650571 (29 files, debug build, publicationAllowed=false); outer ZIP SHA-256 ae5d509e290564c0e272694a28417430184f7e472f7c0ccc8ff5d8823fff0e9a, inner TAR SHA-256 f7a1a613e96036dbb97e8dfe39c213dcddf34fd5db6501286cc8a183416e67eb, binary SHA-256 e81654ffa648cdfa50a6d5b6d0627dd79d1303ac6f3cf361b632024be064e451. Visual artifact 16947301034 SHA-256 91bc998f3a5b9181566c7ed6405c60c67af7fea0a92d54a7949f306b1fc76179.",
-      "limitations": "Synthetic debug build and synthetic records only; no production SLA or institutional approval. The 18 contexts are independent, not a joint cross-context optimizer. Node pure-solver and Rust authenticated HTTP CPU/latency/RSS measurements have different boundaries and must not be interpreted as direct speed equivalence. The candidate artifact explicitly sets publicationAllowed=false. PR #135 remains draft, no independent PR review has been submitted/requested, and issue #111 remains open until independent review and merge. No production authorization.",
-      "next": "Obtain independent review of the exact 5150e0a code, tests, objective, evidence and artifact; address any review findings and rerun exact-head CI. Only after approval merge PR #135 with Closes #111, verify GitHub closes #111 and update the live issue dashboard. Keep production/security, institutional academic approval, private device/print acceptance and joint cross-context semantics as separate release gates.",
-      "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
+      "scope": "Unmerged research candidate PR #135; globally unique instructor identity across eligible files, section-weighted direct-measured quality parity, complete-physical-group scarcity-first bounded search, 205-file/18-context/210-session workload, five-editor rollback, encrypted restore and exact report readback. Common Node/Rust best plan matches analytic 46.8/50/19.2 oracle. Candidate artifact 16947650571 (29 files, debug build, publicationAllowed=false); outer ZIP SHA-256 ae5d509e290564c0e272694a28417430184f7e472f7c0ccc8ff5d8823fff0e9a, inner TAR SHA-256 f7a1a613e96036dbb97e8dfe39c213dcddf34fd5db6501286cc8a183416e67eb, binary SHA-256 e81654ffa648cdfa50a6d5b6d0627dd79d1303ac6f3cf361b632024be064e451. Visual artifact 16947301034 SHA-256 91bc998f3a5b9181566c7ed6405c60c67af7fea0a92d54a7949f306b1fc76179. Historical predecessor; code now integrated in #136 (research candidate).",
+      "limitations": "Synthetic debug build and synthetic records only; no production SLA or institutional approval. The 18 contexts are independent, not a joint cross-context optimizer. Node pure-solver and Rust authenticated HTTP CPU/latency/RSS measurements have different boundaries and must not be interpreted as direct speed equivalence. The candidate artifact explicitly sets publicationAllowed=false. PR #135 remains draft, no independent PR review has been submitted/requested, and issue #111 remains open until independent review and merge. No production authorization. Superseding #136 merged only the bounded #115 delivery; no #111 independent approval or closure.",
+      "next": "Review the integrated exact code and remaining #111 acceptance, correct findings and rerun checks. Do not independently merge historical #135; keep #111 open until full acceptance.",
+      "rollback": "Preserve the Node reference; use reviewed revert of the merged research candidate if required, never unapproved real-data rollback."
+    },
+    {
+      "id": "scoped-premium-rtl-delivery-115",
+      "decision": "VC-017",
+      "pr": 136,
+      "head": "f79d29f6c7f8624b48b494add9274869de32c17d",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49685032728",
+          "outcome": "passed",
+          "scope": "55 Rust tests, typed UI and browser contracts, actual Chromium, 205-file workload, 46-file preflight and extracted typed/native replay"
+        },
+        {
+          "id": "49685032804",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot"
+        },
+        {
+          "id": "49685032836",
+          "outcome": "passed",
+          "scope": "Decision/evidence consistency"
+        },
+        {
+          "id": "49685849386",
+          "outcome": "passed",
+          "scope": "Issue-driven delivery linkage"
+        }
+      ],
+      "scope": "Bounded #115 RTL workspace and branding technical acceptance, exact rendered synthetic viewport matrix independently inspected by the implementing assistant; PR merged ea820fc00b8bc3c8a16634fa74642c8b4ee7d392, actual #115 closure verified. 17/25 deliveries closed.",
+      "limitations": "No independent reviewer, formal WCAG or owner visual signoff, private institutional/print approval or production authorization; #105 #109 #111 #112 #116 #117 #118 #119 remain open.",
+      "next": "Reconcile stacked #137 UI resource qualification and proceed through separate independent security, planner, academic, operator and release gates.",
+      "rollback": "Keep the Node reference; reviewed revert only, no unapproved live data or deployment."
     }
   ]
 }
