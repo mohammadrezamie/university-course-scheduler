@@ -5,6 +5,7 @@ on:
       - validation/v1-combined-runtime
       - validation/v1-combined-reports
       - validation/v1-report-structure
+      - validation/v1-combined-evidence
   pull_request:
     paths:
       - '.github/workflows/scoped-combined-runtime.yml'
@@ -16,6 +17,8 @@ on:
       - 'tests/scoped-combined-report-fixture.cjs'
       - 'tests/inspect_combined_reports.py'
       - 'tests/test_inspect_combined_reports.py'
+      - 'scripts/verify_combined_evidence.py'
+      - 'tests/test_verify_combined_evidence.py'
       - 'deploy/scoped/**'
       - 'deploy/renderer-lock/**'
       - 'research/laravel-rust-storage/**'
@@ -47,7 +50,9 @@ jobs:
         with:
           python-version: '3.12.12'
       - name: Verify independent report parser negative fixtures
-        run: python3 -m unittest discover -s tests -p test_inspect_combined_reports.py
+        run: |
+          python3 -m unittest discover -s tests -p test_inspect_combined_reports.py
+          python3 -m unittest discover -s tests -p test_verify_combined_evidence.py
       - name: Build exact typed assets
         working-directory: research/laravel-rust-storage/typed-ui
         run: |
@@ -93,6 +98,7 @@ jobs:
           bash scripts/scoped_renderer_rehearsal.sh "$RUNNER_TEMP/combined-evidence"
           printf '%s\n' "$sha" > "$RUNNER_TEMP/combined-evidence/native-debug-archive.sha256"
           node scripts/scoped-candidate-artifact.cjs verify "$VAHEDCHI_COMBINED_DEBUG_CANDIDATE"
+          python3 scripts/verify_combined_evidence.py "$RUNNER_TEMP/combined-evidence" "$commit" "$sha" "$(sha256sum "$VAHEDCHI_COMBINED_DEBUG_CANDIDATE/bin/vahedchi-laravel-storage-research" | cut -d ' ' -f1)" > "$RUNNER_TEMP/combined-evidence/verified-combined-evidence.json"
           git diff --exit-code
       - uses: actions/upload-artifact@v4
         if: always()

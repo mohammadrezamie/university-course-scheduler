@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Draft strict combined evidence completeness gate — #112 / #116 / #118
+
+Exact integrated fd68f0f combined runtime run 49908120603 passed, as did renderer reproducibility; independent report parser negative fixture step on 447de33 also passed, full run pending at inspection. Add explicit same-commit combined evidence gate on a separate branch, verifying native archive/binary digests against independently supplied local build inputs, renderer manifest and lock digests, sandbox/entrypoint/audit evidence, all combined probe counts and report structural/privacy results. Missing, malformed, duplicate or contradictory evidence fails CI; thirteen mutation/missing-file checks authored. Output sanitized evidence index only, never archive, report or credentials. Existing active qualification preserved. This is a lab evidence consistency check, not independent review or release approval. New CI pending; no deployment or closure.
+
+
 ## Draft independent structural inspection of combined reports — #112 / #116 / #117
 
 Extend qualified combined report fixture with a second implementation using Python standard-library ZIP/XML/PNG parsing on actual authenticated attachment bytes. Verify education workbook exact part inventory, no external relationships/formulas, 15 editable columns, row height bounds, RTL/frozen header, grouped capacity merge, A4 landscape, repeated rows 1–7, exact print area, page numbering and numeric zero capacity; student workbook excludes education-only note and program code. Check every PNG chunk CRC, bounds and end marker, weekly dimensions and seven mobile widths. Private files are created only after successful synthetic auth/denial replay and deleted immediately; evidence contains structural results only, no report bytes, data or credentials. Add independent parser negative tests for malformed PNG, ZIP traversal/compression and XML entity input. Separate branch preserves active main-target qualification. No actual Excel/physical print or institutional review claim; new CI pending, no deployment or closure.
