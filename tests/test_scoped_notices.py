@@ -139,7 +139,7 @@ class NoticeInput(unittest.TestCase):
             self.assertEqual(missing, [])
             self.assertEqual(coverage[0]["files"][0]["provenance"]["mode"], "legacy-source-match")
             (package / "build.rs").write_bytes(b"different")
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, r"example-1\.0\.0 build\.rs: expected [0-9a-f]{40}, observed [0-9a-f]{40}"):
                 collect(metadata, registry, lock, [], {("example", "1.0.0"): entry}, sources)
 
 

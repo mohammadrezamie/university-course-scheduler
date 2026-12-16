@@ -139,7 +139,7 @@
       "version": "0.4.0",
       "checksum": "ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6",
       "repository": "retep998/winapi-rs",
-      "commit": "796a8e6c2971dc2ff1bcff166e6671284f9b5b6b",
+      "commit": "4ac6c90e4ab92850c78b6103137290fe4ab9d273",
       "packagePath": "i686",
       "mode": "legacy-source-match",
       "files": [
@@ -157,11 +157,11 @@
       "sourceMatches": [
         {
           "path": "build.rs",
-          "blob": "cd3f2dfdd9449cab0a1e04f0f621d9bc98f1af98"
+          "blob": "7130b307eaf3878398e95fdf882008775a7492f8"
         },
         {
           "path": "src/lib.rs",
-          "blob": "acd18d012d85f12e67573dd80710b5c21deb7e12"
+          "blob": "3b7f827d8f03ed1b991c9f149288bd73569a3177"
         }
       ]
     },
@@ -170,7 +170,7 @@
       "version": "0.4.0",
       "checksum": "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f",
       "repository": "retep998/winapi-rs",
-      "commit": "796a8e6c2971dc2ff1bcff166e6671284f9b5b6b",
+      "commit": "4ac6c90e4ab92850c78b6103137290fe4ab9d273",
       "packagePath": "x86_64",
       "mode": "legacy-source-match",
       "files": [
@@ -188,11 +188,11 @@
       "sourceMatches": [
         {
           "path": "build.rs",
-          "blob": "cd81924a83750d80a86ff1c7029e59af50b0a0b7"
+          "blob": "a655b7c9e0797586874273c7c96c64e90f0c331a"
         },
         {
           "path": "src/lib.rs",
-          "blob": "acd18d012d85f12e67573dd80710b5c21deb7e12"
+          "blob": "3b7f827d8f03ed1b991c9f149288bd73569a3177"
         }
       ]
     }

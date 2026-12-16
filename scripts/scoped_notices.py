@@ -65,8 +65,11 @@ def fallback_candidates(package, lock_entry, entry, root):
         require(len(matches) == 2 and {f["path"] for f in matches} == {"build.rs", "src/lib.rs"},
                 "Invalid legacy source evidence")
         for f in matches:
-            require(GIT_BLOB.fullmatch(f["blob"]) and git_blob(read_confined(package, f["path"])) == f["blob"],
-                    "Legacy source evidence mismatch")
+            require(GIT_BLOB.fullmatch(f["blob"]), "Invalid legacy source blob")
+            actual = git_blob(read_confined(package, f["path"]))
+            require(actual == f["blob"],
+                    f"Legacy source evidence mismatch: {entry['name']}-{entry['version']} "
+                    f"{f['path']}: expected {f['blob']}, observed {actual}")
     else:
         raise ValueError("Unsupported candidate provenance mode")
     require(0 < len(entry["files"]) <= 8, "Invalid fallback notice count")

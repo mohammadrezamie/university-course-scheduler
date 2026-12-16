@@ -2455,6 +2455,39 @@
       "limitations": "Nine missing notice candidates; no independent legal/security/institutional/host approvals or release",
       "next": "Pinned upstream text and package provenance, parallel notice lane, exact checks, independent review",
       "rollback": "Retain main and previous evidence; no live data or deployment change."
+    },
+    {
+      "id": "integrated-143-legacy-notice-mismatch",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "5f968c34eaba60fecb7bcb2d9a84ca1f70d3cf12",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49704404862",
+          "outcome": "failed",
+          "scope": "Parallel notice job: five regression tests passed, legacy source mismatch; optimized job in progress when inspected"
+        },
+        {
+          "id": "49704404923",
+          "outcome": "passed",
+          "scope": "Public shell visual matrix"
+        },
+        {
+          "id": "49704404935",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot"
+        },
+        {
+          "id": "49704404878",
+          "outcome": "passed",
+          "scope": "Decision/evidence consistency"
+        }
+      ],
+      "scope": "Pinned legacy package notice provenance",
+      "limitations": "Exact package match not yet verified for both Windows entries; candidate-only license coverage; independent approvals absent.",
+      "next": "Pin earlier upstream source identity, preserve exact comparisons, rerun notice and full matrix.",
+      "rollback": "Keep previous main and historical evidence, no runtime changes."
     }
   ]
 }
