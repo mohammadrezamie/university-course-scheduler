@@ -1,6 +1,6 @@
 "use strict";
 (()=>{
- const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows,scopeOverview,studentAgenda,educationReview,filterFilePage,filterHistoryPage}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
+ const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
  const status=(text,code="ok")=>{$("status").textContent=text;$("status").dataset.state=code;};
  const navLinks=[...document.querySelectorAll(".section-nav a")];
  const clearNav=()=>navLinks.forEach(link=>link.removeAttribute("aria-current"));
@@ -142,7 +142,7 @@
   const key=s.session&&!s.stale&&s.term?JSON.stringify([s.workspace.id,s.workspace.revision,s.term.id,s.term.revision,s.filePage,s.files.map(x=>x.id)]):null;
   const input=$("file-search");if(key!==fileFilterKey||key===null)input.value="";fileFilterKey=key;
   const matches=filterFilePage(s.files,input.value),selected=s.files.find(x=>x.id===s.file?.id),rows=selected&&!matches.some(x=>x.id===selected.id)?[selected,...matches]:matches;
-  values($("files"),rows.map(x=>({...x,name:x.name+(x.archived?" (بایگانی)":"")})),"انتخاب پرونده",s.file?.id);
+  values($("files"),rows.map(x=>({...x,name:fileDisplayName(x)})),"انتخاب پرونده",s.file?.id);
   input.disabled=!key;$("file-page-note").textContent=key?(s.filePage?"صفحه "+s.filePage:"فهرست پس از تغییر؛ برای مرور کامل از صفحه اول شروع کنید")+" · "+matches.length+" از "+s.files.length+" پرونده این صفحه"+(s.fileCursor?" · صفحه بعد موجود است":"")+(selected&&!matches.some(x=>x.id===selected.id)?" · پرونده انتخاب‌شده حفظ شده":""):"";
  }
  $("file-search").oninput=()=>renderFileFilter(c.state());

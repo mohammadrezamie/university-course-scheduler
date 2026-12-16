@@ -47,10 +47,12 @@
   const shift=x=>({...x,startMinute:x.startMinute+delta,endMinute:x.endMinute+delta});
   return {...copy(source),day,startMinute,endMinute,segments:source.segments.map(shift),breaks:source.breaks.map(shift)};
  }
+ // The visible archived suffix is searchable too; keep identity and stored names unchanged.
+ const fileDisplayName=x=>x.name+(x.archived?" (بایگانی)":"");
  // Filter only the currently authorized page; normalization is for matching, never identity.
  function filterFilePage(rows,query){
   const norm=x=>digits(x).normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u064b-\u065f\u0670\u0640\u200c\u200d]/g,'').replace(/\s+/g,' ').toLowerCase();
-  const q=norm(query);return rows.filter(x=>norm(x.name).includes(q));
+  const q=norm(query);return rows.filter(x=>norm(x.name).includes(q)||norm(fileDisplayName(x)).includes(q));
  }
  // Read only explicitly scoped history. Search metadata, never silently search private before/after values.
  function filterHistoryPage(rows,query,role){
@@ -447,6 +449,6 @@
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));need(kind==="student"||format==="weekly");const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&format==="weekly"&&type==="image/png"?"png":kind==="student"&&format==="mobile"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,educationReview,filterFilePage,filterHistoryPage};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);

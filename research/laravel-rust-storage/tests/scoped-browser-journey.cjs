@@ -279,7 +279,15 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const seen=new Set(),pageIDs=()=>a.locator("#files option").evaluateAll(xs=>xs.map(x=>x.value).filter(Boolean));let pages=0,prior=[];
   for(;;){const ids=await pageIDs();assert.ok(ids.length<=50);for(const id of ids){assert.ok(!seen.has(id));seen.add(id);}pages++;if(!(await a.locator("#more-files").isVisible()))break;prior=ids;await a.locator("#more-files").click();await wait(a,"انجام شد");}
   assert.ok(pages>=5);assert.ok([...created].every(id=>seen.has(id)));await a.locator("#previous-files").click();await wait(a,"انجام شد");assert.deepEqual(await pageIDs(),prior);
-  const filterName=(await a.locator("#files option").nth(1).textContent()).replace(/ک/g,"ك");await a.locator("#file-search").fill(filterName);assert.ok((await pageIDs()).length>=1);await a.locator("#file-search").fill("no synthetic match !");assert.equal((await pageIDs()).length,0);await a.locator("#file-search").fill("");assert.deepEqual(await pageIDs(),prior);
+  // Select an explicitly created active fixture, not whichever random UUID sorts first.
+  const filterFixture=await a.locator("#files option").evaluateAll(xs=>xs.map(x=>({id:x.value,label:x.textContent})).find(x=>x.label.includes("پرونده مصنوعی")&&x.label.includes("کد")));assert.ok(filterFixture&&created.has(filterFixture.id));
+  const filterName=filterFixture.label.replace(/ک/g,"ك");await a.locator("#file-search").fill(filterName);assert.deepEqual(await pageIDs(),[filterFixture.id]);await a.locator("#file-search").fill("no synthetic match !");assert.equal((await pageIDs()).length,0);await a.locator("#file-search").fill("");assert.deepEqual(await pageIDs(),prior);
+  // The archived display label must also be searchable, regardless of UUID page order.
+  await a.locator("#first-files").click();await wait(a,"انجام شد");let archivedPage=0;
+  for(;;){archivedPage++;if((await pageIDs()).includes(id))break;assert.ok(archivedPage<pages&&await a.locator("#more-files").isVisible());await a.locator("#more-files").click();await wait(a,"انجام شد");}
+  const archiveLabel=await a.locator("#files option[value=\'"+id+"\']").textContent();assert.ok(archiveLabel.includes("(بایگانی)"));const beforeArchiveFilter=await pageIDs();await a.locator("#file-search").fill(archiveLabel.replace(/ی/g,"ي"));assert.ok((await pageIDs()).includes(id));await a.locator("#file-search").fill("");assert.deepEqual(await pageIDs(),beforeArchiveFilter);
+  // Return to the penultimate page so the stale previous-page request remains valid.
+  await a.locator("#first-files").click();await wait(a,"انجام شد");for(let i=1;i<pages-1;i++){await a.locator("#more-files").click();await wait(a,"انجام شد");}assert.deepEqual(await pageIDs(),prior);
   await call("file/create",{space:space.id,term:term.id,expectedRevision:listRev,expectedTermRevision:corrected.termRevision,name:"Synthetic concurrent file page"},mgr);
   await a.locator("#previous-files").click();await wait(a,"اطلاعات تغییر کرده");assert.equal((await pageIDs()).length,0);assert.equal(await a.locator("#file-search").inputValue(),"");assert.equal(await a.locator("#details").isVisible(),false);
   await a.locator("#logout").click();await wait(a,"خروج انجام شد");assert.ok(!(await managerContext.cookies()).some(c=>c.name==="__Host-vahedchi-research"));
