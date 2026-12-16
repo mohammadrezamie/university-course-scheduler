@@ -252,6 +252,86 @@ def stage(path, expected_sha, commit, destination, *, release=False, runtime_onl
             shutil.rmtree(destination)
             raise
 
+def verify_runtime(root, receipt_sha, archive_sha, commit):
+    """Read-only exact projection check; caller obtains all three identities off-host.
+
+    The tree must be stopped, immutable and controlled by a trusted owner.
+    No approval, host permission mapping, renderer verification or activation.
+    """
+    require(HEX.fullmatch(receipt_sha) and HEX.fullmatch(archive_sha) and COMMIT.fullmatch(commit),
+            "Trusted runtime identities required")
+    root = Path(root)
+    require(root.is_absolute() and root == root.resolve(), "Canonical runtime root required")
+    allowed = RUNTIME_FILES | {RUNTIME_RECEIPT}
+    directories = {str(d) for n in allowed for d in PurePosixPath(n).parents if str(d) != "."}
+    observed = {}
+    receipt_bytes = None
+
+    def inspect(fd, prefix, owner):
+        nonlocal receipt_bytes
+        initial = os.fstat(fd)
+        require(stat.S_ISDIR(initial.st_mode) and stat.S_IMODE(initial.st_mode) == 0o500
+                and initial.st_uid == owner, "Unsafe runtime directory")
+        names = os.listdir(fd)
+        expected = {PurePosixPath(n).name for n in allowed | directories
+                    if str(PurePosixPath(n).parent) == (prefix or ".")}
+        require(set(names) == expected, "Unexpected or missing runtime entry")
+        for name in sorted(names):
+            rel = prefix + "/" + name if prefix else name
+            if rel in directories:
+                child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                try:
+                    inspect(child, rel, owner)
+                finally:
+                    os.close(child)
+                continue
+            mode = 0o500 if rel == BIN else 0o400
+            limit = 512 * MIB if rel == BIN else 128 * 1024 if rel == RUNTIME_RECEIPT else 8 * MIB
+            item = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+            with os.fdopen(item, "rb") as stream:
+                info = os.fstat(stream.fileno())
+                require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == owner
+                        and stat.S_IMODE(info.st_mode) == mode and 0 < info.st_size <= limit,
+                        "Unsafe runtime file")
+                h, size = hashlib.sha256(), 0
+                captured = bytearray() if rel == RUNTIME_RECEIPT else None
+                while chunk := stream.read(MIB):
+                    size += len(chunk)
+                    require(size <= limit, "Runtime file limit exceeded")
+                    h.update(chunk)
+                    if captured is not None:
+                        captured.extend(chunk)
+                final = os.fstat(stream.fileno())
+                require(size == info.st_size and (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns) ==
+                        (final.st_ino, final.st_size, final.st_mtime_ns, final.st_ctime_ns),
+                        "Runtime file changed")
+                if captured is not None:
+                    require(h.hexdigest() == receipt_sha, "Untrusted runtime receipt")
+                    receipt_bytes = bytes(captured)
+                else:
+                    observed[rel] = {"path": rel, "bytes": size, "sha256": h.hexdigest(), "mode": mode}
+        final = os.fstat(fd)
+        require(set(os.listdir(fd)) == expected and
+                (initial.st_mtime_ns, initial.st_ctime_ns) == (final.st_mtime_ns, final.st_ctime_ns),
+                "Runtime directory changed")
+
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        inspect(fd, "", os.fstat(fd).st_uid)
+    finally:
+        os.close(fd)
+    require(receipt_bytes is not None and set(observed) == RUNTIME_FILES, "Incomplete runtime projection")
+    receipt = json.loads(receipt_bytes, object_pairs_hook=no_duplicates)
+    require(type(receipt) is dict and set(receipt) == {"schema", "testedCommit", "sourceArchiveSha256",
+            "syntheticOnly", "publicationAllowed", "files"} and
+            receipt["schema"] == "vahedchi-runtime-projection-v1" and receipt["testedCommit"] == commit and
+            receipt["sourceArchiveSha256"] == archive_sha and receipt["syntheticOnly"] is True and
+            receipt["publicationAllowed"] is False and type(receipt["files"]) is list and
+            all(type(x) is dict and type(x.get("bytes")) is int and type(x.get("mode")) is int for x in receipt["files"]) and
+            receipt["files"] == [observed[n] for n in sorted(RUNTIME_FILES)], "Runtime receipt mismatch")
+    return len(observed)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)

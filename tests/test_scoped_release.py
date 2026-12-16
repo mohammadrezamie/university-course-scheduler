@@ -3,6 +3,7 @@ import hashlib
 import contextlib
 import io
 import json
+import os
 import subprocess
 import tempfile
 from types import SimpleNamespace
@@ -13,7 +14,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from scoped_release import GENERATED, T, assemble, validate_typed, verify_release
-from scoped_candidate_preflight import BIN, DRAFT_NOTICE, R, ROOT, RELEASE_FILES, RUNTIME_FILES, RUNTIME_RECEIPT, layout, stage
+from scoped_candidate_preflight import BIN, DRAFT_NOTICE, R, ROOT, RELEASE_FILES, RUNTIME_FILES, RUNTIME_RECEIPT, layout, stage, verify_runtime
 import scoped_release
 
 
@@ -150,12 +151,56 @@ class ReleaseInputs(unittest.TestCase):
                     self.assertEqual(hashlib.sha256(file.read_bytes()).hexdigest(), item["sha256"])
                     self.assertEqual(file.stat().st_mode & 0o777, 0o500 if item["path"] == BIN else 0o400)
                     self.assertEqual(file.stat().st_mode & 0o777, item["mode"])
+                receipt_sha = hashlib.sha256((payload / RUNTIME_RECEIPT).read_bytes()).hexdigest()
+                def verify_projection():
+                    return verify_runtime(payload, receipt_sha, reviewed.sha256, commit)
+                self.assertEqual(verify_projection(), len(RUNTIME_FILES))
+                for wrong in [(("0" * 64), reviewed.sha256, commit),
+                              (receipt_sha, "0" * 64, commit), (receipt_sha, reviewed.sha256, "0" * 40)]:
+                    with self.assertRaises(ValueError):
+                        verify_runtime(payload, *wrong)
+                victim = payload / "LICENSE"
+                original = victim.read_bytes()
+                victim.chmod(0o600)
+                victim.write_bytes(b"tampered")
+                victim.chmod(0o400)
+                with self.assertRaises(ValueError):
+                    verify_projection()
+                victim.chmod(0o600)
+                victim.write_bytes(original)
+                with self.assertRaises(ValueError):
+                    verify_projection()
+                victim.chmod(0o400)
+                payload.chmod(0o700)
+                try:
+                    extra = payload / ".git"
+                    extra.mkdir()
+                    with self.assertRaises(ValueError):
+                        verify_projection()
+                    extra.rmdir()
+                    victim.unlink()
+                    with self.assertRaises(ValueError):
+                        verify_projection()
+                    victim.symlink_to(payload / RUNTIME_RECEIPT)
+                    with self.assertRaises((ValueError, OSError)):
+                        verify_projection()
+                    victim.unlink()
+                    os.link(payload / RUNTIME_RECEIPT, victim)
+                    payload.chmod(0o500)
+                    with self.assertRaises(ValueError):
+                        verify_projection()
+                    payload.chmod(0o700)
+                    victim.unlink()
+                    victim.write_bytes(original)
+                    victim.chmod(0o400)
+                finally:
+                    payload.chmod(0o500)
+                self.assertEqual(verify_projection(), len(RUNTIME_FILES))
                 with self.assertRaises(FileExistsError):
                     stage(reviewed.archive, reviewed.sha256, commit, dest, release=True, runtime_only=True)
                 self.assertEqual(json.loads((payload / RUNTIME_RECEIPT).read_bytes()), receipt)
             finally:
                 if dest.exists():
-                    import os
                     for directory, _, _ in os.walk(dest):
                         os.chmod(directory, 0o700)
 

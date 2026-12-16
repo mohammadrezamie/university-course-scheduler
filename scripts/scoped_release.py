@@ -13,8 +13,8 @@ import tempfile
 import tomllib
 
 from scoped_candidate_preflight import (
-    BIN, COMMIT, DRAFT_NOTICE, HEX, MANIFEST, MIB, R, ROOT, T,
-    authenticated_snapshot, inspect_snapshot, layout, no_duplicates, require, stage,
+    BIN, COMMIT, DRAFT_NOTICE, HEX, MANIFEST, MIB, R, ROOT, T, RUNTIME_RECEIPT,
+    authenticated_snapshot, inspect_snapshot, layout, no_duplicates, require, stage, verify_runtime,
 )
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -134,13 +134,18 @@ def promote(args):
     stage(args.archive, args.sha256, args.commit, args.destination, release=True, runtime_only=runtime_only)
     print("Signed reviews matched. Private runtime projection staged." if runtime_only else
           "Signed reviews matched. Private candidate staged.")
+    if runtime_only:
+        root = args.destination / ROOT
+        receipt_sha = digest(bounded(root / RUNTIME_RECEIPT, 128 * 1024))
+        verify_runtime(root, receipt_sha, args.sha256, args.commit)
+        print("Runtime receipt SHA-256: " + receipt_sha)
     print("Activation remains disabled.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("assemble", "verify", "promote", "rehearse", "verify-rehearsal"):
+    for action in ("assemble", "verify", "promote", "rehearse", "verify-rehearsal", "verify-runtime"):
         command = commands.add_parser(action)
         command.add_argument("archive", type=Path)
         command.add_argument("--commit", required=True)
@@ -150,6 +155,8 @@ if __name__ == "__main__":
             command.add_argument("--licenses", type=Path, required=True)
         else:
             command.add_argument("--sha256", required=True)
+        if action == "verify-runtime":
+            command.add_argument("--receipt-sha256", required=True, help="Trusted off-host receipt digest")
         if action == "promote":
             command.add_argument("--runtime-only", action="store_true", help="Stage only runtime files and a derived receipt; never activate")
             command.add_argument("--scope-sha256", required=True)
@@ -158,6 +165,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.action == "promote":
         promote(args)
+    elif args.action == "verify-runtime":
+        count = verify_runtime(args.archive, args.receipt_sha256, args.sha256, args.commit)
+        print(f"Runtime projection verified: {count} exact payload files. Activation remains disabled.")
     elif args.action in ("assemble", "rehearse"):
         assemble(args, rehearsal=args.action == "rehearse")
     else:
