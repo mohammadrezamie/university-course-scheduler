@@ -90,19 +90,26 @@ function privateExternal(file, decisions) {
 
 module.exports = { checkAdmission, verifyCiEvidence, requiredWorkflowPaths };
 if (require.main === module) {
-  try {
-    const [scopeFile, trustedFile, trustFile, decisions, checkpointFile, ciFile, policyFile, ...rest] = process.argv.slice(2);
+  (async () => {
+    const { collectCiEvidence, githubReader } = require("./cd-github-evidence.cjs");
+    const [scopeFile, trustedFile, trustFile, decisions, checkpointFile, policyFile, ...rest] = process.argv.slice(2);
     assert.equal(rest.length, 0);
     assert.equal(decisions, fs.realpathSync(decisions));
-    const files = [scopeFile, trustedFile, trustFile, checkpointFile, ciFile, policyFile]
+    const files = [scopeFile, trustedFile, trustFile, checkpointFile, policyFile]
       .map(file => privateExternal(file, decisions));
     assert.equal(new Set(files).size, files.length);
-    console.log(JSON.stringify(checkAdmission({ rawScope: readScope(scopeFile),
-      trustedScope: readPrivate(trustedFile), trust: readPrivate(trustFile),
-      decisions, checkpoint: readPrivate(checkpointFile),
-      ciEvidence: readPrivate(ciFile), policy: readPrivate(policyFile) })));
-  } catch {
+    const rawScope = readScope(scopeFile), trustedScope = readPrivate(trustedFile);
+    const policy = readPrivate(policyFile);
+    assert.equal(policy.enabled, true);
+    const bound = validateLiveScope(rawScope, trustedScope);
+    const read = await githubReader(process.env.GITHUB_TOKEN);
+    const ciEvidence = await collectCiEvidence({ commit: bound.commit,
+      requiredPaths: policy.requiredWorkflows, read });
+    console.log(JSON.stringify(checkAdmission({ rawScope, trustedScope,
+      trust: readPrivate(trustFile), decisions, checkpoint: readPrivate(checkpointFile),
+      ciEvidence, policy })));
+  })().catch(() => {
     console.error("Deployment admission preflight refused.");
     process.exitCode = 1;
-  }
+  });
 }
