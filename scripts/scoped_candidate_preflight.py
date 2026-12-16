@@ -252,12 +252,30 @@ def stage(path, expected_sha, commit, destination, *, release=False, runtime_onl
             shutil.rmtree(destination)
             raise
 
-def verify_runtime(root, receipt_sha, archive_sha, commit):
+def verify_runtime(root, receipt_sha, archive_sha, commit, *, mapped_owner=None, mapped_group=None):
     """Read-only exact projection check; caller obtains all three identities off-host.
 
     The tree must be stopped, immutable and controlled by a trusted owner.
-    No approval, host permission mapping, renderer verification or activation.
+    Private transfer modes remain the default. Explicit mapped verification
+    checks a separately materialized read-only service-group projection against
+    the original authenticated receipt; it does not change or activate it.
+    Caller must separately review parent directories, service group membership,
+    mount policy, renderer dependencies and service isolation.
     """
+    mapped = mapped_owner is not None or mapped_group is not None
+    require(not mapped or (type(mapped_owner) is int and mapped_owner >= 0
+            and type(mapped_group) is int and mapped_group > 0),
+            "Explicit trusted mapped owner and non-root group required")
+    if mapped:
+        require(hasattr(os, "listxattr"), "Mapped verification requires Linux ACL inspection")
+
+    def mapping(fd, info):
+        if mapped:
+            require(info.st_uid == mapped_owner and info.st_gid == mapped_group,
+                    "Unexpected mapped owner or group")
+            require(not any(name in ("system.posix_acl_access", "system.posix_acl_default")
+                            for name in os.listxattr(fd)), "Unexpected mapped ACL")
+
     require(HEX.fullmatch(receipt_sha) and HEX.fullmatch(archive_sha) and COMMIT.fullmatch(commit),
             "Trusted runtime identities required")
     root = Path(root)
@@ -270,8 +288,9 @@ def verify_runtime(root, receipt_sha, archive_sha, commit):
     def inspect(fd, prefix, owner):
         nonlocal receipt_bytes
         initial = os.fstat(fd)
-        require(stat.S_ISDIR(initial.st_mode) and stat.S_IMODE(initial.st_mode) == 0o500
+        require(stat.S_ISDIR(initial.st_mode) and stat.S_IMODE(initial.st_mode) == (0o550 if mapped else 0o500)
                 and initial.st_uid == owner, "Unsafe runtime directory")
+        mapping(fd, initial)
         names = os.listdir(fd)
         expected = {PurePosixPath(n).name for n in allowed | directories
                     if str(PurePosixPath(n).parent) == (prefix or ".")}
@@ -291,8 +310,9 @@ def verify_runtime(root, receipt_sha, archive_sha, commit):
             with os.fdopen(item, "rb") as stream:
                 info = os.fstat(stream.fileno())
                 require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == owner
-                        and stat.S_IMODE(info.st_mode) == mode and 0 < info.st_size <= limit,
-                        "Unsafe runtime file")
+                        and stat.S_IMODE(info.st_mode) == (mode | (mode >> 3) if mapped else mode)
+                        and 0 < info.st_size <= limit, "Unsafe runtime file")
+                mapping(stream.fileno(), info)
                 h, size = hashlib.sha256(), 0
                 captured = bytearray() if rel == RUNTIME_RECEIPT else None
                 while chunk := stream.read(MIB):
@@ -302,6 +322,7 @@ def verify_runtime(root, receipt_sha, archive_sha, commit):
                     if captured is not None:
                         captured.extend(chunk)
                 final = os.fstat(stream.fileno())
+                mapping(stream.fileno(), final)
                 require(size == info.st_size and (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns) ==
                         (final.st_ino, final.st_size, final.st_mtime_ns, final.st_ctime_ns),
                         "Runtime file changed")
@@ -311,6 +332,7 @@ def verify_runtime(root, receipt_sha, archive_sha, commit):
                 else:
                     observed[rel] = {"path": rel, "bytes": size, "sha256": h.hexdigest(), "mode": mode}
         final = os.fstat(fd)
+        mapping(fd, final)
         require(set(os.listdir(fd)) == expected and
                 (initial.st_mtime_ns, initial.st_ctime_ns) == (final.st_mtime_ns, final.st_ctime_ns),
                 "Runtime directory changed")

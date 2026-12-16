@@ -205,6 +205,36 @@ class ReleaseInputs(unittest.TestCase):
                 with self.assertRaises(FileExistsError):
                     stage(reviewed.archive, reviewed.sha256, commit, dest, release=True, runtime_only=True)
                 self.assertEqual(json.loads((payload / RUNTIME_RECEIPT).read_bytes()), receipt)
+                # The private receipt remains unchanged. Map a disposable copy
+                # in-place for this test only; a real host uses a separate tree.
+                if hasattr(os, "listxattr") and os.getegid() > 0:
+                    uid, gid = os.geteuid(), os.getegid()
+                    for directory, _, filenames in os.walk(payload):
+                        os.chmod(directory, 0o550)
+                        for filename in filenames:
+                            entry = Path(directory) / filename
+                            entry.chmod(0o550 if entry == payload / BIN else 0o440)
+                    def mapped(**overrides):
+                        options = {"mapped_owner": uid, "mapped_group": gid, **overrides}
+                        return verify_runtime(payload, receipt_sha, reviewed.sha256, commit, **options)
+                    self.assertEqual(mapped(), len(RUNTIME_FILES))
+                    self.assertEqual(json.loads((payload / RUNTIME_RECEIPT).read_bytes()), receipt)
+                    with self.assertRaises(ValueError):
+                        verify_projection()
+                    for overrides in ({"mapped_owner": uid + 1}, {"mapped_group": gid + 1},
+                                      {"mapped_group": 0}, {"mapped_group": None}):
+                        with self.assertRaises(ValueError):
+                            mapped(**overrides)
+                    for mode in (0o400, 0o460, 0o444, 0o640):
+                        victim.chmod(mode)
+                        with self.assertRaises(ValueError):
+                            mapped()
+                    victim.chmod(0o440)
+                    payload.chmod(0o750)
+                    with self.assertRaises(ValueError):
+                        mapped()
+                    payload.chmod(0o550)
+                    self.assertEqual(mapped(), len(RUNTIME_FILES))
             finally:
                 if dest.exists():
                     for directory, _, _ in os.walk(dest):

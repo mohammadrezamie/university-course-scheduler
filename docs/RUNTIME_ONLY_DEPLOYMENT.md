@@ -15,3 +15,32 @@ python3 scoped_release.py verify-runtime /absolute/private/vahedchi-scoped-candi
 The verifier checks a stopped private tree: exact entries, single owner, modes, no symlinks/hardlinks, byte bounds, digests and trusted identities. It does not activate or approve publication. Synthetic-only and publication-disabled flags remain mandatory. See [release profile](SCOPED_RELEASE_PROFILE.md).
 
 Prepare pinned Node 26.15.0, Playwright 1.66.0 and compatible Chromium and native libraries off-host; renderer payload packaging, license review, permission mapping and isolated host rehearsal are outstanding. Keep SQLite data, private configuration, credentials, backups and logs outside immutable release roots. Review atomic activation, health and compatible rollback separately. No production authorization or confidential data in Git.
+
+## Separate service permission projection (proposed; not host acceptance)
+
+Keep the original private receipt and tree unchanged (directories and executable
+0500, other entries 0400). A single operator-owned private tree is not readable
+by two unprivileged services. Prepare a separate root-owned, non-writable
+application tree with a dedicated non-root numeric group shared only by the
+writer and renderer: directories and executable 0550, regular files including
+the receipt 0440. Do not copy credentials, keys, data, logs, backups or build
+tools into this tree. Preserve the byte-identical receipt, no symlinks,
+hardlinks or POSIX extended ACLs. Use an independently verified group identity.
+
+Run from trusted verification tooling, with read access to the stopped mapped tree:
+
+```sh
+python3 scoped_release.py verify-runtime /absolute/mapped/vahedchi-scoped-candidate \
+  --commit "$REVIEWED_COMMIT" --sha256 "$REVIEWED_ARCHIVE_SHA" \
+  --receipt-sha256 "$TRUSTED_RUNTIME_RECEIPT_SHA" --mapped-group "$REVIEWED_RUNTIME_GID"
+```
+
+This optional check requires root ownership, exact group, mapped modes, no
+extended ACLs, exact content and the original off-host receipt identity.
+Without the flag, the strict private transfer verifier is unchanged.
+The operator must separately verify parent paths and mount trust, exclusive
+group membership, both systemd service identities and actual access/denial,
+the separately pinned renderer distribution and Chromium sandbox. The existing
+operator-path renderer entrypoint must be verified against the reviewed source
+before execution. No mapping, copying, service changes or activation is
+performed by the verifier. Synthetic-only; no host acceptance claimed.

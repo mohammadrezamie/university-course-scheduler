@@ -157,6 +157,7 @@ if __name__ == "__main__":
             command.add_argument("--sha256", required=True)
         if action == "verify-runtime":
             command.add_argument("--receipt-sha256", required=True, help="Trusted off-host receipt digest")
+            command.add_argument("--mapped-group", type=int, help="Explicit non-root service group GID; verify root-owned read-only mapped tree, never activate")
         if action == "promote":
             command.add_argument("--runtime-only", action="store_true", help="Stage only runtime files and a derived receipt; never activate")
             command.add_argument("--scope-sha256", required=True)
@@ -166,7 +167,8 @@ if __name__ == "__main__":
     if args.action == "promote":
         promote(args)
     elif args.action == "verify-runtime":
-        count = verify_runtime(args.archive, args.receipt_sha256, args.sha256, args.commit)
+        mapping = {} if args.mapped_group is None else {"mapped_owner": 0, "mapped_group": args.mapped_group}
+        count = verify_runtime(args.archive, args.receipt_sha256, args.sha256, args.commit, **mapping)
         print(f"Runtime projection verified: {count} exact payload files. Activation remains disabled.")
     elif args.action in ("assemble", "rehearse"):
         assemble(args, rehearsal=args.action == "rehearse")
