@@ -1,7 +1,7 @@
 "use strict";
 // Explicit synthetic-only HTTP attachment boundary; the Rust service owns all
 // authorization and projections. No public student URL or arbitrary input HTML.
-const http=require("node:http"),{educationFiles}=require("./scoped-export-bridge"),{studentPng}=require("./scoped-student-png.cjs"),{zipScopedParts}=require("./scoped-print-workbook");
+const http=require("node:http"),{educationFiles,studentFiles}=require("./scoped-export-bridge"),{studentPng}=require("./scoped-student-png.cjs"),{zipScopedParts}=require("./scoped-print-workbook");
 const ORIGIN="https://example.invalid",COOKIE="__Host-vahedchi-research",MAX_REQUEST=4096,MAX_SNAPSHOT=8*1024*1024,MAX_OUTPUT=64*1024*1024+64*512;
 const ROUTES=new Map([["/scoped/v1/download/education","education"],["/scoped/v1/download/student","student"]]);
 class HttpError extends Error{constructor(status){super("Synthetic export refused");this.status=status;}}
@@ -12,7 +12,7 @@ function stamp(body,audience){
  requireStatus(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).length===keys.length&&keys.every(k=>Object.hasOwn(body,k)),422);
  for(const k of keys.slice(0,3))requireStatus(typeof body[k]==="string"&&/^[a-f0-9]{64}$/.test(body[k]),422);
  for(const k of keys.slice(3,6))requireStatus(Number.isSafeInteger(body[k])&&body[k]>=1,422);
- if(audience==="student")requireStatus(["weekly","mobile"].includes(body.format),422);
+ if(audience==="student")requireStatus(["weekly","mobile","xlsx"].includes(body.format),422);
  const {format,...rest}=body;return {format,query:{...rest,audience}};
 }
 async function boundedBody(req){
@@ -72,10 +72,16 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly,origin=ORI
    const first=await snapshot(backendPort,host,origin,cookies[0],query,controller.signal);
    let out;
    if(audience==="education")out=attachment(audience,first,query.expectedRevision);
-   else{
+   else if(format==="xlsx"){
+    const parts=studentFiles(first).workbookParts();
+    out={bytes:zipScopedParts(parts),type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+     name:"vahedchi-student-r"+query.expectedRevision+".xlsx"};
+   }else{
     const result=await studentPng(browser,first,{format,signal:controller.signal});
     if(result.files.length===1)out={bytes:result.files[0].bytes,type:"image/png",name:"vahedchi-student-r"+query.expectedRevision+".png"};
     else{
+     requireStatus(result.mode===(format==="weekly"?"daily":"mobile"),422);
+     headers["x-vahedchi-image-mode"]=result.mode;
      const parts=new Map();for(const x of result.files){requireStatus(/^(?:mobile-)?day-[0-6](?:-part-[1-9][0-9]*)?\.png$/.test(x.name)&&!parts.has(x.name),422);parts.set(x.name,x.bytes);}
      out={bytes:zipScopedParts(parts,{maxEntryBytes:25_000_000,maxTotalBytes:MAX_OUTPUT,maxEntries:64}),type:"application/zip",name:"vahedchi-student-r"+query.expectedRevision+".zip"};
     }

@@ -18,8 +18,8 @@ module.exports=async function verifyReportClient(){
  if(q==="offering/read")return response({revision,termRevision:1,offering:{id:"o",state:"draft",publicationAllowed:false,participants:[{file:"f",course:"ca",kind:"main"},{file:"g",course:"cb",name:"Other",kind:"equivalent"}],components:[]}});
  if(q==="download/student"||q==="download/education"){
   assert.equal(b.expectedRevision,revision);assert.equal(b.expectedFileRevision,fileRevision);assert.equal(b.expectedTermRevision,1);assert.equal(b.file,"f");assert.equal(opt.cache,"no-store");assert.equal(opt.credentials,"same-origin");
-  const kind=q.split("/")[1],format=b.format??"weekly",suffix=kind==="education"?"xlsx":format==="mobile"?"zip":"png",mime={xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",zip:"application/zip",png:"image/png"};
-  const ext=binaryOverride?.suffix??suffix,headers={"cache-control":binaryOverride?.cache??"no-store","content-type":mime[ext],"content-disposition":binaryOverride?.disposition??'attachment; filename="vahedchi-'+kind+'-r'+revision+'.'+ext+'"'};
+  const kind=q.split("/")[1],format=b.format??"weekly",suffix=kind==="education"||format==="xlsx"?"xlsx":format==="mobile"?"zip":"png",mime={xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",zip:"application/zip",png:"image/png"};
+  const ext=binaryOverride?.suffix??suffix,headers={"x-vahedchi-image-mode":binaryOverride?.mode,"cache-control":binaryOverride?.cache??"no-store","content-type":mime[ext],"content-disposition":binaryOverride?.disposition??'attachment; filename="vahedchi-'+kind+'-r'+revision+'.'+ext+'"'};
   return {ok:true,status:200,headers:{get:k=>headers[k]},blob:async()=>({size:binaryOverride?.size??32})};
  }
  if(q==="report/details/read")return response({revision,fileRevision,record:records[b.kind],current:false});
@@ -34,9 +34,12 @@ module.exports=async function verifyReportClient(){
  await assert.rejects(c.saveReportDetail("header",null,{major:null,degree:null,track:null,programCode:"0017",headName:null}),e=>e.transport===true);
  assert.equal(c.state().stale,true);assert.equal(c.state().reportDetail,null);
  const reopen=async()=>{await c.refresh();await c.chooseWorkspace("w");await c.chooseTerm("t");await c.chooseFile("f");};
- await reopen();for(const [kind,format,suffix] of [["student","weekly","png"],["student","mobile","zip"],["education","weekly","xlsx"]]){const result=await c.download(kind,format);assert.equal(result.name,"vahedchi-"+kind+"-r"+revision+"."+suffix);}
+ await reopen();for(const [kind,format,suffix] of [["student","weekly","png"],["student","mobile","zip"],["student","xlsx","xlsx"],["education","weekly","xlsx"]]){const result=await c.download(kind,format);assert.equal(result.name,"vahedchi-"+kind+"-r"+revision+"."+suffix);}
+ binaryOverride={suffix:"zip",mode:"daily"};
+ assert.match((await c.download("student","weekly")).name,/\.zip$/);
+ binaryOverride=null;
  before=calls;await assert.rejects(c.download("education","mobile"));assert.equal(calls,before);
- for(const [kind,format,override] of [["student","weekly",{suffix:"zip"}],["student","mobile",{suffix:"png"}],["education","weekly",{disposition:'attachment; filename="unexpected.xlsx"'}],["student","weekly",{cache:"public"}],["student","mobile",{size:0}]]){
+ for(const [kind,format,override] of [["student","weekly",{suffix:"zip"}],["student","xlsx",{suffix:"png"}],["student","mobile",{suffix:"png"}],["education","weekly",{disposition:'attachment; filename="unexpected.xlsx"'}],["student","weekly",{cache:"public"}],["student","mobile",{size:0}]]){
   binaryOverride=override;await assert.rejects(c.download(kind,format),e=>e.transport===true);assert.equal(c.state().stale,true);assert.equal(c.state().details,null);binaryOverride=null;await reopen();
  }
  console.log("Scoped report browser client: exact metadata revisions, stale review, zero/leading-zero, omission and malformed acknowledgement checks passed ("+calls+" requests).");
