@@ -5,6 +5,15 @@ on:
       - 'research/laravel-rust-storage/**'
       - 'scripts/scoped-candidate-artifact.cjs'
       - 'scripts/scoped_candidate_preflight.py'
+      - 'scripts/scoped_release.py'
+      - 'scripts/scoped_notices.py'
+      - 'scripts/review-gates.cjs'
+      - 'deploy/scoped/**'
+      - 'contracts/release-review/**'
+      - 'tests/test_scoped_*.py'
+      - 'tests/review-gates.test.cjs'
+      - 'tests/scoped-host.test.cjs'
+      - 'package.json'
       - 'tests/test_scoped_candidate_preflight.py'
       - 'tests/scoped-candidate-artifact.test.cjs'
       - 'tests/scoped-workspace-view.test.cjs'
@@ -104,12 +113,7 @@ jobs:
           node --check research/laravel-rust-storage/browser/client.js
           node --check research/laravel-rust-storage/browser/ui.js
           node --check research/laravel-rust-storage/tests/scoped-browser-journey.cjs
-          node research/laravel-rust-storage/tests/scoped-report-client.cjs
-          node research/laravel-rust-storage/tests/scoped-rule-client.cjs
-          node tests/scoped-candidate-artifact.test.cjs
-          python3 tests/test_scoped_candidate_preflight.py
-          node tests/scoped-workspace-view.test.cjs
-          node tests/scoped-admin-client.test.cjs
+          npm run test:scoped-contracts
   storage:
     needs: typed-ui
     runs-on: ubuntu-24.04

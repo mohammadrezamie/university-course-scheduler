@@ -1,5 +1,9 @@
 # Product requirements
 
+## Integrated V1 validation — post VC-018
+
+Owner requested continuation after Codex exhausted its allocation. Preserve original implementation head `5658e4161c3c58f0e80fafad65cbb6796a0a6813` (23 commits, 70 changed files relative to main). Validation branch `validation/v1-integrated` resumes tests and fixes; no production activation or acceptance waiver. Expand the existing fast browser-contract lane to execute the entire newly added `test:scoped-contracts` suite, including signed review, release, notices and recovery fixtures, while typed build and Rust qualification run in their established lanes. Exact integrated results pending. 17/25 delivery issues closed; all eight remaining gates open. The public landing page and premium header/footer remain explicit UI work after backend functional qualification. No deadline.
+
 **VC-018 phase-specific owner direction:** The dedicated [Codex implementation-only mission](docs/CODEX_V1_IMPLEMENTATION.md) covers all code-addressable approved V1 scope, with all source committed and pushed on a dedicated branch. During that mission do not execute tests, builds, audits, lint/type checks, CI or the application; do not merge, close issues, deploy or publish. All existing acceptance gates remain mandatory for the separate validation mission. No change to product scope or verified completion count.
 
 ## Current verified delivery — #115 closed
