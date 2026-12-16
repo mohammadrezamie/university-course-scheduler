@@ -3,6 +3,7 @@ import hashlib
 import contextlib
 import io
 import json
+import subprocess
 import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -23,6 +24,24 @@ class ReleaseInputs(unittest.TestCase):
         self.assertNotEqual(layout(True), layout(False))
         self.assertFalse(any("/tests/" in path or path.endswith((".sqlite", ".env", ".pem"))
                              for path in RELEASE_FILES))
+
+    def test_promotion_requires_trusted_checkpoint(self):
+        args = SimpleNamespace(commit="a" * 40, sha256="b" * 64, scope_sha256="c" * 64,
+                               archive=Path("fixture.tar.gz"), trust=Path("trust.json"),
+                               decisions=Path("journal"), checkpoint=Path("external/checkpoint.json"),
+                               destination=Path("private-stage"))
+        with patch.object(scoped_release.subprocess, "run",
+                          side_effect=subprocess.CalledProcessError(1, ["node"])) as check, \
+                patch.object(scoped_release, "stage") as stage_mock:
+            with self.assertRaises(subprocess.CalledProcessError):
+                scoped_release.promote(args)
+            self.assertEqual(check.call_args.args[0][-2:], ["--checkpoint", str(args.checkpoint)])
+            stage_mock.assert_not_called()
+        del args.checkpoint
+        with patch.object(scoped_release, "stage") as stage_mock:
+            with self.assertRaises(AttributeError):
+                scoped_release.promote(args)
+            stage_mock.assert_not_called()
 
     def test_typed_inputs(self):
         commit = "a" * 40

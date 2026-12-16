@@ -96,7 +96,7 @@ Obtain `ARCHIVE_SHA` independently from the reviewed builder before verification
 
 ## Private journal
 
-The operator must verify authority, current mandates, key rotation/revocation, trusted clock, evidence, current complete journal and protected append-only storage independently. No reviewer identity or secret is supplied by the repository. The trust file is compact JSON mapping engineering, security, licenses, institution, operator and owner to six distinct Ed25519 SPKI public PEM strings. Keep registry and signed inputs as owner-only regular 0600 files with one link. Use a fresh canonical absolute 0700 journal directory per exact commit, archive and scope. Serialize intake, verification and staging in one controlled operator window. Keep a separate trusted sequence and digest log to detect rollback or replacement of the journal, including tail deletion.
+The operator must verify authority, current mandates, key rotation/revocation, trusted clock, evidence, current complete journal and protected append-only storage independently. No reviewer identity or secret is supplied by the repository. The trust file is compact JSON mapping engineering, security, licenses, institution, operator and owner to six distinct Ed25519 SPKI public PEM strings. Keep registry and signed inputs as owner-only regular 0600 files with one link. Use a fresh canonical absolute 0700 journal directory per exact commit, archive and scope. Serialize intake, verification and staging in one controlled operator window. The verifier and promotion command require a separate current trusted checkpoint, binding the exact commit, archive and scope to the count and SHA-256 of all authenticated records. This enforces the previously manual rollback check, including a removed final withdrawal or same-count signed record replacement. Keep the latest checkpoint in independently protected custody outside the journal. Never regenerate it from an untrusted or previously used journal; a checkpoint is not itself a signed reviewer decision. The operator must verify its freshness and authority independently.
 
 Hash the exact private scope document bytes as `SCOPE_SHA`. Include institution, term, workspace/file and policy revisions, report layout, eligibility and workload rules, intake authorization, migration plan, environment, renderer dependency hashes and rollback boundaries. A change requires a new scope and reviews. For each gate retain the raw protected evidence, assessor's authority, decision, date, limitations and evidence SHA-256. No personal data, evidence URLs or signatures in Git.
 
@@ -111,11 +111,24 @@ Use [decision schema](../contracts/release-review/v1/decision.schema.json). The 
 | operator | migrationAndRecovery, hostAndRollback |
 | owner | release, strictly after the latest other decision |
 
+For a **new, empty** journal only, initialize the protected checkpoint under an exclusive operator-controlled path outside the journal. Store the result in separate trusted custody. For an existing journal, never initialize again; obtain the current independently retained checkpoint, reconciling historical records if migrating from the previous tool.
+
 ```sh
-node scripts/review-gates.cjs "$COMMIT" "$ARCHIVE_SHA" "$SCOPE_SHA" "$TRUST" "$JOURNAL" "$SIGNED_INPUT"
-node scripts/review-gates.cjs "$COMMIT" "$ARCHIVE_SHA" "$SCOPE_SHA" "$TRUST" "$JOURNAL"
-python3 scripts/scoped_release.py promote "$PRIVATE/release.tar.gz" --commit "$COMMIT" --sha256 "$ARCHIVE_SHA" \
-  --scope-sha256 "$SCOPE_SHA" --trust "$TRUST" --decisions "$JOURNAL" --destination "$NEW_PRIVATE_STAGE"
+umask 077
+set -C
+node scripts/review-gates.cjs "$COMMIT" "$ARCHIVE_SHA" "$SCOPE_SHA" "$TRUST" "$JOURNAL" --initialize-checkpoint > "$NEW_CHECKPOINT"
 ```
 
-The first command appends one authenticated decision. The second requires an unexpired complete set with no superseding denial. A partial write or sequence gap blocks intake and promotion until reconciled with independently preserved records. The last command creates only a new private read-only review tree. Directories and the binary are mode 0500 and other files 0400. Ownership and the trusted parent remain security boundaries. Recheck decisions before any further use. An expired or withdrawn review invalidates further reliance on a previously staged artifact. No command changes a current symlink, database, service, network or publication setting. Discard an unused scratch stage under operator control. For stopped-store rollback, see the [host runbook](../deploy/scoped/README.md).
+The checkpoint is compact JSON containing schema, commit, archiveSha256, scopeSha256, entries and sha256. Before each append, independently obtain the latest trusted checkpoint; the following command checks it, authenticates the incoming decision and fsyncs the record and directory. It emits the next receipt to a fresh, exclusive path. Independently preserve the receipt and update the trusted record before any next operation. If intake succeeds but receipt storage is interrupted, stop and reconcile with the separately held signed decision and journal; do not generate a replacement checkpoint blindly.
+
+```sh
+node scripts/review-gates.cjs "$COMMIT" "$ARCHIVE_SHA" "$SCOPE_SHA" "$TRUST" "$JOURNAL" \
+  --checkpoint "$CHECKPOINT" --append "$SIGNED_INPUT" > "$NEXT_CHECKPOINT"
+# After independent custody and freshness reconciliation, CHECKPOINT names the latest receipt.
+node scripts/review-gates.cjs "$COMMIT" "$ARCHIVE_SHA" "$SCOPE_SHA" "$TRUST" "$JOURNAL" --checkpoint "$CHECKPOINT"
+python3 scripts/scoped_release.py promote "$PRIVATE/release.tar.gz" --commit "$COMMIT" --sha256 "$ARCHIVE_SHA" \
+  --scope-sha256 "$SCOPE_SHA" --trust "$TRUST" --decisions "$JOURNAL" \
+  --checkpoint "$CHECKPOINT" --destination "$NEW_PRIVATE_STAGE"
+```
+
+The verifier requires an unexpired complete set with no superseding denial and exact current journal checkpoint. Missing, stale, wrong-scope, malformed or journal-local checkpoints, partial writes and sequence gaps block intake and promotion until reconciled with independently preserved records. The last command creates only a new private read-only review tree. Directories and the binary are mode 0500 and other files 0400. Ownership and the trusted parent remain security boundaries. Recheck decisions before any further use. An expired or withdrawn review invalidates further reliance on a previously staged artifact. No command changes a current symlink, database, service, network or publication setting. Discard an unused scratch stage under operator control. For stopped-store rollback, see the [host runbook](../deploy/scoped/README.md).

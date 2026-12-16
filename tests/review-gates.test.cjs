@@ -34,14 +34,21 @@ assert.throws(() => verifyReviews(candidate, trust, records, 9));
 assert.throws(() => verifyReviews(candidate, { ...trust, owner: trust.operator }, records, 12));
 assert.throws(() => verifyReviews({ ...candidate, commit: "0".repeat(40) }, trust, records, 12));
 const fs = require("node:fs"), path = require("node:path"), os = require("node:os");
-const { journal } = require("../scripts/review-gates.cjs");
+const { journal, initializeCheckpoint } = require("../scripts/review-gates.cjs");
 const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "synthetic-decisions-"));
 try {
-  const append = record => journal(candidate, trust, dir, record, 14);
-  const verify = () => journal(candidate, trust, dir, undefined, 14);
+  let checkpoint = initializeCheckpoint(candidate, trust, dir, 14);
+  assert.equal(checkpoint.entries, 0);
+  const append = record => { checkpoint = journal(candidate, trust, dir, checkpoint, record, 14); };
+  const verify = () => journal(candidate, trust, dir, checkpoint, undefined, 14);
+  assert.throws(() => journal(candidate, trust, dir, undefined, undefined, 14));
   assert.throws(verify);
   records.forEach(append);
   verify();
+  assert.equal(checkpoint.entries, records.length);
+  assert.throws(() => initializeCheckpoint(candidate, trust, dir, 14));
+  assert.throws(() => journal(candidate, trust, dir, { ...checkpoint, sha256: "0".repeat(64) }, undefined, 14));
+  assert.throws(() => journal(candidate, trust, dir, { ...checkpoint, scopeSha256: "0".repeat(64) }, undefined, 14));
   assert.throws(() => append(records[0]));
   const change = (record, issuedAt, decision) => {
     const next = { ...record, issuedAt, decision };
@@ -49,9 +56,27 @@ try {
   };
   change(records[1], 12, "withdrawn");
   assert.throws(verify);
+  // A deleted last withdrawal leaves an otherwise perfectly valid approval set.
+  // The externally retained checkpoint must reject it and block further intake.
+  const tail = path.join(dir, String(checkpoint.entries - 1).padStart(8, "0") + ".json");
+  const withdrawal = fs.readFileSync(tail);
+  fs.unlinkSync(tail);
+  assert.throws(verify);
+  const renewed = { ...records[1], issuedAt: 13 };
+  assert.throws(() => append({ ...renewed, signature: sign(renewed) }));
+  fs.writeFileSync(tail, withdrawal, { flag: "wx", mode: 0o600 });
+  assert.throws(verify);
   change(records[1], 13, "approved");
   assert.throws(verify);
   change(records.at(-1), 14, "approved");
+  verify();
+  // Same count, valid signatures and gate chronology, but a replaced record.
+  const first = path.join(dir, "00000000.json");
+  const original = fs.readFileSync(first);
+  const replacement = { ...records[0], evidenceSha256: "9".repeat(64) };
+  fs.writeFileSync(first, JSON.stringify({ ...replacement, signature: sign(replacement) }) + "\n");
+  assert.throws(verify);
+  fs.writeFileSync(first, original);
   verify();
   fs.unlinkSync(path.join(dir, "00000001.json"));
   assert.throws(verify);

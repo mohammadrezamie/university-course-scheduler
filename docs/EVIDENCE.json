@@ -2597,6 +2597,39 @@
       "limitations": "Exact cause of all byte differences not yet proven; upstream macro demonstrably injects nondeterministic identity. No legal or independent review.",
       "next": "Deterministic scoped runtime registration and ELF section evidence, repeat all exact tests.",
       "rollback": "Keep prior main, unchanged migrations and exact evidence; no activation."
+    },
+    {
+      "id": "integrated-143-rebuild-reproducible",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "ac48c4142b4f5c44d0c1cd526a5f80cfde9ffa9b",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49711781069",
+          "outcome": "passed",
+          "scope": "Two independently rebuilt optimized synthetic profiles and strict complete binary/archive/ELF/lock/typed digest equality"
+        },
+        {
+          "id": "49711781037",
+          "outcome": "passed",
+          "scope": "Actual process, debug package and extracted browser replays"
+        },
+        {
+          "id": "49711781142",
+          "outcome": "passed",
+          "scope": "Rust supply-chain audit"
+        },
+        {
+          "id": "49713778799",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Nine technical workflow categories passed",
+      "limitations": "No independent review or reviewed release artifact. Operator must enforce external journal rollback protection.",
+      "next": "Enforce trusted checkpoint on private intake, verification and promotion, rerun exact CI.",
+      "rollback": "Keep previous main and prior synthetic evidence. No live decisions or activation."
     }
   ]
 }

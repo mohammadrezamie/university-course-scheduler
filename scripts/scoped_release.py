@@ -128,7 +128,8 @@ def verify_release(args, *, rehearsal=False):
 def promote(args):
     require(COMMIT.fullmatch(args.commit) and HEX.fullmatch(args.sha256), "Invalid release identity")
     subprocess.run(["node", str(SOURCE / "scripts/review-gates.cjs"), args.commit, args.sha256,
-                    args.scope_sha256, str(args.trust), str(args.decisions)], check=True)
+                    args.scope_sha256, str(args.trust), str(args.decisions),
+                    "--checkpoint", str(args.checkpoint)], check=True)
     stage(args.archive, args.sha256, args.commit, args.destination, release=True)
     print("Signed reviews matched. Private candidate staged. Activation remains disabled.")
 
@@ -148,7 +149,7 @@ if __name__ == "__main__":
             command.add_argument("--sha256", required=True)
         if action == "promote":
             command.add_argument("--scope-sha256", required=True)
-            for name in ("trust", "decisions", "destination"):
+            for name in ("trust", "decisions", "checkpoint", "destination"):
                 command.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()
     if args.action == "promote":

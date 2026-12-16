@@ -85,48 +85,102 @@ function verifyReviews(expected, trust, decisions, now = Math.floor(Date.now() /
   return true;
 }
 
-// Operator-controlled append-only directory, one per exact artifact and scope.
-// Missing sequence numbers, competing decisions at the same second and partial writes fail closed.
-function journal(expected, trust, directory, incoming, now = Math.floor(Date.now() / 1000)) {
+// An independently retained checkpoint commits to the complete authenticated history,
+// not just the current set of approvals. Canonical record JSON is newline framed.
+// The operator must keep the latest checkpoint in separate trusted custody.
+function checkpointFor(expected, records) {
+  const digest = crypto.createHash("sha256");
+  digest.update("vahedchi-review-journal-v1\0");
+  digest.update(JSON.stringify([expected.commit, expected.archiveSha256, expected.scopeSha256]) + "\n");
+  for (const record of records) digest.update(JSON.stringify(record) + "\n");
+  return { schema: "vahedchi-review-checkpoint-v1", ...expected,
+    entries: records.length, sha256: digest.digest("hex") };
+}
+
+function scanJournal(expected, trust, directory, now) {
   const keys = trustedKeys(expected, trust);
   const stat = fs.lstatSync(directory);
   assert.ok(directory === fs.realpathSync(directory) && stat.isDirectory() &&
     stat.uid === process.getuid() && (stat.mode & 0o777) === 0o700);
   const names = fs.readdirSync(directory).sort();
   const filename = n => String(n).padStart(8, "0") + ".json";
-  const latest = new Map();
+  const latest = new Map(), records = [];
   function accept(record) {
     authenticate(record, expected, keys, now);
     assert.ok((latest.get(record.gate)?.issuedAt ?? 0) < record.issuedAt);
     latest.set(record.gate, record);
+    records.push(record);
   }
   names.forEach((name, i) => {
     assert.equal(name, filename(i));
     accept(readPrivate(path.join(directory, name)));
   });
+  assert.deepEqual(fs.readdirSync(directory).sort(), names);
+  return { records, latest, accept, filename, checkpoint: checkpointFor(expected, records) };
+}
+
+// Initialization is explicit and allowed only for a newly created empty journal.
+// Never reinitialize a previously used journal; external custody is indispensable.
+function initializeCheckpoint(expected, trust, directory, now = Math.floor(Date.now() / 1000)) {
+  const scanned = scanJournal(expected, trust, directory, now);
+  assert.equal(scanned.records.length, 0);
+  return scanned.checkpoint;
+}
+
+function journal(expected, trust, directory, checkpoint, incoming, now = Math.floor(Date.now() / 1000)) {
+  const scanned = scanJournal(expected, trust, directory, now);
+  assert.deepEqual(checkpoint, scanned.checkpoint);
   if (incoming !== undefined) {
-    accept(incoming);
-    const handle = fs.openSync(path.join(directory, filename(names.length)), "wx", 0o600);
+    const next = scanned.filename(scanned.records.length);
+    scanned.accept(incoming);
+    const handle = fs.openSync(path.join(directory, next), "wx", 0o600);
     try {
       fs.writeFileSync(handle, JSON.stringify(incoming) + "\n");
       fs.fsyncSync(handle);
     } finally { fs.closeSync(handle); }
     const parent = fs.openSync(directory, fs.constants.O_DIRECTORY);
     try { fs.fsyncSync(parent); } finally { fs.closeSync(parent); }
-    return;
+    const receipt = checkpointFor(expected, scanned.records);
+    assert.deepEqual(scanJournal(expected, trust, directory, now).checkpoint, receipt);
+    return receipt;
   }
-  verifyReviews(expected, trust, [...latest.values()], now);
-  assert.deepEqual(fs.readdirSync(directory).sort(), names);
+  verifyReviews(expected, trust, [...scanned.latest.values()], now);
+  assert.deepEqual(scanJournal(expected, trust, directory, now).checkpoint, checkpoint);
 }
 
-module.exports = { authorities, signedBytes, verifyReviews, readPrivate, journal };
+// Read the externally retained checkpoint, never a file inside the journal.
+function readCheckpoint(file, directory) {
+  assert.equal(file, fs.realpathSync(file));
+  const relative = path.relative(directory, file);
+  assert.ok(relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative));
+  return readPrivate(file);
+}
+
+module.exports = { authorities, signedBytes, verifyReviews, readPrivate, journal, initializeCheckpoint };
 if (require.main === module) {
   try {
-    const [commit, archiveSha256, scopeSha256, registry, reviews, incoming, ...rest] = process.argv.slice(2);
+    const [commit, archiveSha256, scopeSha256, registry, reviews, mode, checkpointFile, appendFlag, incoming, ...rest] = process.argv.slice(2);
     assert.equal(rest.length, 0);
-    journal({ commit, archiveSha256, scopeSha256 }, readPrivate(registry), reviews,
-      incoming === undefined ? undefined : readPrivate(incoming));
-    console.log(incoming === undefined ? "Current signed review set matched." : "Signed decision recorded privately.");
+    const expected = { commit, archiveSha256, scopeSha256 };
+    const trust = readPrivate(registry);
+    if (mode === "--initialize-checkpoint") {
+      assert.equal(checkpointFile, undefined);
+      assert.equal(appendFlag, undefined);
+      assert.equal(incoming, undefined);
+      console.log(JSON.stringify(initializeCheckpoint(expected, trust, reviews)));
+    } else {
+      assert.equal(mode, "--checkpoint");
+      const checkpoint = readCheckpoint(checkpointFile, reviews);
+      if (appendFlag !== undefined) {
+        assert.equal(appendFlag, "--append");
+        assert.ok(incoming);
+        console.log(JSON.stringify(journal(expected, trust, reviews, checkpoint, readPrivate(incoming))));
+      } else {
+        assert.equal(incoming, undefined);
+        journal(expected, trust, reviews, checkpoint);
+        console.log("Current signed review set and trusted journal checkpoint matched.");
+      }
+    }
   } catch {
     console.error("Private review processing refused.");
     process.exitCode = 1;
