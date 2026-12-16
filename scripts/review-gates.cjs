@@ -148,6 +148,33 @@ function journal(expected, trust, directory, checkpoint, incoming, now = Math.fl
   assert.deepEqual(scanJournal(expected, trust, directory, now).checkpoint, checkpoint);
 }
 
+// Status is informational only: authenticate the full journal and trusted checkpoint
+// even when approvals are incomplete. Never emit signatures, evidence or private paths.
+function summarizeReviewStatus(latest, now) {
+  const gates = Object.keys(authorities).map(gate => {
+    const record = latest.get(gate);
+    const status = !record ? "missing" : record.decision !== "approved" ? record.decision :
+      now >= record.expiresAt ? "expired" : "approved";
+    return { gate, status };
+  });
+  const owner = gates.find(item => item.gate === "release");
+  const prerequisites = gates.filter(item => item.gate !== "release");
+  if (owner.status === "approved") {
+    if (prerequisites.some(item => item.status !== "approved")) owner.status = "blocked";
+    else if (prerequisites.some(item => latest.get(item.gate).issuedAt >= latest.get("release").issuedAt)) owner.status = "stale";
+  }
+  return { schema: "vahedchi-review-status-v1", ready: gates.every(item => item.status === "approved"), gates };
+}
+
+function reviewStatus(expected, trust, directory, checkpoint, now = Math.floor(Date.now() / 1000)) {
+  const scanned = scanJournal(expected, trust, directory, now);
+  assert.deepEqual(checkpoint, scanned.checkpoint);
+  const result = summarizeReviewStatus(scanned.latest, now);
+  if (result.ready) verifyReviews(expected, trust, [...scanned.latest.values()], now);
+  assert.deepEqual(scanJournal(expected, trust, directory, now).checkpoint, checkpoint);
+  return result;
+}
+
 // Read the externally retained checkpoint, never a file inside the journal.
 function readCheckpoint(file, directory) {
   assert.equal(file, fs.realpathSync(file));
@@ -156,7 +183,7 @@ function readCheckpoint(file, directory) {
   return readPrivate(file);
 }
 
-module.exports = { authorities, signedBytes, verifyReviews, readPrivate, journal, initializeCheckpoint };
+module.exports = { authorities, signedBytes, verifyReviews, readPrivate, journal, initializeCheckpoint, reviewStatus };
 if (require.main === module) {
   try {
     const [commit, archiveSha256, scopeSha256, registry, reviews, mode, checkpointFile, appendFlag, incoming, ...rest] = process.argv.slice(2);
@@ -171,7 +198,10 @@ if (require.main === module) {
     } else {
       assert.equal(mode, "--checkpoint");
       const checkpoint = readCheckpoint(checkpointFile, reviews);
-      if (appendFlag !== undefined) {
+      if (appendFlag === "--status") {
+        assert.equal(incoming, undefined);
+        console.log(JSON.stringify(reviewStatus(expected, trust, reviews, checkpoint)));
+      } else if (appendFlag !== undefined) {
         assert.equal(appendFlag, "--append");
         assert.ok(incoming);
         console.log(JSON.stringify(journal(expected, trust, reviews, checkpoint, readPrivate(incoming))));

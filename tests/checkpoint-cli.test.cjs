@@ -26,6 +26,9 @@ try {
   const first = path.join(outside, "first.json");
   write(first, JSON.parse(accept(run("--initialize-checkpoint"))));
   reject(run()); reject(run("--checkpoint", first));
+  const status = (file = checkpoint) => JSON.parse(accept(run("--checkpoint", file, "--status")));
+  assert.ok(status(first).gates.every(item => item.status === "missing"));
+  reject(run("--checkpoint", first, "--status", "unexpected"));
   let checkpoint = first;
   const now = Math.floor(Date.now() / 1000);
   const append = (gate, decision, issuedAt, previous = checkpoint) => {
@@ -38,6 +41,8 @@ try {
   };
   for (const gate of Object.keys(authorities)) append(gate, "approved", gate === "release" ? now - 2 : now - 3);
   accept(run("--checkpoint", checkpoint));
+  assert.equal(status().ready, true);
+  reject(run("--checkpoint", first, "--status"));
   reject(run("--initialize-checkpoint")); reject(run("--checkpoint", first));
   const symlink = path.join(outside, "alias.json"); fs.symlinkSync(checkpoint, symlink);
   reject(run("--checkpoint", symlink));
@@ -46,9 +51,14 @@ try {
   fs.chmodSync(checkpoint, 0o644); reject(run("--checkpoint", checkpoint)); fs.chmodSync(checkpoint, 0o600);
   const lastApproval = checkpoint;
   append("security", "withdrawn", now - 1);
+  assert.equal(status().ready, false);
+  assert.equal(status().gates.find(item => item.gate === "security").status, "withdrawn");
+  assert.equal(status().gates.find(item => item.gate === "release").status, "blocked");
+  reject(run("--checkpoint", lastApproval, "--status"));
   reject(run("--checkpoint", checkpoint)); reject(run("--checkpoint", lastApproval));
   const last = path.join(journal, String(Object.keys(authorities).length).padStart(8, "0") + ".json");
   const saved = fs.readFileSync(last); fs.unlinkSync(last);
+  reject(run("--checkpoint", checkpoint, "--status"));
   reject(run("--checkpoint", checkpoint));
   fs.writeFileSync(last, saved, { mode: 0o600 });
   reject(run("--checkpoint", checkpoint));
