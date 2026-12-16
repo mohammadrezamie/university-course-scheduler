@@ -2,7 +2,7 @@
 // Actual authenticated attachment replay through the separately started gateway.
 // All records and credentials are synthetic and never returned as evidence.
 const assert=require("node:assert/strict"),http=require("node:http"),path=require("node:path");
-const crypto=require("node:crypto");
+const crypto=require("node:crypto"),fs=require("node:fs"),{execFileSync}=require("node:child_process");
 const origin="https://vahedchi.ir";
 function post(port,route,body,cookie,requestOrigin=origin){
   const data=Buffer.from(JSON.stringify(body));
@@ -37,7 +37,7 @@ function parts(bytes){
   }
   assert.ok(found.size>0&&i+4<=bytes.length);assert.equal(bytes.readUInt32LE(i),0x02014b50);return found;
 }
-module.exports=async function combinedReports({backend,gateway,candidate,secret}){
+module.exports=async function combinedReports({backend,gateway,candidate,secret,source,work}){
   const bridge=require(path.join(candidate,"src/scoped-export-bridge.js"));
   const {pngSize}=require(path.join(candidate,"src/scoped-student-png.cjs"));
   const login=async(username,password)=>{
@@ -106,5 +106,15 @@ module.exports=async function combinedReports({backend,gateway,candidate,secret}
   await download(edu,stamp(),manager,404);
   inspect(await post(backend,"/research/v1/auth/logout",{},manager),200,"logout");
   await download(edu,stamp(),manager,401);
-  return {educationXlsxExact:true,studentXlsx:true,weeklyPng:true,mobilePngEntries:7,denials:7,studentProjectionPrivate:true};
+  const privateDir=fs.mkdtempSync(path.join(work,"report-inspection-"));
+  let structure;
+  try{
+    for(const [name,bytes] of [["education.xlsx",x.bytes],["student.xlsx",y.bytes],["weekly.png",weekly.bytes],["mobile.zip",mobile.bytes]]){
+      fs.writeFileSync(path.join(privateDir,name),bytes,{flag:"wx",mode:0o600});
+    }
+    structure=JSON.parse(execFileSync("python3",[path.join(source,"tests/inspect_combined_reports.py"),privateDir],
+      {encoding:"utf8",timeout:20000,maxBuffer:16384}));
+    assert.equal(structure.syntheticOnly,true);assert.equal(structure.publicationAllowed,false);
+  }finally{fs.rmSync(privateDir,{recursive:true,force:true});}
+  return {educationXlsxExact:true,studentXlsx:true,weeklyPng:true,mobilePngEntries:7,denials:7,studentProjectionPrivate:true,structure};
 };

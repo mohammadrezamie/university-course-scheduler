@@ -80,7 +80,7 @@ async function main(){
     await ready(gateway,"/",render.child);
     const {verifyRehearsal}=require(path.join(candidate,"deploy/scoped/check-health.cjs"));
     await verifyRehearsal({backend,gateway,syntheticOnly:"1"});
-    const reports=await require("./scoped-combined-report-fixture.cjs")({backend,gateway,candidate,secret});
+    const reports=await require("./scoped-combined-report-fixture.cjs")({backend,gateway,candidate,secret,source,work});
     await stop(render);render=null;await stop(native);native=null;
     for(const entry of selected)assert.equal(sha(fs.readFileSync(path.join(candidate,entry.path))),entry.sha256);
     console.log(JSON.stringify({testedCommit:commit,syntheticOnly:true,publicationAllowed:false,
