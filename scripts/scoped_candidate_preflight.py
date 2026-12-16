@@ -159,7 +159,13 @@ def inspect_snapshot(raw, commit, destination=None, *, release=False):
     if destination is not None:
         # Never grant executable permission before the complete archive has passed.
         for name, entry in found.items():
-            (destination / name).chmod(entry["mode"])
+            target = destination / name
+            if release:
+                with target.open("rb") as file:
+                    os.fchmod(file.fileno(), entry["mode"] & 0o500)
+                    os.fsync(file.fileno())
+            else:
+                target.chmod(entry["mode"])
     return len(expected)
 
 def verify(path, expected_sha, commit):
@@ -180,8 +186,22 @@ def stage(path, expected_sha, commit, destination, *, release=False):
         try:
             for name in sorted(layout(release)[2], key=lambda x: (x.count("/"), x)):
                 (destination / name).mkdir(mode=0o700)
-            return inspect_snapshot(raw, commit, destination, release=release)
+            count = inspect_snapshot(raw, commit, destination, release=release)
+            if release:
+                directories = sorted(layout(True)[2], key=lambda name: -name.count("/"))
+                for directory in [*(destination / name for name in directories), destination, parent]:
+                    fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
+                    try:
+                        if directory != parent:
+                            os.fchmod(fd, 0o500)
+                        os.fsync(fd)
+                    finally:
+                        os.close(fd)
+            return count
         except BaseException:
+            if release:
+                for root, _, _ in os.walk(destination):
+                    os.chmod(root, 0o700)
             shutil.rmtree(destination)
             raise
 

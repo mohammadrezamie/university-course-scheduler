@@ -18,3 +18,16 @@ With the writer stopped, initialize a new synthetic store with the binary's expl
 Use exact-version `keygen`, `backup`, `verify-backup`, `retention-check` and `restore` per [local operator command contract](../../research/laravel-rust-storage/RUN_LOCAL.md). Keep owner-controlled keys separate from the store and encrypted backups. Copy only verified encrypted envelopes off-host, compare transfer hashes, obtain independent retention and custody approval, verify offline with the separately held key and restore into a fresh private destination. Check prior sessions and pending invitations are unusable after restoration, compare exact reports and record achieved recovery time and tolerated data loss. Never assume a retention or recovery SLA from one fixture.
 
 On a failed approved rehearsal, remove private ingress and stop the renderer and writer. Preserve the current store and verified backup before any version or configuration change. Use the prior exact artifact and only an explicitly verified compatible store. When compatibility is uncertain, rehearse a fresh restore and reconcile writes before switching. Never overwrite the source database or touch another service. A deployed V1 rollback procedure still requires a separate operator approval.
+
+## Operator entry points for a separately authorized rehearsal
+
+Run `node deploy/scoped/preflight.cjs` from trusted source as a non-root operator before provisioning. Unavailable inventory, existing paths or units, ports in use or less than 2 GiB available memory, 4 GiB free disk or 20,000 free inodes block first installation. These are provisional floors. Review actual workload and shared host health independently. Install the exact verified renderer script at the service's operator path.
+
+For stopped synthetic stores only, use Linux and Python 3.11+ under the isolated non-root writer identity with a trusted, read-only binary. Supply absolute paths. The four parent directories for key, store, local archive and remote envelope must be separate, non-nested, owned and mode 0700. Use a protected authenticated off-host POSIX mount supporting hard links and fsync. Different device IDs alone do not prove off-host custody. Keep the key off that mount.
+
+```sh
+python3 deploy/scoped/recovery.py backup --binary "$BIN" --binary-sha256 "$BIN_SHA" --key "$KEY" --store "$STOPPED_STORE" --archive "$NEW_LOCAL" --remote "$NEW_REMOTE"
+python3 deploy/scoped/recovery.py restore --binary "$BIN" --binary-sha256 "$BIN_SHA" --key "$KEY" --store "$NEW_STORE" --archive "$LOCAL_SCRATCH/unused" --remote "$NEW_REMOTE" --envelope-sha256 "$RECORDED_SHA"
+```
+
+Record the returned envelope digest independently before restore. The restore uses only the local archive parent for a private snapshot. Check two or more retained generations with the binary's retention-check command. On failure, quarantine partial destinations and preserve the original. Never reuse a failed directory. Compare recovered state, confirm session invalidation and require operator approval before any manual switch.
