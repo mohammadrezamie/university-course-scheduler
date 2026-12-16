@@ -4,6 +4,8 @@ on:
     paths:
       - 'research/laravel-rust-storage/**'
       - 'scripts/scoped-candidate-artifact.cjs'
+      - 'scripts/scoped_candidate_preflight.py'
+      - 'tests/test_scoped_candidate_preflight.py'
       - 'tests/scoped-candidate-artifact.test.cjs'
       - 'tests/scoped-workspace-view.test.cjs'
       - 'tests/scoped-admin-client.test.cjs'
@@ -99,6 +101,7 @@ jobs:
           node research/laravel-rust-storage/tests/scoped-report-client.cjs
           node research/laravel-rust-storage/tests/scoped-rule-client.cjs
           node tests/scoped-candidate-artifact.test.cjs
+          python3 tests/test_scoped_candidate_preflight.py
           node tests/scoped-workspace-view.test.cjs
           node tests/scoped-admin-client.test.cjs
   storage:
@@ -146,9 +149,12 @@ jobs:
           VAHEDCHI_EXPECTED_TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           VAHEDCHI_TYPED_BUILD_DIR="$RUNNER_TEMP/vahedchi-typed" node scripts/scoped-candidate-artifact.cjs create "$RUNNER_TEMP/vahedchi-scoped-candidate"
-          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz" vahedchi-scoped-candidate
+          tar --format=ustar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz" vahedchi-scoped-candidate
+          archive="$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz"
+          digest="$(sha256sum "$archive" | cut -d " " -f 1)"
+          python3 scripts/scoped_candidate_preflight.py "$archive" --sha256 "$digest" --commit "$VAHEDCHI_EXPECTED_TESTED_COMMIT"
           mkdir "$RUNNER_TEMP/candidate-extracted"
-          tar -C "$RUNNER_TEMP/candidate-extracted" -xzf "$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz"
+          tar --no-same-owner --no-same-permissions -C "$RUNNER_TEMP/candidate-extracted" -xzf "$archive"
           extracted="$RUNNER_TEMP/candidate-extracted/vahedchi-scoped-candidate"
           node "$extracted/scripts/scoped-candidate-artifact.cjs" verify "$extracted"
           NODE_PATH="$GITHUB_WORKSPACE/node_modules" node "$extracted/research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs"

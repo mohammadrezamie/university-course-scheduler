@@ -12,8 +12,11 @@ On a clean isolated Linux x86-64 environment with the existing pinned Node 26.15
 
 ```sh
 sha256sum -c vahedchi-scoped-candidate.tar.gz.sha256
+# Substitute values obtained independently from the reviewed CI and Git commit.
+python3 /trusted/checkout/scripts/scoped_candidate_preflight.py vahedchi-scoped-candidate.tar.gz \
+  --sha256 "$TRUSTED_ARCHIVE_SHA256" --commit "$TRUSTED_TESTED_COMMIT"
 mkdir rehearsal
-tar -C rehearsal -xzf vahedchi-scoped-candidate.tar.gz
+tar --no-same-owner --no-same-permissions -C rehearsal -xzf vahedchi-scoped-candidate.tar.gz
 cd rehearsal/vahedchi-scoped-candidate
 node scripts/scoped-candidate-artifact.cjs verify .
 NODE_PATH=/absolute/path/to/reviewed/node_modules node research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs
@@ -27,3 +30,6 @@ The subsequent package allowlist also includes the existing DarsChin MIT notice 
 
 ## Combined typed candidate (manifest v2)
 The successor includes the exact committed npm lock, typed source and build scripts, runtime notices, inventory and the two generated browser assets. The typed build is rebuilt twice from `npm ci --ignore-scripts` and compared by SHA-256; the package verifier checks inner asset hashes, the exact lock, and the typed commit against the outer manifest. The default extracted rehearsal now uses only packaged typed assets; append `--native` to the runner command to exercise the separately retained fallback. Neither mode accepts an external asset override. These are synthetic acceptance artifacts, not installation or release instructions.
+
+## Independent pre-extraction boundary
+The Python standard-library checker runs from trusted source, not from inside the downloaded package. It hashes the compressed archive, bounds compressed and expanded bytes, rejects special headers, links, duplicate/unknown paths, unexpected modes and missing members, independently reconciles every manifest digest and the typed commit, and permits only the explicitly synthetic v2 boundary. CI produces a standard USTAR archive and runs this checker before extraction, followed by the existing independent inner typed-asset checks and both browser replays. The checksum is not a signature. A trusted expected SHA-256 and exact commit are still required; no production authorization is inferred.
