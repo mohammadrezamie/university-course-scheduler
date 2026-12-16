@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/move-read","teaching/session/preview-edit","teaching/session/edit","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/edit-preview","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -187,9 +187,9 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let manualPage=null,groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[],movePreview=null;
+  let manualPage=null,groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[],moveReview=null,moveBoard=null;
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
-  const clearTransient=()=>{movePreview=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clearTransient=()=>{moveBoard=null;moveReview=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -327,7 +327,7 @@
   function localOffering(id){const o=details?.offerings.find(x=>x.id===id);need(o&&!o.shared&&o.state==="draft","Select a local active offering");return o;}
   function adoptLocal(v,steps=1){received(Number.isSafeInteger(steps)&&steps>0);const map=Array.isArray(v.files)?Object.fromEntries(v.files.map(x=>[x.file,x.revision])):v.files;
    received(map&&Object.keys(map).length===1&&map[file.id]===file.revision+steps&&v.revision===workspace.revision+steps);return adopt({...v,fileRevision:map[file.id]},steps);}
-  async function getOffering(id){preview=null;selectedOffering=null;need(details?.offerings.some(o=>o.id===id));const p=base(),v=pinned(await api("offering/read",{...p,id}),p);received(v.offering?.id===id&&v.offering.publicationAllowed===false&&Array.isArray(v.offering.participants)&&Array.isArray(v.offering.components));selectedOffering=v.offering;return copy(selectedOffering);}
+  async function getOffering(id){moveReview=null;preview=null;selectedOffering=null;need(details?.offerings.some(o=>o.id===id));const p=base(),v=pinned(await api("offering/read",{...p,id}),p);received(v.offering?.id===id&&v.offering.publicationAllowed===false&&Array.isArray(v.offering.participants)&&Array.isArray(v.offering.components));selectedOffering=v.offering;return copy(selectedOffering);}
   function sessionInput(o,component,instructor,room,slot,prior=null){
    activeOffering(o);
    need(details.context?.rooms.some(r=>r.id===room));
@@ -351,7 +351,7 @@
   function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
    workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
   }
-  const state=()=>copy({movePreview:movePreview?.view??null,manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
+  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,moveBoard,moveReview:moveReview?{id:moveReview.id,offset:moveReview.offset,total:moveReview.total,examined:moveReview.examined,options:moveReview.choices.map(({body,evidence})=>({day:body.session.day,startMinute:body.session.startMinute,endMinute:body.session.endMinute,conditional:evidence.capacityUnresolved||!evidence.eligibilityAvailabilityChecked||!evidence.occupiedLimitKnown||!evidence.policyTiming.creditCapKnown||evidence.policyTiming.softCohortConflicts>0,capacityUnresolved:evidence.capacityUnresolved,availabilityChecked:evidence.eligibilityAvailabilityChecked,occupiedLimitKnown:evidence.occupiedLimitKnown,creditCapKnown:evidence.policyTiming.creditCapKnown,softCohortConflicts:evidence.policyTiming.softCohortConflicts}))}:null,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -662,63 +662,95 @@
     return copy(v);
    }),
    createSession:(o,component,instructor,room,day,start,end)=>run(async()=>{const input=sessionInput(o,component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/create",input),input.files);}),
-   moveOptions:id=>run(async()=>{
-    movePreview=null;const p=writable(),ctx=details?.context;
-    need(ctx&&typeof id==="string"&&id.length>0&&id.length<=128);
-    const v=pinned(await api("teaching/session/move-read",{...p,context:ctx.id,id}),p,true),x=v.session;
-    received(v.publicationAllowed===false&&v.resourceBooking===false&&typeof v.offeringActive==="boolean"&&
-      x?.id===id&&x.context===ctx.id&&rev(x.revision)&&typeof x.offering==="string"&&typeof x.instructor==="string"&&
-      typeof x.instructorFile==="string"&&typeof x.room==="string"&&typeof x.locked==="boolean"&&
-      ["draft","cancelled"].includes(x.state)&&Number.isSafeInteger(x.day)&&x.day>=0&&x.day<=6&&
-      Number.isSafeInteger(x.startMinute)&&Number.isSafeInteger(x.endMinute)&&x.startMinute>=0&&x.endMinute<=1440&&x.endMinute>x.startMinute&&
-      Array.isArray(v.affectedFiles)&&new Set(v.affectedFiles).size===v.affectedFiles.length&&v.affectedFiles.includes(p.file)&&v.affectedFiles.includes(x.instructorFile)&&
-      v.affectedFiles.every(f=>typeof f==="string"&&ctx.files.some(z=>z.file===f)));
-    const view={id,session:{day:x.day,startMinute:x.startMinute,endMinute:x.endMinute,revision:x.revision},slots:[],checked:0,rejected:0,reason:null};
-    if(x.locked||x.state!=="draft"||!v.offeringActive){view.reason="locked";movePreview={stamp:p,view,choices:[]};return copy(view);}
-    if(!details.policy||!v.component||!x.component){view.reason="policy";movePreview={stamp:p,view,choices:[]};return copy(view);}
-    received(Number.isSafeInteger(v.component.theory100)&&v.component.theory100>=0&&Number.isSafeInteger(v.component.practical100)&&v.component.practical100>=0);
-    const templates=details.policy.policy.templates;
-    received(Array.isArray(templates)&&templates.length<=200);
-    const targets=[...new Map(templates.filter(t=>t.theory100===v.component.theory100&&t.practical100===v.component.practical100&&
-      t.endMinute-t.startMinute===x.endMinute-x.startMinute&&
-      !(t.day===x.day&&t.startMinute===x.startMinute&&t.endMinute===x.endMinute))
-      .map(t=>[t.day+":"+t.startMinute+":"+t.endMinute,{day:t.day,startMinute:t.startMinute,endMinute:t.endMinute}])).values()]
-      .sort((a,b)=>a.day-b.day||a.startMinute-b.startMinute||a.endMinute-b.endMinute);
-    const pins=contextPins(v.affectedFiles),choices=[];
-    // All candidate checks use the same actual edit validator, never the create validator.
-    // Bound parallel reads; reject unexpected errors. A final scope read distinguishes
-    // stale global revision from an ordinary per-slot conflict before showing any result.
-    for(let i=0;i<targets.length;i+=4){
-     const result=await Promise.all(targets.slice(i,i+4).map(async target=>{
-      const key=target.day+":"+target.startMinute+":"+target.endMinute;
-      const request={id,expectedSessionRevision:x.revision,session:{...base(),context:ctx.id,files:pins,
-       offering:x.offering,component:x.component,instructorFile:x.instructorFile,instructor:x.instructor,room:x.room,...target}};
-      let out;
-      try{out=await api("teaching/session/preview-edit",request);}catch(e){if(e instanceof ApiError&&[409,422].includes(e.status))return null;throw e;}
-      pinned(out,p);
-      received(out.publicationAllowed===false&&out.resourceBooking===false&&out.occupiedMinutes===target.endMinute-target.startMinute&&
-       typeof out.capacityUnresolved==="boolean"&&typeof out.eligibilityAvailabilityChecked==="boolean"&&typeof out.occupiedLimitKnown==="boolean"&&
-       out.eligibilityAvailabilityChecked===true&&out.policyTiming!==null&&typeof out.policyTiming==="object");
-      return {key,request,slot:{...target,key,capacityUnresolved:out.capacityUnresolved,occupiedLimitKnown:out.occupiedLimitKnown}};
-     }));
-     for(const row of result)if(row)choices.push(row);
+   // Read a complete bounded selected-file board independently of the operational detail pages.
+   loadMoveBoard:()=>run(async()=>{
+    moveBoard=null;moveReview=null;const pin=stamp(),context=details?.context;
+    need(context,"Select a teaching context");
+    const at={...base(),context:context.id};
+    async function collect(read,limit,bound,valid,fullEnvelope=true){
+     const rows=[],ids=new Set();let after=null;
+     do{
+      const v=await read(after);received((!fullEnvelope||v.termRevision===pin.expectedTermRevision&&v.publicationAllowed===false)&&Array.isArray(v.items)&&v.items.length<=limit);
+      for(const row of v.items){
+       received(row&&typeof row.id==="string"&&row.id.length>0&&!ids.has(row.id)&&
+        (rows.length===0||row.id>rows.at(-1).id)&&valid(row));
+       need(rows.length<bound,"Weekly board exceeds supported bound");
+       ids.add(row.id);rows.push(row);
+      }
+      const next=checkedCursor(v.nextAfter,after);
+      received(next===null||v.items.length===limit&&next===v.items.at(-1)?.id);
+      after=next;
+     }while(after!==null);
+     return rows;
     }
-    const current=pinned(await api("file/read",{space:p.space,term:p.term,id:p.file}),p);
-    if(current.file?.id!==p.file||current.file.revision!==p.expectedFileRevision||current.file.archived||current.termArchived)throw new ApiError(409);
-    view.checked=targets.length;view.rejected=targets.length-choices.length;view.slots=choices.map(z=>z.slot);
-    movePreview={stamp:p,view,choices};return copy(view);
+    const offerings=await collect(async after=>pinned(await api("offering/page",{stamp:pin,limit:LIMIT,after}),pin,true),LIMIT,1000,
+     o=>rev(o.revision)&&["draft","cancelled"].includes(o.state)&&Array.isArray(o.courses)&&o.courses.length>0&&o.courses.every(y=>typeof y.name==="string"&&Number.isSafeInteger(y.theory100)&&Number.isSafeInteger(y.practical100)));
+    const instructors=await collect(async after=>pinned(await api("catalog/page",{stamp:pin,kind:"instructor",limit:LIMIT,after}),pin,true),LIMIT,1000,
+     x=>typeof x.name==="string",false); // Catalog v1 returns revision/fileRevision, not termRevision/publicationAllowed; pinned request is enforced by server context.
+    const sessions=await collect(async after=>{
+     const v=pinned(await api("teaching/sessions",{...at,limit:100,after}),pin);
+     received(v.context===context.id&&v.resourceBooking===false);return v;
+    },100,3000,x=>rev(x.revision)&&["draft","cancelled"].includes(x.state)&&typeof x.locked==="boolean"&&
+     ["offering","instructorFile","instructor","room"].every(k=>typeof x[k]==="string")&&
+     Number.isInteger(x.day)&&x.day>=0&&x.day<=6&&Number.isInteger(x.startMinute)&&Number.isInteger(x.endMinute)&&
+     x.startMinute>=0&&x.startMinute<x.endMinute&&x.endMinute<=1440);
+    const final=pinned(await api("teaching/sessions",{...at,limit:1,after:null}),pin);
+    received(final.termRevision===pin.expectedTermRevision&&final.context===context.id&&final.publicationAllowed===false&&final.resourceBooking===false);
+    const own=new Set(offerings.filter(o=>o.state==="draft").map(o=>o.id));
+    moveBoard={pin,offerings,instructors,sessions:sessions.filter(x=>x.state==="draft"&&own.has(x.offering))};
+    return moveBoard.sessions.length;
    }),
-   cancelMove:()=>{need(!busy);movePreview=null;},
-   commitMove:(id,key)=>run(async()=>{
-    const plan=movePreview;movePreview=null;
-    need(plan?.view.id===id&&JSON.stringify(plan.stamp)===JSON.stringify(writable()),"Recheck the current session");
-    const chosen=plan.choices.find(x=>x.key===key);need(chosen,"Select a server-checked slot");
-    const result=await api("teaching/session/edit",chosen.request),old=chosen.request,slot=old.session;
-    received(result.session?.id===id&&result.session.revision===old.expectedSessionRevision+1&&result.session.state==="draft"&&
-      result.session.day===slot.day&&result.session.startMinute===slot.startMinute&&result.session.endMinute===slot.endMinute&&
-      result.session.instructor===slot.instructor&&result.session.instructorFile===slot.instructorFile&&result.session.room===slot.room&&
-      result.session.offering===slot.offering&&result.session.component===slot.component&&result.session.publicationAllowed===false);
-    return adoptMany(result,slot.files);
+   // Enumerate only policy templates that preserve the existing component, occupied duration and relative segments/breaks.
+   // A negative preview is not a stale-state signal by itself; re-pin the scope after the bounded read-only scan.
+   moveOptions:(id,offset=0)=>run(async()=>{
+    moveReview=null;const pin=writable(),board=moveBoard,x=board?.sessions.find(x=>x.id===id),source=x?.policyTiming?.template;
+    need(board&&JSON.stringify(pin)===JSON.stringify(board.pin),"Load the current complete weekly board first");
+    need(x?.state==="draft"&&!x.locked&&source&&x.component&&details.policy&&Number.isSafeInteger(offset)&&offset>=0&&offset%32===0);
+    const o=pinned(await api("offering/read",{...base(),id:x.offering}),pin).offering;
+    received(o?.id===x.offering&&o.state==="draft"&&o.publicationAllowed===false&&Array.isArray(o.participants)&&
+     o.participants.some(p=>p.file===pin.file)&&Array.isArray(o.components)&&o.components.some(y=>y.id===x.component));
+    need(details.context.rooms.some(r=>r.id===x.room));
+    const pins=contextPins([x.instructorFile,...o.participants.map(p=>p.file)]);
+    const shape=t=>JSON.stringify([t.theory100,t.practical100,t.endMinute-t.startMinute,
+     t.segments.map(y=>[y.kind,y.startMinute-t.startMinute,y.endMinute-t.startMinute]),
+     t.breaks.map(y=>[y.startMinute-t.startMinute,y.endMinute-t.startMinute])]);
+    const same=shape(source),seen=new Set(),slots=[];
+    for(const t of details.policy.policy.templates){
+     if(shape(t)!==same||t.day===x.day&&t.startMinute===x.startMinute&&t.endMinute===x.endMinute)continue;
+     const key=JSON.stringify([t.day,t.startMinute,t.endMinute]);if(seen.has(key))continue;
+     seen.add(key);slots.push({day:t.day,startMinute:t.startMinute,endMinute:t.endMinute});
+    }
+    slots.sort((a,b)=>a.day-b.day||a.startMinute-b.startMinute||a.endMinute-b.endMinute);
+    need(slots.length<=200&&(offset===0||offset<slots.length));
+    const page=slots.slice(offset,offset+32),choices=[];
+    for(const target of page){
+     const input={...base(),context:details.context.id,files:pins,offering:x.offering,component:x.component,instructorFile:x.instructorFile,instructor:x.instructor,room:x.room,...target};
+     const body={id,expectedSessionRevision:x.revision,session:input};
+     try{
+      const evidence=pinned(await api("teaching/session/edit-preview",body),input);
+      received(evidence.termRevision===pin.expectedTermRevision&&evidence.publicationAllowed===false&&evidence.resourceBooking===false&&
+       evidence.occupiedMinutes===x.endMinute-x.startMinute&&typeof evidence.capacityUnresolved==="boolean"&&
+       typeof evidence.eligibilityAvailabilityChecked==="boolean"&&typeof evidence.occupiedLimitKnown==="boolean"&&
+       typeof evidence.policyTiming?.creditCapKnown==="boolean"&&Number.isSafeInteger(evidence.policyTiming.softCohortConflicts)&&evidence.policyTiming.softCohortConflicts>=0&&
+       evidence.policyTiming?.template?.day===target.day&&evidence.policyTiming.template.startMinute===target.startMinute&&
+       evidence.policyTiming.template.endMinute===target.endMinute&&shape(evidence.policyTiming.template)===same);
+      choices.push({body,evidence});
+     }catch(e){if(!(e instanceof ApiError)||![409,422].includes(e.status))throw e;}
+    }
+    const current=pinned(await api("teaching/sessions",{...base(),context:details.context.id,limit:1,after:null}),pin);
+    received(current.termRevision===pin.expectedTermRevision&&Array.isArray(current.items));
+    moveReview={id,offset,total:slots.length,examined:page.length,pin,choices};return choices.length;
+   }),
+   clearMoveReview:()=>{need(!busy);moveReview=null;},
+   applyMove:(id,index)=>run(async()=>{
+    const review=moveReview,choice=review?.choices[index],pin=writable(),x=moveBoard?.sessions.find(y=>y.id===id);
+    need(review?.id===id&&Number.isSafeInteger(index)&&choice&&JSON.stringify(pin)===JSON.stringify(review.pin)&&
+     x?.state==="draft"&&!x.locked&&x.revision===choice.body.expectedSessionRevision);
+    const body=choice.body,input=body.session;moveReview=null;
+    const v=await api("teaching/session/edit",body),y=v.session;
+    received(y?.id===id&&y.revision===x.revision+1&&y.state==="draft"&&y.locked===false&&y.publicationAllowed===false&&
+     ["offering","component","instructorFile","instructor","room","day","startMinute","endMinute"].every(k=>y[k]===input[k]));
+    return adoptMany(v,input.files);
    }),
    editSession:(id,instructor,room,day,start,end)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&!x.locked);await getOffering(x.offering);const input=sessionInput(x.offering,x.component,instructor,room,slot(day,start,end),x);return adoptMany(await api("teaching/session/edit",{id,expectedSessionRevision:x.revision,session:input}),input.files);}),
    changeSession:(id,operation)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&["lock","unlock","cancel"].includes(operation));const o=await getOffering(x.offering),pins=contextPins([x.instructorFile,...o.participants.map(p=>p.file)]);return adoptMany(await api("teaching/session/change",{...base(),context:details.context.id,files:pins,id,expectedSessionRevision:x.revision,operation}),pins);}),

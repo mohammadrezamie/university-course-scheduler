@@ -18,9 +18,6 @@ pub(super) struct SessionCreate{pub(super) space:String,pub(super) term:String,p
 struct SessionEdit{id:String,expected_session_revision:i64,session:SessionCreate}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct MoveRead{space:String,term:String,context:String,file:String,expected_revision:i64,expected_term_revision:i64,expected_file_revision:i64,id:String}
-#[derive(Deserialize,laravel::validation::Validate)]
-#[serde(deny_unknown_fields,rename_all="camelCase")]
 struct SessionPage{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,limit:i64,after:Option<String>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
@@ -229,38 +226,6 @@ pub(super) async fn edit_session(request:Request)->laravel::Result<Response>{
  let v=conn.transaction(async |tx|{save_session(tx,&token,&input.session,Some((&input.id,input.expected_session_revision)),false).await}).await?;
  Ok(reply(v))
 }
-// Read the actual physical session, independent of the current UI pagination.
-pub(super) async fn move_read(request:Request)->laravel::Result<Response>{
- let token=session(&request)?;let input:MoveRead=request.parse()?;let conn=db::default_connection()?;
- let value=conn.transaction(async |tx|{
-  let (_,_,rev)=access(tx,&token,&input.space).await?;
-  let tr=term_revision(tx,&input.term,true).await?;
-  let file=file_value(tx,&input.space,&input.term,&input.file).await?;
-  laravel::abort_unless(file["archived"]==false,403)?;
-  laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision&&file["revision"]==input.expected_file_revision,409)?;
-  laravel::abort_unless(tx.query("SELECT file FROM scoped_context_files WHERE space=? AND term=? AND context=? AND file=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.file).select_one().await?.is_some(),404)?;
-  let old=lifecycle::session_value(tx,&input.space,&input.term,&input.context,&input.id).await?;
-  let o=offerings::value(tx,&input.space,&input.term,old["offering"].as_str().expect("offering")).await?;
-  let parts=o["participants"].as_array().expect("participants");
-  laravel::abort_unless(parts.iter().any(|p|p["file"]==input.file),404)?;
-  let component=if let Some(id)=old["component"].as_str(){
-   let item=o["components"].as_array().expect("components").iter().find(|c|c["id"]==id).expect("component FK");
-   laravel::abort_unless(item["participants"].as_array().expect("component links").iter().any(|p|p["file"]==input.file),404)?;
-   json!({"theory100":item["theory100"],"practical100":item["practical100"]})
-  }else{Value::Null};
-  let mut affected=parts.iter().map(|p|p["file"].as_str().expect("file").to_owned()).collect::<BTreeSet<_>>();
-  affected.insert(old["instructorFile"].as_str().expect("instructor file").to_owned());
-  Ok(json!({"revision":rev,"termRevision":tr,"fileRevision":input.expected_file_revision,
-   "session":old,"component":component,"affectedFiles":affected,"offeringActive":o["state"]=="draft",
-   "publicationAllowed":false,"resourceBooking":false}))
- }).await?;Ok(reply(value))
-}
-pub(super) async fn preview_edit(request:Request)->laravel::Result<Response>{
- let token=session(&request)?;let input:SessionEdit=request.parse()?;let conn=db::default_connection()?;
- let value=conn.transaction(async |tx|{
-  save_session(tx,&token,&input.session,Some((&input.id,input.expected_session_revision)),true).await
- }).await?;Ok(reply(value))
-}
 pub(super) async fn preview_session(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;
  let input:SessionCreate=request.parse()?;
@@ -269,6 +234,12 @@ pub(super) async fn preview_session(request:Request)->laravel::Result<Response>{
   save_session(tx,&token,&input,None,true).await
  }).await?;
  Ok(reply(value))
+}
+// The edit preview uses the same validator and self-exclusion as the write, without acquiring the writer or mutating state.
+pub(super) async fn preview_edit_session(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:SessionEdit=request.parse()?;let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{save_session(tx,&token,&input.session,Some((&input.id,input.expected_session_revision)),true).await}).await?;
+ Ok(reply(v))
 }
 async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate,edit:Option<(&str,i64)>,preview:bool)->laravel::Result<Value>{
  let files=revisions(&input.files)?;
@@ -436,21 +407,16 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  post!(&manager,"/scoped/v1/teaching/session/create",conflict(&teachers[1],room1,500,600)).assert_status(409);
  post!(&manager,"/scoped/v1/teaching/session/create",conflict(&teachers[0],room1,570,630)).assert_ok();rev+=1;
  post!(&manager,"/scoped/v1/teaching/session/create",session(rev,cid,&two,f1,&teachers[0],room2,630,631,vec![fr(f1,10),fr(f2,9)])).assert_status(422);
- // The move preview must exclude the original session, but not another session.
- let read=json!({"space":a,"term":t,"context":cid,"file":f1,"expectedRevision":rev,"expectedTermRevision":1,"expectedFileRevision":10,"id":sid});
- post!(&manager,"/scoped/v1/teaching/session/move-read",read.clone()).assert_ok().assert_json(json!({"session":{"id":sid,"revision":1,"day":0,"startMinute":480}}));
- post!(&other_token,"/scoped/v1/teaching/session/move-read",read.clone()).assert_status(404);
- let mut stale=read.clone();stale["expectedRevision"]=json!(rev-1);post!(&manager,"/scoped/v1/teaching/session/move-read",stale).assert_status(409);
- let mut wrong=read.clone();wrong["file"]=json!(f3);wrong["expectedFileRevision"]=json!(5);post!(&manager,"/scoped/v1/teaching/session/move-read",wrong).assert_status(404);
+ // A preview excludes only the edited session and never writes an audit event or changes the session.
  let edit=json!({"id":sid,"expectedSessionRevision":1,"session":session(rev,cid,&one,f1,&teachers[0],room1,630,720,vec![fr(f1,10),fr(f2,9)])});
  let events=db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?;
- post!(&manager,"/scoped/v1/teaching/session/preview-edit",edit.clone()).assert_ok().assert_json(json!({"revision":rev,"occupiedMinutes":90,"publicationAllowed":false}));
- post!(&other_token,"/scoped/v1/teaching/session/preview-edit",edit.clone()).assert_status(404);
- let mut stale=edit.clone();stale["expectedSessionRevision"]=json!(2);post!(&manager,"/scoped/v1/teaching/session/preview-edit",stale).assert_status(409);
- let mut conflict=edit.clone();conflict["session"]["startMinute"]=json!(540);conflict["session"]["endMinute"]=json!(630);post!(&manager,"/scoped/v1/teaching/session/preview-edit",conflict).assert_status(409);
- let mut unavailable=edit.clone();unavailable["session"]["day"]=json!(1);post!(&manager,"/scoped/v1/teaching/session/preview-edit",unavailable).assert_status(422);
+ post!(&manager,"/scoped/v1/teaching/session/edit-preview",edit.clone()).assert_ok().assert_json(json!({"revision":rev,"occupiedMinutes":90,"publicationAllowed":false}));
+ post!(&other_token,"/scoped/v1/teaching/session/edit-preview",edit.clone()).assert_status(404);
+ let mut stale=edit.clone();stale["expectedSessionRevision"]=json!(2);post!(&manager,"/scoped/v1/teaching/session/edit-preview",stale).assert_status(409);
+ let mut conflict=edit.clone();conflict["session"]["startMinute"]=json!(540);conflict["session"]["endMinute"]=json!(630);post!(&manager,"/scoped/v1/teaching/session/edit-preview",conflict).assert_status(409);
+ let mut unavailable=edit.clone();unavailable["session"]["day"]=json!(1);post!(&manager,"/scoped/v1/teaching/session/edit-preview",unavailable).assert_status(422);
  assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,events);
- post!(&manager,"/scoped/v1/teaching/session/move-read",read).assert_ok().assert_json(json!({"session":{"id":sid,"revision":1,"day":0,"startMinute":480}}));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=1 AND day=0 AND start_minute=480 AND end_minute=570").bind(&sid).scalar::<i64>().await?,Some(1));
  let altroom=alt["rooms"][0]["id"].as_str().unwrap();
  post!(&manager,"/scoped/v1/teaching/session/create",session(rev,aid,&three,f3,&teachers[2],altroom,480,570,vec![fr(f3,5)])).assert_ok().assert_json(json!({"session":{"eligibilityAvailabilityChecked":false,"occupiedLimitKnown":false,"officialWorkloadChecked":false}}));rev+=1;
  let page=|context:&str,after:Value|json!({"space":a,"term":t,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"limit":1,"after":after});

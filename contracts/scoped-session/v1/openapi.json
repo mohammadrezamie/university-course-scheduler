@@ -32,6 +32,22 @@
           "422": {"description": "Invalid input or unsatisfied teaching rule"}
         }
       }
+    },
+    "/scoped/v1/teaching/session/edit-preview": {
+      "post": {
+        "security": [{"session": []}],
+        "description": "Read-only exact edit preview; same validator and self-exclusion as edit. Requires stable session identity, unlocked draft and exact revision. Recheck on write; no booking or publication.",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEdit"}}}},
+        "responses": {
+          "200":{"description":"Read-only draft evidence","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Preview"}}}},
+          "401":{"description":"Expired or absent session"},
+          "403":{"description":"Forbidden origin, archived scope or inactive group"},
+          "404":{"description":"Missing or inaccessible scope or resource"},
+          "409":{"description":"Stale revision, locked session or occupied resource"},
+          "415":{"description":"Expected JSON"},
+          "422":{"description":"Invalid input or unsatisfied teaching rule"}
+        }
+      }
     }
   },
   "components": {
@@ -88,6 +104,10 @@
           "startMinute": {"type":"integer","minimum":0,"maximum":1439},
           "endMinute": {"type":"integer","minimum":1,"maximum":1440}
         }
+      },
+      "SessionEdit": {
+        "type":"object","additionalProperties":false,"required":["id","expectedSessionRevision","session"],
+        "properties":{"id":{"type":"string"},"expectedSessionRevision":{"$ref":"#/components/schemas/Revision"},"session":{"$ref":"#/components/schemas/Session"}}
       },
       "Preview": {
         "type":"object", "additionalProperties":false,

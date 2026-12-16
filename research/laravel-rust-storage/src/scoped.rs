@@ -359,10 +359,9 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/teaching/context/create",teaching::create_context);
             route.post("/scoped/v1/teaching/context/read",domain::discovery::teaching_context);
             route.post("/scoped/v1/teaching/session/preview",teaching::preview_session);
-            route.post("/scoped/v1/teaching/session/move-read",teaching::move_read);
-            route.post("/scoped/v1/teaching/session/preview-edit",teaching::preview_edit);
             route.post("/scoped/v1/teaching/session/create",teaching::create_session);
             route.post("/scoped/v1/teaching/session/edit",teaching::edit_session);
+            route.post("/scoped/v1/teaching/session/edit-preview",teaching::preview_edit_session);
             route.post("/scoped/v1/teaching/rules/create",teaching::create_rules);
             route.post("/scoped/v1/teaching/rules/read",teaching::read_rules);
             route.post("/scoped/v1/teaching/rules/change",teaching::change_rules);
