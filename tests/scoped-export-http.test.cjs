@@ -24,9 +24,9 @@ async function close(server){if(server?.listening){server.closeAllConnections();
    assert.deepEqual(JSON.parse(text),{...stamp,audience:"education"});calls++;
    if(mode==="revoked"&&calls===2){res.writeHead(404);res.end();return;}
    const fault=mode.startsWith("second-")?(calls===2?mode.slice(7):"ok"):mode;
-   const body=JSON.stringify(mode==="changed"&&calls===2?{...base,fileLabel:"Changed"}:mode==="scope"?{...base,space:"e".repeat(64)}:base);
+   const body=fault==="oversize"?"x".repeat(8*1024*1024+1):JSON.stringify(mode==="changed"&&calls===2?{...base,fileLabel:"Changed"}:mode==="scope"?{...base,space:"e".repeat(64)}:base);
    const headers={"content-type":fault==="mime"?"application/json-invalid":fault==="duplicate-type"?["application/json","application/json"]:"application/json; charset=utf-8",
-    "cache-control":fault==="cache"?"public":"no-store"};
+    "cache-control":fault==="cache"?"public":fault==="duplicate-cache"?["no-store","no-store"]:"no-store"};
    if(fault==="cookie")headers["set-cookie"]="unexpected=fixture";
    if(fault==="attachment")headers["content-disposition"]="attachment";
    if(fault==="truncated"){headers["content-length"]=Buffer.byteLength(body)+1;headers.connection="close";}
@@ -49,7 +49,7 @@ async function close(server){if(server?.listening){server.closeAllConnections();
   }
   assert.equal(calls,0);
   const success=await post();assert.equal(success.status,200);assert.equal(calls,2);assert.equal(success.headers["content-disposition"],'attachment; filename="vahedchi-education-r12.xlsx"');assert.equal(success.headers["content-length"],String(success.bytes.length));assert.deepEqual(success.bytes,Buffer.from(bridge.educationFiles(base).xlsx()));
-  for(const [next,status,count] of [["scope",502,1],["cache",502,1],["mime",502,1],["duplicate-type",502,1],["cookie",502,1],["attachment",502,1],["truncated",502,1],["second-mime",502,2],["second-truncated",502,2],["changed",409,2],["revoked",404,2]]){
+  for(const [next,status,count] of [["scope",502,1],["cache",502,1],["mime",502,1],["duplicate-type",502,1],["duplicate-cache",502,1],["oversize",413,1],["cookie",502,1],["attachment",502,1],["truncated",502,1],["second-mime",502,2],["second-truncated",502,2],["changed",409,2],["revoked",404,2]]){
    mode=next;calls=0;const x=await post();assert.equal(x.status,status);assert.equal(calls,count);assert.equal(x.headers["content-disposition"],undefined);assert.equal(x.headers["cache-control"],"no-store");
   }
   mode="ok";calls=0;

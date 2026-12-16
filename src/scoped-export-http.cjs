@@ -36,7 +36,7 @@ function snapshot(port,host,origin,cookie,query,signal){
     res.destroy();return reject(new HttpError(502));
    }
    const chunks=[];let total=0;
-   res.on("data",chunk=>{total+=chunk.length;if(total>MAX_SNAPSHOT){res.destroy();reject(new HttpError(413));}else chunks.push(chunk);});
+   res.on("data",chunk=>{total+=chunk.length;if(total>MAX_SNAPSHOT){reject(new HttpError(413));res.destroy();}else chunks.push(chunk);});
    res.on("end",()=>{try{
     requireStatus(res.complete,502);
     const x=JSON.parse(Buffer.concat(chunks).toString("utf8"));

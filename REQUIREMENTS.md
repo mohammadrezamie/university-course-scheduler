@@ -2,7 +2,7 @@
 
 ## Export snapshot envelope hardening — #105 / #116
 
-On a separate successor of #143 at `fd68f0faefa2845ae0a618fd4b0647dd052e19f5`, require one exact JSON media type and no-store header on both upstream report snapshots; reject unexpected cookies/attachments and incomplete or interrupted responses as upstream failures. Extend the real-loopback HTTP regression with malformed/duplicate media type, unsolicited cookies/attachments, truncated first and second snapshots, and recovery of the single export slot. No weakening of authorization or revision pinning. Exact successor CI pending; no independent approval, main merge, delivery closure or host action. Preserve #143 qualification.
+On a separate successor of #143 at `fd68f0faefa2845ae0a618fd4b0647dd052e19f5`, require one exact JSON media type and no-store header on both upstream report snapshots; reject unexpected cookies/attachments and incomplete or interrupted responses as upstream failures. Extend the real-loopback HTTP regression with malformed/duplicate media type and duplicate cache headers, unsolicited cookies/attachments, truncated first and second snapshots, oversized snapshots (preserving 413 before synchronous abort), and recovery of the single export slot. No weakening of authorization or revision pinning. Exact successor CI pending; no independent approval, main merge, delivery closure or host action. Preserve #143 qualification.
 
 ## Integrate combined native and transferred renderer report qualification — #112 / #116 / #118
 
