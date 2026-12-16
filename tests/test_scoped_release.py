@@ -13,7 +13,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from scoped_release import GENERATED, T, assemble, validate_typed, verify_release
-from scoped_candidate_preflight import BIN, DRAFT_NOTICE, R, ROOT, RELEASE_FILES, RUNTIME_FILES, RUNTIME_MANIFEST, layout, stage
+from scoped_candidate_preflight import BIN, DRAFT_NOTICE, R, ROOT, RELEASE_FILES, RUNTIME_FILES, RUNTIME_MANIFEST, layout, stage, verify_runtime_tree
 import scoped_release
 
 
@@ -31,7 +31,7 @@ class ReleaseInputs(unittest.TestCase):
         args = SimpleNamespace(commit="a" * 40, sha256="b" * 64, scope_sha256="c" * 64,
                                archive=Path("fixture.tar.gz"), trust=Path("trust.json"),
                                decisions=Path("journal"), checkpoint=Path("external/checkpoint.json"),
-                               destination=Path("private-stage"))
+                               destination=Path("private-stage"), runtime_only=True)
         with patch.object(scoped_release.subprocess, "run",
                           side_effect=subprocess.CalledProcessError(1, ["node"])) as check, \
                 patch.object(scoped_release, "stage") as stage_mock:
@@ -142,6 +142,24 @@ class ReleaseInputs(unittest.TestCase):
                 file = projected / entry["path"]
                 self.assertEqual(hashlib.sha256(file.read_bytes()).hexdigest(), entry["sha256"])
                 self.assertEqual(file.stat().st_mode & 0o777, entry["mode"] & 0o500)
+            receipt_sha = hashlib.sha256((projected / RUNTIME_MANIFEST).read_bytes()).hexdigest()
+            self.assertEqual(verify_runtime_tree(projected, commit, reviewed.sha256, receipt_sha), len(RUNTIME_FILES))
+            with self.assertRaises(ValueError):
+                verify_runtime_tree(projected, commit, reviewed.sha256, "f" * 64)
+            projected.chmod(0o700)
+            (projected / ".git").mkdir()
+            projected.chmod(0o500)
+            with self.assertRaises(ValueError):
+                verify_runtime_tree(projected, commit, reviewed.sha256, receipt_sha)
+            projected.chmod(0o700)
+            (projected / ".git").rmdir()
+            projected.chmod(0o500)
+            victim = projected / "LICENSE"
+            victim.chmod(0o600)
+            victim.write_bytes(b"tampered")
+            victim.chmod(0o400)
+            with self.assertRaises(ValueError):
+                verify_runtime_tree(projected, commit, reviewed.sha256, receipt_sha)
             with self.assertRaises(FileExistsError):
                 stage(reviewed.archive, reviewed.sha256, commit, runtime, release=True, runtime_only=True)
             for name, archive, checksum, release in (

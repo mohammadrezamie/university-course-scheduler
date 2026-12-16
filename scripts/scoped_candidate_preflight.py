@@ -253,6 +253,72 @@ def stage(path, expected_sha, commit, destination, *, release=False, runtime_onl
             shutil.rmtree(destination)
             raise
 
+def verify_runtime_tree(root, commit, archive_sha, receipt_sha):
+    """Check a private transferred tree against a separately trusted receipt digest.
+    No activation. Caller must keep this tree under exclusive operator control.
+    """
+    root = Path(root)
+    require(COMMIT.fullmatch(commit) and HEX.fullmatch(archive_sha) and HEX.fullmatch(receipt_sha),
+            "Trusted runtime identities required")
+    require(root.is_absolute() and root == root.resolve(), "Canonical runtime root required")
+    allowed = RUNTIME_FILES | {RUNTIME_MANIFEST}
+    dirs = {str(d) for n in allowed for d in PurePosixPath(n).parents if str(d) != "."}
+    found, found_dirs = set(), set()
+    def check_dir(path):
+        st = path.lstat()
+        require(stat.S_ISDIR(st.st_mode) and st.st_uid == os.geteuid()
+                and stat.S_IMODE(st.st_mode) == 0o500, "Invalid runtime directory")
+        for entry in path.iterdir():
+            rel = entry.relative_to(root).as_posix()
+            st = entry.lstat()
+            if stat.S_ISDIR(st.st_mode):
+                require(rel in dirs, "Unexpected runtime directory")
+                found_dirs.add(rel)
+                check_dir(entry)
+            else:
+                require(rel in allowed and stat.S_ISREG(st.st_mode) and st.st_nlink == 1
+                        and st.st_uid == os.geteuid() and stat.S_IMODE(st.st_mode) == (0o500 if rel == BIN else 0o400),
+                        "Unexpected runtime file, link or mode")
+                found.add(rel)
+    check_dir(root)
+    require(found == allowed and found_dirs == dirs, "Incomplete runtime tree")
+    def read_digest(rel, limit, capture=False):
+        with os.fdopen(os.open(root / rel, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+            st = os.fstat(stream.fileno())
+            require(stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and 0 < st.st_size <= limit,
+                    "Invalid runtime file size")
+            h, size, buf = hashlib.sha256(), 0, bytearray()
+            while chunk := stream.read(MIB):
+                size += len(chunk)
+                require(size <= limit, "Runtime file limit exceeded")
+                h.update(chunk)
+                if capture:
+                    buf.extend(chunk)
+            require(size == st.st_size, "Runtime file changed")
+            return h.hexdigest(), size, bytes(buf)
+    checksum, _, raw = read_digest(RUNTIME_MANIFEST, 128 * 1024, True)
+    require(checksum == receipt_sha, "Runtime receipt checksum mismatch")
+    receipt = json.loads(raw, object_pairs_hook=no_duplicates)
+    require(type(receipt) is dict and set(receipt) == {"schema", "testedCommit", "reviewArchiveSha256",
+        "syntheticOnly", "publicationAllowed", "platform", "node", "playwright", "files"},
+        "Invalid runtime receipt")
+    require(receipt["schema"] == "vahedchi-runtime-projection-v1" and receipt["testedCommit"] == commit
+            and receipt["reviewArchiveSha256"] == archive_sha and receipt["syntheticOnly"] is True
+            and receipt["publicationAllowed"] is False and receipt["platform"] == "linux-x64"
+            and receipt["node"] == "26.15.0" and receipt["playwright"] == "1.66.0",
+            "Runtime receipt identity mismatch")
+    entries = receipt["files"]
+    require(type(entries) is list and len(entries) == len(RUNTIME_FILES), "Invalid runtime file inventory")
+    for rel, entry in zip(sorted(RUNTIME_FILES), entries):
+        require(type(entry) is dict and set(entry) == {"path", "bytes", "sha256", "mode"}
+                and entry["path"] == rel and type(entry["bytes"]) is int
+                and type(entry["mode"]) is int and entry["mode"] == (0o755 if rel == BIN else 0o644),
+                "Invalid runtime inventory entry")
+        digest, size, _ = read_digest(rel, 512 * MIB if rel == BIN else 8 * MIB)
+        require(digest == entry["sha256"] and size == entry["bytes"], "Runtime payload mismatch")
+    return len(RUNTIME_FILES)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)

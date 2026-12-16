@@ -150,6 +150,9 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const sessionId=await a.locator("#edit-session [name=id] option").nth(1).getAttribute("value");assert.ok(sessionId);
   const pickSession=async(id=sessionId)=>{await a.locator("#edit-session [name=id]").selectOption(id);};
   await pickSession();await a.locator("#session-lock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();assert.equal(await a.locator("#session-edit").isDisabled(),true);
+  await a.locator("#move-load").click();await wait(a,"برنامه هفتگی برای ویرایش آماده است");
+  await a.locator("#move-grid .move-session").click();await wait(a,"مقصدهای جابه‌جایی بررسی شدند");
+  assert.equal(await a.locator("#move-grid .move-slot").count(),0);
   await a.locator("#session-unlock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();
   // Full-file weekly editor: selection is read-only and the old physical identity survives.
   await a.locator("#move-load").click();await wait(a,"برنامه هفتگی برای ویرایش آماده است");
@@ -161,12 +164,21 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const beforeMove=await call("file/read",{space:space.id,term:term.id,id},mgr);
   await a.locator("#move-back").click();assert.equal(await a.locator("#move-confirm").isVisible(),false);
   assert.equal((await call("file/read",{space:space.id,term:term.id,id},mgr)).revision,beforeMove.revision);
-  await destination.click();await a.locator("#move-apply").click();await wait(a,"جلسه جابه‌جا شد");
+  await a.locator('#move-grid [data-session="'+sessionId+'"]').dragTo(destination);
+  assert.equal(await a.locator("#move-confirm").isVisible(),true);
+  await a.locator("#move-apply").click();await wait(a,"جلسه جابه‌جا شد");
   assert.equal(await a.locator("#move-confirm").isVisible(),false);
   assert.match(await a.locator("#move-grid .move-day").nth(1).textContent(),/08:00/);
   assert.equal(await a.locator('#move-grid [data-session="'+sessionId+'"]').count(),1);
+  // Preserve the original manual edit route and return to the intended day.
+  await submit(a,"edit-session",{id:sessionId,instructor:teacher,room,day:"0",start:"08:00",end:"10:35"},"جلسه ویرایش شد");
+  await submit(a,"edit-session",{id:sessionId,instructor:teacher,room,day:"1",start:"08:00",end:"10:35"},"جلسه ویرایش شد");
   await pickOffering();await submit(a,"auto-plan",{newGroups:"1"},"پیشنهاد آماده است");const proposal=await a.locator("#proposals option").nth(1).getAttribute("value");assert.ok(proposal);await a.locator("#proposals").selectOption(proposal);assert.ok(await a.locator("#proposal-detail .proposal-rows li").count()>0);assert.equal(await a.locator("#proposal-technical-box").isVisible(),true);assert.match(await a.locator("#proposal-detail").textContent(),/اهداف بدون تخصیص: ۰/);assert.match(await a.locator("#plan-best-outcomes").textContent(),/همه اهداف/);assert.doesNotMatch(await a.locator("#proposal-detail").textContent(),/اهداف بدون تخصیص: نامشخص/);assert.match(await a.locator("#proposal-detail").textContent(),/کمترین میانگین درس: ۸۰/);assert.match(await a.locator("#proposal-detail").textContent(),/میانگین کل: ۸۰/);assert.match(await a.locator("#proposal-detail").textContent(),/فاصله میان درس‌ها: ۰/);if(typedDir)assert.equal(await a.locator("#proposal-detail").getAttribute("data-renderer"),"react");await a.locator("#apply-plan").click();await wait(a,"پیشنهاد ثبت شد");assert.equal(await a.locator("#proposal-detail .proposal-rows li").count(),0);assert.equal(await a.locator("#proposal-technical").textContent(),"");
   assert.equal(await a.locator("#sessions tr").count(),2);
+  await a.locator("#move-load").click();await wait(a,"برنامه هفتگی برای ویرایش آماده است");
+  await a.locator('#move-grid [data-session="'+sessionId+'"]').click();await wait(a,"مقصدهای جابه‌جایی بررسی شدند");
+  assert.equal(await a.locator("#move-grid .move-slot").count(),0);
+  await a.locator("#move-clear").click();
   // A fulfilled demand cannot authorize a further clone; no-proposal review stays visible.
   await pickOffering();await submit(a,"auto-plan",{newGroups:"1"},"پیشنهاد آماده است");assert.equal(await a.locator("#proposals option").count(),1);assert.equal(await a.locator("#apply-plan").isDisabled(),true);assert.match(await a.locator("#plan-best-outcomes").textContent(),/پیشنهاد قابل ثبت وجود ندارد/);assert.match(await a.locator("#plan-best-outcomes").textContent(),/تقاضای باقیمانده ندارد/);assert.equal(await a.locator("#proposal-technical-box").isVisible(),true);assert.match(await a.locator("#proposal-technical").textContent(),/no-remaining-demand/);
   await a.locator("#auto-plan [name=newGroups]").fill("0");assert.equal(await a.locator("#plan-best-outcomes").isVisible(),false);assert.equal(await a.locator("#proposal-technical").textContent(),"");assert.equal(await a.locator("#sessions tr").count(),2);
@@ -185,7 +197,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   assert.equal(official.offerings.find(x=>x.id===offering).details.examTime,"09:30");assert.equal(official.offerings.find(x=>x.id===offering).sessions.find(x=>x.id===sessionId).details.familyName,"Synthetic family");
   const ctx=await call("teaching/context/read",{stamp:pin},mgr),at={space:space.id,term:term.id,context:ctx.context.id,expectedRevision:latest.revision,expectedTermRevision:latest.termRevision};
   const sessions=await call("teaching/sessions",{...at,limit:10,after:null},mgr);assert.equal(sessions.items.length,2);assert.equal(sessions.totalPhysicalOccupiedMinutes,310);
-  const original=sessions.items.find(x=>x.id===sessionId),clone=sessions.items.find(x=>x.id!==sessionId);assert.equal(original.day,1);assert.equal(original.revision,4);assert.equal(clone.day,0);assert.ok(sessions.items.every(x=>x.policyTiming.teachingMinutes===125&&x.policyTiming.occupiedMinutes===155));
+  const original=sessions.items.find(x=>x.id===sessionId),clone=sessions.items.find(x=>x.id!==sessionId);assert.equal(original.day,1);assert.equal(original.revision,6);assert.equal(clone.day,0);assert.ok(sessions.items.every(x=>x.policyTiming.teachingMinutes===125&&x.policyTiming.occupiedMinutes===155));
   const readback=await call("evaluation/read",{stamp:pin,instructor:teacher,course},mgr);assert.equal(readback.directScore,80);const progress=await call("demand/page",{stamp:pin,limit:10,after:null},mgr);assert.equal(progress.items[0].draftGroups,2);assert.equal(progress.items[0].remainingDraftGroups,0);
   await a.locator("#report").click();await wait(a,"گزارش پیش‌نویس دریافت شد");
   assert.equal(await a.locator("#agenda").isVisible(),true);assert.ok(await a.locator("#agenda-grid .agenda-break").count()>=2);assert.match(await a.locator("#agenda-list .agenda-timing").first().textContent(),/وقفه/);if(typedDir){assert.equal(await a.locator("#agenda-grid").getAttribute("data-renderer"),"react");assert.equal(await a.locator("#agenda-list").getAttribute("data-renderer"),"react");assert.equal(await a.locator("#overview-metrics").getAttribute("data-renderer"),"react");assert.equal(await a.locator("#courses").getAttribute("data-renderer"),"react");assert.equal(await a.locator("#teachers").getAttribute("data-renderer"),"react");}assert.equal(await a.locator("#agenda-grid .agenda-col").count(),7);assert.ok(await a.locator("#agenda-list li").count()>=7);await a.locator("#agenda-day").selectOption("0");assert.equal(await a.locator("#agenda-grid .agenda-col").count(),1);await a.locator("#agenda-day").selectOption("all");const instructorOptions=await a.locator("#agenda-instructor option").allTextContents();assert.ok(instructorOptions.length>1);await a.locator("#agenda-instructor").selectOption({index:1});assert.ok(await a.locator("#agenda-list li strong").count()>0);await a.locator("#agenda-instructor").selectOption("");await a.locator("#report-summary").filter({hasText:"2 جلسه"}).waitFor();

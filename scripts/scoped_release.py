@@ -14,7 +14,7 @@ import tomllib
 
 from scoped_candidate_preflight import (
     BIN, COMMIT, DRAFT_NOTICE, HEX, MANIFEST, MIB, R, ROOT, T,
-    authenticated_snapshot, inspect_snapshot, layout, no_duplicates, require, stage,
+    authenticated_snapshot, inspect_snapshot, layout, no_duplicates, require, stage, verify_runtime_tree, RUNTIME_MANIFEST,
 )
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -132,6 +132,8 @@ def promote(args):
                     "--checkpoint", str(args.checkpoint)], check=True)
     runtime_only = getattr(args, "runtime_only", False)
     stage(args.archive, args.sha256, args.commit, args.destination, release=True, runtime_only=runtime_only)
+    if runtime_only:
+        print("Runtime receipt SHA-256:", digest(bounded(args.destination / ROOT / RUNTIME_MANIFEST, 128 * 1024)))
     print("Signed reviews matched. Private runtime-only projection staged. Activation remains disabled."
           if runtime_only else "Signed reviews matched. Private candidate staged. Activation remains disabled.")
 
@@ -154,8 +156,15 @@ if __name__ == "__main__":
             command.add_argument("--scope-sha256", required=True)
             for name in ("trust", "decisions", "checkpoint", "destination"):
                 command.add_argument("--" + name, type=Path, required=True)
+    runtime = commands.add_parser("verify-runtime")
+    runtime.add_argument("directory", type=Path)
+    runtime.add_argument("--commit", required=True)
+    runtime.add_argument("--sha256", required=True, help="Trusted reviewed archive digest")
+    runtime.add_argument("--receipt-sha256", required=True, help="Separately trusted runtime receipt digest")
     args = parser.parse_args()
-    if args.action == "promote":
+    if args.action == "verify-runtime":
+        print(f"Verified {verify_runtime_tree(args.directory, args.commit, args.sha256, args.receipt_sha256)} runtime files; no activation.")
+    elif args.action == "promote":
         promote(args)
     elif args.action in ("assemble", "rehearse"):
         assemble(args, rehearsal=args.action == "rehearse")
