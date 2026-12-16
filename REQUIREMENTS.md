@@ -1,5 +1,10 @@
 # Product requirements
 
+## Dense weekly board contract regression — #109 / #111 / #116
+
+Stage a deterministic client-contract fixture separately from the running reconciliation candidate. Exercise 61 offerings, 61 instructors and 205 sessions across independent 50/100-row pagination, preserve the manual 50-row page, exclude cancelled/unrelated sessions, and assert exact request cursors and revision pins. Seven fail-closed variants cover duplicate IDs, out-of-order rows, repeated cursor, incomplete page, stale revision, wrong context and the 1000-offering bound. No production source changed. This authored fixture is not yet executed; qualify before incorporation. No main merge, independent approval or delivery closure.
+
+
 ## Reconcile runtime-only and weekly planner lanes — #148 / #149
 
 Both divergent candidate heads passed their five applicable workflows independently (`7967bf9f514995a6d9e32f5752e01da354bc14b6` and `f19f9ad4f5c8d3d8803c6b833c56577b8cb93926`). Use #148's stricter directory-relative no-follow receipt verifier, segmented policy-shape matching, bounded independent pagination, and documented edit-preview API as the canonical implementation. Preserve #149's additional server-side edit-preview negative and no-write regression on that canonical API. Retain the separate runtime and interactive planning contracts, adapted to the canonical receipt/slot paging behavior. This is a reconciliation candidate; fresh exact-head CI is required. Do not treat earlier green runs as evidence of this merge, or close delivery issues. No main merge, independent approval, deployment, DNS/CDN action or real data. Runtime renderer distribution, dense paging regression, independent review and protected institutional/operator/owner acceptance remain outstanding. 17/25 bounded delivery issues closed by count.
