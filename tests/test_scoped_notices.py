@@ -1,3 +1,4 @@
+import hashlib
 import sys
 import tempfile
 from pathlib import Path
@@ -25,6 +26,54 @@ class NoticeInput(unittest.TestCase):
             with self.assertRaises(ValueError):
                 collect(dict(packages=[item, item]), root, lock)
             (package / "NOTICE").symlink_to(package / "LICENSE")
+            with self.assertRaises(ValueError):
+                collect(metadata, root, lock)
+
+
+    def test_nested_declared_and_coverage(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            package = root / "example-1.0.0"
+            (package / "LICENSES").mkdir(parents=True)
+            (package / "docs").mkdir()
+            (package / "LICENSES" / "MIT.txt").write_text("MIT candidate")
+            (package / "docs" / "COPYING").write_text("Copyright candidate")
+            (package / "terms.md").write_text("Declared candidate")
+            (package / "README.md").write_text("Not a notice")
+            item = dict(name="example", version="1.0.0", source=REGISTRY,
+                        manifest_path=str(package / "Cargo.toml"), license="MIT",
+                        license_file="terms.md")
+            coverage = []
+            text, missing = collect(dict(packages=[item]), root, dict(package=[item]), coverage)
+            self.assertEqual(missing, [])
+            self.assertEqual(coverage[0]["status"], "candidates-found")
+            self.assertEqual([x["path"] for x in coverage[0]["files"]],
+                             ["LICENSES/MIT.txt", "docs/COPYING", "terms.md"])
+            self.assertEqual(coverage[0]["files"][0]["sha256"], hashlib.sha256(b"MIT candidate").hexdigest())
+            self.assertNotIn(str(root), str(coverage))
+            self.assertNotIn("Not a notice", text)
+            item["license_file"] = str(package / "LICENSES" / "MIT.txt")
+            text, missing = collect(dict(packages=[item]), root, dict(package=[item]))
+            self.assertEqual(text.count(" / LICENSES/MIT.txt ---"), 1)
+
+    def test_expression_is_not_notice_and_paths_fail_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            package = root / "example-1.0.0"
+            package.mkdir()
+            (root / "outside.txt").write_text("Outside")
+            item = dict(name="example", version="1.0.0", source=REGISTRY,
+                        manifest_path=str(package / "Cargo.toml"), license="MIT")
+            metadata, lock = dict(packages=[item]), dict(package=[item])
+            coverage = []
+            self.assertEqual(collect(metadata, root, lock, coverage), ("", [package.name]))
+            self.assertEqual(coverage[0]["status"], "manual-collection-required")
+            for path in ["../outside.txt", str(root / "outside.txt")]:
+                item["license_file"] = path
+                with self.assertRaises(ValueError):
+                    collect(metadata, root, lock)
+            del item["license_file"]
+            (package / "LICENSES").symlink_to(root, target_is_directory=True)
             with self.assertRaises(ValueError):
                 collect(metadata, root, lock)
 

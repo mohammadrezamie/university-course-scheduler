@@ -115,8 +115,9 @@ jobs:
           print(roots.pop())
           PY
           )"
-          python3 scripts/scoped_notices.py "$registry" "$private/notices-draft.txt" < "$private/metadata.json"
-          printf '%s\n' 'Root-level notice collection completed. Independent license review still required.' > "$evidence/notice-collection.txt"
+          python3 -m unittest discover -s tests -p test_scoped_notices.py
+          python3 scripts/scoped_notices.py "$registry" "$private/notices-draft.txt" --coverage "$evidence/notice-coverage.json" < "$private/metadata.json"
+          printf '%s\n' 'Bounded notice candidate collection completed. Independent license review still required.' > "$evidence/notice-collection.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

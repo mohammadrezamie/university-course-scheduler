@@ -2379,6 +2379,44 @@
       "limitations": "No independent reviewer, formal WCAG or owner visual signoff, private institutional/print approval or production authorization; #105 #109 #111 #112 #116 #117 #118 #119 remain open.",
       "next": "Reconcile stacked #137 UI resource qualification and proceed through separate independent security, planner, academic, operator and release gates.",
       "rollback": "Keep the Node reference; reviewed revert only, no unapproved live data or deployment."
+    },
+    {
+      "id": "integrated-143-technical-license",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "574aa6b9614b53fd48ecf74a125c804efef4c697",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49700429796",
+          "outcome": "passed",
+          "scope": "Locked Rust, actual authenticated process, XLSX, exact synthetic package and extracted replays"
+        },
+        {
+          "id": "49700429817",
+          "outcome": "passed",
+          "scope": "Four-width public shell and shared footer hierarchy"
+        },
+        {
+          "id": "49700429864",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot"
+        },
+        {
+          "id": "49700429793",
+          "outcome": "passed",
+          "scope": "Rust supply-chain review"
+        },
+        {
+          "id": "49700429801",
+          "outcome": "failed",
+          "scope": "Optimized executable process passed; provisional notice collection missing 11 package entries"
+        }
+      ],
+      "scope": "Exact synthetic engineering results, optimized process and artifact checks",
+      "limitations": "No complete notice coverage, independent license/security/institutional/host approval or release; service measurement boundaries differ.",
+      "next": "Bounded nested and declared notice discovery; unresolved entries require manual provenance; fresh exact-head checks and independent review.",
+      "rollback": "Keep existing main; retain historical branch and exact evidence."
     }
   ]
 }
