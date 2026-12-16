@@ -13,7 +13,7 @@ import tempfile
 import tomllib
 
 from scoped_candidate_preflight import (
-    BIN, COMMIT, HEX, MANIFEST, MIB, R, RELEASE_FILES, ROOT, T,
+    BIN, COMMIT, DRAFT_NOTICE, HEX, MANIFEST, MIB, R, ROOT, T,
     authenticated_snapshot, inspect_snapshot, layout, no_duplicates, require, stage,
 )
 
@@ -51,20 +51,22 @@ def validate_typed(payload, commit):
     require(not remaining, "Incomplete frontend evidence")
 
 
-def assemble(args):
+def assemble(args, *, rehearsal=False):
     require(COMMIT.fullmatch(args.commit) and git("rev-parse", "HEAD").decode().strip() == args.commit,
             "Wrong checkout")
     require(not git("status", "--porcelain", "--untracked-files=no"), "Tracked checkout changed")
     payload = {}
-    for name in sorted(RELEASE_FILES):
+    for name in sorted(layout(True, rehearsal)[0]):
         if name == BIN:
             data = bounded(SOURCE / R / "target/release" / Path(BIN).name, 512 * MIB)
             require(data[:6] == b"\x7fELF\x02\x01" and data[18:20] == b"\x3e\x00" and
                     digest(data) == args.binary_sha256, "Wrong release binary")
         elif name in GENERATED:
             data = bounded(args.typed / name[len(T):])
-        elif name in NOTICES:
-            data = bounded(args.licenses / Path(name).name)
+        elif name in NOTICES or name == DRAFT_NOTICE:
+            # Candidate text never receives the reviewed filename, even inside the archive.
+            filename = "notices-draft.txt" if name == DRAFT_NOTICE else Path(name).name
+            data = bounded(args.licenses / filename)
         else:
             data = git("show", args.commit + ":" + name)
             require(data == bounded(SOURCE / name), "Source mismatch")
@@ -77,11 +79,12 @@ def assemble(args):
                       for p in locked)
     actual = sorted((p["name"], p["version"], p["source"]) for p in inventory["packages"])
     require(expected == actual, "Inventory differs from lock")
-    notices = payload["licenses/rust-notices.txt"].decode()
+    notices = payload[DRAFT_NOTICE if rehearsal else "licenses/rust-notices.txt"].decode()
     for name, version, origin in actual:
         if origin == "crates.io":
             require(f"--- {name}-{version} / " in notices, "Missing Rust notice entry")
-    manifest = dict(schema="vahedchi-scoped-release-v1", syntheticOnly=True, publicationAllowed=False,
+    schema = "vahedchi-scoped-release-rehearsal-v1" if rehearsal else "vahedchi-scoped-release-v1"
+    manifest = dict(schema=schema, syntheticOnly=True, publicationAllowed=False,
                     build="release", testedCommit=args.commit, platform="linux-x64",
                     node="26.15.0", playwright="1.66.0",
                     files=[dict(path=name, bytes=len(data), sha256=digest(data),
@@ -92,7 +95,7 @@ def assemble(args):
         with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as output:
             with gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as compressed:
                 with tarfile.open(fileobj=compressed, mode="w|", format=tarfile.USTAR_FORMAT) as tar:
-                    for directory in sorted(layout(True)[2]):
+                    for directory in sorted(layout(True, rehearsal)[2]):
                         header = tarfile.TarInfo(directory)
                         header.type, header.mode = tarfile.DIRTYPE, 0o700
                         tar.addfile(header)
@@ -105,7 +108,7 @@ def assemble(args):
             os.fsync(output.fileno())
         checksum = digest(bounded(path, 160 * MIB))
         with authenticated_snapshot(path, checksum, args.commit) as snapshot:
-            inspect_snapshot(snapshot, args.commit, release=True)
+            inspect_snapshot(snapshot, args.commit, release=True, rehearsal=rehearsal)
         os.link(path, args.archive)
     parent = os.open(args.archive.parent, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
@@ -115,10 +118,11 @@ def assemble(args):
     print(checksum)
 
 
-def verify_release(args):
+def verify_release(args, *, rehearsal=False):
     with authenticated_snapshot(args.archive, args.sha256, args.commit) as snapshot:
-        count = inspect_snapshot(snapshot, args.commit, release=True)
-    print(f"Release profile verified against trusted checksum, {count} payload files, no extraction.")
+        count = inspect_snapshot(snapshot, args.commit, release=True, rehearsal=rehearsal)
+    profile = "Non-promotable release rehearsal" if rehearsal else "Release profile"
+    print(f"{profile} verified against trusted checksum, {count} payload files, no extraction.")
 
 
 def promote(args):
@@ -132,11 +136,11 @@ def promote(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("assemble", "verify", "promote"):
+    for action in ("assemble", "verify", "promote", "rehearse", "verify-rehearsal"):
         command = commands.add_parser(action)
         command.add_argument("archive", type=Path)
         command.add_argument("--commit", required=True)
-        if action == "assemble":
+        if action in ("assemble", "rehearse"):
             command.add_argument("--binary-sha256", required=True)
             command.add_argument("--typed", type=Path, required=True)
             command.add_argument("--licenses", type=Path, required=True)
@@ -147,4 +151,9 @@ if __name__ == "__main__":
             for name in ("trust", "decisions", "destination"):
                 command.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()
-    {"assemble": assemble, "promote": promote, "verify": verify_release}[args.action](args)
+    if args.action == "promote":
+        promote(args)
+    elif args.action in ("assemble", "rehearse"):
+        assemble(args, rehearsal=args.action == "rehearse")
+    else:
+        verify_release(args, rehearsal=args.action == "verify-rehearsal")

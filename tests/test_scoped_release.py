@@ -1,12 +1,19 @@
 """Private release verification fixtures. No generated binary or host required."""
 import hashlib
+import contextlib
+import io
+import json
+import tempfile
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from scoped_release import GENERATED, T, validate_typed
-from scoped_candidate_preflight import BIN, RELEASE_FILES, layout
+from scoped_release import GENERATED, T, assemble, validate_typed, verify_release
+from scoped_candidate_preflight import BIN, DRAFT_NOTICE, R, RELEASE_FILES, layout, stage
+import scoped_release
 
 
 class ReleaseInputs(unittest.TestCase):
@@ -33,6 +40,72 @@ class ReleaseInputs(unittest.TestCase):
             validate_typed(payload, "b" * 40)
         with self.assertRaises(ValueError):
             validate_typed({**payload, T + "dist/typed-views.js": b"changed"}, commit)
+
+    def test_rehearsal_is_not_a_release(self):
+        commit = "a" * 40
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            source = root / "source"
+            typed = root / "typed"
+            licenses = root / "private"
+            for directory in (source, typed, licenses):
+                directory.mkdir()
+            def put(path, data):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+            # Synthetic ELF header fixture only. Never executed.
+            binary = bytearray(64)
+            binary[:6] = b"\x7fELF\x02\x01"
+            binary[18:20] = b"\x3e\x00"
+            put(source / R / "target/release" / Path(BIN).name, binary)
+            for name in RELEASE_FILES - GENERATED - {BIN, "licenses/rust-inventory.json", "licenses/rust-notices.txt"}:
+                put(source / name, b"synthetic source")
+            put(source / R / "Cargo.lock", b'[[package]]\nname = "fixture"\nversion = "1.0.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n')
+            for name in GENERATED - {T + "typed-build.sha256"}:
+                put(typed / name[len(T):], (commit + "\n").encode() if name.endswith("typed-commit.txt") else b"synthetic typed asset")
+            entries = []
+            for name in sorted((GENERATED | {T + "package-lock.json"}) - {T + "typed-build.sha256"}):
+                data = (source / name).read_bytes() if name.endswith("package-lock.json") else (typed / name[len(T):]).read_bytes()
+                entries.append(hashlib.sha256(data).hexdigest() + "  " + name[len(T):])
+            put(typed / "typed-build.sha256", ("\n".join(entries) + "\n").encode())
+            put(licenses / "rust-inventory.json", json.dumps({"schemaVersion": 1, "packages": [
+                {"name": "fixture", "version": "1.0.0", "source": "crates.io"}]}).encode())
+            put(licenses / "notices-draft.txt", b"--- fixture-1.0.0 / LICENSE ---\nSynthetic candidate text only\n")
+            def git(*args):
+                if args[0] == "rev-parse":
+                    return commit.encode()
+                if args[0] == "status":
+                    return b""
+                return (source / args[1].split(":", 1)[1]).read_bytes()
+            def build(name, rehearsal):
+                args = SimpleNamespace(archive=root / name, commit=commit,
+                    binary_sha256=hashlib.sha256(binary).hexdigest(), typed=typed, licenses=licenses)
+                with patch.object(scoped_release, "SOURCE", source), patch.object(scoped_release, "git", git):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        assemble(args, rehearsal=rehearsal)
+                args.sha256 = hashlib.sha256(args.archive.read_bytes()).hexdigest()
+                return args
+            a = build("draft.tar.gz", True)
+            b = build("draft-second.tar.gz", True)
+            self.assertEqual(a.sha256, b.sha256)
+            self.assertIn(DRAFT_NOTICE, layout(True, True)[0])
+            self.assertNotIn("licenses/rust-notices.txt", layout(True, True)[0])
+            with contextlib.redirect_stdout(io.StringIO()):
+                verify_release(a, rehearsal=True)
+            with self.assertRaises(ValueError):
+                verify_release(a)
+            dest = root / "refused"
+            with self.assertRaises(ValueError):
+                stage(a.archive, a.sha256, commit, dest, release=True)
+            self.assertFalse(dest.exists())
+            with self.assertRaises(FileNotFoundError):
+                build("missing-reviewed.tar.gz", False)
+            put(licenses / "rust-notices.txt", b"--- fixture-1.0.0 / LICENSE ---\nSynthetic reviewed fixture only\n")
+            reviewed = build("reviewed-fixture.tar.gz", False)
+            with contextlib.redirect_stdout(io.StringIO()):
+                verify_release(reviewed)
+            with self.assertRaises(ValueError):
+                verify_release(reviewed, rehearsal=True)
 
 
 if __name__ == "__main__":

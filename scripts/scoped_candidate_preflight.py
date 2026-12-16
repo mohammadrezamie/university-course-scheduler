@@ -84,16 +84,22 @@ RELEASE_FILES = frozenset({
 })
 
 
-def layout(release):
-    files = RELEASE_FILES if release else FILES
+DRAFT_NOTICE = "licenses/rust-notices-draft.txt"
+REHEARSAL_FILES = (RELEASE_FILES - {"licenses/rust-notices.txt"}) | {DRAFT_NOTICE}
+
+
+def layout(release, rehearsal=False):
+    require(not rehearsal or release, "Rehearsal requires optimized profile")
+    files = REHEARSAL_FILES if rehearsal else RELEASE_FILES if release else FILES
     members = {ROOT + "/" + name for name in files | {MANIFEST}}
     directories = {str(d) for name in members for d in PurePosixPath(name).parents if str(d) != "."}
     return files, members, directories
 
 
-def inspect_snapshot(raw, commit, destination=None, *, release=False):
-    """Validate headers and bytes; optionally stage only allowed regular files."""
-    allowed, members, parents = layout(release)
+def inspect_snapshot(raw, commit, destination=None, *, release=False, rehearsal=False):
+    """Validate headers and bytes; rehearsal archives can never be staged."""
+    require(not rehearsal or destination is None, "Rehearsal cannot be staged")
+    allowed, members, parents = layout(release, rehearsal)
     found, directories, captured = {}, set(), {}
     total = 0
     with gzip.GzipFile(fileobj=raw) as stream:
@@ -151,7 +157,9 @@ def inspect_snapshot(raw, commit, destination=None, *, release=False):
     m = json.loads(captured[MANIFEST], object_pairs_hook=no_duplicates)
     require(type(m) is dict and set(m) == {"schema", "syntheticOnly", "publicationAllowed", "build",
         "testedCommit", "platform", "node", "playwright", "files"}, "Invalid manifest fields")
-    require(m["schema"] == ("vahedchi-scoped-release-v1" if release else "vahedchi-scoped-candidate-v2") and m["syntheticOnly"] is True
+    schema = ("vahedchi-scoped-release-rehearsal-v1" if rehearsal else
+              "vahedchi-scoped-release-v1" if release else "vahedchi-scoped-candidate-v2")
+    require(m["schema"] == schema and m["syntheticOnly"] is True
         and m["publicationAllowed"] is False and m["build"] == ("release" if release else "debug") and m["testedCommit"] == commit
         and m["platform"] == "linux-x64" and m["node"] == "26.15.0" and m["playwright"] == "1.66.0",
         "Manifest boundary or exact commit mismatch")

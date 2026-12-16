@@ -2488,6 +2488,49 @@
       "limitations": "Exact package match not yet verified for both Windows entries; candidate-only license coverage; independent approvals absent.",
       "next": "Pin earlier upstream source identity, preserve exact comparisons, rerun notice and full matrix.",
       "rollback": "Keep previous main and historical evidence, no runtime changes."
+    },
+    {
+      "id": "integrated-143-green-technical-rehearsal",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "6d7417bd0a793e79c6af1b80a29b55d9a0145461",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49705024023",
+          "outcome": "passed",
+          "scope": "Actual optimized process and complete provisional candidate coverage"
+        },
+        {
+          "id": "49705023775",
+          "outcome": "passed",
+          "scope": "Debug package and extracted UI replays"
+        },
+        {
+          "id": "49705023587",
+          "outcome": "passed",
+          "scope": "Rust supply-chain audit"
+        },
+        {
+          "id": "49705024117",
+          "outcome": "passed",
+          "scope": "Public shell visual matrix"
+        },
+        {
+          "id": "49705024256",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot"
+        },
+        {
+          "id": "49706675866",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Nine technical workflow categories passed and additional local HTTP replay",
+      "limitations": "No independent engineering/legal/security/institutional/host approvals or reviewed reproducible release artifact. Local browser blocked by sandbox.",
+      "next": "Non-promotable private optimized assembly rehearsal, same-input reproduction, cross-profile rejection, then separate reviewed archive and independent gates.",
+      "rollback": "Keep main and exact predecessor evidence; no live data or activation."
     }
   ]
 }

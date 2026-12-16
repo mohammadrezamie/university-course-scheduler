@@ -9,6 +9,9 @@ on:
       - 'src/education-report.js'
       - 'src/export-files.js'
       - 'scripts/scoped_release.py'
+      - 'scripts/scoped_candidate_preflight.py'
+      - 'tests/scoped-release-reproduction.py'
+      - 'tests/test_scoped_release.py'
       - 'scripts/scoped_notices.py'
       - 'tests/test_scoped_notices.py'
       - 'docs/third-party-notice-candidates/**'
@@ -99,6 +102,38 @@ jobs:
           sha256sum "$crate/Cargo.lock" "$crate/typed-ui/package-lock.json" > "$evidence/source-locks.sha256"
           cp "$crate/typed-ui/typed-build.sha256" "$evidence/"
           git diff --exit-code
+      - name: Reproduce private non-promotable optimized archive
+        run: |
+          set -eu
+          umask 077
+          crate=research/laravel-rust-storage
+          evidence="$RUNNER_TEMP/optimized-evidence"
+          private="$(mktemp -d "$RUNNER_TEMP/scoped-rehearsal.XXXXXXXX")"
+          trap 'rm -rf -- "$private"' EXIT
+          export TMPDIR="$private"
+          commit="$(cat "$evidence/tested-commit.txt")"
+          bin_sha="$(cat "$evidence/binary-sha256.txt")"
+          test "$commit" = "$(git rev-parse HEAD)"
+          python3 -m unittest discover -s tests -p test_scoped_release.py
+          cargo +1.100.1 metadata --locked --format-version 1 --manifest-path "$crate/Cargo.toml" > "$private/metadata.json"
+          node scripts/rust-license-inventory.cjs < "$private/metadata.json" > "$private/rust-inventory.json"
+          registry="$(python3 - "$private/metadata.json" <<'PY'
+          import json, pathlib, sys
+          packages = json.load(open(sys.argv[1]))["packages"]
+          roots = {str(pathlib.Path(p["manifest_path"]).parent.parent.resolve(strict=True)) for p in packages if p["source"] is not None}
+          if len(roots) != 1:
+              raise SystemExit("Expected one canonical registry root")
+          print(roots.pop())
+          PY
+          )"
+          python3 scripts/scoped_notices.py "$registry" "$private/notices-draft.txt" < "$private/metadata.json"
+          test ! -e "$private/rust-notices.txt"
+          python3 tests/scoped-release-reproduction.py --rehearsal --commit "$commit" --binary-sha256 "$bin_sha" --typed "$GITHUB_WORKSPACE/$crate/typed-ui" --licenses "$private" > "$private/reproduction.sha256"
+          grep -Ex '[0-9a-f]{64}' "$private/reproduction.sha256" > "$evidence/non-promotable-rehearsal.sha256"
+          test "$(wc -l < "$evidence/non-promotable-rehearsal.sha256")" -eq 1
+          printf '%s\n' 'Private draft-notice rehearsal only; two identical archives verified; normal release verification, staging, overwriting and tampering refused. No archive or draft text uploaded. Independent review and separate rebuild remain required.' > "$evidence/rehearsal-result.txt"
+          git diff --exit-code
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
