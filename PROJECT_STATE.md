@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Renderer sandbox compatibility blocker — #116 / #118
+
+Exact `aed956bc25e858f4bfb950e7aed672ac333c576a` [Ubuntu 24.04 CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49899653185) passed all five Python release fixture groups, actual Node/Playwright installation and Chromium/headless-shell 160.0.8195.19 (revision 1259) download, private archive assembly and transferred byte inventory verification. Execution refused with Chromium `No usable sandbox!` on the hosted runner; no PNG smoke pass and no host acceptance. Preserve sandbox=true; do not disable AppArmor or global user-namespace restrictions. Try a separate unmodified Ubuntu 22.04 hosted runner as a compatibility experiment, retaining platform/sysctl inventory, stage status and byte evidence even on failure. Ubuntu 24.04 remains blocked until its exact sandbox policy is reviewed and demonstrated; a pass on 22.04 is not transferable. See [Chromium's AppArmor guidance](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md). No production action, merge or delivery closure.
+
+
 ## Actual renderer package rehearsal lane — #116 / #118
 
 Add a dedicated off-host synthetic CI lane triggered only by the renderer validation branch or relevant PR paths. Use Node 26.15.0 and Playwright 1.66.0 with a newly generated candidate npm lock retained for review and clean installation. Curate executable/license, package and Chromium runtime roots; deny links/special entries, normalize read-only modes, inventory and privately archive, verify pinned replay tree before actual transferred Node and sandbox-requested offline Chromium PNG smoke. Upload evidence only, not the runtime archive. The generated lock is not independently approved; actual execution is pending, OS/browser provenance and licenses, host permissions and operator acceptance remain required. No production action, merge or delivery closure.

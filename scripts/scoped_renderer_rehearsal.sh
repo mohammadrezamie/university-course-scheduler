@@ -11,6 +11,16 @@ work="$(mktemp -d)"
 trap 'chmod -R u+rwX "$work"; rm -rf -- "$work"' EXIT
 evidence="$1"
 mkdir "$evidence"
+printf '%s\n' "$commit" > "$evidence/tested-commit.txt"
+{
+  cat /etc/os-release
+  uname -srmo
+  for setting in kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone user.max_user_namespaces; do
+    sysctl "$setting" 2>/dev/null || printf '%s unavailable\n' "$setting"
+  done
+} > "$evidence/runner-platform.txt"
+printf '%s\n' 'Disposable builder only. No global sandbox policy change; exact platform evidence, not host acceptance.' > "$evidence/scope.txt"
+printf '%s\n' 'pending' > "$evidence/qualification-stage.txt"
 mkdir "$work/install" "$work/cache" "$work/renderer"
 root="$work/renderer"
 printf '%s\n' '{"name":"vahedchi-renderer-rehearsal","version":"0.0.0","private":true,"dependencies":{"playwright":"1.66.0"}}' > "$work/install/package.json"
@@ -58,6 +68,7 @@ mkdir "$work/replay"
 tar --no-same-owner -xf "$work/renderer.tar" -C "$work/replay"
 replay="$work/replay/renderer"
 python3 "$source_root/scripts/scoped_renderer_inventory.py" verify "$replay" --commit "$commit" --manifest "$evidence/renderer-manifest.json" --sha256 "$digest"
+printf '%s\n' 'verified-transfer; sandbox smoke pending' > "$evidence/qualification-stage.txt"
 env -u NODE_PATH PLAYWRIGHT_BROWSERS_PATH="$replay/browsers" "$replay/node/bin/node" - "$replay" <<'NODE' > "$evidence/renderer-smoke.json"
 const assert = require("node:assert/strict"), path = require("node:path");
 const root = process.argv[2];
@@ -77,5 +88,5 @@ assert.equal(require(p+"/package.json").version,"1.66.0");
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
 NODE
-printf '%s\n' "$commit" > "$evidence/tested-commit.txt"
-printf '%s\n' 'Disposable builder-only rehearsal. Generated candidate dependency lock; independent provenance, license, OS compatibility and actual host acceptance remain required. No runtime archive uploaded.' > "$evidence/scope.txt"
+printf '%s\n' 'verified-transfer; sandbox-requested offline PNG smoke passed' > "$evidence/qualification-stage.txt"
+printf '%s\n' 'Disposable builder-only rehearsal. Generated candidate dependency lock; independent provenance, license, OS compatibility and actual host acceptance remain required. No runtime archive uploaded.' >> "$evidence/scope.txt"

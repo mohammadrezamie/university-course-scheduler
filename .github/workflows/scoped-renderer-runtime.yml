@@ -17,7 +17,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   renderer:
-    runs-on: ubuntu-24.04
+    # Compatibility experiment on an unmodified hosted runner; Ubuntu 24.04
+    # sandbox qualification remains separately blocked, not waived.
+    runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -32,8 +34,9 @@ jobs:
       - name: Build and verify disposable runtime-only renderer
         run: bash scripts/scoped_renderer_rehearsal.sh "$RUNNER_TEMP/renderer-runtime-evidence"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: scoped-renderer-runtime-evidence
           path: ${{ runner.temp }}/renderer-runtime-evidence/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
