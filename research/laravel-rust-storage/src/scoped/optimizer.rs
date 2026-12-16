@@ -81,7 +81,7 @@ fn rounded_ratio(num:i128,den:i128)->i64{((num+den/2)/den) as i64}
 fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;5]{
  let mut wanted:BTreeMap<&Course,i64>=BTreeMap::new();
  let mut allocated:BTreeMap<&Course,i64>=BTreeMap::new();
- let mut active:BTreeMap<&Course,i64>=BTreeMap::new();
+ let mut active:BTreeMap<&Course,BTreeSet<&str>>=BTreeMap::new();
  let mut scores=BTreeMap::<&Course,Vec<i64>>::new();
  let mut counts=BTreeMap::<usize,usize>::new();
  for t in targets{for c in &t.courses{*wanted.entry(c).or_default()+=1;}}
@@ -89,7 +89,11 @@ fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;5]{
  // Do not average a multi-component offering before computing its course mean.
  for b in base{
   for (i,c) in b.courses.iter().enumerate(){
-   *active.entry(c).or_default()+=1;
+   // Count each physical baseline offering once per linked course. An
+   // existing requested target must not also count as baseline coverage.
+   if !targets.iter().any(|t|!t.new_group&&t.template==b.offering){
+    active.entry(c).or_default().insert(b.offering.as_str());
+   }
    if let Some(q)=b.quality.get(i).copied().flatten(){scores.entry(c).or_default().push(q);}
   }
  }
@@ -103,11 +107,12 @@ fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;5]{
  let complete=counts.iter().filter(|(i,count)|**count==targets[**i].parts.len()).map(|(i,_)|*i).collect::<BTreeSet<_>>();
  for i in &complete{for c in &targets[*i].courses{*allocated.entry(c).or_default()+=1;}}
  let coverage=wanted.iter().map(|(c,w)|{
-  let already=active.get(c).copied().unwrap_or(0);let total=already+*w;
+  let already=active.get(c).map_or(0,|groups|groups.len() as i64);let total=already+*w;
   (already+allocated.get(c).copied().unwrap_or(0))*1_000_000/total
  }).min().unwrap_or(0);
- // Node's first objective component is the number of proposed assignments, not completed target groups.
- let mut result=[n.chosen.len() as i64,coverage,0,0,0];
+ // A complete physical group equals one addition in the single-section
+ // common domain. Multiple components must not inflate the group objective.
+ let mut result=[complete.len() as i64,coverage,0,0,0];
  if quality&&!scores.is_empty(){
   let means=scores.values().map(|v|(v.iter().sum::<i64>() as i128,v.len() as i128)).collect::<Vec<_>>();
   let min=means.iter().min_by(|a,b|(a.0*b.1).cmp(&(b.0*a.1))).unwrap();
@@ -122,10 +127,23 @@ fn trim(nodes:&mut Vec<Node>,targets:&[Target],base:&[Occupied],quality:bool,pru
  nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,base,quality);std::cmp::Reverse((m[0],m[1],-n.soft_conflicts,m[2],m[3],m[4]))});
  if nodes.len()>WIDTH{*pruned=true;nodes.truncate(WIDTH);}
 }
+// Expose scarce courses before repeated parallel groups when quality is known.
+fn target_order(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],quality:bool)->Vec<usize>{
+ let mut order=(0..targets.len()).filter(|&i|!candidates[i].is_empty()&&!candidates[i].iter().any(Vec::is_empty)).collect::<Vec<_>>();
+ if quality{
+  let mut frequency=BTreeMap::<Course,usize>::new();
+  for &i in &order{for c in &targets[i].courses{*frequency.entry(c.clone()).or_default()+=1;}}
+  order.sort_by_key(|&i|{
+   let lists=&candidates[i];
+   (lists.iter().map(Vec::len).min().unwrap_or(0),targets[i].courses.iter().map(|c|frequency.get(c).copied().unwrap_or(0)).min().unwrap_or(0),lists.iter().map(Vec::len).sum::<usize>(),i)
+  });
+ }
+ order
+}
 fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<String,Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact])->(Vec<Node>,bool,usize){
  let mut frontier=vec![Node::default()];let mut pruned=false;let mut expansions=0;
- for lists in candidates{
-  if lists.is_empty()||lists.iter().any(Vec::is_empty){continue}
+ for index in target_order(targets,candidates,quality){
+  let lists=&candidates[index];
   // Preserve skip alternatives, but admit only complete bundles from this target.
   let mut partial=frontier.clone();
   for list in lists{
@@ -576,7 +594,7 @@ fn quality_metrics_match_section_weighted_node_reference(){
 
 #[cfg(test)]
 #[test]
-fn ranking_uses_node_assignment_count_and_active_baseline_coverage(){
+fn ranking_counts_complete_groups_and_distinct_active_baseline_offerings(){
  let course:Course=("file-a".to_owned(),"course-a".to_owned());
  let make_target=|template:&str|Target{
   template:template.to_owned(),new_group:true,capacity:Some(20),courses:vec![course.clone()],
@@ -590,8 +608,18 @@ fn ranking_uses_node_assignment_count_and_active_baseline_coverage(){
  let empty=metrics(&Node::default(),&targets,&base,false);
  assert_eq!(empty[0],0);assert_eq!(empty[1],333_333);
  let chosen=Candidate{target:0,part:0,instructor_file:"file-a".to_owned(),instructor:"I1".to_owned(),room:"R1".to_owned(),slot,quality:vec![None],estimated:vec![false],policy_timing:None};
- let partial=metrics(&Node{chosen:vec![chosen],soft_conflicts:0},&targets,&base,false);
+ let partial=metrics(&Node{chosen:vec![chosen.clone()],soft_conflicts:0},&targets,&base,false);
  assert_eq!(partial[0],1);assert_eq!(partial[1],666_666);
+ let mut multi=targets.clone();let extra=multi[0].parts[0].clone();multi[0].parts.push(extra);
+ let component=Node{chosen:vec![chosen.clone()],soft_conflicts:0};
+ assert_eq!(metrics(&component,&multi,&base,false)[0],0);
+ let mut second=chosen;second.part=1;
+ let bundle=Node{chosen:vec![component.chosen[0].clone(),second],soft_conflicts:0};
+ assert_eq!(metrics(&bundle,&multi,&base,false)[0],1);
+ let duplicate=(0..2).map(|i|Occupied{offering:"O0".into(),instructor:"I0".into(),room:"R0".into(),slot:Slot{day:0,start_minute:480+i*60,end_minute:530+i*60},courses:vec![course.clone()],quality:vec![None]}).collect::<Vec<_>>();
+ assert_eq!(metrics(&Node::default(),&targets,&duplicate,false)[1],333_333);
+ let mut existing=targets.clone();existing[0].new_group=false;existing[0].template="O0".into();
+ assert_eq!(metrics(&Node::default(),&existing,&duplicate,false)[1],0);
 }
 
 #[cfg(test)]
@@ -612,6 +640,31 @@ fn quality_metrics_round_like_node_at_thousandth_boundaries(){
  assert_eq!(rank[2],66_507);
  assert_eq!(rank[3],66_508);
  assert_eq!(rank[4],-3);
+}
+
+#[cfg(test)]
+#[test]
+fn quality_search_reserves_strong_teacher_for_scarce_course(){
+ let a:Course=("f".into(),"a".into());let b:Course=("f".into(),"b".into());
+ let slots=(0..6).map(|i|Slot{day:i/3,start_minute:480+(i%3)*60,end_minute:530+(i%3)*60}).collect::<Vec<_>>();
+ let base=vec![Occupied{offering:"existing-a".into(),instructor:"high".into(),room:"r1".into(),slot:slots[0].clone(),courses:vec![a.clone()],quality:vec![Some(66_000)]}];
+ let teachers=["high","low"].into_iter().map(|id|(id.to_owned(),Teacher{file:"f".into(),id:id.into(),eligible:[a.clone(),b.clone()].into_iter().collect(),windows:vec![],cap:150,credit_cap:None,direct:BTreeMap::new(),overall:None})).collect::<BTreeMap<_,_>>();
+ for courses in [vec![a.clone(),a.clone(),a.clone(),a.clone(),b.clone()],vec![b.clone(),a.clone(),a.clone(),a.clone(),a.clone()]]{
+  let targets=courses.iter().map(|course|Target{template:course.1.clone(),new_group:true,capacity:Some(20),courses:vec![course.clone()],files:["f".to_owned()].into_iter().collect(),clone_limits:[(course.clone(),if course==&a{4}else{1})].into_iter().collect(),blocked:None,coverage_pending:true,component_count:1,parts:vec![ComponentTask{source:Some("component".into()),courses:vec![course.clone()],signature:Some((100,0))}]}).collect::<Vec<_>>();
+  let mut candidates=Vec::new();
+  for i in 0..targets.len(){
+   let mut list=Vec::new();
+   for id in ["high","low"]{for room in ["r1","r2"]{for slot in &slots{
+    let c=Candidate{target:i,part:0,instructor_file:"f".into(),instructor:id.into(),room:room.into(),slot:slot.clone(),quality:vec![Some(if id=="high"{66_000}else{34_000})],estimated:vec![false],policy_timing:None};
+    if compatible(&c,&Node::default(),&teachers[id],&base,&targets,None,&[]){list.push(c);}
+   }}}
+   candidates.push(vec![list]);
+  }
+  assert_eq!(targets[target_order(&targets,&candidates,true)[0]].courses,vec![b.clone()]);
+  let (proposals,_,expansions)=beam(&targets,&candidates,&teachers,&base,true,None,&[]);
+  assert!(expansions<=MAX_EXPANSIONS);
+  assert_eq!(metrics(&proposals[0],&targets,&base,true),[5,1_000_000,46_800,50_000,-19_200]);
+ }
 }
 
 #[cfg(test)]

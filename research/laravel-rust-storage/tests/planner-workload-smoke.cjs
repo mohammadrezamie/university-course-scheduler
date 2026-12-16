@@ -63,7 +63,10 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  const plan=()=>({...at(),files:pins(),targets:[{offering:groups[0].id,newGroups:4},{offering:groups[1].id,newGroups:0},{offering:groups[2].id,newGroups:0}],slots});
  const proposal=plan();await call("plan/preview",proposal,other,404);
  const p=await call("plan/preview",proposal,manager);
- assert.equal(p.proposals[0].rank[0],5);assert.equal(p.proposals[0].assignments.length,5);assert.equal(p.qualityRankingEnabled,true);assert.ok(p.expansions<=50000);
+ assert.deepEqual(p.proposals[0].rank,[5,0,46800,50000,-19200],"five complete groups and analytic quality optimum; unknown-demand target remains uncovered");assert.equal(p.proposals[0].assignments.length,5);assert.equal(p.qualityRankingEnabled,true);assert.ok(p.expansions<=50000);
+ const reversed=await call("plan/preview",{...proposal,targets:proposal.targets.slice().reverse()},manager);
+ assert.deepEqual(reversed.proposals[0].rank,p.proposals[0].rank,"reversed request must preserve the fixture's best rank");
+ assert.ok(reversed.expansions<=50000);
  assert.equal(p.targets.at(-1).reason,"demand-unknown");assert.equal(p.bestProposalOutcomes.at(-1).reason,"demand-unknown");
  assert.ok(p.targets[0].components[0].rejectedAtStage["room-capacity"]>0);
  const samples=[],resourceBefore=serviceResources();

@@ -2327,8 +2327,8 @@
         }
       ],
       "scope": "Unmerged research candidate: globally unique instructor identity across eligible files, direct-measured section-weighted and weighted-manual-policy Node/Rust quality objective",
-      "limitations": "Exact-head Node 22/26, docs consistency and all 53 Rust tests passed on 5f74bea. The process workload passed group completion and per-proposal metric/rank comparisons but failed the final best-plan comparison because Rust partial-state ranking omitted active baseline coverage and used completed-target count. Ranking correction and regression are committed but exact-head rerun, full 205-file/18-context/five-editor acceptance, Node/Rust best-plan and resource artifact inspection, and independent review remain outstanding. No production authorization.",
-      "next": "Rerun exact-head Rust/process with Node-equivalent partial-state assignment count and baseline-inclusive demand coverage; verify common best-plan minimum/mean/spread, 205 populated files, 18 independent contexts/210 sessions, five-editor rollback/restart, encrypted full-store restore and CPU/RSS/HWM artifacts. Obtain independent review before #111 can close.",
+      "limitations": "5f74bea passed 53 Rust tests and complete demand/per-proposal audit; best-plan minimum parity failed. 5d50957 attempted baseline coverage and assignment count alignment. Follow-up preserves complete physical groups, deduplicates baseline coverage and uses scarcity-first target order with analytic fixture regressions. Exact new CI, full 205-file workload, resource measurements, encrypted restore and independent review remain open; no production authorization.",
+      "next": "Verify the scarcity-first bounded search under both request orders against analytic optimum 46.8/50/19.2 and unchanged Node reference; preserve multi-component completion objective, then integrated full-term workload, artifact inspection and independent review.",
       "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
     }
   ]
