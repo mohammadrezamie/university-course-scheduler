@@ -7,7 +7,7 @@ const main={file:"a1",course:"c1",name:"=Main <course>",theory100:100,practical1
 const a={id:"s1",day:0,startMinute:480,endMinute:600,instructor:"Synthetic teacher",room:"Room A",component:"c1",courses:[{file:"a1",course:"c1"},{file:"a2",course:"c2"}],coverageUnknown:false};
 const b={...a,id:"s2",startMinute:600,endMinute:720,component:"c2",courses:[{file:"a2",course:"c2"}]};
 const studentPart=p=>({file:p.file,course:p.course,name:p.name,theory100:p.theory100,practical100:p.practical100,cohortLabel:p.cohortLabel});
-const sample={education:{...base,audience:"education",offerings:[{id:"g1",participants:[main,equiv],sessions:[a,b],components:[{id:"c1",activeDraftSessions:1},{id:"c2",activeDraftSessions:1}]}],demand:[{course:"c1",name:main.name,theory100:100,practical100:0,requested:2}]},student:{...base,audience:"student",offerings:[{id:"g1",participants:[studentPart(main)],sessions:[{...a,courses:[a.courses[0]]}]}]},student2:{...base,file:"a2",fileLabel:"Program B",audience:"student",offerings:[{id:"g1",participants:[studentPart(equiv)],sessions:[{...a,courses:[a.courses[1]]},b]}]}};
+const sample={education:{...base,audience:"education",offerings:[{id:"g1",physicalCapacity:30,participants:[main,equiv],sessions:[a,b],components:[{id:"c1",activeDraftSessions:1},{id:"c2",activeDraftSessions:1}]}],demand:[{course:"c1",name:main.name,theory100:100,practical100:0,requested:2}]},student:{...base,audience:"student",offerings:[{id:"g1",participants:[studentPart(main)],sessions:[{...a,courses:[a.courses[0]]}]}]},student2:{...base,file:"a2",fileLabel:"Program B",audience:"student",offerings:[{id:"g1",participants:[studentPart(equiv)],sessions:[{...a,courses:[a.courses[1]]},b]}]}};
 const {education,student,student2}=http?JSON.parse(fs.readFileSync(0,"utf8")):sample;
 const report=bridge.educationModel(education);assert.equal(report.rows.length,2);assert.equal(report.rows[0].offerings.length,2);assert.equal(report.rows[0].offerings[0].mainCapacity,0);assert.equal(report.rows[0].offerings[0].equivalents[0].capacity,null);assert.equal(report.rows[0].offerings[0].familyName,http?"Synthetic Family":"");assert.equal(report.rows[0].offerings[1].mainCapacity,null);assert.ok(report.rows[1].id.startsWith("pending:"));
 const edu=bridge.educationFiles(education),sheet=edu.workbookParts().get("xl/worksheets/sheet2.xml");
@@ -24,6 +24,14 @@ const extra={...repeated.offerings[0].participants[1],course:"different-equivale
 const repeatedSheet=bridge.educationFiles(repeated).workbookParts().get("xl/worksheets/sheet2.xml");
 assert.ok(repeatedSheet.includes('r="I8" s="4"><v>17</v>')&&repeatedSheet.includes('r="I9" s="4"><v>0</v>'));
 for(const cell of ["H9","H10","H11","I10","I11"])assert.ok(repeatedSheet.includes('r="'+cell+'" s="4" t="inlineStr"'));
+const capacityLabel="ظرفیت فیزیکی گروه: ";
+assert.equal(repeatedSheet.split(capacityLabel).length,2,"physical capacity printed once for the group");
+assert.ok(repeatedSheet.includes(capacityLabel+"30"));
+for(const [capacity,label] of [[0,"0"],[null,"نامشخص"]]){
+ const scenario=structuredClone(education);scenario.offerings[0].physicalCapacity=capacity;
+ assert.ok(bridge.educationFiles(scenario).workbookParts().get("xl/worksheets/sheet2.xml").includes(capacityLabel+label));
+}
+assert.ok(!svg.includes(capacityLabel));
 const unknown=structuredClone(education);unknown.demand[0].requested=null;assert.match(bridge.educationModel(unknown).rows[1].notes,/تقاضا نامشخص/);
 assert.throws(()=>bridge.educationModel({...unknown,demand:[{...unknown.demand[0],requested:1000000}]}));
 console.log("Scoped export bridge checks passed ("+(http?"actual synthetic HTTP projection":"fixture")+")");

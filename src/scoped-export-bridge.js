@@ -40,7 +40,10 @@ function educationModel(s){
   if(!Array.isArray(o.components))throw Error("Invalid components");
   const missing=o.components.filter(c=>c.activeDraftSessions===0).length;if(missing)notes.push("اجزای بدون جلسه: "+missing);if(!o.components.length)notes.push("پوشش اجزای آموزشی نامشخص");
   const entries=o.sessions.length?o.sessions:[null];if(entries.length>100)throw Error("Too many sessions per group");
-  push({id:o.id,notes:notes.join("؛ "),course:text(main.name),credits:credits(main),offerings:entries.map((x,sessionIndex)=>{
+  if(o.physicalCapacity!=null&&!validInt(o.physicalCapacity,0,1000000))throw Error("Invalid physical capacity");
+  const firstRowNote=Object.hasOwn(o,"physicalCapacity")?
+   "ظرفیت فیزیکی گروه: "+(o.physicalCapacity==null?"نامشخص":o.physicalCapacity):"";
+  push({id:o.id,notes:notes.join("؛ "),firstRowNote,course:text(main.name),credits:credits(main),offerings:entries.map((x,sessionIndex)=>{
    const linked=x?o.participants.filter(p=>x.courses.some(c=>key(c)===key(p))).map(p=>text(p.name)).join(" / "):"";
    // Do not infer surname, program code, exam dates, teaching minutes or official group numbering.
    return {givenName:x?(x.details?.givenName??(!x.details?.familyName?text(x.instructor):"")):"",familyName:text(x?.details?.familyName),mainCapacity:sessionIndex===0?(main.seats??null):null,examDate:text(o.details?.examDate),examTime:text(o.details?.examTime),day:x?LABELS[x.day]:"",time:x?clock(x.startMinute)+" – "+clock(x.endMinute)+(linked?" | "+linked:"")+(x.coverageUnknown?" (پوشش نامشخص)":"")+(x.teachingSegments?" | تدریس: "+teachingSegments(x).map(a=>a.join("–")).join(" / "):""):"",equivalents:eq.map(p=>{const d=o.details?.equivalents?.find(e=>key(e)===key(p));return {title:text(p.name),type:text(d?.type),programCode:text(d?.programCode),capacity:sessionIndex===0?(p.seats??null):null};}),pending:true};

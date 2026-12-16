@@ -53,6 +53,7 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
    group["groupNumber"]=details["groupNumber"].clone();
    if education{
     group["details"]=details;
+    group["physicalCapacity"]=o["capacity"]["physicalCapacity"].clone();
     group["responsibleDepartment"]=o["review"]["responsibleDepartment"].clone();
     group["components"]=json!(components.iter().map(|c|json!({"id":c["id"],"theory100":c["theory100"],"practical100":c["practical100"],"participants":c["participants"],"activeDraftSessions":c["activeDraftSessions"]})).collect::<Vec<_>>());
    }
@@ -131,6 +132,8 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  assert_eq!(e["offerings"][0]["sessions"].as_array().unwrap().len(),2);
  assert_eq!(s["offerings"][0]["sessions"].as_array().unwrap().len(),1);
  assert_eq!(s2["offerings"][0]["sessions"].as_array().unwrap().len(),2);
+ assert_eq!(e["offerings"][0]["physicalCapacity"],30);
+ assert!(s["offerings"][0].get("physicalCapacity").is_none());
  assert!(s["offerings"][0]["participants"][0].get("seats").is_none());
  for v in [&e,&s,&s2]{let text=serde_json::to_string(v)?;assert!(!text.contains("PRIVATE_")&&!text.contains(&cancelled));}
  assert!(!serde_json::to_string(&s)?.contains("Equivalent course"));
