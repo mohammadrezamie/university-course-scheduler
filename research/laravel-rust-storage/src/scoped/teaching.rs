@@ -235,6 +235,12 @@ pub(super) async fn preview_session(request:Request)->laravel::Result<Response>{
  }).await?;
  Ok(reply(value))
 }
+// The edit preview uses the same validator and self-exclusion as the write, without acquiring the writer or mutating state.
+pub(super) async fn preview_edit_session(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:SessionEdit=request.parse()?;let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{save_session(tx,&token,&input.session,Some((&input.id,input.expected_session_revision)),true).await}).await?;
+ Ok(reply(v))
+}
 async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate,edit:Option<(&str,i64)>,preview:bool)->laravel::Result<Value>{
  let files=revisions(&input.files)?;
  laravel::abort_unless((0..=6).contains(&input.day)&&(0..1440).contains(&input.start_minute)&&(1..=1440).contains(&input.end_minute)&&input.start_minute<input.end_minute,422)?;

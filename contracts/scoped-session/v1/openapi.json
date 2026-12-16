@@ -1,103 +1,579 @@
 {
   "openapi": "3.1.0",
-  "info": {"title": "Scoped draft session preview", "version": "1.0.0"},
+  "info": {
+    "title": "Scoped draft session preview",
+    "version": "1.0.0"
+  },
   "paths": {
     "/scoped/v1/plan/options": {
       "post": {
-        "security": [{"session": []}],
+        "security": [
+          {
+            "session": []
+          }
+        ],
         "description": "Read unranked feasible combinations for one existing offering component. Use all active context file revisions. Reuse an identical plan for the next offset. No scores, reservation or write.",
-        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/OptionsPage"}}}},
-        "responses":{
-          "200":{"description":"Up to 25 options plus per-course remaining and excess demand, unknown limits and stage-local diagnostics","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OptionsResult"}}}},
-          "401":{"description":"Session required"},
-          "403":{"description":"Forbidden origin or archived scope"},
-          "404":{"description":"Missing or inaccessible scope or component"},
-          "409":{"description":"Stale revision or inconsistent active policy"},
-          "422":{"description":"Invalid input, page or workload bound"}
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptionsPage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Up to 25 options plus per-course remaining and excess demand, unknown limits and stage-local diagnostics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionsResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Forbidden origin or archived scope"
+          },
+          "404": {
+            "description": "Missing or inaccessible scope or component"
+          },
+          "409": {
+            "description": "Stale revision or inconsistent active policy"
+          },
+          "422": {
+            "description": "Invalid input, page or workload bound"
+          }
         }
       }
     },
     "/scoped/v1/teaching/session/preview": {
       "post": {
-        "security": [{"session": []}],
+        "security": [
+          {
+            "session": []
+          }
+        ],
         "description": "Use the same JSON body as creation. Require the exact configured HTTPS Origin. Recheck all revisions and constraints at commit.",
-        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Session"}}}},
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Session"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {"description": "Read-only draft evidence", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Preview"}}}},
-          "401": {"description": "Expired or absent session"},
-          "403": {"description": "Forbidden origin, archived scope or inactive group"},
-          "404": {"description": "Missing or inaccessible scope or resource"},
-          "409": {"description": "Stale revision or occupied resource"},
-          "415": {"description": "Expected JSON"},
-          "422": {"description": "Invalid input or unsatisfied teaching rule"}
+          "200": {
+            "description": "Read-only draft evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired or absent session"
+          },
+          "403": {
+            "description": "Forbidden origin, archived scope or inactive group"
+          },
+          "404": {
+            "description": "Missing or inaccessible scope or resource"
+          },
+          "409": {
+            "description": "Stale revision or occupied resource"
+          },
+          "415": {
+            "description": "Expected JSON"
+          },
+          "422": {
+            "description": "Invalid input or unsatisfied teaching rule"
+          }
+        }
+      }
+    },
+    "/scoped/v1/teaching/session/edit-preview": {
+      "post": {
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "description": "Read-only exact edit preview; same validator and self-exclusion as edit. Requires stable session identity, unlocked draft and exact revision. Recheck on write; no booking or publication.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionEdit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Read-only draft evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired or absent session"
+          },
+          "403": {
+            "description": "Forbidden origin, archived scope or inactive group"
+          },
+          "404": {
+            "description": "Missing or inaccessible scope or resource"
+          },
+          "409": {
+            "description": "Stale revision or occupied resource"
+          },
+          "415": {
+            "description": "Expected JSON"
+          },
+          "422": {
+            "description": "Invalid input or unsatisfied teaching rule"
+          }
         }
       }
     }
   },
   "components": {
-    "securitySchemes": {"session": {"type": "apiKey", "in": "cookie", "name": "__Host-vahedchi-research"}},
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-vahedchi-research"
+      }
+    },
     "schemas": {
-      "Slot":{
-        "type":"object","additionalProperties":false,"required":["day","startMinute","endMinute"],
-        "properties":{"day":{"type":"integer","minimum":0,"maximum":6},"startMinute":{"type":"integer","minimum":0,"maximum":1439},"endMinute":{"type":"integer","minimum":1,"maximum":1440}}
+      "Slot": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "day",
+          "startMinute",
+          "endMinute"
+        ],
+        "properties": {
+          "day": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "startMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "endMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        }
       },
-      "OptionsPage":{
-        "type":"object","additionalProperties":false,"required":["plan","component","offset"],
-        "properties":{
-          "component":{"type":"string"},"offset":{"type":"integer","minimum":0,"maximum":49999,"multipleOf":25},
-          "plan":{"type":"object","additionalProperties":false,
-            "required":["space","term","context","expectedRevision","expectedTermRevision","files","targets","slots"],
-            "properties":{
-              "space":{"type":"string"},"term":{"type":"string"},"context":{"type":"string"},
-              "expectedRevision":{"$ref":"#/components/schemas/Revision"},"expectedTermRevision":{"$ref":"#/components/schemas/Revision"},
-              "files":{"$ref":"#/components/schemas/Session/properties/files"},
-              "slots":{"type":"array","minItems":1,"maxItems":32,"uniqueItems":true,"items":{"$ref":"#/components/schemas/Slot"}},
-              "targets":{"type":"array","minItems":1,"maxItems":1,"items":{"type":"object","additionalProperties":false,"required":["offering","newGroups"],"properties":{"offering":{"type":"string"},"newGroups":{"const":0}}}}
+      "OptionsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan",
+          "component",
+          "offset"
+        ],
+        "properties": {
+          "component": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 49999,
+            "multipleOf": 25
+          },
+          "plan": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "space",
+              "term",
+              "context",
+              "expectedRevision",
+              "expectedTermRevision",
+              "files",
+              "targets",
+              "slots"
+            ],
+            "properties": {
+              "space": {
+                "type": "string"
+              },
+              "term": {
+                "type": "string"
+              },
+              "context": {
+                "type": "string"
+              },
+              "expectedRevision": {
+                "$ref": "#/components/schemas/Revision"
+              },
+              "expectedTermRevision": {
+                "$ref": "#/components/schemas/Revision"
+              },
+              "files": {
+                "$ref": "#/components/schemas/Session/properties/files"
+              },
+              "slots": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/components/schemas/Slot"
+                }
+              },
+              "targets": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "offering",
+                    "newGroups"
+                  ],
+                  "properties": {
+                    "offering": {
+                      "type": "string"
+                    },
+                    "newGroups": {
+                      "const": 0
+                    }
+                  }
+                }
+              }
             }
           }
         }
       },
-      "OptionsResult":{
-        "type":"object","additionalProperties":false,
-        "required":["revision","termRevision","component","items","nextOffset","total","demand","diagnostic","unknownRoomCapacity","unknownTimeLimit","resourceBooking","publicationAllowed"],
-        "properties":{
-          "revision":{"$ref":"#/components/schemas/Revision"},"termRevision":{"$ref":"#/components/schemas/Revision"},
-          "component":{"type":"string"},"total":{"type":"integer","minimum":0,"maximum":50000},
-          "nextOffset":{"type":["integer","null"],"multipleOf":25,"minimum":25,"maximum":49999},
-          "items":{"type":"array","maxItems":25,"items":{"type":"object","additionalProperties":false,
-            "required":["instructorFile","instructor","name","room","slot","softCohortConflicts"],
-            "properties":{"instructorFile":{"type":"string"},"instructor":{"type":"string"},"name":{"type":"string"},"room":{"type":"string"},"slot":{"$ref":"#/components/schemas/Slot"},"softCohortConflicts":{"type":["integer","null"],"minimum":0}}}},
-          "demand":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["file","course","remaining","excess"],"properties":{"file":{"type":"string"},"course":{"type":"string"},"remaining":{"type":["integer","null"],"minimum":0},"excess":{"type":["integer","null"],"minimum":0}}}},
-          "diagnostic":{"type":"object","required":["template","reason","components"]},
-          "unknownRoomCapacity":{"type":"integer","minimum":0},"unknownTimeLimit":{"type":"integer","minimum":0},
-          "resourceBooking":{"const":false},"publicationAllowed":{"const":false}
+      "OptionsResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "termRevision",
+          "component",
+          "items",
+          "nextOffset",
+          "total",
+          "demand",
+          "diagnostic",
+          "unknownRoomCapacity",
+          "unknownTimeLimit",
+          "resourceBooking",
+          "publicationAllowed"
+        ],
+        "properties": {
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "termRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "component": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50000
+          },
+          "nextOffset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "multipleOf": 25,
+            "minimum": 25,
+            "maximum": 49999
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 25,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "instructorFile",
+                "instructor",
+                "name",
+                "room",
+                "slot",
+                "softCohortConflicts"
+              ],
+              "properties": {
+                "instructorFile": {
+                  "type": "string"
+                },
+                "instructor": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "room": {
+                  "type": "string"
+                },
+                "slot": {
+                  "$ref": "#/components/schemas/Slot"
+                },
+                "softCohortConflicts": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "demand": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file",
+                "course",
+                "remaining",
+                "excess"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "course": {
+                  "type": "string"
+                },
+                "remaining": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "excess": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "diagnostic": {
+            "type": "object",
+            "required": [
+              "template",
+              "reason",
+              "components"
+            ]
+          },
+          "unknownRoomCapacity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unknownTimeLimit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "resourceBooking": {
+            "const": false
+          },
+          "publicationAllowed": {
+            "const": false
+          }
         }
       },
-      "Revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+      "Revision": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
       "Session": {
-        "type": "object", "additionalProperties": false,
-        "required": ["space","term","context","expectedRevision","expectedTermRevision","files","offering","instructorFile","instructor","room","day","startMinute","endMinute"],
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "space",
+          "term",
+          "context",
+          "expectedRevision",
+          "expectedTermRevision",
+          "files",
+          "offering",
+          "instructorFile",
+          "instructor",
+          "room",
+          "day",
+          "startMinute",
+          "endMinute"
+        ],
         "properties": {
-          "space": {"type":"string"}, "term": {"type":"string"}, "context": {"type":"string"},
-          "expectedRevision": {"$ref":"#/components/schemas/Revision"},
-          "expectedTermRevision": {"$ref":"#/components/schemas/Revision"},
-          "files": {"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","additionalProperties":false,"required":["file","expectedFileRevision"],"properties":{"file":{"type":"string"},"expectedFileRevision":{"$ref":"#/components/schemas/Revision"}}}},
-          "offering": {"type":"string"}, "component": {"type":["string","null"]},
-          "instructorFile": {"type":"string"}, "instructor": {"type":"string"}, "room": {"type":"string"},
-          "day": {"type":"integer","minimum":0,"maximum":6},
-          "startMinute": {"type":"integer","minimum":0,"maximum":1439},
-          "endMinute": {"type":"integer","minimum":1,"maximum":1440}
+          "space": {
+            "type": "string"
+          },
+          "term": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "expectedTermRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file",
+                "expectedFileRevision"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "expectedFileRevision": {
+                  "$ref": "#/components/schemas/Revision"
+                }
+              }
+            }
+          },
+          "offering": {
+            "type": "string"
+          },
+          "component": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instructorFile": {
+            "type": "string"
+          },
+          "instructor": {
+            "type": "string"
+          },
+          "room": {
+            "type": "string"
+          },
+          "day": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "startMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "endMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
         }
       },
       "Preview": {
-        "type":"object", "additionalProperties":false,
-        "required":["revision","termRevision","publicationAllowed","resourceBooking","capacityUnresolved","eligibilityAvailabilityChecked","occupiedLimitKnown","occupiedMinutes","policyTiming"],
-        "properties":{
-          "revision":{"$ref":"#/components/schemas/Revision"},"termRevision":{"$ref":"#/components/schemas/Revision"},
-          "publicationAllowed":{"const":false},"resourceBooking":{"const":false},
-          "capacityUnresolved":{"type":"boolean"},"eligibilityAvailabilityChecked":{"type":"boolean"},
-          "occupiedLimitKnown":{"type":"boolean"},"occupiedMinutes":{"type":"integer","minimum":1,"maximum":1440},
-          "policyTiming":{"type":["object","null"]}
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "termRevision",
+          "publicationAllowed",
+          "resourceBooking",
+          "capacityUnresolved",
+          "eligibilityAvailabilityChecked",
+          "occupiedLimitKnown",
+          "occupiedMinutes",
+          "policyTiming"
+        ],
+        "properties": {
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "termRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "publicationAllowed": {
+            "const": false
+          },
+          "resourceBooking": {
+            "const": false
+          },
+          "capacityUnresolved": {
+            "type": "boolean"
+          },
+          "eligibilityAvailabilityChecked": {
+            "type": "boolean"
+          },
+          "occupiedLimitKnown": {
+            "type": "boolean"
+          },
+          "occupiedMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "policyTiming": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        }
+      },
+      "SessionEdit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "expectedSessionRevision",
+          "session"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "expectedSessionRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "session": {
+            "$ref": "#/components/schemas/Session"
+          }
         }
       }
     }
