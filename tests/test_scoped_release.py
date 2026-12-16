@@ -175,15 +175,21 @@ class ReleaseInputs(unittest.TestCase):
                 try:
                     extra = payload / ".git"
                     extra.mkdir()
-                    with self.assertRaises(ValueError):
+                    payload.chmod(0o500)
+                    with self.assertRaisesRegex(ValueError, "Unexpected or missing runtime entry"):
                         verify_projection()
+                    payload.chmod(0o700)
                     extra.rmdir()
                     victim.unlink()
-                    with self.assertRaises(ValueError):
+                    payload.chmod(0o500)
+                    with self.assertRaisesRegex(ValueError, "Unexpected or missing runtime entry"):
                         verify_projection()
+                    payload.chmod(0o700)
                     victim.symlink_to(payload / RUNTIME_RECEIPT)
-                    with self.assertRaises((ValueError, OSError)):
+                    payload.chmod(0o500)
+                    with self.assertRaises(OSError):
                         verify_projection()
+                    payload.chmod(0o700)
                     victim.unlink()
                     os.link(payload / RUNTIME_RECEIPT, victim)
                     payload.chmod(0o500)
