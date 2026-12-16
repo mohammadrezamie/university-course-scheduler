@@ -56,6 +56,7 @@ async function start({source,work,backend,gateway,port}){
       if(data){headers["content-type"]="application/json";headers["content-length"]=data.length;}
       if(cookie)headers.cookie=cookie;
       const req=https.request({hostname:"127.0.0.1",port,path:route,method,headers,ca,rejectUnauthorized:true,
+        servername:"",checkServerIdentity:(_name,peer)=>require("node:tls").checkServerIdentity("127.0.0.1",peer),
         signal:AbortSignal.timeout(70000)},res=>{
         try{policy(res);}catch(e){reject(e);res.destroy();return;}
         const chunks=[];let size=0;
