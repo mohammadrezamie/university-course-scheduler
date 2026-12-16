@@ -2202,7 +2202,7 @@
       "id": "planner-identity-quality-parity-candidate",
       "decision": "VC-017",
       "pr": 135,
-      "head": "2856f78b93d9f98c4fdd44aae9ff19f85679605a",
+      "head": "5f74bea807156cf01078c3ac4c795945f45d0cb1",
       "status": "pending",
       "runs": [
         {
@@ -2309,11 +2309,26 @@
           "id": "49678192373",
           "outcome": "failed",
           "scope": "Exact-head Rust: 53 tests passed; actual process journeys through teaching-policy/report passed; planner workload fixture yielded 2 rather than 5 complete groups because minimumDirectQuality 60 excluded the 34-point instructor under the unchanged 150-minute cap; synthetic floor corrected to 30"
+        },
+        {
+          "id": "49679445476",
+          "outcome": "passed",
+          "scope": "Exact-head decision/evidence documentation consistency"
+        },
+        {
+          "id": "49679445491",
+          "outcome": "passed",
+          "scope": "Exact-head Node 22.24.0/26.15.0 synthetic pilot, planner tests, profile and Chromium"
+        },
+        {
+          "id": "49679445565",
+          "outcome": "failed",
+          "scope": "Exact-head Rust: 53 tests passed; process completed 5/5 groups and per-proposal Node/Rust metric/rank checks; final Node/Rust best-plan minimum differed, revealing partial-state ranking mismatch (Rust complete targets/new-only coverage vs Node assignment count/baseline-inclusive coverage)"
         }
       ],
       "scope": "Unmerged research candidate: globally unique instructor identity across eligible files, direct-measured section-weighted and weighted-manual-policy Node/Rust quality objective",
-      "limitations": "Exact-head Node 22/26, docs consistency and all 53 Rust tests passed on 2856f78. The process workload failed because a benchmark threshold excluded one of its two non-uniform weighted-score instructors; fixture corrected without weakening minute/credit caps, but exact-head process, full 205-file/18-context/five-editor workload, Node/Rust common comparison, CPU/RSS/HWM artifact inspection and independent review remain outstanding. No production authorization.",
-      "next": "Rerun exact-head process after setting the synthetic minimum direct score to 30 so both 66- and 34-point teachers remain eligible under unchanged 150-minute/300-credit caps; verify five complete common-subset groups, Node/Rust proposal metrics and rank vector, 205-file/18-context/210-session rehearsal, five-editor rollback/restart, encrypted full-store restore and resource artifacts. Obtain independent review before #111 can close.",
+      "limitations": "Exact-head Node 22/26, docs consistency and all 53 Rust tests passed on 5f74bea. The process workload passed group completion and per-proposal metric/rank comparisons but failed the final best-plan comparison because Rust partial-state ranking omitted active baseline coverage and used completed-target count. Ranking correction and regression are committed but exact-head rerun, full 205-file/18-context/five-editor acceptance, Node/Rust best-plan and resource artifact inspection, and independent review remain outstanding. No production authorization.",
+      "next": "Rerun exact-head Rust/process with Node-equivalent partial-state assignment count and baseline-inclusive demand coverage; verify common best-plan minimum/mean/spread, 205 populated files, 18 independent contexts/210 sessions, five-editor rollback/restart, encrypted full-store restore and CPU/RSS/HWM artifacts. Obtain independent review before #111 can close.",
       "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
     }
   ]

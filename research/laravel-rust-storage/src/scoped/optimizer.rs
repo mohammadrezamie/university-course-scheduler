@@ -81,6 +81,7 @@ fn rounded_ratio(num:i128,den:i128)->i64{((num+den/2)/den) as i64}
 fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;5]{
  let mut wanted:BTreeMap<&Course,i64>=BTreeMap::new();
  let mut allocated:BTreeMap<&Course,i64>=BTreeMap::new();
+ let mut active:BTreeMap<&Course,i64>=BTreeMap::new();
  let mut scores=BTreeMap::<&Course,Vec<i64>>::new();
  let mut counts=BTreeMap::<usize,usize>::new();
  for t in targets{for c in &t.courses{*wanted.entry(c).or_default()+=1;}}
@@ -88,6 +89,7 @@ fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;5]{
  // Do not average a multi-component offering before computing its course mean.
  for b in base{
   for (i,c) in b.courses.iter().enumerate(){
+   *active.entry(c).or_default()+=1;
    if let Some(q)=b.quality.get(i).copied().flatten(){scores.entry(c).or_default().push(q);}
   }
  }
@@ -100,8 +102,12 @@ fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;5]{
  }
  let complete=counts.iter().filter(|(i,count)|**count==targets[**i].parts.len()).map(|(i,_)|*i).collect::<BTreeSet<_>>();
  for i in &complete{for c in &targets[*i].courses{*allocated.entry(c).or_default()+=1;}}
- let coverage=wanted.iter().map(|(c,w)|allocated.get(c).copied().unwrap_or(0)*1_000_000/w).min().unwrap_or(0);
- let mut result=[complete.len() as i64,coverage,0,0,0];
+ let coverage=wanted.iter().map(|(c,w)|{
+  let already=active.get(c).copied().unwrap_or(0);let total=already+*w;
+  (already+allocated.get(c).copied().unwrap_or(0))*1_000_000/total
+ }).min().unwrap_or(0);
+ // Node's first objective component is the number of proposed assignments, not completed target groups.
+ let mut result=[n.chosen.len() as i64,coverage,0,0,0];
  if quality&&!scores.is_empty(){
   let means=scores.values().map(|v|(v.iter().sum::<i64>() as i128,v.len() as i128)).collect::<Vec<_>>();
   let min=means.iter().min_by(|a,b|(a.0*b.1).cmp(&(b.0*a.1))).unwrap();
@@ -566,6 +572,26 @@ fn quality_metrics_match_section_weighted_node_reference(){
  assert_eq!(rank[2],0);
  assert_eq!(rank[3],33_333);
  assert_eq!(rank[4],-50_000);
+}
+
+#[cfg(test)]
+#[test]
+fn ranking_uses_node_assignment_count_and_active_baseline_coverage(){
+ let course:Course=("file-a".to_owned(),"course-a".to_owned());
+ let make_target=|template:&str|Target{
+  template:template.to_owned(),new_group:true,capacity:Some(20),courses:vec![course.clone()],
+  files:["file-a".to_owned()].into_iter().collect(),clone_limits:[(course.clone(),2)].into_iter().collect(),
+  blocked:None,coverage_pending:false,component_count:1,
+  parts:vec![ComponentTask{source:None,courses:vec![course.clone()],signature:Some((100,0))}]
+ };
+ let targets=vec![make_target("T1"),make_target("T2")];
+ let slot=Slot{day:0,start_minute:480,end_minute:530};
+ let base=vec![Occupied{offering:"O0".to_owned(),instructor:"I0".to_owned(),room:"R0".to_owned(),slot:slot.clone(),courses:vec![course.clone()],quality:vec![None]}];
+ let empty=metrics(&Node::default(),&targets,&base,false);
+ assert_eq!(empty[0],0);assert_eq!(empty[1],333_333);
+ let chosen=Candidate{target:0,part:0,instructor_file:"file-a".to_owned(),instructor:"I1".to_owned(),room:"R1".to_owned(),slot,quality:vec![None],estimated:vec![false],policy_timing:None};
+ let partial=metrics(&Node{chosen:vec![chosen],soft_conflicts:0},&targets,&base,false);
+ assert_eq!(partial[0],1);assert_eq!(partial[1],666_666);
 }
 
 #[cfg(test)]
