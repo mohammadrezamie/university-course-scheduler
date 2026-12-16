@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
 import stat
 import sys
 
@@ -22,6 +23,7 @@ REQUIRED = {"node/bin/node", "node/LICENSE", "node_modules/playwright/package.js
             "node_modules/playwright-core/LICENSE", "node_modules/playwright-core/browsers.json"}
 ALLOWED_DIRS = {"node", "node/bin", "node_modules", "browsers"}
 PACKAGE_ROOTS = ("node_modules/playwright", "node_modules/playwright-core")
+HEADLESS_BINARY = re.compile(r"browsers/chromium_headless_shell-[0-9]+/chrome-headless-shell-linux64/chrome-headless-shell\\Z")
 METADATA = {p + "/package.json" for p in PACKAGE_ROOTS}
 
 
@@ -31,7 +33,7 @@ def permitted(name, directory):
     if not directory and name in ("node/bin/node", "node/LICENSE"):
         return True
     return (any(name == p and directory or name.startswith(p + "/") for p in PACKAGE_ROOTS)
-            or name.startswith("browsers/"))
+            or name.startswith("browsers/chromium_headless_shell-"))
 
 
 def inventory(root, commit, *, mapped_owner=None, mapped_group=None):
@@ -135,12 +137,13 @@ def inventory(root, commit, *, mapped_owner=None, mapped_group=None):
     finally:
         os.close(fd)
     files = {e["path"]: e for e in entries if e["type"] == "file"}
+    headless = [p for p in files if HEADLESS_BINARY.fullmatch(p)]
     require(REQUIRED <= files.keys() and all(files[p]["bytes"] > 0 for p in REQUIRED)
             and files["node/bin/node"]["mode"] & 0o100
-            and any(p.startswith("browsers/chromium-") and e["mode"] & 0o100 and e["bytes"] > 0
-                    for p, e in files.items())
-            and any(p.startswith("browsers/chromium_headless_shell-") and e["mode"] & 0o100 and e["bytes"] > 0
-                    for p, e in files.items()), "Incomplete renderer projection")
+            and len(headless) == 1 and files[headless[0]]["mode"] & 0o100
+            and files[headless[0]]["bytes"] > 0
+            and not any(p.startswith(("browsers/chromium-", "browsers/ffmpeg-")) for p in files),
+            "Incomplete or non-minimal headless renderer projection")
     for package in PACKAGE_ROOTS:
         data = metadata[package + "/package.json"]
         require(type(data) is dict and data.get("name") == PurePosixPath(package).name

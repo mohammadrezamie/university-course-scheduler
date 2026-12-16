@@ -74,7 +74,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-renderer-runtime-evidence-${{ matrix.replica }}
+          name: scoped-renderer-runtime-evidence-${{ matrix.replica }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/renderer-runtime-evidence/
           if-no-files-found: warn
           retention-days: 7
@@ -89,11 +89,11 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: scoped-renderer-runtime-evidence-a
+          name: scoped-renderer-runtime-evidence-a-${{ github.run_attempt }}
           path: ${{ runner.temp }}/renderer-a
       - uses: actions/download-artifact@v4
         with:
-          name: scoped-renderer-runtime-evidence-b
+          name: scoped-renderer-runtime-evidence-b-${{ github.run_attempt }}
           path: ${{ runner.temp }}/renderer-b
       - name: Compare exact independent renderer rebuilds
         run: |
@@ -101,7 +101,7 @@ jobs:
           python3 scripts/compare_renderer_rebuilds.py "$RUNNER_TEMP/renderer-a" "$RUNNER_TEMP/renderer-b" "$(git rev-parse HEAD)" | tee "$RUNNER_TEMP/renderer-rebuild-comparison.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: scoped-renderer-rebuild-comparison
+          name: scoped-renderer-rebuild-comparison-${{ github.run_attempt }}
           path: ${{ runner.temp }}/renderer-rebuild-comparison.json
           if-no-files-found: error
           retention-days: 7

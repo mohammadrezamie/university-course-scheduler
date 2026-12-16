@@ -296,7 +296,7 @@ class ReleaseInputs(unittest.TestCase):
             base = Path(temp).resolve()
             root = base / "renderer"
             root.mkdir()
-            names = REQUIRED | {"browsers/chromium-123/chrome", "browsers/chromium_headless_shell-123/chrome"}
+            names = REQUIRED | {"browsers/chromium_headless_shell-123/chrome-headless-shell-linux64/chrome-headless-shell"}
             for name in names:
                 p = root / name
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -304,7 +304,7 @@ class ReleaseInputs(unittest.TestCase):
                     p.write_text(json.dumps({"name": p.parent.name, "version": "1.66.0"}))
                 else:
                     p.write_bytes(b"synthetic fixture")
-                p.chmod(0o500 if name == "node/bin/node" or name.endswith("/chrome") else 0o400)
+                p.chmod(0o500 if name == "node/bin/node" or name.endswith("/chrome-headless-shell") else 0o400)
             for directory, _, _ in os.walk(root, topdown=False):
                 os.chmod(directory, 0o500)
             try:
@@ -314,6 +314,23 @@ class ReleaseInputs(unittest.TestCase):
                 sha = hashlib.sha256(data).hexdigest()
                 verify(root, commit, receipt, sha)
                 self.assertEqual(data, manifest_bytes(root, commit))
+                for extra in ("browsers/chromium-123/chrome", "browsers/ffmpeg-123/ffmpeg-linux"):
+                    root.chmod(0o700)
+                    (root / "browsers").chmod(0o700)
+                    unexpected = root / extra
+                    unexpected.parent.mkdir(parents=True, exist_ok=True)
+                    unexpected.write_bytes(b"not required")
+                    unexpected.chmod(0o500)
+                    for directory, _, _ in os.walk(root, topdown=False):
+                        os.chmod(directory, 0o500)
+                    with self.assertRaises(ValueError):
+                        verify(root, commit, receipt, sha)
+                    root.chmod(0o700)
+                    (root / "browsers").chmod(0o700)
+                    unexpected.unlink()
+                    unexpected.parent.rmdir()
+                    for directory, _, _ in os.walk(root, topdown=False):
+                        os.chmod(directory, 0o500)
                 for wrong_commit, wrong_sha in (("b" * 40, sha), (commit, "0" * 64)):
                     with self.assertRaises(ValueError):
                         verify(root, wrong_commit, receipt, wrong_sha)

@@ -21,6 +21,10 @@ on:
       - 'tests/test_scoped_elf_inventory.py'
       - 'tests/test_compare_scoped_rebuilds.py'
       - 'scripts/scoped_notices.py'
+      - 'scripts/scoped_notice_review_queue.py'
+      - 'tests/test_scoped_notice_review_queue.py'
+      - 'scripts/scoped_notice_review_queue.py'
+      - 'tests/test_scoped_notice_review_queue.py'
       - 'tests/test_scoped_notices.py'
       - 'docs/third-party-notice-candidates/**'
       - 'scripts/rust-license-inventory.cjs'
@@ -74,7 +78,7 @@ jobs:
           git diff --exit-code -- package-lock.json
       - run: rustup toolchain install 1.100.1 --profile minimal
       - run: npm install --no-save --package-lock=false playwright@1.66.0
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps --only-shell chromium
       - name: Build and exercise the real optimized executable
         run: |
           set -eu
@@ -240,10 +244,32 @@ jobs:
           python3 -m unittest discover -s tests -p test_scoped_notices.py
           python3 scripts/scoped_notices.py "$registry" "$private/notices-draft.txt" --coverage "$evidence/notice-coverage.json" < "$private/metadata.json"
           printf '%s\n' 'Bounded notice candidate collection completed. Independent license review still required.' > "$evidence/notice-collection.txt"
+          python3 -m unittest discover -s tests -p test_scoped_notice_review_queue.py
+          python3 - "$evidence" "$private" <<'PY'
+          import sys, zipfile
+          from pathlib import Path
+          evidence, private = map(Path, sys.argv[1:])
+          names = ("notice-collection.txt", "rust-inventory.json", "notice-coverage.json",
+                   "source-lock.sha256", "tested-commit.txt")
+          with zipfile.ZipFile(private / "notice-input.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
+              for name in names:
+                  archive.write(evidence / name, name)
+          PY
+          notice_sha="$(sha256sum "$private/notice-input.zip" | cut -d ' ' -f1)"
+          lock_sha="$(cut -d ' ' -f1 "$evidence/source-lock.sha256")"
+          python3 scripts/scoped_notice_review_queue.py "$private/notice-input.zip" --commit "$(git rev-parse HEAD)" --archive-sha256 "$notice_sha" --lock-sha256 "$lock_sha" > "$evidence/notice-review-queue.json"
+          node - "$evidence/notice-review-queue.json" <<'NODE'
+          const q = require(process.argv[2]);
+          const s = q.summary;
+          if (q.publicationAllowed || !q.independentReviewRequired || s.registryPackages !== 368 ||
+              s.candidateFiles !== 687 || s.uniqueCandidateTexts !== 232 || s.uniqueDeclaredExpressions !== 26)
+            throw Error("Unexpected license review queue summary");
+          console.log(JSON.stringify(s));
+          NODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-notice-candidate-evidence
+          name: scoped-notice-candidate-evidence-${{ github.run_attempt }}
           path: ${{ runner.temp }}/notice-evidence/
           retention-days: 7
           if-no-files-found: warn

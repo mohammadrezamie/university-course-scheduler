@@ -36,7 +36,7 @@ sha256sum "$lockdir/package-lock.json" | cut -d ' ' -f1 > "$evidence/renderer-lo
   cmp package-lock.json "$lockdir/package-lock.json"
   npm audit --omit=dev --audit-level=high --json > "$evidence/renderer-npm-audit.json"
   node -e 'for(const p of ["playwright","playwright-core"]){if(require(p+"/package.json").version!=="1.66.0")throw Error("Unexpected renderer package")}'
-  PLAYWRIGHT_BROWSERS_PATH="$work/cache" node node_modules/playwright/cli.js install --with-deps chromium
+  PLAYWRIGHT_BROWSERS_PATH="$work/cache" node node_modules/playwright/cli.js install --with-deps --only-shell chromium
 )
 cmp "$work/install/package-lock.json" "$lockdir/package-lock.json"
 node_bin="$(realpath "$(command -v node)")"
@@ -48,15 +48,9 @@ for package in playwright playwright-core; do
   cp -a -- "$work/install/node_modules/$package" "$root/node_modules/$package"
 done
 shopt -s nullglob
-for pattern in chromium- chromium_headless_shell-; do
-  set -- "$work/cache/$pattern"*
-  [[ "$#" == 1 && -d "$1" && ! -L "$1" ]]
-  cp -a -- "$1" "$root/browsers/"
-done
-for browser in "$work/cache"/ffmpeg-*; do
-  [[ -d "$browser" && ! -L "$browser" ]]
-  cp -a -- "$browser" "$root/browsers/"
-done
+set -- "$work/cache"/chromium_headless_shell-*
+[[ "$#" == 1 && -d "$1" && ! -L "$1" ]]
+cp -a -- "$1" "$root/browsers/"
 if [[ -n "$(find "$root" ! -type f ! -type d -print -quit)" ]]; then
   echo 'Unexpected renderer special entry' >&2
   exit 1
