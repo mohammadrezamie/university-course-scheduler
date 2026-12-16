@@ -5,6 +5,7 @@ import io
 import json
 import os
 import subprocess
+import struct
 import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -207,12 +208,14 @@ class ReleaseInputs(unittest.TestCase):
                 self.assertEqual(json.loads((payload / RUNTIME_RECEIPT).read_bytes()), receipt)
                 # The private receipt remains unchanged. Map a disposable copy
                 # in-place for this test only; a real host uses a separate tree.
-                if hasattr(os, "listxattr") and os.getegid() > 0:
-                    uid, gid = os.geteuid(), os.getegid()
+                if sys.platform == "linux" and hasattr(os, "listxattr"):
+                    uid, gid = os.geteuid(), os.getegid() or 65534
                     for directory, _, filenames in os.walk(payload):
+                        os.chown(directory, -1, gid)
                         os.chmod(directory, 0o550)
                         for filename in filenames:
                             entry = Path(directory) / filename
+                            os.chown(entry, -1, gid)
                             entry.chmod(0o550 if entry == payload / BIN else 0o440)
                     def mapped(**overrides):
                         options = {"mapped_owner": uid, "mapped_group": gid, **overrides}
@@ -234,7 +237,53 @@ class ReleaseInputs(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         mapped()
                     payload.chmod(0o550)
+                    # Linux POSIX ACL xattr ABI, version 2. A named user
+                    # with read permission can bypass the intended group-only
+                    # contract without changing the visible 0440 mode.
+                    def acl(perms):
+                        entries = [(1, perms, 0xffffffff), (2, perms, uid + 1),
+                                   (4, perms, 0xffffffff), (16, perms, 0xffffffff),
+                                   (32, 0, 0xffffffff)]
+                        return struct.pack("<I", 2) + b"".join(struct.pack("<HHI", *e) for e in entries)
+                    os.setxattr(victim, "system.posix_acl_access", acl(4))
+                    try:
+                        self.assertEqual(victim.stat().st_mode & 0o777, 0o440)
+                        with self.assertRaisesRegex(ValueError, "Unexpected mapped ACL"):
+                            mapped()
+                    finally:
+                        os.removexattr(victim, "system.posix_acl_access")
+                    os.setxattr(payload, "system.posix_acl_default", acl(5))
+                    try:
+                        with self.assertRaisesRegex(ValueError, "Unexpected mapped ACL"):
+                            mapped()
+                    finally:
+                        os.removexattr(payload, "system.posix_acl_default")
                     self.assertEqual(mapped(), len(RUNTIME_FILES))
+                    if uid == 0:
+                        # Two synthetic service identities, with the dedicated
+                        # supplementary group, and an unrelated identity.
+                        # Only run this privilege-drop fixture as root in a
+                        # disposable test environment; never change accounts.
+                        root.chmod(0o755)
+                        dest.chmod(0o755)
+                        for actor, member in ((65530, True), (65531, True), (65532, False)):
+                            pid = os.fork()
+                            if pid == 0:
+                                try:
+                                    os.setgroups([gid] if member else [])
+                                    os.setgid(actor)
+                                    os.setuid(actor)
+                                    if os.access(payload, os.W_OK) or os.access(victim, os.W_OK):
+                                        os._exit(1)
+                                    if os.access(victim, os.R_OK) != member or os.access(payload / BIN, os.X_OK) != member:
+                                        os._exit(2)
+                                    if member and victim.read_bytes() != original:
+                                        os._exit(3)
+                                    os._exit(0)
+                                except BaseException:
+                                    os._exit(4)
+                            _, status = os.waitpid(pid, 0)
+                            self.assertEqual(status, 0)
             finally:
                 if dest.exists():
                     for directory, _, _ in os.walk(dest):

@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import stat
+import sys
 import tarfile
 import tempfile
 from contextlib import contextmanager, nullcontext
@@ -267,7 +268,7 @@ def verify_runtime(root, receipt_sha, archive_sha, commit, *, mapped_owner=None,
             and type(mapped_group) is int and mapped_group > 0),
             "Explicit trusted mapped owner and non-root group required")
     if mapped:
-        require(hasattr(os, "listxattr"), "Mapped verification requires Linux ACL inspection")
+        require(sys.platform == "linux" and hasattr(os, "listxattr"), "Mapped verification requires Linux ACL inspection")
 
     def mapping(fd, info):
         if mapped:

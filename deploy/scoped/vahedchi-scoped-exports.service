@@ -9,6 +9,7 @@ StartLimitBurst=3
 Type=simple
 User=vahedchi-scoped-exports
 Group=vahedchi-scoped-exports
+SupplementaryGroups=vahedchi-scoped-runtime
 EnvironmentFile=/etc/vahedchi-scoped-rehearsal/runtime.env
 ExecStart=/opt/vahedchi-scoped-rehearsal/renderer/node/bin/node /opt/vahedchi-scoped-rehearsal/operator/export-rehearsal.cjs
 Restart=on-failure

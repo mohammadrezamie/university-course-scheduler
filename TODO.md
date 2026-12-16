@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Service permission mapping qualification candidate — #116 / #118
+
+Prior integrated #143 exact head `955fc979e6ad70aad27030c43ca89895cf1dd67b` passed all nine workflow categories (ten runs). Preserve that evidence and qualify this successor separately. Align both disabled service templates with a dedicated runtime supplementary group; primary service identities remain distinct, state access remains writer-only. Extend the mapped verifier's Linux boundary and regression with actual POSIX access/default ACL denial, stable receipt, incorrect modes and identities, and optional root-only synthetic privilege-drop checks. Template contract tests verify read-only system protection and renderer state denial. No actual user/group creation, host access, deployment or approval. New tests require CI; no independent approval or delivery closure.
+
+
 ## Draft separate runtime service-group verification — #116 / #118
 
 The strict private projection uses directory/executable 0500 and other files 0400; two independent unprivileged systemd service identities cannot both read that operator-owned tree. Preserve the original transfer contract and add an explicit, read-only mapped-tree verifier: root owner in the CLI, trusted non-root numeric group, directory/executable 0550 and other files 0440, no extended POSIX ACLs, unchanged independently pinned receipt and exact bytes/entries. Separate materialization, parent/mount trust, group membership, renderer payload, actual service access and operator acceptance remain outside this check. Add mode/owner/group regression cases; actual execution not yet verified. Stage on a separate branch without opening a new PR or disturbing frozen #143. No deployment, activation, merge or delivery closure.

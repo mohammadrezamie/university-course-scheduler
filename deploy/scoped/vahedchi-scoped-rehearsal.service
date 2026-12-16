@@ -8,6 +8,7 @@ StartLimitBurst=3
 Type=simple
 User=vahedchi-scoped-rehearsal
 Group=vahedchi-scoped-rehearsal
+SupplementaryGroups=vahedchi-scoped-runtime
 EnvironmentFile=/etc/vahedchi-scoped-rehearsal/runtime.env
 WorkingDirectory=/opt/vahedchi-scoped-rehearsal/current/vahedchi-scoped-candidate
 ExecStart=/opt/vahedchi-scoped-rehearsal/current/vahedchi-scoped-candidate/bin/vahedchi-laravel-storage-research serve

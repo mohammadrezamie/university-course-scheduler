@@ -31,3 +31,21 @@ test("missing units are distinguished from failed or contradictory inventory", (
     {status:1,error:new Error("timeout"),stdout}, {status:0,stdout:"ActiveState=inactive\n"}
   ]) assert.throws(()=>readUnitInventory(result));
 });
+
+test("runtime service templates share only an explicit read-only code group", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const unit = name => fs.readFileSync(path.join(__dirname, "../deploy/scoped", name), "utf8");
+  const writer = unit("vahedchi-scoped-rehearsal.service");
+  const renderer = unit("vahedchi-scoped-exports.service");
+  for (const [source, identity] of [[writer, "vahedchi-scoped-rehearsal"], [renderer, "vahedchi-scoped-exports"]]) {
+    const lines = source.split("\n");
+    assert.ok(lines.includes("User=" + identity));
+    assert.ok(lines.includes("Group=" + identity));
+    assert.deepEqual(lines.filter(x => x.startsWith("SupplementaryGroups=")), ["SupplementaryGroups=vahedchi-scoped-runtime"]);
+    assert.ok(lines.includes("ProtectSystem=strict"));
+    assert.ok(lines.includes("NoNewPrivileges=yes"));
+  }
+  assert.ok(writer.includes("ReadWritePaths=/var/lib/vahedchi-scoped-rehearsal\n"));
+  assert.ok(renderer.includes("InaccessiblePaths=-/var/lib/vahedchi-scoped-rehearsal\n"));
+  assert.ok(!renderer.includes("ReadWritePaths="));
+});
