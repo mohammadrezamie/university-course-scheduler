@@ -69,7 +69,10 @@ async function main(){
     const result=spawnSync(binary,args,{env,stdio:"ignore",timeout:30000});
     assert.equal(result.error,undefined);assert.equal(result.status,0,"Native setup failed");
   }
-  fs.unlinkSync(path.join(env.VAHEDCHI_DATA_DIR,"root-credential"));
+  const credential=path.join(env.VAHEDCHI_DATA_DIR,"root-credential");
+  assert.equal(fs.statSync(credential).mode&0o777,0o600);
+  const secret=fs.readFileSync(credential,"utf8").trim();assert.match(secret,/^[a-f0-9]{64}$/);
+  fs.unlinkSync(credential);
   let native,render;
   try{
     native=launch(binary,["serve"],env);await ready(backend,"/health",native.child);
@@ -77,11 +80,12 @@ async function main(){
     await ready(gateway,"/",render.child);
     const {verifyRehearsal}=require(path.join(candidate,"deploy/scoped/check-health.cjs"));
     await verifyRehearsal({backend,gateway,syntheticOnly:"1"});
+    const reports=await require("./scoped-combined-report-fixture.cjs")({backend,gateway,candidate,secret});
     await stop(render);render=null;await stop(native);native=null;
     for(const entry of selected)assert.equal(sha(fs.readFileSync(path.join(candidate,entry.path))),entry.sha256);
     console.log(JSON.stringify({testedCommit:commit,syntheticOnly:true,publicationAllowed:false,
       debugArchiveVerified:true,reviewedRelease:false,nativeAndTransferredRenderer:true,
-      healthAndDenialProbes:13,gracefulStop:true,nativeSha256:sha(fs.readFileSync(binary))}));
+      healthAndDenialProbes:13,gracefulStop:true,nativeSha256:sha(fs.readFileSync(binary)),reports}));
   }finally{
     try{await stop(render);}finally{await stop(native);}
   }

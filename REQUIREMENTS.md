@@ -1,5 +1,10 @@
 # Product requirements
 
+## Draft authenticated reports through combined runtime — #112 / #116 / #118
+
+Extend the isolated native/renderer qualification with real synthetic invitation/login, mixed-credit course and single scheduled session, report metadata and independent other-workspace manager. Use the actual separately started gateway for education XLSX exact byte comparison against the native snapshot, student XLSX CRC and private-field exclusion, weekly PNG dimensions and seven mobile PNG ZIP entries with CRC/dimensions. Seven attachment denials: no session, foreign scope, stale revision, invalid format, wrong origin, revoked membership, logged-out cookie. Preserve the existing 13 health/denial probes and graceful stop, no credentials or report bytes uploaded. New branch and CI separate from active combined predecessor. No actual Excel/physical print, institutional or real-host approval, reviewed release archive or closure claimed.
+
+
 ## Draft combined native and transferred renderer qualification — #116 / #118
 
 Add a dedicated exact-head Ubuntu 22.04 disposable builder lane: locked native debug build, pinned typed assets, complete existing synthetic debug archive creation, USTAR SHA-256 preflight and private extraction, independent extracted verification before/after combined replay. Run actual Rust writer and transferred Node/Chromium gateway concurrently on isolated loopback with fresh synthetic store, 13 existing health/authorization-denial probes, graceful stop and unchanged selected file hashes. The gateway entrypoint and health script are exact checkout bytes added only to a separate minimal fixture projection, not members of the debug archive. No reviewed release projection, authenticated report acceptance or production host action is claimed. Only sanitized digest and lab evidence uploaded; no archive, state or credentials. New CI pending, preserve ongoing #143 checks. No independent approval or delivery closure.

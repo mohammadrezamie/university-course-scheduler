@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - validation/v1-combined-runtime
+      - validation/v1-combined-reports
   pull_request:
     paths:
       - '.github/workflows/scoped-combined-runtime.yml'
@@ -11,6 +12,7 @@ on:
       - 'scripts/scoped_candidate_preflight.py'
       - 'scripts/scoped-candidate-artifact.cjs'
       - 'tests/scoped-combined-runtime-process.cjs'
+      - 'tests/scoped-combined-report-fixture.cjs'
       - 'deploy/scoped/**'
       - 'deploy/renderer-lock/**'
       - 'research/laravel-rust-storage/**'
