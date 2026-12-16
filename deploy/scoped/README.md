@@ -59,7 +59,7 @@ On a failed approved rehearsal, remove private ingress and stop the renderer and
 
 ## Operator entry points for a separately authorized rehearsal
 
-Run `node deploy/scoped/preflight.cjs` from trusted source as a non-root operator before provisioning. Unavailable inventory, existing paths or units, ports in use or less than 2 GiB available memory, 4 GiB free disk or 20,000 free inodes block first installation. These are provisional floors. Review actual workload and shared host health independently. Install the exact verified renderer script at the service's operator path.
+Run `node deploy/scoped/preflight.cjs` from trusted source as a non-root operator before provisioning. Unavailable inventory, existing paths or units, ports in use or less than 2 GiB available memory, 4 GiB free disk or 20,000 free inodes block first installation. These are provisional floors. Review actual workload and shared host health independently. Run the renderer entrypoint directly from the verified current candidate; do not copy it to a separate operator path. Keep the candidate and renderer roots immutable and stop both services before changing the current symlink.
 
 For stopped synthetic stores only, use Linux and Python 3.11+ under the isolated non-root writer identity with a trusted, read-only binary. Supply absolute paths. The four parent directories for key, store, local archive and remote envelope must be separate, non-nested, owned and mode 0700. Use a protected authenticated off-host POSIX mount supporting hard links and fsync. Different device IDs alone do not prove off-host custody. Keep the key off that mount.
 

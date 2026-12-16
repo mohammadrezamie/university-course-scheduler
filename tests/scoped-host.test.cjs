@@ -49,3 +49,40 @@ test("runtime service templates share only an explicit read-only code group", ()
   assert.ok(renderer.includes("InaccessiblePaths=-/var/lib/vahedchi-scoped-rehearsal\n"));
   assert.ok(!renderer.includes("ReadWritePaths="));
 });
+
+test("renderer startup uses the packaged entrypoint and explicit renderer root", () => {
+  const { resolveRuntimePaths } = require("../deploy/scoped/export-rehearsal.cjs");
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "vch-paths-"));
+  try {
+    const candidate = path.join(base, "version/vahedchi-scoped-candidate");
+    const entrypoint = path.join(candidate, "deploy/scoped/export-rehearsal.cjs");
+    const renderer = path.join(base, "renderer"), execPath = path.join(renderer, "node/bin/node");
+    const browsersPath = path.join(renderer, "browsers");
+    const packageDir = path.join(renderer, "node_modules/playwright");
+    for (const dir of [path.dirname(entrypoint), path.dirname(execPath), browsersPath, packageDir]) {
+      fs.mkdirSync(dir, {recursive:true});
+    }
+    for (const file of [entrypoint, execPath, path.join(packageDir, "package.json")]) fs.writeFileSync(file, "fixture only");
+    const current = path.join(base, "current");
+    fs.symlinkSync(path.dirname(candidate), current, "dir");
+    const values = {candidateDir:path.join(current,"vahedchi-scoped-candidate"), entrypoint, execPath,browsersPath};
+    assert.deepEqual(resolveRuntimePaths(values), {candidateDir:candidate,packageDir,browsersPath});
+    const copied = path.join(base,"export-rehearsal.cjs");
+    fs.writeFileSync(copied,"fixture only");
+    const external = path.join(base,"other-browsers");
+    fs.mkdirSync(external);
+    for (const override of [{entrypoint:copied},{candidateDir:"relative"},{execPath:copied},
+      {browsersPath:external},{browsersPath:undefined}]) {
+      assert.throws(()=>resolveRuntimePaths({...values,...override}));
+    }
+    const moved = packageDir+"-external";
+    fs.renameSync(packageDir,moved);
+    fs.symlinkSync(moved,packageDir,"dir");
+    assert.throws(()=>resolveRuntimePaths(values),/Runtime paths/);
+    const unit = fs.readFileSync(path.join(__dirname,"../deploy/scoped/vahedchi-scoped-exports.service"),"utf8");
+    assert.ok(unit.includes("/current/vahedchi-scoped-candidate/deploy/scoped/export-rehearsal.cjs"));
+    assert.ok(unit.includes("UnsetEnvironment=NODE_OPTIONS NODE_PATH"));
+    assert.ok(!unit.includes("/operator/export-rehearsal.cjs"));
+  } finally { fs.rmSync(base,{recursive:true,force:true}); }
+});

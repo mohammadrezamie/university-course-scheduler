@@ -2,6 +2,7 @@
 
 const http = require("node:http");
 const { readFile } = require("node:fs/promises");
+const { realpathSync } = require("node:fs");
 const path = require("node:path");
 
 async function loadPublicAssets(root) {
@@ -64,6 +65,29 @@ async function createRehearsalServer({ candidateDir, backendPort, browser }) {
   return server;
 }
 
+// Bind the entrypoint, assets and renderer modules to the same resolved
+// release roots. These checks complement the separate trusted byte verifier;
+// they do not establish provenance or prevent a privileged operator mutation.
+function resolveRuntimePaths({ candidateDir, entrypoint, execPath, browsersPath }, realpath = realpathSync) {
+  const values = [candidateDir, entrypoint, execPath, browsersPath];
+  if (!values.every(value => typeof value === "string" && path.isAbsolute(value))) {
+    throw Error("Absolute runtime paths required");
+  }
+  const candidate = realpath(candidateDir);
+  const entry = realpath(entrypoint);
+  const executable = realpath(execPath);
+  const renderer = path.dirname(path.dirname(path.dirname(executable)));
+  const packageDir = path.join(renderer, "node_modules", "playwright");
+  const browsers = path.join(renderer, "browsers");
+  if (entry !== path.join(candidate, "deploy/scoped/export-rehearsal.cjs") ||
+      executable !== path.join(renderer, "node/bin/node") ||
+      realpath(packageDir) !== packageDir || realpath(browsersPath) !== browsers ||
+      realpath(browsers) !== browsers || realpath(path.join(packageDir, "package.json")) !== path.join(packageDir, "package.json")) {
+    throw Error("Runtime paths do not match verified release layout");
+  }
+  return { candidateDir: candidate, packageDir, browsersPath: browsers };
+}
+
 async function main() {
   const { VAHEDCHI_SYNTHETIC_ONLY, VAHEDCHI_REHEARSAL_ORIGIN, VAHEDCHI_PORT,
     VAHEDCHI_EXPORT_PORT, VAHEDCHI_CANDIDATE_DIR } = process.env;
@@ -75,12 +99,16 @@ async function main() {
       !VAHEDCHI_CANDIDATE_DIR || !path.isAbsolute(VAHEDCHI_CANDIDATE_DIR)) {
     throw Error("Invalid rehearsal settings");
   }
-  if (process.versions.node !== "26.15.0" || require("playwright/package.json").version !== "1.66.0") {
+  const runtime = resolveRuntimePaths({ candidateDir: VAHEDCHI_CANDIDATE_DIR, entrypoint: __filename,
+    execPath: process.execPath, browsersPath: process.env.PLAYWRIGHT_BROWSERS_PATH });
+  if (process.versions.node !== "26.15.0" ||
+      require(path.join(runtime.packageDir, "package.json")).version !== "1.66.0") {
     throw Error("Invalid renderer versions");
   }
-  const browser = await require("playwright").chromium.launch({ headless: true, chromiumSandbox: true });
+  process.env.PLAYWRIGHT_BROWSERS_PATH = runtime.browsersPath;
+  const browser = await require(runtime.packageDir).chromium.launch({ headless: true, chromiumSandbox: true });
   let server;
-  try { server = await createRehearsalServer({ candidateDir: VAHEDCHI_CANDIDATE_DIR, backendPort, browser }); }
+  try { server = await createRehearsalServer({ candidateDir: runtime.candidateDir, backendPort, browser }); }
   catch (error) { await browser.close(); throw error; }
   server.once("error", () => {
     process.exitCode = 1;
@@ -100,7 +128,7 @@ async function main() {
   server.listen(port, "127.0.0.1");
 }
 
-module.exports = { createRehearsalServer };
+module.exports = { createRehearsalServer, resolveRuntimePaths };
 if (require.main === module) main().catch(() => {
   console.error("Synthetic export renderer refused startup");
   process.exitCode = 1;

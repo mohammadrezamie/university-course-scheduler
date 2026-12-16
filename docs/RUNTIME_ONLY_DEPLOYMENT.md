@@ -80,9 +80,7 @@ extended ACLs, exact content and the original off-host receipt identity.
 Without the flag, the strict private transfer verifier is unchanged.
 The operator must separately verify parent paths and mount trust, exclusive
 group membership, both systemd service identities and actual access/denial,
-the separately pinned renderer distribution and Chromium sandbox. The existing
-operator-path renderer entrypoint must be verified against the reviewed source
-before execution. No mapping, copying, service changes or activation is
+the separately pinned renderer distribution and Chromium sandbox. The renderer entrypoint runs directly from the verified current candidate. Do not copy it to a separate operator path. The resolved candidate and renderer roots are bound at startup; stop both services before changing the current symlink. No mapping, copying, service changes or activation is
 performed by the verifier. Synthetic-only; no host acceptance claimed.
 
 The two disabled service templates now declare
