@@ -202,13 +202,20 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
    try{
     const page=await context.newPage();
     await page.addInitScript(()=>{
-     const entries={lcp:[],shifts:[],events:[]},observers=[];
+     const entries={lcp:[],shifts:[],events:[]},observers=[],stages=[[0,"initial-document"]];
+     const safeRegions=["status","welcome","login-panel","workspace","file-choice","file-filter","admin-panel","details","overview","overview-metrics","agenda","agenda-grid","agenda-list","report-summary","main"];
      const supported=PerformanceObserver.supportedEntryTypes;
      for(const [type,key] of [["largest-contentful-paint","lcp"],["layout-shift","shifts"],["event","events"]]){
       if(!supported.includes(type))continue;
       const collect=list=>{for(const e of list){
        if(key==="lcp")entries.lcp.push(e.startTime);
-       if(key==="shifts"&&!e.hadRecentInput)entries.shifts.push([e.startTime,e.value]);
+       if(key==="shifts"&&!e.hadRecentInput){
+        const regions=[...new Set((e.sources||[]).slice(0,5).map(source=>{
+         const node=source.node,element=node?.nodeType===1?node:node?.parentElement;
+         return element?.closest?.(safeRegions.map(id=>"#"+id).join(","))?.id||"other";
+        }))];
+        entries.shifts.push([e.startTime,e.value,regions]);
+       }
        if(key==="events"&&e.interactionId>0)entries.events.push([e.interactionId,e.duration]);
       }};
       const observer=new PerformanceObserver(list=>collect(list.getEntries()));
@@ -216,6 +223,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
       observers.push([observer,collect]);
      }
      let resized=false;addEventListener("resize",()=>{resized=true;});
+     window.markFixedLabStage=stage=>{if(["scope-selection","report-preview","filter-interactions","report-repeat"].includes(stage))stages.push([performance.now(),stage]);};
      window.readFixedLab=()=>{
       for(const [observer,collect] of observers)collect(observer.takeRecords());
       let first=-Infinity,last=-Infinity,total=0,cls=0;
@@ -232,7 +240,11 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
       const maxInteractionMs=supportedTiming?Math.max(16,...interactions.values()):null;
       return {viewportWidth:innerWidth,viewportHeight:innerHeight,resized,
        lcpMs:entries.lcp.at(-1)??null,cls:supported.includes("layout-shift")?cls:null,
-       shiftEntries:entries.shifts.length,interactionCount:supportedTiming?count:null,
+       shiftEntries:entries.shifts.length,
+       largestShifts:[...entries.shifts].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([time,value,regions])=>({
+        timeMs:Math.round(time),value,regions,stage:stages.filter(([start])=>start<=time).at(-1)?.[1]||"initial-document"
+       })),
+       interactionCount:supportedTiming?count:null,
        observedInteractions:interactions.size,maxInteractionMs,
        eventDurationThresholdMs:16};
      };
@@ -243,8 +255,11 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
     await page.waitForTimeout(1000);
     const landing=await page.evaluate(()=>window.readFixedLab());
     await loginUI(page,g.username,password);
+    await page.evaluate(()=>window.markFixedLabStage("scope-selection"));
     await select(page,id);
+    await page.evaluate(()=>window.markFixedLabStage("report-preview"));
     await page.locator("#report").click();await wait(page,"گزارش پیش‌نویس دریافت شد");
+    await page.evaluate(()=>window.markFixedLabStage("filter-interactions"));
     const day=page.locator("#agenda-day");
     await day.focus();
     for(let i=0;i<6;i++){
@@ -253,6 +268,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
     }
     await day.selectOption("all");
+    await page.evaluate(()=>window.markFixedLabStage("report-repeat"));
     await page.locator("#report").click();await wait(page,"گزارش پیش‌نویس دریافت شد");
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForTimeout(1000);

@@ -72,3 +72,6 @@ console.log("Scoped export bridge checks passed ("+(http?"actual synthetic HTTP 
   const collision=structuredClone(student);collision.offerings[0].sessions[0].id="external:"+e.id;
   assert.throws(()=>bridge.studentModel({...collision,externalDeliveries:[e]}));
  }
+
+// Footer sections use canonical left-to-right control order for spreadsheet readers.
+assert.ok(sheet.includes("<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس</oddFooter>"));
