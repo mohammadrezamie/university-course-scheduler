@@ -146,3 +146,11 @@ body[data-entry="login"] .mast-inner{min-block-size:84px}
  .workspace-shell[data-role="member"]>#file-filter[hidden],.workspace-shell[data-role="member"]>#file-page-note[hidden]{display:flex!important;visibility:hidden}
  .workspace-shell[data-role="member"]>#new-file[hidden]{display:flex!important;visibility:hidden}
 }
+
+/* Keep the narrow sign-in journey compact without reducing the reserved live-status slot. */
+@media(max-width:850px){
+ body[data-entry="login"] .login-panel{padding-block:12px 24px;gap:12px}
+ body[data-entry="login"] .login-intro h1{margin-block-end:10px}
+ body[data-entry="login"] .login-info{padding:10px 12px;margin:12px 0 4px}
+ body[data-entry="login"] .welcome #signin{gap:10px}
+}

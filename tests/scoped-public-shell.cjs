@@ -57,6 +57,14 @@ async function main(){
     assert.deepEqual(await readBrandLayout(),brandLayout,"Shared footer must preserve the identical hierarchy on sign-in");
     for(const id of ["features","workflow","about","privacy"])assert.equal(await page.locator("#"+id).count(),1);
     assert.equal(await page.locator("#signin input[name=secret]").inputValue(),"");assert.equal(await page.locator("#accept-panel").getAttribute("open"),null);
+    await page.evaluate(()=>scrollTo(0,0));
+    const submitLayout=await page.locator("#signin button").evaluate(e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,viewport:innerHeight};});
+    assert.ok(submitLayout.top>=0&&submitLayout.bottom<=submitLayout.viewport&&submitLayout.height>=44,"Initial sign-in submit must fit the 900px qualification viewport "+width);
+    const status=page.locator("#status"),initialStatus=await status.textContent();
+    await status.evaluate(e=>{e.textContent="نام کاربری یا رمز عبور درست نیست. لطفاً دوباره تلاش کنید.";});
+    const withStatus=await page.locator("#signin button").evaluate(e=>e.getBoundingClientRect().top);
+    assert.ok(Math.abs(withStatus-submitLayout.top)<=1,"Reserved sign-in status must not shift submit "+width);
+    await status.evaluate((e,value)=>{e.textContent=value;},initialStatus);
     if(out)await page.screenshot({path:path.join(out,"signin-"+width+".png"),animations:"disabled",fullPage:true});
     await page.locator("#accept-panel summary").click();assert.ok(await page.locator("#accept-invite").isVisible());
     assert.equal(await page.locator("#accept-invite input[name=invitation]").inputValue(),"");
