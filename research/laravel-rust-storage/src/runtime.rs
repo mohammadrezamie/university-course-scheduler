@@ -153,6 +153,13 @@ fn run_inner()->io::Result<ExitCode>{
  require(fs::metadata(dir.join("scope.sqlite"))?.len()>0)?;
  let port=std::env::var("VAHEDCHI_PORT").map_err(|_|fail())?.parse::<u16>().map_err(|_|fail())?;
  require(port>=1024)?;
+ let origin = match std::env::var("VAHEDCHI_REHEARSAL_ORIGIN") {
+  Err(std::env::VarError::NotPresent) => ORIGIN,
+  Ok(value) if value == ORIGIN => ORIGIN,
+  Ok(value) if value == "https://vahedchi.ir" => "https://vahedchi.ir",
+  _ => return Err(fail()),
+ };
+ SCOPED_ORIGIN.set(origin).map_err(|_| fail())?;
  let app=scoped::scoped_app(&dir,false,false);
  runtime()?.block_on(async{
   app.boot().await.map_err(|_|fail())?;

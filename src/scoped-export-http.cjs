@@ -22,10 +22,10 @@ async function boundedBody(req){
  requireStatus(total===length&&req.complete,400);
  try{return JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{throw new HttpError(400);}
 }
-function snapshot(port,cookie,query,signal){
+function snapshot(port,host,origin,cookie,query,signal){
  return new Promise((resolve,reject)=>{
   const data=JSON.stringify(query);
-  const req=http.request({hostname:"127.0.0.1",port,path:"/scoped/v1/report/snapshot",method:"POST",signal,headers:{host:"example.invalid",origin:ORIGIN,cookie,"content-type":"application/json","content-length":Buffer.byteLength(data),accept:"application/json"}},res=>{
+  const req=http.request({hostname:"127.0.0.1",port,path:"/scoped/v1/report/snapshot",method:"POST",signal,headers:{host,origin,cookie,"content-type":"application/json","content-length":Buffer.byteLength(data),accept:"application/json"}},res=>{
    if(res.statusCode!==200){res.resume();return reject(new HttpError([401,403,404,409,422,429].includes(res.statusCode)?res.statusCode:502));}
    if(res.headers["cache-control"]!=="no-store"||!String(res.headers["content-type"]).startsWith("application/json")){res.destroy();return reject(new HttpError(502));}
    const chunks=[];let total=0;
@@ -44,8 +44,10 @@ function attachment(audience,body,rev){
  }
  throw new Error("Unsupported synchronous attachment");
 }
-function createScopedExportHandler({backendPort,browser,syntheticOnly}){
+function createScopedExportHandler({backendPort,browser,syntheticOnly,origin=ORIGIN}){
  if(syntheticOnly!==true||!Number.isInteger(backendPort)||backendPort<1024||backendPort>65535||!browser)throw Error("Explicit disposable export boundary required");
+ if(origin!==ORIGIN&&origin!=="https://vahedchi.ir")throw Error("Unsupported rehearsal origin");
+ const host=new URL(origin).host;
  let busy=false;
  return async function handle(req,res){
   const audience=ROUTES.get(req.url);if(!audience)return false;
@@ -54,7 +56,7 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly}){
   let owns=false,timer,closed,controller,abortSocket;
   try{
    requireStatus(req.method==="POST",405);
-   requireStatus(oneHeader(req,"host")&&req.headers.host==="example.invalid"&&oneHeader(req,"origin")&&req.headers.origin===ORIGIN,403);
+   requireStatus(oneHeader(req,"host")&&req.headers.host===host&&oneHeader(req,"origin")&&req.headers.origin===origin,403);
    requireStatus(!req.headers.authorization,401);
    requireStatus(oneHeader(req,"content-type")&&String(req.headers["content-type"]).split(";")[0].trim().toLowerCase()==="application/json",415);
    requireStatus(oneHeader(req,"cookie"),401);
@@ -67,7 +69,7 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly}){
    // The containing server must set a finite request timeout as well.
    req.setTimeout(10000,()=>req.destroy());
    const {format,query}=stamp(await boundedBody(req),audience);req.setTimeout(0);
-   const first=await snapshot(backendPort,cookies[0],query,controller.signal);
+   const first=await snapshot(backendPort,host,origin,cookies[0],query,controller.signal);
    let out;
    if(audience==="education")out=attachment(audience,first,query.expectedRevision);
    else{
@@ -82,7 +84,7 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly}){
    requireStatus(Buffer.isBuffer(out.bytes)&&out.bytes.length>0&&out.bytes.length<=MAX_OUTPUT,422);
    // A render can be slow. Reauthorize the exact pinned projection just before
    // sending any attachment, so a change/revocation during rendering fails closed.
-   const last=await snapshot(backendPort,cookies[0],query,controller.signal);
+   const last=await snapshot(backendPort,host,origin,cookies[0],query,controller.signal);
    requireStatus(JSON.stringify(first)===JSON.stringify(last),409);
    controller.signal.throwIfAborted();
    if(!res.destroyed)await new Promise(resolve=>{

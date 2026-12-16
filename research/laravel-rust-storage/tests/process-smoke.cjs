@@ -55,6 +55,11 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   cli(["bootstrap"],false);assert.ok(!fs.existsSync(credential));
   cli(["migrate:fresh"],false);
   cli(["migrate","--force"],true);
+  cli(["serve"],false,{VAHEDCHI_PORT:"18080",VAHEDCHI_REHEARSAL_ORIGIN:"https://other.invalid"});
+  await start({VAHEDCHI_REHEARSAL_ORIGIN:"https://vahedchi.ir"});
+  await post("/scoped/v1/terms",{},undefined,403);
+  await post("/scoped/v1/terms",{},undefined,401,"https://vahedchi.ir");
+  await stop();
   await start();
   cli(["migrate","--force"],false);cli(["serve"],false,{VAHEDCHI_PORT:String(await freePort())});
   await post("/scoped/v1/terms",{},undefined,401);

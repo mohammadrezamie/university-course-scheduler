@@ -7,10 +7,10 @@ const cookie="__Host-vahedchi-research="+"d".repeat(64),route="/scoped/v1/downlo
 async function listen(server){server.listen(0,"127.0.0.1");await once(server,"listening");return server.address().port;}
 async function close(server){if(server?.listening){server.closeAllConnections();await new Promise(ok=>server.close(ok));}}
 (async()=>{
- let backend,gateway,calls=0,mode="ok";
+ let backend,gateway,calls=0,mode="ok",expectedOrigin="https://example.invalid";
  try{
   backend=http.createServer(async(req,res)=>{
-   assert.equal(req.url,"/scoped/v1/report/snapshot");assert.equal(req.headers.cookie,cookie);assert.equal(req.headers.origin,"https://example.invalid");
+   assert.equal(req.url,"/scoped/v1/report/snapshot");assert.equal(req.headers.cookie,cookie);assert.equal(req.headers.origin,expectedOrigin);assert.equal(req.headers.host,new URL(expectedOrigin).host);
    let text="";for await(const b of req)text+=b;
    assert.deepEqual(JSON.parse(text),{...stamp,audience:"education"});calls++;
    if(mode==="revoked"&&calls===2){res.writeHead(404);res.end();return;}
@@ -19,7 +19,8 @@ async function close(server){if(server?.listening){server.closeAllConnections();
   });
   const port=await listen(backend);
   assert.throws(()=>createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:false}));
-  const handle=createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:true});
+  assert.throws(()=>createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:true,origin:"https://other.invalid"}));
+  let handle=createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:true});
   gateway=http.createServer(async(req,res)=>{if(!await handle(req,res)){res.writeHead(404);res.end();}});const gp=await listen(gateway);
   const post=(body=stamp,overrides={},path=route)=>new Promise((resolve,reject)=>{
    const data=JSON.stringify(body),headers={host:"example.invalid",origin:"https://example.invalid","content-type":"application/json","content-length":Buffer.byteLength(data),cookie,...overrides};
@@ -36,6 +37,14 @@ async function close(server){if(server?.listening){server.closeAllConnections();
   for(const [next,status,count] of [["scope",502,1],["cache",502,1],["changed",409,2],["revoked",404,2]]){
    mode=next;calls=0;const x=await post();assert.equal(x.status,status);assert.equal(calls,count);assert.equal(x.headers["content-disposition"],undefined);assert.equal(x.headers["cache-control"],"no-store");
   }
+  expectedOrigin="https://vahedchi.ir";
+  handle=createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:true,origin:expectedOrigin});
+  mode="ok";calls=0;
+  assert.equal((await post()).status,403);
+  assert.equal((await post(stamp,{host:"vahedchi.ir"})).status,403);
+  assert.equal(calls,0);
+  assert.equal((await post(stamp,{host:"vahedchi.ir",origin:expectedOrigin})).status,200);
+  assert.equal(calls,2);
   console.log("Scoped attachment boundary: bounded request, exact workbook, second-snapshot change/revocation refusal passed.");
  }finally{await close(gateway);await close(backend);}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

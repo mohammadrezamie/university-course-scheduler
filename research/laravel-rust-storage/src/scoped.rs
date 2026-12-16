@@ -304,7 +304,7 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
     let base=path.to_owned();
     Application::configure().replace_env(Env::from_iter([("APP_ENV",if testing{"testing"}else{"local"}),("APP_DEBUG","false")]))
         .with_config(move |config,_|{
-            config.app.url=ORIGIN.to_owned();config.app.debug=false;config.server.max_connections=64;config.hashing.rounds=if testing{4}else{12};config.app.base_path=base.clone();
+            config.app.url=browser_origin().to_owned();config.app.debug=false;config.server.max_connections=64;config.hashing.rounds=if testing{4}else{12};config.app.base_path=base.clone();
             config.app.key=Some(Encrypter::generate_key(Cipher::Aes256Cbc));config.database.default="primary".into();
             let mut connection=ConnectionConfig::new(if create{"sqlite://scope.sqlite?mode=rwc&journal_mode=wal&synchronous=full&busy_timeout=5000"}else{"sqlite://scope.sqlite?mode=rw&journal_mode=wal&synchronous=full&busy_timeout=5000"}).initialize("PRAGMA foreign_keys=ON");
             connection.max_connections=1;config.database.connections.insert("primary".into(),connection);

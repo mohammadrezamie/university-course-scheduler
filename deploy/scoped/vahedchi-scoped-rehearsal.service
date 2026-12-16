@@ -1,0 +1,29 @@
+[Unit]
+Description=Vahedchi scoped synthetic SQLite rehearsal
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=vahedchi-scoped-rehearsal
+Group=vahedchi-scoped-rehearsal
+EnvironmentFile=/etc/vahedchi-scoped-rehearsal/runtime.env
+WorkingDirectory=/opt/vahedchi-scoped-rehearsal/current/vahedchi-scoped-candidate
+ExecStart=/opt/vahedchi-scoped-rehearsal/current/vahedchi-scoped-candidate/bin/vahedchi-laravel-storage-research serve
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/vahedchi-scoped-rehearsal
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryHigh=256M
+MemoryMax=512M
+CPUQuota=50%
+TasksMax=64
