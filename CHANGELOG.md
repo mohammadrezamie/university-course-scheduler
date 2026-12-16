@@ -1,6 +1,11 @@
 # Changelog
 
 
+### Full-term reference correction
+
+Historical exact #138 CI 49687102788 failed in the reference assertion on `actual: 0`, `expected: -0` for zero course-quality spread. That strict-equality defect was still present in VC-018. Compute `0 - Math.round(spread * 1000)` so equal zero rank is represented as positive zero while retaining the exact negative nonzero integer; no relaxation of the oracle or engine constraints. Checked both zero and 19.2 spread arithmetic and parsed source. Full integrated 204-course comparison still requires actual exact CI.
+
+
 ### First integrated checks and corrections
 
 Exact validation head `230fb23e18a676278f779813e8ae4a393bd42977`: [scoped contract and typed build](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49697474523) passed, docs 49697474505, migration inventory 49697474550 and shared header 49697474620 passed. Both Node versions ran the full unit suite successfully but [generated artifact check 49697474651](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49697474651) failed because the demo and Apps Script bundle still used the old education-report source. Both were regenerated with the committed build scripts using exact checked-in inputs (virtual filesystem; no generated-file hand edit). The diff is only the expected three additions/one deletion in each generated file. The actual Chromium synthetic gateway also omitted nine newly integrated routes that the explicit client allowlist and Rust routes support; add those exact routes, preserving the existing origin/cookie/body checks. The browser test source parses; actual integrated replay remains pending. Keep the original in-flight Rust qualification intact. No issue closure or release authorization.
