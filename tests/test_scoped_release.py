@@ -13,7 +13,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from scoped_release import GENERATED, T, assemble, validate_typed, verify_release
-from scoped_candidate_preflight import BIN, DRAFT_NOTICE, R, RELEASE_FILES, layout, stage
+from scoped_candidate_preflight import BIN, DRAFT_NOTICE, R, ROOT, RELEASE_FILES, RUNTIME_FILES, RUNTIME_MANIFEST, layout, stage
 import scoped_release
 
 
@@ -22,6 +22,8 @@ class ReleaseInputs(unittest.TestCase):
         self.assertIn(BIN, RELEASE_FILES)
         self.assertIn("deploy/scoped/export-rehearsal.cjs", RELEASE_FILES)
         self.assertNotEqual(layout(True), layout(False))
+        self.assertTrue(RUNTIME_FILES < RELEASE_FILES)
+        self.assertFalse(any("/tests/" in path or path.endswith(("Cargo.lock", "package-lock.json", "typed-build.sha256", "typed-lock-inventory.json", "typed-commit.txt")) for path in RUNTIME_FILES))
         self.assertFalse(any("/tests/" in path or path.endswith((".sqlite", ".env", ".pem"))
                              for path in RELEASE_FILES))
 
@@ -125,6 +127,32 @@ class ReleaseInputs(unittest.TestCase):
                 verify_release(reviewed)
             with self.assertRaises(ValueError):
                 verify_release(reviewed, rehearsal=True)
+            runtime = root / "runtime-only"
+            self.assertEqual(stage(reviewed.archive, reviewed.sha256, commit, runtime,
+                                   release=True, runtime_only=True), len(RUNTIME_FILES))
+            projected = runtime / ROOT
+            self.assertEqual({str(p.relative_to(projected)) for p in projected.rglob("*") if p.is_file()},
+                             RUNTIME_FILES | {RUNTIME_MANIFEST})
+            receipt = json.loads((projected / RUNTIME_MANIFEST).read_text())
+            self.assertEqual(receipt["reviewArchiveSha256"], reviewed.sha256)
+            self.assertEqual(receipt["testedCommit"], commit)
+            self.assertFalse(receipt["publicationAllowed"])
+            self.assertEqual({entry["path"] for entry in receipt["files"]}, RUNTIME_FILES)
+            for entry in receipt["files"]:
+                file = projected / entry["path"]
+                self.assertEqual(hashlib.sha256(file.read_bytes()).hexdigest(), entry["sha256"])
+                self.assertEqual(file.stat().st_mode & 0o777, entry["mode"] & 0o500)
+            with self.assertRaises(FileExistsError):
+                stage(reviewed.archive, reviewed.sha256, commit, runtime, release=True, runtime_only=True)
+            for name, archive, checksum, release in (
+                ("draft-runtime", a.archive, a.sha256, True),
+                ("bad-digest", reviewed.archive, "f" * 64, True),
+                ("debug-runtime", reviewed.archive, reviewed.sha256, False),
+            ):
+                target = root / name
+                with self.assertRaises(ValueError):
+                    stage(archive, checksum, commit, target, release=release, runtime_only=True)
+                self.assertFalse(target.exists())
 
 
 if __name__ == "__main__":

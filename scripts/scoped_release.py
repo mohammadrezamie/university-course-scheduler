@@ -130,8 +130,10 @@ def promote(args):
     subprocess.run(["node", str(SOURCE / "scripts/review-gates.cjs"), args.commit, args.sha256,
                     args.scope_sha256, str(args.trust), str(args.decisions),
                     "--checkpoint", str(args.checkpoint)], check=True)
-    stage(args.archive, args.sha256, args.commit, args.destination, release=True)
-    print("Signed reviews matched. Private candidate staged. Activation remains disabled.")
+    runtime_only = getattr(args, "runtime_only", False)
+    stage(args.archive, args.sha256, args.commit, args.destination, release=True, runtime_only=runtime_only)
+    print("Signed reviews matched. Private runtime-only projection staged. Activation remains disabled."
+          if runtime_only else "Signed reviews matched. Private candidate staged. Activation remains disabled.")
 
 
 if __name__ == "__main__":
@@ -148,6 +150,7 @@ if __name__ == "__main__":
         else:
             command.add_argument("--sha256", required=True)
         if action == "promote":
+            command.add_argument("--runtime-only", action="store_true", help="Stage only runtime payload and its derived receipt; use off-host")
             command.add_argument("--scope-sha256", required=True)
             for name in ("trust", "decisions", "checkpoint", "destination"):
                 command.add_argument("--" + name, type=Path, required=True)
