@@ -9,7 +9,7 @@ permissions:
   pull-requests: read
 jobs:
   linked-delivery:
-    if: github.event.pull_request.draft == false
+    if: github.event.pull_request.draft == false && github.event.pull_request.state == 'open'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     env:
@@ -19,6 +19,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # An edited event can be queued before merge and run after closure.
+          # Recheck the live PR; never require an already-closed issue to be open.
+          pr="$(jq -er '.pull_request.number' "$GITHUB_EVENT_PATH")"
+          current="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr")"
+          if jq -e '.state == "closed"' <<< "$current" > /dev/null; then
+            echo "Pull request is closed; open-delivery gate is not applicable."
+            exit 0
+          fi
+          jq -e '.state == "open"' <<< "$current" > /dev/null
           body="$(jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH")"
           mapfile -t ids < <(printf '%s\n' "$body" | grep -Eio '(^|[[:space:]])closes[[:space:]]+#[1-9][0-9]*' | grep -Eo '[1-9][0-9]*' | sort -u || true)
           if (( ${#ids[@]} == 0 )); then
