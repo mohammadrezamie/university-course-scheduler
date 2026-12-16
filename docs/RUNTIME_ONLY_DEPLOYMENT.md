@@ -1,5 +1,10 @@
 # Runtime-only deployment contract
 
+## Renderer alternate-runner Python prerequisite — #116 / #118
+
+Exact `76874e67d06d9d5c8b1106768aab8ccd504afee1` [Ubuntu 22.04 experiment](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49900105976) stopped before packaging or browser launch: default Python lacks the standard-library `tomllib` module required by existing release tests. Pin Python 3.12.12 explicitly, check the exact interpreter and shell syntax, record toolchain versions, and rerun without changing global sandbox settings. This failure does not establish sandbox behavior on Ubuntu 22.04. Prior Ubuntu 24.04 transferred archive verification remains valid for its exact head; sandbox smoke is still blocked. No actual host change, merge, or closure.
+
+
 ## Renderer sandbox compatibility blocker — #116 / #118
 
 Exact `aed956bc25e858f4bfb950e7aed672ac333c576a` [Ubuntu 24.04 CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49899653185) passed all five Python release fixture groups, actual Node/Playwright installation and Chromium/headless-shell 160.0.8195.19 (revision 1259) download, private archive assembly and transferred byte inventory verification. Execution refused with Chromium `No usable sandbox!` on the hosted runner; no PNG smoke pass and no host acceptance. Preserve sandbox=true; do not disable AppArmor or global user-namespace restrictions. Try a separate unmodified Ubuntu 22.04 hosted runner as a compatibility experiment, retaining platform/sysctl inventory, stage status and byte evidence even on failure. Ubuntu 24.04 remains blocked until its exact sandbox policy is reviewed and demonstrated; a pass on 22.04 is not transferable. See [Chromium's AppArmor guidance](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md). No production action, merge or delivery closure.

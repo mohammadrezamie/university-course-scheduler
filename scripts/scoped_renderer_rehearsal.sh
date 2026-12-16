@@ -15,6 +15,8 @@ printf '%s\n' "$commit" > "$evidence/tested-commit.txt"
 {
   cat /etc/os-release
   uname -srmo
+  python3 --version
+  node --version
   for setting in kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone user.max_user_namespaces; do
     sysctl "$setting" 2>/dev/null || printf '%s unavailable\n' "$setting"
   done

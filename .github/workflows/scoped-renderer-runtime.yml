@@ -29,6 +29,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26.15.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.12'
+      - name: Record exact toolchain
+        run: |
+          python3 --version
+          python3 -c 'import sys,tomllib; assert sys.version_info[:3] == (3,12,12)'
+          node --version
+          bash -n scripts/scoped_renderer_rehearsal.sh
       - name: Verify synthetic transfer contracts
         run: python3 -m unittest discover -s tests -p test_scoped_release.py
       - name: Build and verify disposable runtime-only renderer
