@@ -114,3 +114,21 @@ Preserve exact paths, modes and bytes on transfer; keep the manifest and its
 independently retained digest off-host. This is a byte inventory and
 verification candidate, not an actual downloaded/packaged renderer, OS
 dependency lock, service permission acceptance or a release authorization.
+
+## Renderer service-group projection (draft)
+
+Keep the private builder manifest and independently retained digest unchanged.
+For a separately materialized stopped renderer tree, the operator may verify
+root ownership, an explicit reviewed non-root service GID, directories and
+executables 0550, regular files 0440, no extended ACLs, exact bytes and entries:
+
+```sh
+python3 scripts/scoped_renderer_inventory.py verify /absolute/mapped/renderer \
+  --commit "$REVIEWED_COMMIT" --manifest /separate/trusted/renderer-manifest.json \
+  --sha256 "$TRUSTED_RENDERER_MANIFEST_SHA" --mapped-group "$REVIEWED_RUNTIME_GID"
+```
+
+This compares the original private-mode manifest after validating actual
+mapped permissions. It never writes to the tree or grants access. Review
+parent traversal, mounts, service identity and group membership, runtime
+library compatibility and sandbox execution independently. No host acceptance.

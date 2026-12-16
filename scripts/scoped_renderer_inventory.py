@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import stat
+import sys
 
 from scoped_candidate_preflight import HEX, COMMIT, MIB, require, no_duplicates
 
@@ -33,7 +34,27 @@ def permitted(name, directory):
             or name.startswith("browsers/"))
 
 
-def inventory(root, commit):
+def inventory(root, commit, *, mapped_owner=None, mapped_group=None):
+    """In mapped mode, reconstruct the original private receipt modes only
+    after checking the actual read-only service-group projection."""
+    mapped = mapped_owner is not None or mapped_group is not None
+    require(not mapped or (type(mapped_owner) is int and mapped_owner >= 0
+            and type(mapped_group) is int and mapped_group > 0),
+            "Explicit renderer owner and non-root group required")
+    if mapped:
+        require(sys.platform == "linux" and hasattr(os, "listxattr"),
+                "Mapped renderer verification requires Linux ACL inspection")
+
+    def mapping(fd, info):
+        if mapped:
+            require(info.st_uid == mapped_owner and info.st_gid == mapped_group,
+                    "Unexpected renderer owner or group")
+            require(not any(name in ("system.posix_acl_access", "system.posix_acl_default")
+                            for name in os.listxattr(fd)), "Unexpected renderer ACL")
+
+    def receipt_mode(mode):
+        return mode & 0o700 if mapped else mode
+
     require(COMMIT.fullmatch(commit), "Exact source commit required")
     root = Path(root)
     require(root.is_absolute() and root == root.resolve(), "Canonical renderer path required")
@@ -44,8 +65,9 @@ def inventory(root, commit):
         nonlocal total, count
         before = os.fstat(fd)
         require(depth <= 24 and stat.S_ISDIR(before.st_mode) and before.st_uid == owner
-                and stat.S_IMODE(before.st_mode) in (0o500, 0o550, 0o555),
+                and stat.S_IMODE(before.st_mode) in ((0o550,) if mapped else (0o500, 0o550, 0o555)),
                 "Unsafe renderer directory")
+        mapping(fd, before)
         names = os.listdir(fd)
         require(len(names) <= MAX_FILES, "Renderer directory bound")
         for name in sorted(names):
@@ -64,7 +86,7 @@ def inventory(root, commit):
                     current = os.fstat(child)
                     require((current.st_dev, current.st_ino) == (info.st_dev, info.st_ino),
                             "Renderer directory replaced")
-                    entries.append({"path": rel, "mode": stat.S_IMODE(current.st_mode), "type": "directory"})
+                    entries.append({"path": rel, "mode": receipt_mode(stat.S_IMODE(current.st_mode)), "type": "directory"})
                     scan(child, rel, owner, depth + 1)
                 finally:
                     os.close(child)
@@ -76,8 +98,9 @@ def inventory(root, commit):
                 mode = stat.S_IMODE(start.st_mode)
                 require((start.st_dev, start.st_ino) == (info.st_dev, info.st_ino)
                         and stat.S_ISREG(start.st_mode) and start.st_uid == owner and start.st_nlink == 1
-                        and mode in (0o400, 0o440, 0o444, 0o500, 0o550, 0o555)
+                        and mode in ((0o440, 0o550) if mapped else (0o400, 0o440, 0o444, 0o500, 0o550, 0o555))
                         and 0 <= start.st_size <= 512 * MIB, "Unsafe renderer file")
+                mapping(stream.fileno(), start)
                 require(total + start.st_size <= MAX_BYTES, "Renderer size bound")
                 if rel in METADATA:
                     require(0 < start.st_size <= MIB, "Renderer metadata bound")
@@ -89,15 +112,17 @@ def inventory(root, commit):
                     if rel in METADATA:
                         captured.extend(chunk)
                 end = os.fstat(stream.fileno())
+                mapping(stream.fileno(), end)
                 require(size == start.st_size and
                         (start.st_mtime_ns, start.st_ctime_ns, start.st_size) ==
                         (end.st_mtime_ns, end.st_ctime_ns, end.st_size), "Renderer file changed")
                 if rel in METADATA:
                     metadata[rel] = json.loads(captured, object_pairs_hook=no_duplicates)
                 total += size
-                entries.append({"path": rel, "mode": mode, "type": "file",
+                entries.append({"path": rel, "mode": receipt_mode(mode), "type": "file",
                                 "bytes": size, "sha256": digest.hexdigest()})
         after = os.fstat(fd)
+        mapping(fd, after)
         require(set(os.listdir(fd)) == set(names) and
                 (before.st_mtime_ns, before.st_ctime_ns) == (after.st_mtime_ns, after.st_ctime_ns),
                 "Renderer directory changed")
@@ -105,7 +130,7 @@ def inventory(root, commit):
     fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         info = os.fstat(fd)
-        root_mode = stat.S_IMODE(info.st_mode)
+        root_mode = receipt_mode(stat.S_IMODE(info.st_mode))
         scan(fd, "", info.st_uid, 0)
     finally:
         os.close(fd)
@@ -126,13 +151,13 @@ def inventory(root, commit):
             "files": sorted(entries, key=lambda e: e["path"])}
 
 
-def manifest_bytes(root, commit):
-    data = (json.dumps(inventory(root, commit), sort_keys=True, separators=(",", ":")) + "\n").encode()
+def manifest_bytes(root, commit, **mapping):
+    data = (json.dumps(inventory(root, commit, **mapping), sort_keys=True, separators=(",", ":")) + "\n").encode()
     require(len(data) <= MAX_MANIFEST, "Renderer manifest size bound")
     return data
 
 
-def verify(root, commit, receipt, expected_sha):
+def verify(root, commit, receipt, expected_sha, **mapping):
     require(HEX.fullmatch(expected_sha), "Independent renderer manifest digest required")
     with os.fdopen(os.open(receipt, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
         info = os.fstat(stream.fileno())
@@ -141,7 +166,7 @@ def verify(root, commit, receipt, expected_sha):
         data = stream.read(MAX_MANIFEST + 1)
         require(len(data) == info.st_size and hashlib.sha256(data).hexdigest() == expected_sha,
                 "Renderer manifest digest mismatch")
-    require(manifest_bytes(root, commit) == data, "Renderer tree differs from trusted manifest")
+    require(manifest_bytes(root, commit, **mapping) == data, "Renderer tree differs from trusted manifest")
 
 
 def main():
@@ -151,13 +176,16 @@ def main():
     parser.add_argument("--commit", required=True)
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--sha256")
+    parser.add_argument("--mapped-group", type=int, help="Trusted non-root service GID; verify root-owned mapped tree")
     args = parser.parse_args()
     if args.action == "inventory":
-        require(args.manifest is None and args.sha256 is None, "Inventory writes only to stdout")
+        require(args.manifest is None and args.sha256 is None and args.mapped_group is None,
+                "Inventory writes only private evidence to stdout")
         print(manifest_bytes(args.root, args.commit).decode(), end="")
     else:
         require(args.manifest is not None and args.sha256 is not None, "Trusted manifest and digest required")
-        verify(args.root, args.commit, args.manifest, args.sha256)
+        mapping = {} if args.mapped_group is None else {"mapped_owner": 0, "mapped_group": args.mapped_group}
+        verify(args.root, args.commit, args.manifest, args.sha256, **mapping)
         print("Renderer tree matches trusted inventory. No executable or host approval.")
 
 

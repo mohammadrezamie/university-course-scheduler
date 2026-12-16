@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Draft separate renderer service-group transfer verification — #116 / #118
+
+Preserve original independently pinned private renderer manifest. Add explicit read-only verification of separately materialized root-owned renderer tree with trusted non-root numeric GID, 0550 directories/executables and 0440 ordinary files, Linux POSIX ACL denial and exact original byte/path/mode reconstruction. The private builder manifest must match unchanged; normalization is permitted only after the actual mapped permissions and ownership are checked. Do not copy, chmod, chown, install or activate anything on a real host. Add synthetic owner/group/mode/ACL denial fixtures. Stage separately from the active independent rebuild CI; not yet executed. Parent/mount trust, exclusive group membership, systemd isolation, native libraries and actual host sandbox still require authorized operator acceptance. No independent approval or delivery closure.
+
+
 ## Renderer locked build and independent rebuild determinism — #116 / #118
 
 Exact `df5710975f8c3a1d67efed79b8acfa44fea970b0` [locked renderer CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49901272271) and synthetic pilot passed. Downloaded evidence ZIP 17047945997; verified SHA-256 `a52ec1fcb210be5bea1b6716b3f093cc4f752f17a99021dc03ff489df06ef66c`, CRCs, exact commit and lock digest `a1cb3330f2ccca2bf68eaecff6780d354ec685d7afb102ec5ad955ea52d40a22`, zero npm vulnerabilities at all severities, sandbox-requested offline PNG 6495 bytes. Compared the earlier integrated artifact 17048075765 against this exact run: all 780 file content hashes and byte counts and 63 directory records match; only node/LICENSE mode differs (0500 versus 0400), so archive hashes differ. Normalize this license to 0400, pin GNU tar format and add two independent hosted builds plus a strict same-commit manifest/lock/archive SHA-256 comparison, checking audit and sandbox smoke evidence. New CI pending; no claim of archive reproducibility yet. Keep Ubuntu 24.04 sandbox and independent approval/host acceptance open. No production action, merge or delivery closure.

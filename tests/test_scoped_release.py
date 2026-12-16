@@ -348,6 +348,43 @@ class ReleaseInputs(unittest.TestCase):
                 victim.chmod(0o400)
                 victim.parent.chmod(0o500)
                 verify(root, commit, receipt, sha)
+                if sys.platform == "linux" and hasattr(os, "listxattr"):
+                    uid, gid = os.geteuid(), os.getegid() or 65534
+                    for directory, _, filenames in os.walk(root):
+                        os.chown(directory, -1, gid)
+                        os.chmod(directory, 0o550)
+                        for filename in filenames:
+                            entry = Path(directory) / filename
+                            os.chown(entry, -1, gid)
+                            entry.chmod(0o550 if entry.stat().st_mode & 0o100 else 0o440)
+                    def mapped(**overrides):
+                        options = {"mapped_owner": uid, "mapped_group": gid, **overrides}
+                        verify(root, commit, receipt, sha, **options)
+                    mapped()
+                    self.assertEqual(receipt.read_bytes(), data)
+                    with self.assertRaises(ValueError):
+                        verify(root, commit, receipt, sha)
+                    for options in ({"mapped_owner": uid + 1}, {"mapped_group": gid + 1},
+                                    {"mapped_group": 0}, {"mapped_group": None}):
+                        with self.assertRaises(ValueError):
+                            mapped(**options)
+                    for mode in (0o400, 0o444, 0o460, 0o550):
+                        victim.chmod(mode)
+                        with self.assertRaises(ValueError):
+                            mapped()
+                    victim.chmod(0o440)
+                    # Named-user ACL with unchanged visible group permission.
+                    acl = struct.pack("<I", 2) + b"".join(struct.pack("<HHI", *e) for e in
+                        [(1, 4, 0xffffffff), (2, 4, uid + 1), (4, 4, 0xffffffff),
+                         (16, 4, 0xffffffff), (32, 0, 0xffffffff)])
+                    os.setxattr(victim, "system.posix_acl_access", acl)
+                    try:
+                        self.assertEqual(victim.stat().st_mode & 0o777, 0o440)
+                        with self.assertRaisesRegex(ValueError, "Unexpected renderer ACL"):
+                            mapped()
+                    finally:
+                        os.removexattr(victim, "system.posix_acl_access")
+                    mapped()
             finally:
                 for directory, _, _ in os.walk(root):
                     os.chmod(directory, 0o700)
