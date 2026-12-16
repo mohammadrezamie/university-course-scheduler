@@ -1,7 +1,6 @@
 "use strict";
 // Off-host admission preflight. Does not upload, stage, sign or activate a release.
-// Trust, latest checkpoint and the GitHub API evidence must be independently acquired
-// by the protected operator/automation, never supplied by an untrusted PR or package.
+// Trust, latest checkpoint and GitHub API evidence must be acquired by protected automation.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -9,27 +8,44 @@ const { validateLiveScope } = require("./live-activation-scope.cjs");
 const { journal, readPrivate } = require("./review-gates.cjs");
 
 const repository = "mohammadrezamie/university-course-scheduler";
-const requiredWorkflowPaths = Object.freeze([
-  ".github/workflows/runtime-only-contract.yml",
-  ".github/workflows/scoped-combined-runtime.yml",
-  ".github/workflows/scoped-optimized-qualification.yml",
-  ".github/workflows/scoped-renderer-runtime.yml",
-  ".github/workflows/scoped-proxy-rehearsal.yml",
-]);
+const workflowContracts = Object.freeze({
+  ".github/workflows/runtime-only-contract.yml": Object.freeze({
+    jobs: Object.freeze(["contract"]), artifactBases: Object.freeze([]),
+  }),
+  ".github/workflows/scoped-combined-runtime.yml": Object.freeze({
+    jobs: Object.freeze(["combined"]), artifactBases: Object.freeze(["scoped-combined-runtime-evidence"]),
+  }),
+  ".github/workflows/scoped-optimized-qualification.yml": Object.freeze({
+    jobs: Object.freeze(["optimized (a)", "optimized (b)", "compare-rebuilds", "notices"]),
+    artifactBases: Object.freeze(["scoped-optimized-synthetic-evidence-a",
+      "scoped-optimized-synthetic-evidence-b", "scoped-separate-rebuild-comparison",
+      "scoped-notice-candidate-evidence"]),
+  }),
+  ".github/workflows/scoped-renderer-runtime.yml": Object.freeze({
+    jobs: Object.freeze(["Renderer (a)", "Renderer (b)", "compare-rebuilds"]),
+    artifactBases: Object.freeze(["scoped-renderer-runtime-evidence-a",
+      "scoped-renderer-runtime-evidence-b", "scoped-renderer-rebuild-comparison"]),
+  }),
+  ".github/workflows/scoped-proxy-rehearsal.yml": Object.freeze({
+    jobs: Object.freeze(["proxy"]), artifactBases: Object.freeze([]),
+  }),
+});
+const requiredWorkflowPaths = Object.freeze(Object.keys(workflowContracts));
 const hex = /^[a-f0-9]{64}$/;
+
+function expectedArtifacts(workflow, attempt) {
+  assert.ok(workflowContracts[workflow] && Number.isSafeInteger(attempt) && attempt > 0);
+  return workflowContracts[workflow].artifactBases.map(name => name + "-" + attempt).sort();
+}
 
 function verifyCiEvidence(commit, evidence, requiredPaths) {
   assert.match(commit, /^[a-f0-9]{40}$/);
-  assert.ok(Array.isArray(requiredPaths) && requiredPaths.length >= requiredWorkflowPaths.length);
-  const required = new Set(requiredPaths);
-  assert.equal(required.size, requiredPaths.length);
-  assert.ok(requiredWorkflowPaths.every(item => required.has(item)));
-  for (const item of required) assert.match(item, /^\.github\/workflows\/[a-zA-Z0-9_-]+\.ya?ml$/);
-  assert.ok(Array.isArray(evidence) && evidence.length === required.size);
+  assert.ok(Array.isArray(requiredPaths));
+  assert.deepEqual([...requiredPaths].sort(), [...requiredWorkflowPaths].sort());
+  assert.equal(new Set(requiredPaths).size, requiredPaths.length);
+  assert.ok(Array.isArray(evidence) && evidence.length === requiredPaths.length);
   const seen = new Set(), runIds = new Set();
   for (const run of evidence) {
-    // The collector must obtain current REST responses and the latest attempt
-    // directly from GitHub; these checks do not authenticate a JSON source.
     assert.equal(run.repository?.full_name, repository);
     assert.equal(run.head_repository?.full_name, repository);
     assert.equal(run.head_sha, commit);
@@ -37,29 +53,39 @@ function verifyCiEvidence(commit, evidence, requiredPaths) {
     assert.equal(run.event, "push");
     assert.equal(run.status, "completed");
     assert.equal(run.conclusion, "success");
-    assert.ok(required.has(run.path) && !seen.has(run.path));
+    assert.ok(requiredPaths.includes(run.path) && !seen.has(run.path));
     assert.ok(Number.isSafeInteger(run.id) && run.id > 0 && !runIds.has(run.id));
     assert.ok(Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0);
+    const contract = workflowContracts[run.path];
+    assert.deepEqual([...run.qualifiedJobs].sort(), [...contract.jobs].sort());
+    assert.ok(Array.isArray(run.artifactEvidence));
+    const expected = expectedArtifacts(run.path, run.run_attempt);
+    assert.deepEqual(run.artifactEvidence.map(item => item.name).sort(), expected);
+    for (const item of run.artifactEvidence) {
+      assert.equal(item.workflowRunId, run.id);
+      assert.equal(item.headSha, commit);
+      assert.equal(item.headBranch, "main");
+      assert.equal(item.expired, false);
+      assert.ok(Number.isSafeInteger(item.sizeInBytes) && item.sizeInBytes > 0);
+      assert.match(item.digest, /^sha256:[a-f0-9]{64}$/);
+    }
     seen.add(run.path);
     runIds.add(run.id);
   }
-  assert.equal(seen.size, required.size);
+  assert.equal(seen.size, requiredPaths.length);
   return [...runIds].sort((a, b) => a - b);
 }
 
 function checkAdmission({ rawScope, trustedScope, trust, decisions, checkpoint,
   ciEvidence, policy, now = Math.floor(Date.now() / 1000) }) {
   assert.ok(Number.isSafeInteger(now) && now > 0);
-  assert.deepEqual(Object.keys(policy).sort(),
-    ["enabled", "requiredWorkflows", "schema"]);
+  assert.deepEqual(Object.keys(policy).sort(), ["enabled", "requiredWorkflows", "schema"]);
   assert.equal(policy.schema, "vahedchi-cd-preflight-policy-v1");
   assert.equal(policy.enabled, true, "Deployment intake disabled");
   const bound = validateLiveScope(rawScope, trustedScope);
   const expected = { commit: bound.commit, archiveSha256: bound.archiveSha256,
     scopeSha256: bound.scopeSha256 };
   const runs = verifyCiEvidence(expected.commit, ciEvidence, policy.requiredWorkflows);
-  // Authenticate the entire independently checkpointed history and every latest
-  // gate, including owner-after-all ordering. Expired and withdrawn gates fail.
   journal(expected, trust, decisions, checkpoint, undefined, now);
   assert.match(checkpoint.sha256, hex);
   return Object.freeze({ schema: "vahedchi-cd-preflight-v1", ...expected,
@@ -91,7 +117,8 @@ function privateExternal(file, decisions) {
   return file;
 }
 
-module.exports = { checkAdmission, verifyCiEvidence, requiredWorkflowPaths };
+module.exports = { checkAdmission, verifyCiEvidence, requiredWorkflowPaths,
+  workflowContracts, expectedArtifacts };
 if (require.main === module) {
   (async () => {
     const { collectCiEvidence, githubReader } = require("./cd-github-evidence.cjs");

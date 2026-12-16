@@ -6,7 +6,8 @@ const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { authorities, signedBytes, initializeCheckpoint, journal } = require("../scripts/review-gates.cjs");
-const { checkAdmission, requiredWorkflowPaths } = require("../scripts/cd-admission-preflight.cjs");
+const { checkAdmission, requiredWorkflowPaths, workflowContracts,
+  expectedArtifacts } = require("../scripts/cd-admission-preflight.cjs");
 
 const now = 2000000000;
 const scope = { schema: "vahedchi-activation-scope-v1", mode: "live", commit: "a".repeat(40),
@@ -20,9 +21,16 @@ const expected = { commit: scope.commit, archiveSha256: scope.archiveSha256, sco
 const trustedScope = { ...expected, rendererArchiveSha256: scope.rendererArchiveSha256,
   rendererManifestSha256: scope.rendererManifestSha256, origin: scope.origin, storeId: scope.storeId };
 const repo = { full_name: "mohammadrezamie/university-course-scheduler" };
-const ciEvidence = requiredWorkflowPaths.map((workflow, i) => ({ repository: repo, head_repository: repo,
-  head_sha: scope.commit, head_branch: "main", event: "push", status: "completed", conclusion: "success",
-  path: workflow, id: i + 1, run_attempt: 1 }));
+const ciEvidence = requiredWorkflowPaths.map((workflow, i) => {
+  const id = i + 1;
+  return { repository: repo, head_repository: repo, head_sha: scope.commit, head_branch: "main",
+    event: "push", status: "completed", conclusion: "success", path: workflow, id, run_attempt: 1,
+    qualifiedJobs: [...workflowContracts[workflow].jobs],
+    artifactEvidence: expectedArtifacts(workflow, 1).map(name => ({
+      name, digest: "sha256:" + "a".repeat(64), sizeInBytes: 10, expired: false,
+      workflowRunId: id, headSha: scope.commit, headBranch: "main",
+    })) };
+});
 const policy = { schema: "vahedchi-cd-preflight-policy-v1", enabled: true, requiredWorkflows: [...requiredWorkflowPaths] };
 
 function fixture(t) {
@@ -48,7 +56,7 @@ function fixture(t) {
   return { append, approve, args: () => ({ rawScope, trustedScope, trust, decisions, checkpoint, ciEvidence, policy, now }) };
 }
 
-test("complete signed gates and exact main push CI match without activation", t => {
+test("complete signed gates and exact five-workflow CI evidence match without activation", t => {
   const f = fixture(t); f.approve();
   const result = checkAdmission(f.args());
   assert.equal(result.reviewAndCiMatched, true);
@@ -77,10 +85,20 @@ test("wrong head, fork, PR, failed, incomplete, duplicate, skipped CI and disabl
     { head_repository: { full_name: "other/fork" } }, { head_branch: "feature" },
     { event: "pull_request" }, { conclusion: "failure" }, { conclusion: "skipped" },
     { status: "in_progress" }, { path: "other.yml" }, { id: 2 }, { run_attempt: 0 }]) {
-    assert.throws(() => checkAdmission({ ...f.args(), ciEvidence: [{ ...ciEvidence[0], ...patch }, ...ciEvidence.slice(1)] }));
+    assert.throws(() => checkAdmission({ ...f.args(), ciEvidence: [
+      { ...ciEvidence[0], ...patch }, ...ciEvidence.slice(1)] }));
   }
   assert.throws(() => checkAdmission({ ...f.args(), ciEvidence: ciEvidence.slice(0, 1) }));
   assert.throws(() => checkAdmission({ ...f.args(), policy: { ...policy, enabled: false } }));
   assert.throws(() => checkAdmission({ ...f.args(), policy: { ...policy, requiredWorkflows: [requiredWorkflowPaths[0]] } }));
   assert.throws(() => checkAdmission({ ...f.args(), trustedScope: { ...trustedScope, scopeSha256: "0".repeat(64) } }));
+});
+test("missing required jobs or evidence artifacts refuse admission", t => {
+  const f = fixture(t); f.approve();
+  const noJobs = ciEvidence.map((run,i) => i === 0 ? { ...run, qualifiedJobs: [] } : run);
+  const noArtifacts = ciEvidence.map((run,i) => i === 1 ? { ...run, artifactEvidence: [] } : run);
+  const badDigest = ciEvidence.map((run,i) => i === 1 ? { ...run,
+    artifactEvidence: run.artifactEvidence.map(item => ({ ...item, digest: "bad" })) } : run);
+  for (const evidence of [noJobs, noArtifacts, badDigest])
+    assert.throws(() => checkAdmission({ ...f.args(), ciEvidence: evidence }));
 });

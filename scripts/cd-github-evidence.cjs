@@ -1,17 +1,19 @@
 "use strict";
-// Trusted off-host collector. No write permission, package transfer or activation.
+// Trusted off-host collector. Read-only; no package transfer, write permission or activation.
 const assert = require("node:assert/strict");
-const { verifyCiEvidence, requiredWorkflowPaths } = require("./cd-admission-preflight.cjs");
+const { verifyCiEvidence, requiredWorkflowPaths, workflowContracts,
+  expectedArtifacts } = require("./cd-admission-preflight.cjs");
 
 const repository = "mohammadrezamie/university-course-scheduler";
 const api = "https://api.github.com/repos/" + repository;
 const shaPattern = /^[a-f0-9]{40}$/;
 const pathPattern = /^\.github\/workflows\/[a-zA-Z0-9_-]+\.ya?ml$/;
+const digestPattern = /^sha256:[a-f0-9]{64}$/;
 
 function workflowPolicy(paths) {
-  assert.ok(Array.isArray(paths) && paths.length >= requiredWorkflowPaths.length && paths.length <= 32);
+  assert.ok(Array.isArray(paths));
+  assert.deepEqual([...paths].sort(), [...requiredWorkflowPaths].sort());
   assert.equal(new Set(paths).size, paths.length);
-  assert.ok(requiredWorkflowPaths.every(item => paths.includes(item)));
   for (const item of paths) assert.match(item, pathPattern);
 }
 
@@ -40,6 +42,57 @@ async function githubReader(token, fetchImpl = globalThis.fetch) {
     } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
     return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   };
+}
+
+function qualifyJobs(listing, run, workflow) {
+  const expected = workflowContracts[workflow].jobs;
+  assert.ok(Array.isArray(listing.jobs) && listing.jobs.length <= 100 &&
+    listing.total_count === listing.jobs.length);
+  const seen = new Set(), ids = new Set();
+  for (const job of listing.jobs) {
+    assert.equal(job.run_id, run.id);
+    assert.ok(Number.isSafeInteger(job.id) && job.id > 0 && !ids.has(job.id));
+    assert.ok(expected.includes(job.name) && !seen.has(job.name));
+    assert.equal(job.status, "completed");
+    assert.equal(job.conclusion, "success");
+    if (job.run_attempt !== undefined) assert.equal(job.run_attempt, run.run_attempt);
+    seen.add(job.name);
+    ids.add(job.id);
+  }
+  assert.deepEqual([...seen].sort(), [...expected].sort());
+  return [...seen].sort();
+}
+
+function qualifyArtifacts(listing, run, workflow, commit) {
+  assert.ok(Array.isArray(listing.artifacts) && listing.artifacts.length <= 100 &&
+    listing.total_count === listing.artifacts.length);
+  const bases = workflowContracts[workflow].artifactBases;
+  const seen = new Set(), selected = [];
+  for (const artifact of listing.artifacts) {
+    const meta = artifact.workflow_run;
+    assert.equal(meta?.id, run.id);
+    assert.equal(meta.head_sha, commit);
+    assert.equal(meta.head_branch, "main");
+    assert.equal(meta.repository_id, meta.head_repository_id);
+    const base = bases.find(name => artifact.name.startsWith(name + "-"));
+    assert.ok(base, "Unexpected qualification artifact");
+    const attemptText = artifact.name.slice(base.length + 1);
+    assert.match(attemptText, /^[1-9][0-9]*$/);
+    const attempt = Number(attemptText);
+    assert.ok(attempt <= run.run_attempt);
+    const key = base + "-" + attempt;
+    assert.ok(!seen.has(key), "Duplicate artifact attempt");
+    seen.add(key);
+    if (attempt !== run.run_attempt) continue;
+    assert.match(artifact.digest, digestPattern);
+    assert.ok(Number.isSafeInteger(artifact.size_in_bytes) && artifact.size_in_bytes > 0);
+    assert.equal(artifact.expired, false);
+    selected.push({ name: artifact.name, digest: artifact.digest,
+      sizeInBytes: artifact.size_in_bytes, expired: artifact.expired,
+      workflowRunId: meta.id, headSha: meta.head_sha, headBranch: meta.head_branch });
+  }
+  assert.deepEqual(selected.map(item => item.name).sort(), expectedArtifacts(workflow, run.run_attempt));
+  return selected.sort((a,b) => a.name.localeCompare(b.name));
 }
 
 async function collectCiEvidence({ commit, requiredPaths, read }) {
@@ -79,30 +132,33 @@ async function collectCiEvidence({ commit, requiredPaths, read }) {
     for (const key of ["id", "workflow_id", "run_number", "run_attempt", "status", "conclusion"])
       assert.equal(current[key], selected[key], "Workflow changed during collection");
     assert.equal(current.path, workflow);
-    return current;
+    const jobs = qualifyJobs(await read("/actions/runs/" + current.id + "/jobs?per_page=100"), current, workflow);
+    const artifacts = qualifyArtifacts(await read("/actions/runs/" + current.id + "/artifacts?per_page=100"),
+      current, workflow, commit);
+    return { ...current, qualifiedJobs: jobs, artifactEvidence: artifacts };
   }
   await main();
   const first = [];
   for (const workflow of requiredPaths) first.push(await latest(workflow));
   verifyCiEvidence(commit, first, requiredPaths);
-  // Detect new runs, reruns and main changes during collection. Recheck immediately
-  // before each eventual transfer; this is not a permanent authorization.
   const second = [];
   for (const workflow of requiredPaths) second.push(await latest(workflow));
   verifyCiEvidence(commit, second, requiredPaths);
   for (let i=0; i<first.length; i++) {
     for (const key of ["id", "run_attempt", "updated_at", "status", "conclusion"])
       assert.equal(first[i][key], second[i][key], "Workflow changed during recheck");
+    assert.deepEqual(first[i].qualifiedJobs, second[i].qualifiedJobs);
+    assert.deepEqual(first[i].artifactEvidence, second[i].artifactEvidence);
   }
   await main();
-  // Keep the bounded existing admission schema; no tokens or arbitrary API payload.
   return second.map(run => ({
     repository: { full_name: run.repository.full_name },
     head_repository: { full_name: run.head_repository.full_name },
     head_sha: run.head_sha, head_branch: run.head_branch, event: run.event,
     status: run.status, conclusion: run.conclusion, path: run.path,
     id: run.id, run_attempt: run.run_attempt,
+    qualifiedJobs: run.qualifiedJobs, artifactEvidence: run.artifactEvidence,
   }));
 }
 
-module.exports = { collectCiEvidence, githubReader };
+module.exports = { collectCiEvidence, githubReader, qualifyJobs, qualifyArtifacts };
