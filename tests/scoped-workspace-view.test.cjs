@@ -73,3 +73,13 @@ const alternative=proposalReviewSummary(diagnosticPreview,{unassignedTargets:0,q
 assert.equal(proposalReviewSummary(diagnosticPreview,{unassignedTargets:-1}).unassigned,null);assert.equal(proposalReviewSummary(diagnosticPreview,{unassignedTargets:4}).unassigned,null);assert.equal(proposalReviewSummary(diagnosticPreview,{unassignedTargets:[]}).unassigned,null);
 assert.equal(proposalReviewSummary(diagnosticPreview,{qualityRankingEnabled:true,qualityMetrics:{...qualityMetrics,minimumCourseMean:101}}).quality,null);assert.equal(proposalReviewSummary({...diagnosticPreview,bestProposalOutcomes:[]},null).reasons,null);
 assert.deepEqual(proposalReviewSummary({targets:[{target:0}],bestProposalOutcomes:[{target:0,assigned:false,reason:"__proto__"}]},null).reasons,[{label:"دلیل دیگر یا نامشخص",count:1}]);
+{
+ const {explicitComponents}=require("../research/laravel-rust-storage/browser/client");
+ const parts=["a","b","c"].map((file,i)=>({file,course:"c"+i,theory100:100,practical100:i*25}));
+ const components=explicitComponents(parts,"۱ ۰ ۱ ۲ ۳\n0 0.25 2 3\n0 0.25 3");
+ assert.deepEqual(components.map(x=>x.participants.length),[3,2,1]);
+ assert.equal(components[1].practical100,25);
+ for(const invalid of ["1 0 1 2 3","1 0 1 1 2 3","1 0 1 2 4","0 0 1","1 0 1 2 3\n0 0.5 2 3"]){
+  assert.throws(()=>explicitComponents(parts,invalid));
+ }
+}

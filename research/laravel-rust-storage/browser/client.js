@@ -21,6 +21,27 @@
   for(const x of participants){const t=x.theory100-theory100,p=x.practical100-practical100;if(t||p)components.push({theory100:t,practical100:p,participants:[link(x)],evidenceRef:null});}
   return components;
  }
+ function explicitComponents(parts,text){
+  need(Array.isArray(parts)&&parts.length>0&&parts.length<=20);
+  const totals=parts.map(()=>[0,0]);
+  const lines=digits(text).split(/\r?\n/);
+  need(lines.length<=50);
+  let count=0;
+  const components=lines.map(line=>{
+   const [theory,practice,...indexes]=line.trim().split(/\s+/);
+   const theory100=credits100(theory),practical100=credits100(practice);
+   need(theory100+practical100>0&&indexes.length>0&&new Set(indexes).size===indexes.length);
+   const participants=indexes.map(index=>{
+    const i=Number(index)-1;
+    need(/^[1-9]\d?$/.test(index)&&parts[i]&&++count<=200);
+    totals[i][0]+=theory100;totals[i][1]+=practical100;
+    return {file:parts[i].file,course:parts[i].course};
+   });
+   return {theory100,practical100,participants,evidenceRef:null};
+  });
+  need(parts.every((p,i)=>totals[i][0]===p.theory100&&totals[i][1]===p.practical100));
+  return components;
+ }
  // Reconcile exactly the revisions touched by each physical group clone and session.
  function planDeltas(pins,targets,assignments){
   const delta=new Map(pins.map(p=>[p.file,0])),byTarget=new Map(),groups=new Set(),parts=new Set();
@@ -152,9 +173,9 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let external=null,contextPeers=[],batchPage=null,batchPicks=[];
+  let groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[];
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
-  const clearTransient=()=>{external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clearTransient=()=>{groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -260,7 +281,7 @@
   function fullContext(){writable();need(details?.context);return {...base(),context:details.context.id};}
   function fullPins(){return contextPins(details.context.files.map(x=>x.file));}
   function selectedShared(id){activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.participants.some(x=>x.file===file.id));const pins=fullPins();need(o.participants.every(x=>pins.some(p=>p.file===x.file)),"Select a group in this context");return {o,pins};}
-  async function previewTargets(requested){
+  async function previewTargets(requested,indices){
    preview=null;const at=fullContext(),pins=fullPins();need(details.policy&&Array.isArray(requested)&&requested.length>=1&&requested.length<=12);
    need(new Set(requested.map(t=>t.offering)).size===requested.length&&requested.every(t=>typeof t.offering==="string"&&Number.isSafeInteger(t.newGroups)&&t.newGroups>=0&&t.newGroups<=12));
    const targets=[];
@@ -272,7 +293,11 @@
     const ids=[...new Set(o.participants.map(x=>x.file))];need(ids.includes(picked?.sourceFile??file.id)&&ids.every(id=>pins.some(p=>p.file===id)),"Every participant must be active in the context");
     need(o.components.length>0,"Configure delivery components first");targets.push({...t,files:ids});
    }
-   const slots=[...new Map(details.policy.policy.templates.map(({day,startMinute,endMinute})=>[day+":"+startMinute+":"+endMinute,{day,startMinute,endMinute}])).values()];
+   let slots=[...new Map(details.policy.policy.templates.map(({day,startMinute,endMinute})=>[day+":"+startMinute+":"+endMinute,{day,startMinute,endMinute}])).values()];
+   if(indices?.length){
+    need(new Set(indices).size===indices.length&&indices.every(i=>Number.isSafeInteger(i)&&i>=0&&i<slots.length));
+    slots=indices.map(i=>slots[i]);
+   }
    need(slots.length>=1&&slots.length<=32,"Too many distinct policy slots for one bounded run");
    const plan={...at,files:pins,targets:requested.map(({offering,newGroups})=>({offering,newGroups})),slots};
    const value=pinned(await api("plan/preview",plan),plan);received(value.publicationAllowed===false&&Array.isArray(value.proposals));
@@ -298,7 +323,7 @@
   function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
    workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
   }
-  const state=()=>copy({external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
+  const state=()=>copy({groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -497,6 +522,36 @@
    peerNextFiles:()=>run(()=>{need(coord?.cursor);return peerFiles(coord.cursor);}),
    peerRead:id=>run(()=>peerRead(id)),
    peerNextCourses:()=>run(()=>{need(coord?.peer?.next);return peerRead(coord.peer.file.id,coord.peer.next);}),
+   addParticipant:(source,id,seats,programLabel,cohortLabel)=>run(async()=>{
+    writable();
+    const local=source==="local";
+    need(local||source==="peer");
+    const origin=local?file:coord?.peer?.file;
+    const course=(local?details.courses:coord?.peer?.courses)?.find(x=>x.id===id);
+    need(origin&&course&&groupParts.length<20&&programLabel.trim()&&cohortLabel.trim());
+    need(groupParts.length?details.context?.files.some(x=>x.file===origin.id&&x.revision===origin.revision&&!x.archived):local);
+    need(!groupParts.some(x=>x.file===origin.id&&x.course===id));
+    groupParts.push({file:origin.id,course:id,name:course.name,expectedFileRevision:origin.revision,
+     kind:groupParts.length?"equivalent":"main",seats,coverage:"pending",approvalRef:null,
+     approver:null,programLabel,cohortLabel});
+   }),
+   undoParticipant:()=>run(async()=>{groupParts.pop();}),
+   createConsolidated:capacity=>run(async()=>{
+    need(groupParts.length>=2&&groupParts[0].file===file.id);
+    const pins=contextPins(groupParts.map(x=>x.file));
+    const participants=groupParts.map(({name,...row})=>row);
+    need(participants.every(x=>pins.some(p=>p.file===x.file&&p.expectedFileRevision===x.expectedFileRevision)));
+    need(capacity===null||participants.reduce((n,x)=>n+(x.seats??0),0)<=capacity);
+    return adoptMany(await api("offering/create",{...base(),capacity,participants}),pins);
+   }),
+   configureExplicit:text=>run(async()=>{
+    const o=selectedOffering;
+    activeOffering(o.id);
+    need(!o.components.length);
+    const pins=sharedPins(o),components=explicitComponents(o.participants,text);
+    return adoptMany(await api("offering/components",{...base(),offering:o.id,
+     expectedOfferingRevision:o.revision,files:pins,components}),pins);
+   }),
    createSharedOffering:(main,other,capacity,seats,otherSeats,program,cohort,otherProgram,otherCohort)=>run(async()=>{
     const pins=peerPins();need(details?.courses.some(x=>x.id===main)&&coord.peer.courses.some(x=>x.id===other));
     const part=(pin,course,kind,seats,programLabel,cohortLabel)=>({...pin,course,kind,seats,coverage:"pending",approvalRef:null,approver:null,programLabel,cohortLabel});
@@ -560,7 +615,7 @@
    createSession:(o,component,instructor,room,day,start,end)=>run(async()=>{const input=sessionInput(o,component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/create",input),input.files);}),
    editSession:(id,instructor,room,day,start,end)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&!x.locked&&x.instructorFile===file.id);await getOffering(x.offering);const input=sessionInput(x.offering,x.component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/edit",{id,expectedSessionRevision:x.revision,session:input}),input.files);}),
    changeSession:(id,operation)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&x.instructorFile===file.id&&["lock","unlock","cancel"].includes(operation));const o=await getOffering(x.offering),pins=contextPins([file.id,...o.participants.map(p=>p.file)]);return adoptMany(await api("teaching/session/change",{...base(),context:details.context.id,files:pins,id,expectedSessionRevision:x.revision,operation}),pins);}),
-   previewPlan:(offering,newGroups)=>run(()=>previewTargets([{offering,newGroups}])),
+   previewPlan:(offering,newGroups,indices)=>run(()=>previewTargets([{offering,newGroups}],indices)),
    batchOfferings:(sourceFile,next=false)=>run(async()=>{
     const pin=fullPins().find(x=>x.file===sourceFile);
     need(pin);
@@ -581,7 +636,7 @@
     preview=null;
    }),
    clearBatch:()=>run(async()=>{batchPicks=[];batchPage=null;preview=null;}),
-   previewBatch:targets=>run(()=>previewTargets(targets)),
+   previewBatch:(targets,indices)=>run(()=>previewTargets(targets,indices)),
    applyPlan:id=>run(async()=>{need(preview?.value.proposals.some(p=>p.proposal===id&&p.assignments.length>0));
     const {plan,targets}=preview,candidate=preview.value.proposals.find(p=>p.proposal===id),{delta,groups}=planDeltas(plan.files,targets,candidate.assignments);
     const v=await api("plan/apply",{plan,proposal:id}),steps=candidate.assignments.length+groups.length;
@@ -621,6 +676,6 @@
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));need(kind==="student"||format==="weekly");const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&format==="weekly"&&type==="image/png"?"png":kind==="student"&&format==="mobile"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,explicitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);

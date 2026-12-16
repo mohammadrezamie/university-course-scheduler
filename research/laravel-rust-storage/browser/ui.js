@@ -8,7 +8,7 @@
  const values=(select,items,label="انتخاب کنید",chosen="")=>{select.replaceChildren(new Option(label,""));for(const i of items)select.add(new Option(i.name,i.id));select.value=chosen;};
  let running=false,previousScope=null,historyCursor=null,historyRevision=null,historyRows=[],historyPages=[],evalKey=null,ruleKey=null,editKey=null,sharedRuleKey=null;
  const days=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"],form=id=>$(id).elements,scoreIds=["K01","K02","K03","K04","K05","K06"];
- const planForms=["report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
+ const planForms=["participant-add","many-offering","explicit-components","report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
  const fillDays=(id,name,optional=false)=>{const s=form(id)[name];s.replaceChildren();if(optional)s.add(new Option("بدون روز دوم",""));days.forEach((v,i)=>s.add(new Option(v,String(i))));};
  for(const id of ["append-policy","shared-rule","shared-policy","teacher-rule","teaching-policy","manual-session","edit-session"]){fillDays(id,"day");if(form(id).day2)fillDays(id,"day2",true);if(form(id).day3)fillDays(id,"day3",true);}
  const opts=(s,items)=>values(s,items,"انتخاب کنید",s.value);
@@ -39,6 +39,22 @@
   }
   $("apply-plan").disabled=!p||!p.assignments.length||s.file.archived||s.term.archived;
  }
+ function participantOptions(s){
+  const f=form("participant-add");
+  const courses=f.source.value==="local"?s.details?.courses:s.coord?.peer?.courses;
+  values(f.course,courses||[],"انتخاب درس");
+ }
+ function showCoverage(){
+  const o=c.state().selectedOffering,f=form("explicit-components");
+  let message="";
+  if(o&&f.components.value.trim()){
+   try{
+    const rows=VahedchiScopedClient.explicitComponents(o.participants,f.components.value);
+    message=rows.length+" جزء با واحدهای نظری و عملی تمام درس‌ها تطبیق دارد.";
+   }catch{message="قالب یا جمع واحدها برای همه درس‌ها معتبر نیست.";}
+  }
+  $("component-check").textContent=message;
+ }
  function renderPlanning(s){const d=s.details,ok=!!d&&!s.file.archived&&!s.term.archived,local=ok&&d.context?.files.length===1&&d.context.files[0].file===s.file.id,o=s.selectedOffering;
   for(const id of ["evaluation","new-offering","teacher-rule","teaching-policy"])opts(form(id).course,d?.courses||[]);
   for(const id of ["evaluation","teacher-rule","manual-session","edit-session"])opts(form(id).instructor,d?.instructors||[]);
@@ -57,11 +73,35 @@
    "محیط با پرونده جاری و فقط این پرونده‌ها ساخته می‌شود: "+s.contextPeers.map(x=>x.name+" · "+x.id.slice(0,8)).join("، "):
    "در صورت خالی بودن فهرست، پرونده جاری و پرونده دوم در محیط قرار می‌گیرند.";
   setEnabled("shared-context",ok&&!d.context&&(canPin||s.contextPeers.length>0));
+  $("many-group").hidden=!ok||!d.context;
+  participantOptions(s);
+  $("group-parts").replaceChildren();
+  for(const x of s.groupParts){
+   const li=document.createElement("li");
+   li.textContent=[x.name,x.programLabel,x.cohortLabel,x.file.slice(0,8),x.seats??"نامشخص"].join(" · ");
+   $("group-parts").append(li);
+  }
+  $("undo-part").disabled=!s.groupParts.length;
+  setEnabled("many-offering",ok&&s.groupParts.length>=2);
   const same=o?.participants.length>=2&&o.participants.every(x=>x.theory100===o.participants[0].theory100&&x.practical100===o.participants[0].practical100);
   const ids=o?[...new Set(o.participants.map(x=>x.file))]:[];
   const inContext=!!d?.context&&ids.includes(s.file.id)&&ids.every(id=>d.context.files.some(x=>x.file===id&&!x.archived));
   const canConfigure=ok&&o?.state==="draft"&&o.components.length===0&&(inContext||ready&&ids.length===2&&ids.includes(peer.file.id)&&ids.includes(s.file.id));
   $("configure-shared").disabled=!same||!canConfigure;
+  $("explicit-editor").hidden=!canConfigure;
+  const componentKey=o?JSON.stringify([s.workspace.id,s.term.id,o.id,o.revision]):"";
+  if($("explicit-editor").dataset.group!==componentKey){
+   $("explicit-components").reset();
+   $("explicit-editor").dataset.group=componentKey;
+  }
+  $("component-parts").replaceChildren();
+  for(const part of o?.participants||[]){
+   const li=document.createElement("li");
+   li.textContent=part.name+" · "+part.code+" · "+part.programLabel+" · "+part.cohortLabel+
+    " · "+part.theory100/100+" نظری / "+part.practical100/100+" عملی";
+   $("component-parts").append(li);
+  }
+  showCoverage();
   $("split-signatures").textContent=o?.participants.map(x=>x.name+" · "+x.theory100/100+" نظری / "+x.practical100/100+" عملی").join(" | ")||"";
   setEnabled("split-component",canConfigure&&o.participants.length===2);
   const whole=ok&&inContext&&d.context.files.length>1&&d.context.files.every(x=>!x.archived)&&o.state==="draft";
@@ -85,6 +125,20 @@
   $("edit-rule-result").textContent=loaded?"شرایط فعلی خوانده شده؛ فقط حذف‌های انتخاب‌شده اعمال می‌شوند":"برای اصلاح، ابتدا شرایط استاد را بخوانید.";
   const ap=form("append-policy");opts(ap.source,(d?.policy?.policy?.templates||[]).map((x,i)=>({id:String(i),name:days[x.day]+" "+clock(x.startMinute)+"–"+clock(x.endMinute)+" · "+x.theory100/100+" نظری / "+x.practical100/100+" عملی"})));
   setEnabled("append-policy",usable&&!!d.policy&&!d.sessions.some(x=>x.state==="draft")&&d.policy.policy.templates.length<200);
+  const slots=$("planning-slots");
+  const policyKey=d?.policy?JSON.stringify([s.workspace.id,s.term.id,d.context.id,d.policy.revision]):"";
+  if(slots.dataset.policy!==policyKey){
+   slots.replaceChildren();
+   slots.dataset.policy=policyKey;
+   const distinct=new Set();
+   for(const t of d?.policy?.policy.templates||[]){
+    const key=[t.day,t.startMinute,t.endMinute].join(":");
+    if(distinct.has(key))continue;
+    slots.add(new Option(days[t.day]+" · "+clock(t.startMinute)+" – "+clock(t.endMinute),String(distinct.size)));
+    distinct.add(key);
+   }
+  }
+  slots.disabled=!usable||!d.policy;
   const batch=form("batch-plan").targets,chosen=new Set([...batch.selectedOptions].map(x=>x.value));
   $("context-targets").hidden=!usable;
   opts($("batch-source"),(d?.context?.files||[]).map(x=>({id:x.file,name:(x.name||x.file)+" · "+x.file.slice(0,8)})));
@@ -397,6 +451,15 @@
  $("peer-files").onclick=()=>act(()=>c.peerFiles());$("peer-next-files").onclick=()=>act(()=>c.peerNextFiles());
  $("peer-file").onchange=e=>{if(e.target.value)act(()=>c.peerRead(e.target.value),"پرونده دوم خوانده شد");else act(()=>c.peerFiles());};
  $("peer-next-courses").onclick=()=>act(()=>c.peerNextCourses(),"پرونده دوم خوانده شد");
+ form("participant-add").source.onchange=()=>participantOptions(c.state());
+ submit("participant-add",(v,f)=>act(async()=>{
+  await c.addParticipant(v.source,v.course,nullableInt(v.seats),v.program,v.cohort);
+  f.reset();
+ },"درس به فهرست افزوده شد"));
+ $("undo-part").onclick=()=>act(()=>c.undoParticipant());
+ submit("many-offering",(v,f)=>act(async()=>{await c.createConsolidated(nullableInt(v.capacity));f.reset();},"گروه چنددرسی ثبت شد",true));
+ form("explicit-components").components.oninput=showCoverage;
+ submit("explicit-components",v=>act(()=>c.configureExplicit(v.components),"اجزای تدریس ثبت شد",true));
  submit("shared-offering",v=>act(()=>c.createSharedOffering(v.main,v.other,nullableInt(v.capacity),nullableInt(v.seats),nullableInt(v.otherSeats),v.program,v.cohort,v.otherProgram,v.otherCohort),"گروه مشترک ثبت شد",true));
  $("pin-peer").onclick=()=>act(()=>c.pinContextPeer(),"پرونده به فهرست افزوده شد");
  $("reset-peers").onclick=()=>act(()=>c.resetContextPeers());
@@ -454,9 +517,11 @@
   ].join(" · ");
  };
  submit("manual-session",v=>act(()=>c.createSession(c.state().selectedOffering.id,v.component,v.instructor,v.room,v.day,v.start,v.end),"جلسه ثبت شد",true));
- submit("auto-plan",v=>act(()=>c.previewPlan(c.state().selectedOffering.id,nullableInt(v.newGroups)),"پیشنهاد آماده است"));
- submit("batch-plan",(v,f)=>act(()=>c.previewBatch([...f.elements.targets.selectedOptions].map(x=>({offering:x.value,newGroups:nullableInt(v.newGroups)}))),"پیشنهاد آماده است"));
+ const selectedSlots=()=>[...$("planning-slots").selectedOptions].map(x=>Number(x.value));
+ submit("auto-plan",v=>act(()=>c.previewPlan(c.state().selectedOffering.id,nullableInt(v.newGroups),selectedSlots()),"پیشنهاد آماده است"));
+ submit("batch-plan",(v,f)=>act(()=>c.previewBatch([...f.elements.targets.selectedOptions].map(x=>({offering:x.value,newGroups:nullableInt(v.newGroups)})),selectedSlots()),"پیشنهاد آماده است"));
  const invalidatePlan=()=>{if(!running){c.clearPreview();$("proposals").replaceChildren(new Option("انتخاب کنید",""));$("plan-diagnostics").textContent="";showProposal();}};
+ $("planning-slots").onchange=invalidatePlan;
  form("auto-plan").newGroups.oninput=invalidatePlan;form("batch-plan").newGroups.oninput=invalidatePlan;form("batch-plan").targets.onchange=invalidatePlan;
  $("proposals").onchange=showProposal;$("apply-plan").onclick=()=>act(()=>c.applyPlan($("proposals").value),"پیشنهاد ثبت شد",true);
  form("edit-session").id.onchange=()=>{const x=sessionChoice(),e=form("edit-session");if(x){e.instructor.value=x.instructor;e.room.value=x.room;e.day.value=String(x.day);e.start.value=clock(x.startMinute);e.end.value=clock(x.endMinute);}sessionButtons();};
