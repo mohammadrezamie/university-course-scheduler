@@ -29,7 +29,7 @@ function verifyTyped(base,commit){
  for(const line of hashLines){const m=/^([a-f0-9]{64})  ([a-z0-9./-]+)$/.exec(line);assert.ok(m&&names.includes(m[2])&&!digests.has(m[2]),"Unexpected typed build hash entry");digests.set(m[2],m[1]);}
  assert.equal(digests.size,names.length);for(const n of names)assert.equal(sha(read(n)),digests.get(n),"Typed asset mismatch: "+n);
 }
-function verify(dir){assert.ok(fs.lstatSync(dir).isDirectory()&&!fs.lstatSync(dir).isSymbolicLink());const m=manifestShape(JSON.parse(regular(path.join(dir,MANIFEST),128*1024).toString("utf8")));
+function verify(dir){assert.ok(fs.lstatSync(dir).isDirectory()&&!fs.lstatSync(dir).isSymbolicLink());assert.equal(fs.lstatSync(path.join(dir,MANIFEST)).mode&0o777,0o644,"Manifest mode mismatch");const m=manifestShape(JSON.parse(regular(path.join(dir,MANIFEST),128*1024).toString("utf8")));
  assert.deepEqual(pathsUnder(dir),[...expected,MANIFEST].sort(),"Unexpected or missing package entry");
  for(const x of m.files){const file=path.join(dir,x.path),b=regular(file,x.path===BIN?512*1024*1024:8*1024*1024);assert.equal(b.length,x.bytes);assert.equal(sha(b),x.sha256,"Hash mismatch: "+x.path);if(x.path===BIN)assert.deepEqual([...b.subarray(0,4)],[127,69,76,70],"Invalid executable header");assert.equal(fs.statSync(file).mode&0o777,x.mode,"Mode mismatch: "+x.path);}
  verifyTyped(path.join(dir,TYPED),m.testedCommit);return m;

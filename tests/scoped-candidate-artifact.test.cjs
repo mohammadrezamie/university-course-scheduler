@@ -13,10 +13,19 @@ function data(name){
 }
 const m={schema:"vahedchi-scoped-candidate-v2",syntheticOnly:true,publicationAllowed:false,build:"debug",testedCommit:"a".repeat(40),platform:"linux-x64",node:"26.15.0",playwright:"1.66.0",files:expected.map(name=>({path:name,bytes:data(name).length,sha256:hash(data(name)),mode:name===bin?0o755:0o644}))};
 const write=(name,body,mode)=>{fs.mkdirSync(path.dirname(file(name)),{recursive:true});fs.writeFileSync(file(name),body);fs.chmodSync(file(name),mode);};
-const save=x=>fs.writeFileSync(manifest,JSON.stringify(x));
+const save=x=>{fs.writeFileSync(manifest,JSON.stringify(x));fs.chmodSync(manifest,0o644);};
 let negative=0;const deny=fn=>{assert.throws(fn);negative++;};
 try{
  for(const x of m.files)write(x.path,data(x.path),x.mode);save(m);assert.deepEqual(verify(dir),m);
+ // Reproduce the private builder umask discrepancy without executing a binary.
+ const previous=process.umask(0o077);
+ try{
+  fs.unlinkSync(manifest);
+  fs.writeFileSync(manifest,JSON.stringify(m),{flag:"wx",mode:0o644});
+  assert.equal(fs.statSync(manifest).mode&0o777,0o600);
+  assert.throws(()=>verify(dir),/Manifest mode mismatch/);negative++;
+ }finally{process.umask(previous);save(m);}
+ assert.deepEqual(verify(dir),m);
  for(const edit of [v=>{v.publicationAllowed=true},v=>{v.syntheticOnly=false},v=>{v.files[0].path="../outside"},v=>{v.files.push(v.files[0])},v=>{v.files[0].sha256="0"},v=>{v.files[0].bytes=0},v=>{v.files[0].mode=0o777},v=>{v.secret="forbidden"},v=>{v.testedCommit="unknown"}]){const v=structuredClone(m);edit(v);deny(()=>manifestShape(v));}
  write("unlisted.txt","synthetic",0o644);deny(()=>verify(dir));fs.unlinkSync(file("unlisted.txt"));
  fs.mkdirSync(file("unlisted-empty"));deny(()=>verify(dir));fs.rmdirSync(file("unlisted-empty"));

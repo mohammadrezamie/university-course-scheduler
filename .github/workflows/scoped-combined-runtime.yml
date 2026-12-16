@@ -11,6 +11,7 @@ on:
       - 'scripts/scoped_renderer_inventory.py'
       - 'scripts/scoped_candidate_preflight.py'
       - 'scripts/scoped-candidate-artifact.cjs'
+      - 'tests/scoped-candidate-artifact.test.cjs'
       - 'tests/scoped-combined-runtime-process.cjs'
       - 'tests/scoped-combined-report-fixture.cjs'
       - 'deploy/scoped/**'
@@ -43,6 +44,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12.12'
+      - name: Verify strict candidate manifest mode under private umask
+        run: |
+          umask 077
+          node tests/scoped-candidate-artifact.test.cjs
       - name: Build exact typed assets
         working-directory: research/laravel-rust-storage/typed-ui
         run: |
