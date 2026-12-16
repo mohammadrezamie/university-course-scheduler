@@ -69,6 +69,17 @@ jobs:
           export VAHEDCHI_EXPECTED_TESTED_COMMIT="$commit"
           export VAHEDCHI_TYPED_BUILD_DIR="$GITHUB_WORKSPACE/research/laravel-rust-storage/typed-ui"
           node scripts/scoped-candidate-artifact.cjs create "$work/build/vahedchi-scoped-candidate"
+          test "$(stat -c %a "$work/build/vahedchi-scoped-candidate/candidate-manifest.json")" = 644
+          python3 - "$work/build/vahedchi-scoped-candidate" <<'PY'
+          import json, pathlib, stat, sys
+          root=pathlib.Path(sys.argv[1])
+          manifest=root/"candidate-manifest.json"
+          assert 0 < manifest.stat().st_size <= 128*1024
+          for entry in json.loads(manifest.read_text())["files"]:
+              info=(root/entry["path"]).stat()
+              assert stat.S_IMODE(info.st_mode)==entry["mode"], entry["path"]
+              assert 0 < info.st_size == entry["bytes"] <= (512*1024*1024 if entry["path"].startswith("bin/") else 8*1024*1024), entry["path"]
+          PY
           tar --format=ustar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$work/build" -cf - vahedchi-scoped-candidate | gzip -n > "$work/candidate.tar.gz"
           sha="$(sha256sum "$work/candidate.tar.gz" | cut -d ' ' -f1)"
           python3 scripts/scoped_candidate_preflight.py "$work/candidate.tar.gz" --commit "$commit" --sha256 "$sha" --stage "$work/staged"

@@ -48,7 +48,7 @@ function create(dir){const root=path.resolve(__dirname,".."),commit=git(root,["r
    else{b=git(root,["show",commit+":"+name]);assert.ok(b.equals(regular(path.join(root,name),8*1024*1024)),"Checkout differs from exact Git blob: "+name);if(name===TYPED+"package-lock.json")assert.ok(b.equals(regular(path.join(build,"package-lock.json"),8*1024*1024)),"Build lock differs from Git lock");}
    const out=path.join(dir,name);fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,b,{flag:"wx",mode});fs.chmodSync(out,mode);m.files.push({path:name,bytes:b.length,sha256:sha(b),mode});
   }
-  fs.writeFileSync(path.join(dir,MANIFEST),JSON.stringify(manifestShape(m),null,2)+"\n",{flag:"wx",mode:0o644});verify(dir);return m;
+  const receipt=path.join(dir,MANIFEST);fs.writeFileSync(receipt,JSON.stringify(manifestShape(m),null,2)+"\n",{flag:"wx",mode:0o644});fs.chmodSync(receipt,0o644);verify(dir);return m;
  }catch(e){fs.rmSync(dir,{recursive:true,force:true});throw e;}
 }
 module.exports={manifestShape,verify,expected};

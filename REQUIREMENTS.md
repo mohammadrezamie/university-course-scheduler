@@ -1,5 +1,10 @@
 # Product requirements
 
+## Combined archive mode prerequisite correction — #116 / #118
+
+Exact `3dcab1580a9a6cd2ab839dacc12c296371c7d22b` [combined run](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49905756296) passed locked native debug build and 46-file candidate creation, then strict preflight refused member size or mode before staging, renderer download or service launch. Under umask 077 the candidate manifest was written with requested 0644 but without the explicit chmod already applied to every payload file; correct the manifest mode deterministically while keeping the parent private. Add explicit prearchive manifest and payload size/mode assertions; no verifier relaxation. Retry on the combined reports successor; exact diagnosis remains subject to new CI. No combined pass or release/host acceptance claimed. Preserve #143. No delivery closure.
+
+
 ## Draft authenticated reports through combined runtime — #112 / #116 / #118
 
 Extend the isolated native/renderer qualification with real synthetic invitation/login, mixed-credit course and single scheduled session, report metadata and independent other-workspace manager. Use the actual separately started gateway for education XLSX exact byte comparison against the native snapshot, student XLSX CRC and private-field exclusion, weekly PNG dimensions and seven mobile PNG ZIP entries with CRC/dimensions. Seven attachment denials: no session, foreign scope, stale revision, invalid format, wrong origin, revoked membership, logged-out cookie. Preserve the existing 13 health/denial probes and graceful stop, no credentials or report bytes uploaded. New branch and CI separate from active combined predecessor. No actual Excel/physical print, institutional or real-host approval, reviewed release archive or closure claimed.
