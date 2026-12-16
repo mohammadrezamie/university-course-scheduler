@@ -1,0 +1,32 @@
+name: Runtime-only projection and activation-scope contract
+on:
+  push:
+    branches:
+      - validation/v1-live-profile
+  pull_request:
+    paths:
+      - 'scripts/scoped_release.py'
+      - 'scripts/scoped_candidate_preflight.py'
+      - 'scripts/live-activation-scope.cjs'
+      - 'tests/runtime-only-promotion.py'
+      - 'tests/live-activation-scope.test.cjs'
+      - '.github/workflows/runtime-only-contract.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - run: python3 tests/runtime-only-promotion.py
+      - run: node --test tests/live-activation-scope.test.cjs

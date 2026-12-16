@@ -130,7 +130,8 @@ def promote(args):
     subprocess.run(["node", str(SOURCE / "scripts/review-gates.cjs"), args.commit, args.sha256,
                     args.scope_sha256, str(args.trust), str(args.decisions),
                     "--checkpoint", str(args.checkpoint)], check=True)
-    runtime_only = getattr(args, "runtime_only", False)
+    # Full review trees are off-host only and require explicit opt-in.
+    runtime_only = not getattr(args, "review_only", False)
     stage(args.archive, args.sha256, args.commit, args.destination, release=True, runtime_only=runtime_only)
     print("Signed reviews matched. Private runtime projection staged." if runtime_only else
           "Signed reviews matched. Private candidate staged.")
@@ -159,7 +160,9 @@ if __name__ == "__main__":
             command.add_argument("--receipt-sha256", required=True, help="Trusted off-host receipt digest")
             command.add_argument("--mapped-group", type=int, help="Explicit non-root service group GID; verify root-owned read-only mapped tree, never activate")
         if action == "promote":
-            command.add_argument("--runtime-only", action="store_true", help="Stage only runtime files and a derived receipt; never activate")
+            projection = command.add_mutually_exclusive_group()
+            projection.add_argument("--runtime-only", action="store_true", help="Default: stage only runtime files and receipt; never activate")
+            projection.add_argument("--review-only", action="store_true", help="Explicit off-host full review tree; never transfer to a runtime host")
             command.add_argument("--scope-sha256", required=True)
             for name in ("trust", "decisions", "checkpoint", "destination"):
                 command.add_argument("--" + name, type=Path, required=True)
