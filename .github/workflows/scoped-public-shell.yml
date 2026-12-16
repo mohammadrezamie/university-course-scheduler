@@ -1,0 +1,39 @@
+name: Scoped public shell visual review
+on:
+  pull_request:
+    paths:
+      - 'research/laravel-rust-storage/browser/**'
+      - 'tests/scoped-public-shell.cjs'
+      - 'assets/branding/**'
+      - 'assets/fonts/estedad/**'
+      - '.github/workflows/scoped-public-shell.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: scoped-public-shell-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  public-shell:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - run: npm install --no-save --package-lock=false playwright@1.66.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/scoped-public-shell.cjs
+        env:
+          VAHEDCHI_PUBLIC_VISUALS: /tmp/vch-public-shell
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-public-shell-visuals
+          path: /tmp/vch-public-shell/
+          retention-days: 7
+          if-no-files-found: warn

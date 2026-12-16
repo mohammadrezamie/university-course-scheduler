@@ -1,0 +1,54 @@
+"use strict";
+// Real public HTML/CSS/JS with the production-candidate asset allowlist, no account or data store.
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),{once}=require("node:events"),{chromium}=require("playwright");
+const root=path.resolve(__dirname,".."),browserRoot=path.join(root,"research/laravel-rust-storage/browser");
+const html=path.join(browserRoot,"index.html"),out=process.env.VAHEDCHI_PUBLIC_VISUALS;
+const files=new Map([["/",[html,"text/html; charset=utf-8"]],["/login",[html,"text/html; charset=utf-8"]],
+ ...["client.js","ui.js","style.css"].map(name=>["/rehearsal/"+name,[path.join(browserRoot,name),name.endsWith(".css")?"text/css; charset=utf-8":"text/javascript; charset=utf-8"]]),
+ ...["vahedchi-icon.svg","aidarc.webp","azad-university.webp","science-research-branch.webp","takin.webp","takinpro.webp","takintech.webp"].map(name=>["/assets/branding/"+name,[path.join(root,"assets/branding",name),name.endsWith(".svg")?"image/svg+xml":"image/webp"]]),
+ ["/assets/fonts/estedad/Estedad-variable.woff2",[path.join(root,"assets/fonts/estedad/Estedad-variable.woff2"),"font/woff2"]]]);
+const expectedMarks=["aidarc.webp","azad-university.webp","science-research-branch.webp","takin.webp","takinpro.webp","takintech.webp"];
+async function main(){
+ const requests=[],server=http.createServer((req,res)=>{requests.push([req.method,req.url]);const f=req.method==="GET"&&files.get(req.url);
+  if(!f){res.writeHead(404,{"cache-control":"no-store"}).end();return;}
+  res.writeHead(200,{"content-type":f[1],"cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});res.end(fs.readFileSync(f[0]));});
+ let browser;
+ try{
+  server.listen(0,"127.0.0.1");await once(server,"listening");const origin="http://127.0.0.1:"+server.address().port;
+  browser=await chromium.launch({headless:true});
+  if(out)fs.mkdirSync(out,{recursive:true});
+  for(const width of [320,390,768,1440]){
+   const page=await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce"}),errors=[],external=[];
+   page.on("pageerror",error=>errors.push(String(error)));page.on("request",request=>{if(!request.url().startsWith(origin+"/"))external.push(request.url());});
+   try{
+    await page.goto(origin+"/");await page.evaluate(()=>document.fonts.ready);
+    assert.equal(await page.locator("html").getAttribute("lang"),"fa");assert.equal(await page.locator("html").getAttribute("dir"),"rtl");
+    assert.ok(await page.locator("#public-landing").isVisible());assert.equal(await page.locator("#login-panel").isVisible(),false);assert.equal(await page.locator("#signin input[name=secret]").isVisible(),false);assert.equal(await page.locator("#workspace").isVisible(),false);
+    assert.equal(await page.locator("h1:visible").count(),1);assert.ok(await page.evaluate(()=>document.fonts.check("16px Estedad","واحدچی")&&[...document.fonts].some(f=>f.family==="Estedad"&&f.status==="loaded")));
+    assert.equal(await page.locator("header .brand img").getAttribute("src"),"/assets/branding/vahedchi-icon.svg");
+    assert.equal(await page.locator("footer .brand img").getAttribute("src"),"/assets/branding/vahedchi-icon.svg");
+    assert.deepEqual(await page.locator("footer .partner-marks img").evaluateAll(es=>es.map(e=>e.getAttribute("src").split("/").at(-1))),expectedMarks);
+    assert.ok(await page.locator("header img,footer img").evaluateAll(es=>es.every(e=>e.complete&&e.naturalWidth>0)));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"landing overflow "+width);
+    const cta=page.locator("#hero-login");await page.locator("#main").focus();let reached=false;
+    for(let i=0;i<30;i++){await page.keyboard.press("Tab");if(await cta.evaluate(e=>document.activeElement===e)){reached=true;break;}}
+    assert.ok(reached,"landing CTA keyboard navigation "+width);assert.ok(await cta.evaluate(e=>e.matches(":focus-visible")));
+    assert.ok(await cta.evaluate(e=>e.getBoundingClientRect().height>=44));
+    await page.evaluate(()=>scrollTo(0,0));if(out){await page.screenshot({path:path.join(out,"landing-"+width+".png"),animations:"disabled",fullPage:true});await page.screenshot({path:path.join(out,"landing-viewport-"+width+".png"),animations:"disabled"});}
+    await page.keyboard.press("Enter");await page.waitForURL(origin+"/login");await page.evaluate(()=>document.fonts.ready);
+    assert.equal(await page.locator("#public-landing").isVisible(),false);assert.ok(await page.locator("#login-panel").isVisible());assert.ok(await page.locator("#signin").isVisible());assert.equal(await page.locator("h1:visible").count(),1);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"signin overflow "+width);
+    assert.equal(await page.locator("#signin input[name=secret]").inputValue(),"");assert.equal(await page.locator("#accept-panel").getAttribute("open"),null);
+    if(out)await page.screenshot({path:path.join(out,"signin-"+width+".png"),animations:"disabled",fullPage:true});
+    await page.locator("#accept-panel summary").click();assert.ok(await page.locator("#accept-invite").isVisible());
+    assert.equal(await page.locator("#accept-invite input[name=invitation]").inputValue(),"");
+    await page.locator(".login-intro a[href='/']").click();await page.waitForURL(origin+"/");
+    assert.ok(await page.locator("#public-landing").isVisible());assert.equal(await page.locator("#signin").isVisible(),false);
+    assert.deepEqual(errors,[],"uncaught browser errors");assert.deepEqual(external,[],"external asset requests");
+    console.log("Public landing, sign-in, invitation disclosure, keyboard and reflow verified at "+width+"px.");
+   }finally{await page.close();}
+  }
+  assert.ok(requests.every(([method,url])=>method==="GET"&&(files.has(url)||url==="/favicon.ico")),"Public route attempted data access");
+ }finally{if(browser)await browser.close();server.closeAllConnections();server.close();}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
