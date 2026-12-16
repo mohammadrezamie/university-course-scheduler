@@ -6,7 +6,7 @@ const {createScheduler}=require("../../../src/scheduler"),{generateProposals}=re
 const input=fs.readFileSync(0,"utf8");assert.ok(Buffer.byteLength(input)<=2*1024*1024);
 const fixtures=JSON.parse(input);assert.equal(fixtures.length,17);
 const criteria=policy.criteria.map(c=>({id:c.id,weight:c.weight,min:policy.scale.min,max:policy.scale.max,minSamples:1}));
-const samples=[],perContext=[],seenCourses=new Set(),seenInstructors=new Set();let cpuUs=0,audited=0,expanded=0,repeatChecked=0;
+const hashes=[],samples=[],perContext=[],seenCourses=new Set(),seenInstructors=new Set();let cpuUs=0,audited=0,expanded=0,repeatChecked=0;
 const digest=x=>createHash("sha256").update(JSON.stringify(x)).digest("hex");
 const close=(a,b)=>typeof a==="number"&&Math.abs(a-b)<0.001;
 for(const {workspace:w,rustProposals} of fixtures){
@@ -23,11 +23,11 @@ for(const {workspace:w,rustProposals} of fixtures){
  const cpu=process.cpuUsage(),start=performance.now(),node=generateProposals(w,options);samples.push(performance.now()-start);const delta=process.cpuUsage(cpu);cpuUs+=delta.user+delta.system;
  assert.equal(node.qualityApplied,true);assert.ok(node.expansions<=50000);assert.equal(node.optimal,false);
  // A second deterministic replay is deliberately outside the primary timed sample.
- assert.equal(digest(generateProposals(w,options)),digest(node));repeatChecked++;
+ assert.equal(digest(generateProposals(w,options)),digest(node));repeatChecked++;hashes.push(digest(node));
  const best=audit(node.proposals[0].additions),r=rust[0];
  for(const x of [best,r]){assert.equal(x.added,12);assert.equal(x.remaining,0);assert.ok(close(x.q.minimum,80)&&close(x.q.mean,80)&&close(x.q.spread,0));}
  expanded+=node.expansions;perContext.push({added:best.added,remaining:best.remaining,minimum:best.q.minimum,mean:best.q.mean,spread:best.q.spread,nodeExpansions:node.expansions});
 }
 assert.equal(seenCourses.size,204);assert.equal(seenInstructors.size,204);assert.equal(repeatChecked,17);
 samples.sort((a,b)=>a-b);const q=p=>Math.round(samples[Math.ceil(samples.length*p)-1]*100)/100;
-console.log(JSON.stringify({scope:"17 identical independent common-domain contexts; 204 courses, 204 instructors, 34 rooms, 204 new single-component sessions; excludes first two-course context and unknown-demand target",node:{version:process.version,samples:samples.length,p50Ms:q(.5),p95Ms:q(.95),p99Ms:q(.99),cpuMs:Math.round(cpuUs/1000),peakRssKiB:process.resourceUsage().maxRSS,totalExpansions:expanded,maxExpansions:Math.max(...perContext.map(x=>x.nodeExpansions)),measurementBoundary:"one fresh Node child; first pure solver per context timed, second replay outside timing; HWM includes whole child and audit"},rustAlternativesAudited:audited,nodeDeterministicContexts:repeatChecked,completeGroups:204,remaining:0,minimumQuality:80,meanQuality:80,qualitySpread:0,perContext}));
+console.log(JSON.stringify({hashes,scope:"17 identical independent common-domain contexts; 204 courses, 204 instructors, 34 rooms, 204 new single-component sessions; excludes first two-course context and unknown-demand target",node:{version:process.version,samples:samples.length,p50Ms:q(.5),p95Ms:q(.95),p99Ms:q(.99),cpuMs:Math.round(cpuUs/1000),peakRssKiB:process.resourceUsage().maxRSS,totalExpansions:expanded,maxExpansions:Math.max(...perContext.map(x=>x.nodeExpansions)),measurementBoundary:"one fresh Node child; first pure solver per context timed, second replay outside timing; HWM includes whole child and audit"},rustAlternativesAudited:audited,nodeDeterministicContexts:repeatChecked,completeGroups:204,remaining:0,minimumQuality:80,meanQuality:80,qualitySpread:0,perContext}));

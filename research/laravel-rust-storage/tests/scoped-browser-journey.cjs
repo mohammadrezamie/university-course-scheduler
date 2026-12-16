@@ -89,6 +89,24 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
    await rp.locator("#logout").click();await wait(rp,"خروج انجام شد");assert.equal(await rp.locator("#admin-panel").isVisible(),false);assert.equal(await rp.locator("#admin-accounts tr").count(),0);
   }finally{await rc.close();}
 
+  await a.addInitScript(()=>{
+   const metrics={lcpMs:null,largestShiftWindow:0,longTasks:0,maxTaskMs:0};
+   let start=-Infinity,last=-Infinity,total=0;
+   for(const type of ["largest-contentful-paint","layout-shift","longtask"]){
+    new PerformanceObserver(list=>{
+     for(const entry of list.getEntries()){
+      if(type==="largest-contentful-paint")metrics.lcpMs=entry.startTime;
+      if(type==="longtask"){metrics.longTasks++;metrics.maxTaskMs=Math.max(metrics.maxTaskMs,entry.duration);}
+      if(type==="layout-shift"&&!entry.hadRecentInput){
+       if(entry.startTime-last>=1000||entry.startTime-start>=5000){start=entry.startTime;total=0;}
+       total+=entry.value;last=entry.startTime;
+       metrics.largestShiftWindow=Math.max(metrics.largestShiftWindow,total);
+      }
+     }
+    }).observe({type,buffered:true});
+   }
+   window.syntheticMetrics=metrics;
+  });
   await loginUI(a,g.username,password);await select(a);
   await submit(a,"new-file",{name:"Synthetic UI file"},"پرونده ثبت شد");const id=await a.locator("#files").inputValue();assert.ok(id);
   await submit(a,"new-course",{code:"001",name:"Synthetic UI mixed course",theory:"۱٫۵",practical:"۰٫۵"},"درس ثبت شد");
@@ -160,7 +178,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));if(process.env.VAHEDCHI_REPORT_ARTIFACTS)await a.locator("#agenda").screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-agenda-list-390.png")});
   await a.locator("#agenda-mode").selectOption("both");assert.equal(await a.locator("#agenda-timeline").isVisible(),true);assert.equal(await a.locator("#agenda-list").isVisible(),true);assert.equal(await a.locator("#agenda-grid .agenda-col").count(),7);if(beforeMobile)await a.setViewportSize(beforeMobile);
   // Measure actual UI filtering in the isolated service/Chromium journey, not a production SLA.
-  const measurementViewport=a.viewportSize(),summaryStats=values=>{assert.ok(values.length>0&&values.every(x=>Number.isFinite(x)&&x>=0));const s=[...values].sort((a,b)=>a-b),at=p=>Number(s[Math.ceil(p*s.length)-1].toFixed(2));return {samples:s.length,p50Ms:at(.5),p95Ms:at(.95),maxMs:at(1)};};
+  const measurementViewport=a.viewportSize(),summaryStats=values=>{assert.ok(values.length>0&&values.every(x=>Number.isFinite(x)&&x>=0));const s=[...values].sort((a,b)=>a-b),at=p=>Number(s[Math.ceil(p*s.length)-1].toFixed(2));return {samples:s.length,p50Ms:at(.5),p95Ms:at(.95),p99Ms:at(.99),maxMs:at(1)};};
   await a.setViewportSize({width:390,height:900});
   const filterProfiles=[];
   for(const mode of ["list","both"]){
@@ -170,7 +188,9 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
    filterProfiles.push({mode,viewportWidth:390,routeCalls:observations.length-before,gridMounted:await a.locator("#agenda-grid .agenda-col").count(),...summaryStats(samples)});
   }
   const reportSamples=[];for(let i=0;i<5;i++){const before=observations.length,start=performance.now();const [response]=await Promise.all([a.waitForResponse(r=>r.url().endsWith("/scoped/v1/report/snapshot")&&r.request().method()==="POST"),a.locator("#report").click()]);assert.equal(response.status(),200);await wait(a,"گزارش پیش‌نویس دریافت شد");await a.locator("#report").waitFor({state:"visible"});await a.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));assert.equal(await a.locator("#agenda-mode").inputValue(),"list");assert.equal(await a.locator("#agenda-grid .agenda-col").count(),0);assert.equal(observations.length-before,1,"Student preview must use exactly one scoped request");reportSamples.push(performance.now()-start);}
-  const profile={syntheticOnly:true,renderer:typedDir?"typed":"native",browser:browser.version(),fixtureSessions:2,measurementBoundary:"390px local synthetic HTTPS; filter change dispatch through two animation frames, report Playwright click through response/render and two animation frames; not INP or production capacity",filters:filterProfiles,reportPreview:{routeCallsPerSample:1,...summaryStats(reportSamples)}};
+  const journey=await a.evaluate(()=>window.syntheticMetrics);
+  assert.ok(journey.lcpMs>0&&journey.largestShiftWindow>=0&&journey.maxTaskMs>=0);
+  const profile={journey,journeyScope:"Manager navigation through report preview including viewport changes, lab observations only",syntheticOnly:true,renderer:typedDir?"typed":"native",browser:browser.version(),fixtureSessions:2,measurementBoundary:"390px local synthetic HTTPS; filter change dispatch through two animation frames, report Playwright click through response/render and two animation frames; not INP or production capacity",filters:filterProfiles,reportPreview:{routeCallsPerSample:1,...summaryStats(reportSamples)}};
   console.log("Scoped browser performance "+JSON.stringify(profile));if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});fs.writeFileSync(path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-performance-"+profile.renderer+".json"),JSON.stringify(profile,null,2)+"\n");}
   await a.locator("#agenda-mode").selectOption("both");if(measurementViewport)await a.setViewportSize(measurementViewport);
   const oldViewport=a.viewportSize();for(const width of [320,390,768,1440]){await a.setViewportSize({width,height:900});await a.locator("#overview").scrollIntoViewIfNeeded();assert.equal(await a.locator("footer img").count(),7);assert.equal(await a.locator("#overview-metrics > div").count(),4);assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Unexpected document horizontal overflow at "+width);await a.locator("#agenda-heading").scrollIntoViewIfNeeded();await a.locator(".timeline-scroll").focus();assert.equal(await a.locator(".timeline-scroll").evaluate(e=>e===document.activeElement),true);const axis=await a.locator(".agenda-axis .axis-start").count();if(axis)assert.ok(await a.locator(".agenda-axis .axis-start").evaluate(e=>e.getBoundingClientRect().top>=e.parentElement.getBoundingClientRect().top-1),"First clock label clipped");if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});await a.screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-agenda-"+width+".png")});await a.locator("#agenda").screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-agenda-panel-"+width+".png")});}}if(oldViewport)await a.setViewportSize(oldViewport);await a.emulateMedia({reducedMotion:"reduce"});assert.equal(await a.locator("#agenda").evaluate(e=>getComputedStyle(e).scrollBehavior),"auto");assert.equal(await a.locator("#report").evaluate(e=>getComputedStyle(e).transitionDuration),"0s");await a.locator(".agenda-list-link").focus();await a.keyboard.press("Enter");assert.equal(await a.locator("#agenda-list").evaluate(e=>document.activeElement===e),true);await a.emulateMedia({reducedMotion:"no-preference"});assert.match(await a.locator("#report").evaluate(e=>getComputedStyle(e).transitionDuration),/0\.12s/);const nav=a.locator(".section-nav a[href=\"#reports-heading\"]");await nav.focus();await a.keyboard.press("Enter");assert.equal(await nav.getAttribute("aria-current"),"location");assert.equal(await a.locator("#reports-heading").evaluate(e=>e===document.activeElement),true);const contrast=await a.locator("#report").evaluate(e=>{const s=getComputedStyle(e),lum=v=>{const rgb=v.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];};const a=lum(s.color),b=lum(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);});assert.ok(contrast>=4.5,"Report action text contrast below 4.5:1");
