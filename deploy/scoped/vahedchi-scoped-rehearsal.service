@@ -20,6 +20,7 @@ PrivateTmp=yes
 PrivateDevices=yes
 ProtectSystem=strict
 ProtectHome=yes
+InaccessiblePaths=-/var/lib/vahedchi-scoped-keys -/var/lib/vahedchi-scoped-archives -/mnt/vahedchi-scoped-rehearsal
 ReadWritePaths=/var/lib/vahedchi-scoped-rehearsal
 CapabilityBoundingSet=
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

@@ -92,7 +92,11 @@ def recover(args):
                 publish(snapshot, data)
                 run(snapshot, "verify-backup")
                 run(snapshot, "restore")
-        print(hashlib.sha256(data).hexdigest())
+        checksum = hashlib.sha256(data).hexdigest()
+        if args.action == "backup":
+            receipt = args.archive.with_name(args.archive.name + ".sha256")
+            publish(receipt, (checksum + "\n").encode("ascii"))
+        print(checksum)
 
 
 if __name__ == "__main__":

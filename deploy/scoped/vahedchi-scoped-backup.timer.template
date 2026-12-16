@@ -1,0 +1,11 @@
+[Unit]
+Description=Vahedchi synthetic offline backup window
+
+[Timer]
+OnCalendar=<OPERATOR_REVIEWED_STOPPED_WRITER_WINDOW>
+Unit=vahedchi-scoped-backup.service
+Persistent=false
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

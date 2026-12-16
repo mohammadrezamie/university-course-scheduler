@@ -31,3 +31,9 @@ python3 deploy/scoped/recovery.py restore --binary "$BIN" --binary-sha256 "$BIN_
 ```
 
 Record the returned envelope digest independently before restore. The restore uses only the local archive parent for a private snapshot. Check two or more retained generations with the binary's retention-check command. On failure, quarantine partial destinations and preserve the original. Never reuse a failed directory. Compare recovered state, confirm session invalidation and require operator approval before any manual switch.
+
+### Optional scheduled rehearsal
+
+The disabled service and timer template require an approved maintenance calendar, operator-controlled off-host mount, isolated paths and a private `backup.env` containing the canonical versioned `VAHEDCHI_REVIEWED_BINARY` path without any symlink and the exact `VAHEDCHI_REVIEWED_BINARY_SHA256`. Review the host's systemd invocation ID expansion, Python 3.11+ and filesystem support before installation. The operator must first arrange an offline window and verify a stopped writer. This service never stops it. A missed window, failed mount condition, unavailable key, lock refusal, partial copy or missing receipt requires an operator alert and investigation. Monitor actual receipt freshness independently of timer completion. No catch-up job, pruning or automatic activation is authorized.
+
+The backup command writes an exclusive adjacent `.sha256` receipt after remote authentication. Pair its basename with the remote envelope, protect the receipt independently and reconcile against a trusted log before restoration. Receipts are private and unsigned. Do not mount the key directory into the renderer. Keep keys, local backups and remote mount inaccessible to both runtime services using the service namespace restrictions.

@@ -5,7 +5,9 @@ const { execFileSync } = require("node:child_process");
 const { inspectPath, listeningPort, availableMemory, supportedNode } = require("../preflight.cjs");
 
 const roots = ["/opt", "/etc", "/var/lib"].map(dir => dir + "/vahedchi-scoped-rehearsal");
-const services = ["vahedchi-scoped-rehearsal", "vahedchi-scoped-exports"];
+roots.push("/var/lib/vahedchi-scoped-keys", "/var/lib/vahedchi-scoped-archives", "/mnt/vahedchi-scoped-rehearsal");
+const services = ["vahedchi-scoped-rehearsal.service", "vahedchi-scoped-exports.service",
+  "vahedchi-scoped-backup.service", "vahedchi-scoped-backup.timer"];
 
 function evaluate({ platform, uid, version, memory, listeners, paths, units }) {
   return {
@@ -35,7 +37,7 @@ function collect() {
       const stats = fs.statfsSync(info.ancestor, { bigint: true });
       return { ...info, free: stats.bavail * stats.bsize, inodes: stats.ffree };
     }),
-    units: services.map(name => read("systemctl", ["show", name + ".service",
+    units: services.map(name => read("systemctl", ["show", name,
       "--property=LoadState", "--property=ActiveState"])),
   };
 }
