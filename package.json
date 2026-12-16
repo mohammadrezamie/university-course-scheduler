@@ -19,7 +19,7 @@
     "perf:baseline": "node scripts/performance-baseline.cjs",
     "perf:editors": "node scripts/performance-multi-editor.cjs",
     "perf:planner": "node scripts/planner-parity-profile.cjs",
-    "test:scoped-contracts": "node tests/scoped-admin-client.test.cjs && node tests/scoped-workspace-view.test.cjs && node research/laravel-rust-storage/tests/scoped-rule-client.cjs && node research/laravel-rust-storage/tests/scoped-report-client.cjs && node tests/scoped-candidate-artifact.test.cjs && node tests/scoped-host.test.cjs && node tests/review-gates.test.cjs && python3 tests/test_scoped_candidate_preflight.py && python3 tests/test_scoped_release.py && python3 tests/test_scoped_notices.py && python3 tests/test_scoped_recovery.py",
+    "test:scoped-contracts": "node tests/scoped-admin-client.test.cjs && node tests/scoped-workspace-view.test.cjs && node research/laravel-rust-storage/tests/scoped-rule-client.cjs && node research/laravel-rust-storage/tests/scoped-report-client.cjs && node tests/scoped-candidate-artifact.test.cjs && node tests/scoped-host.test.cjs && node tests/review-gates.test.cjs && node tests/checkpoint-cli.test.cjs && python3 tests/test_scoped_candidate_preflight.py && python3 tests/test_scoped_release.py && python3 tests/test_scoped_notices.py && python3 tests/test_scoped_recovery.py",
     "docs:check": "node scripts/check-documentation.cjs"
   },
   "engines": {
