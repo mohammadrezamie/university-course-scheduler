@@ -19,6 +19,53 @@
 <h3 id="schedule-heading" tabindex="-1">محیط و زمان‌بندی</h3><form id="new-context"><label>نام محیط<input name="name" required></label><label>اتاق اول<input name="room" required></label><label>ظرفیت<input name="capacity" inputmode="numeric"></label><label>اتاق دوم (اختیاری)<input name="room2"></label><label>ظرفیت دوم<input name="capacity2" inputmode="numeric"></label><button>ایجاد محیط</button></form>
 <div id="local-teaching" hidden><form id="teacher-rule"><label>استاد<select name="instructor" required></select></label><button id="rule-read" type="button">خواندن شرایط استاد</button><label>درس مجاز<select name="course" required></select></label><label>روز اول<select name="day"></select></label><label>شروع<input name="start" value="08:00" required></label><label>پایان<input name="end" value="16:00" required></label><label>روز دوم (اختیاری)<select name="day2"></select></label><label>سقف دقیقه اشغال<input name="cap" inputmode="numeric"></label><button id="rule-save">ثبت شرایط استاد</button></form><p id="rule-result"></p><form id="shared-rule"><label>استاد پرونده جاری<select name="instructor" required></select></label><button id="shared-rule-read" type="button">خواندن شرایط مشترک</button><label>روز اول<select name="day"></select></label><label>روز دوم<select name="day2"></select></label><label>شروع<input name="start" value="08:00" required></label><label>پایان<input name="end" value="16:00" required></label><label>سقف دقیقه اشغال<input name="cap" inputmode="numeric"></label><label><input name="confirm" type="checkbox" required>استاد برای تمام درس‌های گروه انتخاب‌شده مجاز است (آزمایشی)</label><button id="shared-rule-save">ثبت شرایط مشترک</button></form><p id="shared-rule-result"></p><form id="edit-rule"><h4>اصلاح صریح شرایط استاد (تمام پرونده‌های محیط)</h4><label>استاد پرونده جاری<select name="instructor" required></select></label><button id="edit-rule-read" type="button">بازخوانی شرایط فعلی</button><label>درس‌های مجاز فعلی؛ فقط مواردی را که قصد حذف دارید انتخاب کنید<select name="remove" multiple size="4"></select></label><label><input name="addSelected" type="checkbox">درس‌های گروه انتخاب‌شده نیز مجاز شوند</label><p id="edit-rule-group"></p><label>بازه‌های مجاز (هر خط: شماره روز، شروع، پایان؛ شنبه ۰ تا جمعه ۶)<textarea name="windows" rows="5" required dir="ltr"></textarea></label><label>سقف دقیقه اشغال<input name="cap" inputmode="numeric"></label><label><input name="confirm" type="checkbox" required>تغییرات را بررسی کرده‌ام</label><button id="edit-rule-save">ثبت اصلاح شرایط</button><p id="edit-rule-result"></p></form>
 <form id="teaching-policy"><label>درس نمونه<select name="course" required></select></label><label>مرجع آزمایشی<input name="reference" required></label><label>دقیقه هر واحد نظری<input name="theory" inputmode="numeric" required></label><label>دقیقه هر واحد عملی<input name="practical" inputmode="numeric" required></label><label>دقیقه استراحت میان دو جزء<input name="gap" value="0" inputmode="numeric" required></label><label>روز اول<select name="day"></select></label><label>شروع اول<input name="start" required></label><label>روز دوم<select name="day2"></select></label><label>شروع دوم<input name="start2"></label><label>حداقل ارزیابی مستقیم<input name="minimum" inputmode="numeric"></label><label><input name="knownCap" type="checkbox" checked>سقف واحد معلوم الزامی</label><button>ثبت الگوی آزمایشی</button></form><p id="policy-result"></p><form id="append-policy"><h4>افزودن بازه به الگوی ثبت‌شده</h4><p>زمان و نسبت واحدهای الگوی مبدأ حفظ می‌شود. در صورت وجود جلسه فعال، موتور تغییر الگو را رد می‌کند.</p><label>الگوی مبدأ<select name="source" required></select></label><label>روز جدید<select name="day"></select></label><label>شروع جدید<input name="start" required></label><label><input name="confirm" type="checkbox" required>بازه جدید را بررسی کرده‌ام</label><button>ثبت بازه جدید</button></form><form id="shared-policy"><label>مرجع آزمایشی<input name="reference" required></label><label>دقیقه هر واحد نظری<input name="theory" inputmode="numeric" required></label><label>دقیقه هر واحد عملی<input name="practical" inputmode="numeric" required></label><label>استراحت بین نظری و عملی<input name="gap" value="0" inputmode="numeric" required></label><label>روز اول<select name="day"></select></label><label>شروع اول<input name="start" required></label><label>روز دوم<select name="day2"></select></label><label>شروع دوم<input name="start2"></label><label>روز سوم (اختیاری)<select name="day3"></select></label><label>شروع سوم<input name="start3"></label><label>حداقل ارزیابی مستقیم<input name="minimum" inputmode="numeric"></label><label><input name="knownCap" type="checkbox" checked>سقف واحد معلوم الزامی</label><label><input name="confirm" type="checkbox" required>الگوهای تمام اجزای گروه را برای محیط مشترک بررسی کرده‌ام</label><button>ثبت الگوی مشترک آزمایشی</button></form>
+<details id="coordination-editor"><summary>هماهنگی بیرونی و بازبینی ظرفیت گروه</summary>
+<h4>درخواست‌های بیرونی</h4>
+<button type="button" id="external-first">خواندن درخواست‌ها</button>
+<button type="button" id="external-next">صفحه بعد درخواست‌ها</button>
+<label>درخواست<select id="external-row"></select></label>
+<p id="external-info" role="status"></p>
+<form id="external-form">
+<label>درس<select name="course" required></select></label>
+<label>جهت<select name="direction"><option value="inbound">ورودی</option><option value="outbound">خروجی</option></select></label>
+<label>گروه مبدأ<input name="sourceDepartment" required></label>
+<label>گروه مسئول<input name="responsibleDepartment"></label>
+<label>وضعیت<select name="status"><option value="pending">در انتظار</option><option value="confirmed">تأیید گزارش‌شده</option><option value="rejected">رد شده</option><option value="cancelled">لغو شده</option></select></label>
+<label>صندلی درخواستی<input name="requestedSeats" inputmode="numeric"></label>
+<label>صندلی رزرو شده<input name="reservedSeats" inputmode="numeric"></label>
+<label>استاد معرفی‌شده<input name="reportedInstructor"></label>
+<label>نوع همکاری<select name="reportedAppointment"><option value="">ثبت نشده</option><option value="faculty">هیئت علمی</option><option value="visiting">مدعو</option><option value="assistant">دستیار</option><option value="unknown">نامشخص</option></select></label>
+<label>وابستگی استاد<input name="reportedHomeDepartment"></label>
+<label>شماره گروه<input name="groupNumber"></label>
+<label>روز<select name="day"></select></label><label>شروع<input name="start" placeholder="08:30"></label><label>پایان<input name="end" placeholder="10:00"></label>
+<label>بازبین<input name="reviewer"></label><label>مرجع بررسی<input name="evidenceRef"></label>
+<label><input name="link" type="checkbox">اتصال درخواست ورودی تأییدشده به گروه انتخابی بالا</label>
+<p>تأیید یا رد به بازبین و مرجع نیاز دارد. رزرو فقط برای تأیید ثبت می‌شود. در حالت انتظار یا لغو، مرجع و بازبین را خالی بگذارید.</p>
+<button>ثبت درخواست بیرونی</button></form>
+<h4>بازبینی گروه انتخابی</h4>
+<form id="allocation-form">
+<label>ظرفیت فیزیکی<input name="capacity" inputmode="numeric"></label>
+<label>گروه مسئول<input name="responsibleDepartment"></label>
+<div id="allocation-parts"></div>
+<button>ثبت بازبینی گروه</button>
+<button type="button" id="cancel-offering">لغو گروه بدون جلسهٔ فعال</button>
+</form></details>
+<details><summary>اصلاح سیاست و بررسی تعارض‌های آموزشی</summary>
+<button type="button" id="policy-check">بررسی دوبارهٔ جلسات</button><p id="policy-result" role="status"></p>
+<form id="policy-revision">
+<label>مرجع سیاست<input name="reference" required></label>
+<label>حداقل امتیاز مستقیم<input name="quality" inputmode="numeric"></label>
+<label><input name="known" type="checkbox">سقف واحد استاد باید مشخص باشد</label>
+<label>درس برای تغییر قاعدهٔ ورودی<select name="course"></select></label>
+<label>شناسهٔ ورودی مشترک<input name="cohort"></label>
+<label>قاعده<select name="mode"><option value="pending">در انتظار</option><option value="hard">منع تداخل</option><option value="soft">هشدار تداخل</option><option value="none">بدون محدودیت</option><option value="remove">حذف قاعده</option></select></label>
+<p id="cohort-summary"></p>
+<p>هر سطر یک الگو است. روز از صفر برای شنبه شروع می‌شود. ترتیب ستون‌ها روز، واحد نظری، واحد عملی و بازه‌های تدریس است. فاصلهٔ بازه‌ها زمان استراحت است.</p>
+<label>الگوها<textarea name="templates" dir="ltr" rows="5" required placeholder="0 1 0.5 T08:00-08:50 P09:00-09:30"></textarea></label>
+<label>دقیقه در واحد نظری<input name="theory" inputmode="numeric" required></label>
+<label>دقیقه در واحد عملی<input name="practice" inputmode="numeric" required></label>
+<button>ثبت نسخهٔ سیاست پیش از ثبت جلسات</button>
+</form></details>
 <form id="manual-session"><label>جزء<select name="component" required></select></label><label>استاد<select name="instructor" required></select></label><label>اتاق<select name="room" required></select></label><label>روز<select name="day"></select></label><label>شروع<input name="start" required></label><label>پایان<input name="end" required></label><button>ثبت جلسه</button></form>
 <form id="auto-plan"><label>تعداد گروه جدید (۰ = تکمیل گروه)<input name="newGroups" value="0" inputmode="numeric" required></label><button>پیش‌نمایش خودکار</button></form><form id="batch-plan"><p>چند گروه را از صفحه جاری انتخاب کنید؛ همه در یک پیش‌نمایش و تراکنش بررسی می‌شوند.</p><label>گروه‌های هدف<select name="targets" multiple size="5" required></select></label><label>تعداد گروه جدید برای هر هدف (۰ = تکمیل گروه‌های موجود)<input name="newGroups" value="0" inputmode="numeric" required></label><button>پیش‌نمایش چندگروهی</button></form><p id="plan-diagnostics"></p><p id="plan-best-outcomes" aria-live="polite" hidden></p><label>پیشنهاد<select id="proposals"></select></label><div id="proposal-detail" aria-live="polite"></div><details id="proposal-technical-box" hidden><summary>جزئیات تشخیصی و اهداف بدون تخصیص</summary><pre id="proposal-technical"></pre></details><button id="apply-plan" type="button" disabled>ثبت پیشنهاد انتخاب‌شده</button>
 <h3>جلسات</h3><div class="table-wrap"><table><thead><tr><th>روز</th><th>زمان</th><th>استاد</th><th>اتاق</th><th>وضعیت</th></tr></thead><tbody id="sessions"></tbody></table></div>

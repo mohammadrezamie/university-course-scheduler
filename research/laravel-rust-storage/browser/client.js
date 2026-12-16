@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -152,8 +152,9 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
+  let external=null;
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
-  const clearTransient=()=>{membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clearTransient=()=>{external=null;membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -294,7 +295,7 @@
   function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
    workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
   }
-  const state=()=>copy({session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
+  const state=()=>copy({external,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -383,6 +384,81 @@
    saveDemand:(course,requested)=>run(async()=>{const row=details?.demand.find(x=>x.id===course);need(row);return adopt(await api("demand/save",{stamp:writable(),course,expectedDemandRevision:row.demandRevision??0,requested}));}),
    readEvaluation:(instructor,course)=>run(async()=>{need(details?.instructors.some(i=>i.id===instructor)&&details?.courses.some(c=>c.id===course));const p=stamp();evaluation=null;evaluation={...copy(pinned(await api("evaluation/read",{stamp:p,instructor,course}),p,true)),instructor,course};return copy(evaluation);}),
    saveEvaluation:(instructor,course,expectedEvaluationRevision,scores)=>run(async()=>{need(evaluation?.instructor===instructor&&evaluation.course===course&&expectedEvaluationRevision===(evaluation.evaluation?.revision??0),"Read the exact evaluation first");need(details?.instructors.some(i=>i.id===instructor)&&details?.courses.some(c=>c.id===course));return adopt(await api("evaluation/save",{stamp:writable(),instructor,course,expectedEvaluationRevision,scores}));}),
+   externalPage:(next=false)=>run(async()=>{
+    const p=stamp(),after=next?external?.nextAfter:null;
+    need(!next||after);
+    const v=pinned(await api("external/page",{stamp:p,limit:LIMIT,after}),p,true);
+    received(v.resourceBooking===false&&Array.isArray(v.items)&&v.items.length<=LIMIT);
+    received(v.items.every(x=>x.id&&rev(x.revision)&&x.details&&["inbound","outbound"].includes(x.direction)));
+    received(v.nextAfter===null||v.nextAfter===v.items.at(-1)?.id&&v.nextAfter!==after);
+    external=v;
+    return copy(v);
+   }),
+   saveExternal:(id,course,direction,fields,link)=>run(async()=>{
+    const p=writable(),prior=external?.items.find(x=>x.id===id);
+    need(id?prior&&prior.details.status!=="cancelled":details.courses.some(x=>x.id===course));
+    if(link)need(selectedOffering?.id===link&&selectedOffering.state==="draft");
+    const body={stamp:p,id:id||null,course:prior?.course??course,direction:prior?.direction??direction,
+     expectedRecordRevision:prior?.revision??0,details:{...fields,localOffering:link||null,
+      expectedOfferingRevision:link?selectedOffering.revision:null}};
+    const v=await api("external/save",body);
+    received(v.record?.revision===body.expectedRecordRevision+1&&v.record.course===body.course&&
+     v.record.direction===body.direction&&(!id||v.record.id===id)&&v.publicationAllowed===false&&v.resourceBooking===false);
+    return adopt(v);
+   }),
+   revalidatePolicy:()=>run(async()=>{
+    need(details?.context);
+    const p={...base(),context:details.context.id};
+    const v=pinned(await api("teaching/policy/revalidate",p),p);
+    received(v.publicationAllowed===false&&v.policyRevision===(details.policy?.revision??null)&&
+     Array.isArray(v.issues)&&Number.isSafeInteger(v.checkedSessions)&&v.checkedSessions>=0&&
+     v.valid===(details.policy?v.issues.length===0:null));
+    return copy(v);
+   }),
+   revisePolicy:(changes,cohort)=>run(async()=>{
+    const at=fullContext(),pins=fullPins(),record=details.policy;
+    need(record);
+    const policy={...copy(record.policy),...changes};
+    if(cohort){
+     need(details.courses.some(x=>x.id===cohort.course)&&cohort.cohort);
+     policy.cohorts=policy.cohorts.filter(x=>x.file!==file.id||x.course!==cohort.course||x.cohort!==cohort.cohort);
+     if(cohort.mode!=="remove")policy.cohorts.push({...cohort,file:file.id});
+    }
+    const v=await api("teaching/policy/save",{...at,files:pins,expectedPolicyRevision:record.revision,policy});
+    received(v.publicationAllowed===false&&v.record?.revision===record.revision+1);
+    return adoptMany(v,pins);
+   }),
+   cancelOffering:()=>run(async()=>{
+    const o=selectedOffering;
+    activeOffering(o.id);
+    const pins=sharedPins(o);
+    const v=await api("offering/cancel",{...base(),id:o.id,expectedOfferingRevision:o.revision,files:pins});
+    received(v.offering?.id===o.id&&v.offering.state==="cancelled");
+    return adoptMany(v,pins);
+   }),
+   reviewOffering:(capacity,responsibleDepartment,decisions)=>run(async()=>{
+    const o=selectedOffering;
+    activeOffering(o.id);
+    need(decisions.length===o.participants.length);
+    const participants=o.participants.map(({file,course},i)=>({...decisions[i],file,course}));
+    const ids=new Set(participants.map(x=>x.file));
+    if(details.context){
+     let after=null;
+     do{
+      const p={...base(),context:details.context.id};
+      const v=pinned(await api("teaching/sessions",{...p,after,limit:LIMIT}),p);
+      received(Array.isArray(v.items)&&v.items.length<=LIMIT);
+      for(const row of v.items)if(row.offering===o.id&&row.state==="draft")ids.add(row.instructorFile);
+      received(!v.nextAfter||v.nextAfter!==after&&v.items.length===LIMIT);
+      after=v.nextAfter;
+     }while(after);
+    }
+    const pins=details.context&&[...ids].every(id=>details.context.files.some(x=>x.file===id))?contextPins([...ids]):sharedPins(o);
+    const v=await api("offering/review",{...base(),offering:o.id,expectedOfferingRevision:o.revision,
+     files:pins,capacity,responsibleDepartment,participants});
+    received(v.offering?.id===o.id&&v.institutionApproved===false&&v.publicationAllowed===false);
+    return adoptMany(v,pins);
+   }),
    readOffering:id=>run(async()=>{if(id===null){selectedOffering=null;preview=null;return null;}return getOffering(id);}),
    clearPreview:()=>{need(!busy);preview=null;},
    peerFiles:()=>run(()=>peerFiles()),
