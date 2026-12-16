@@ -12,6 +12,8 @@ on:
       - 'scripts/scoped_candidate_preflight.py'
       - 'tests/scoped-release-reproduction.py'
       - 'tests/test_scoped_release.py'
+      - 'scripts/compare_scoped_rebuilds.py'
+      - 'tests/test_compare_scoped_rebuilds.py'
       - 'scripts/scoped_notices.py'
       - 'tests/test_scoped_notices.py'
       - 'docs/third-party-notice-candidates/**'
@@ -27,6 +29,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   optimized:
+    name: optimized (${{ matrix.replica }})
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [a, b]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -71,6 +78,15 @@ jobs:
           evidence="$RUNNER_TEMP/optimized-evidence"
           visual="$RUNNER_TEMP/optimized-visual"
           mkdir "$evidence" "$visual"
+          {
+            printf 'runner=%s/%s\nimage=%s/%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+            rustc +1.100.1 -vV
+            cargo +1.100.1 --version
+            node --version
+            python3 -c 'import platform,zlib; print(platform.python_version(),zlib.ZLIB_VERSION,zlib.ZLIB_RUNTIME_VERSION)'
+            cc --version
+            ld --version
+          } > "$evidence/build-environment.txt"
           cargo +1.100.1 build --locked --release --manifest-path "$crate/Cargo.toml"
           git rev-parse HEAD > "$evidence/tested-commit.txt"
           sha256sum "$binary" | cut -d ' ' -f1 > "$evidence/binary-sha256.txt"
@@ -137,8 +153,43 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-optimized-synthetic-evidence
+          name: scoped-optimized-synthetic-evidence-${{ matrix.replica }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/optimized-evidence/
+          retention-days: 7
+          if-no-files-found: warn
+
+  compare-rebuilds:
+    needs: [optimized, notices]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: scoped-optimized-synthetic-evidence-a-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rebuild-a
+      - uses: actions/download-artifact@v4
+        with:
+          name: scoped-optimized-synthetic-evidence-b-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rebuild-b
+      - name: Compare exact separately rebuilt binary, typed assets and private draft archives
+        run: |
+          set -eu
+          umask 077
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          python3 -m unittest discover -s tests -p test_compare_scoped_rebuilds.py
+          mkdir "$RUNNER_TEMP/rebuild-comparison"
+          python3 scripts/compare_scoped_rebuilds.py --commit "$EXPECTED_COMMIT" "$RUNNER_TEMP/rebuild-a" "$RUNNER_TEMP/rebuild-b" "$RUNNER_TEMP/rebuild-comparison/result.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-separate-rebuild-comparison-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/rebuild-comparison/
           retention-days: 7
           if-no-files-found: warn
 

@@ -2531,6 +2531,39 @@
       "limitations": "No independent engineering/legal/security/institutional/host approvals or reviewed reproducible release artifact. Local browser blocked by sandbox.",
       "next": "Non-promotable private optimized assembly rehearsal, same-input reproduction, cross-profile rejection, then separate reviewed archive and independent gates.",
       "rollback": "Keep main and exact predecessor evidence; no live data or activation."
+    },
+    {
+      "id": "integrated-143-private-archive-reproduction",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "061f03a78257e6e170732e644284e66426327d24",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49707510452",
+          "outcome": "passed",
+          "scope": "Actual optimized process, 368 notice candidates, two same-input private archives and negative verification/staging"
+        },
+        {
+          "id": "49707510465",
+          "outcome": "passed",
+          "scope": "Debug package and extracted UI replays"
+        },
+        {
+          "id": "49707510459",
+          "outcome": "passed",
+          "scope": "Rust supply-chain audit"
+        },
+        {
+          "id": "49707537347",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Nine technical categories and deterministic non-promotable archive assembly",
+      "limitations": "No separately rebuilt binary or reviewed release artifact yet; no independent approval or production capacity claim.",
+      "next": "Two separate hosted-runner builds with strict exact-commit digest comparison, then independent reviewed archive and remaining gates.",
+      "rollback": "Keep main and exact predecessor evidence; no live data or activation."
     }
   ]
 }
