@@ -26,13 +26,8 @@ async function loadPublicAssets(root) {
     assets.set(url, { bytes: await readFile(path.join(root, file)), type: types[file.split(".").pop()] });
   }
   const index = await readFile(path.join(root, app, "browser/index.html"), "utf8");
-  const anchor = '<script defer src="/rehearsal/ui.js"></script>';
-  if (index.split(anchor).length !== 2) throw Error("Unexpected candidate index");
-  const typed = '<link rel="stylesheet" href="/rehearsal/typed-views.css">' +
-    '<script defer src="/rehearsal/typed-views.js"></script>';
-  const page = { bytes: Buffer.from(index.replace(anchor, typed + anchor)), type: "text/html; charset=utf-8" };
-  assets.set("/", page);
-  assets.set("/login", page);
+  const {renderScopedPage}=require(path.join(root,"src/scoped-export-http.cjs"));
+  for(const route of ["/","/login"]){assets.set(route,{bytes:Buffer.from(renderScopedPage(index,route,true)),type:"text/html; charset=utf-8"});}
   return assets;
 }
 

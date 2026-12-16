@@ -1,6 +1,15 @@
 "use strict";
 // Fast isolated HTTP boundary test; real Rust/Chromium scope and image tests run separately.
-const http=require("node:http"),assert=require("node:assert/strict"),{once}=require("node:events"),bridge=require("../src/scoped-export-bridge"),{createScopedExportHandler}=require("../src/scoped-export-http.cjs");
+const http=require("node:http"),assert=require("node:assert/strict"),{once}=require("node:events"),bridge=require("../src/scoped-export-bridge"),{createScopedExportHandler,renderScopedPage}=require("../src/scoped-export-http.cjs");
+const index=require("node:fs").readFileSync(require("node:path").join(__dirname,"../research/laravel-rust-storage/browser/index.html"),"utf8");
+assert.equal(renderScopedPage(index,"/"),index);
+for(const typed of [false,true]){const login=renderScopedPage(index,"/login",typed);
+ assert.ok(login.includes('id="public-landing" class="public-landing" hidden')&&login.includes('id="login-panel" class="login-panel" inert'));
+ assert.ok(login.includes('<title>واحدچی | ورود</title>')&&login.includes('<form id="signin" method="post" action="/login">')&&login.includes('<form id="accept-invite" method="post" action="/login">'));
+ assert.equal(login.includes("/rehearsal/typed-views.js"),typed);
+}
+assert.throws(()=>renderScopedPage(index,"/unknown"));assert.throws(()=>renderScopedPage(index.replace('class="login-panel" hidden inert','class="login-panel"'),"/login"));
+assert.throws(()=>renderScopedPage(index.replace('<script defer src="/rehearsal/ui.js"></script>',""),"/login",true));
 const stamp={space:"a".repeat(64),term:"b".repeat(64),file:"c".repeat(64),expectedRevision:12,expectedTermRevision:1,expectedFileRevision:8};
 const base={schema:"scoped-report-v1",space:stamp.space,term:stamp.term,file:stamp.file,revision:12,termRevision:1,fileRevision:8,termLabel:"Synthetic",fileLabel:"Synthetic file",archived:false,publicationAllowed:false,audience:"education",offerings:[],demand:[]};
 const cookie="__Host-vahedchi-research="+"d".repeat(64),route="/scoped/v1/download/education";

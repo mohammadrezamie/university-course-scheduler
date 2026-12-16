@@ -3,6 +3,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),{once}=require("node:events"),{chromium}=require("playwright");
 const root=path.resolve(__dirname,".."),browserRoot=path.join(root,"research/laravel-rust-storage/browser");
 const html=path.join(browserRoot,"index.html"),out=process.env.VAHEDCHI_PUBLIC_VISUALS;
+const {renderScopedPage}=require("../src/scoped-export-http.cjs");
 const files=new Map([["/",[html,"text/html; charset=utf-8"]],["/login",[html,"text/html; charset=utf-8"]],
  ...["client.js","ui.js","style.css"].map(name=>["/rehearsal/"+name,[path.join(browserRoot,name),name.endsWith(".css")?"text/css; charset=utf-8":"text/javascript; charset=utf-8"]]),
  ...["vahedchi-icon.svg","aidarc.webp","azad-university.webp","science-research-branch.webp","takin.webp","takinpro.webp","takintech.webp"].map(name=>["/assets/branding/"+name,[path.join(root,"assets/branding",name),name.endsWith(".svg")?"image/svg+xml":"image/webp"]]),
@@ -11,12 +12,21 @@ const expectedMarks=["aidarc.webp","azad-university.webp","science-research-bran
 async function main(){
  const requests=[],server=http.createServer((req,res)=>{requests.push([req.method,req.url]);const f=req.method==="GET"&&files.get(req.url);
   if(!f){res.writeHead(404,{"cache-control":"no-store"}).end();return;}
-  res.writeHead(200,{"content-type":f[1],"cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});res.end(fs.readFileSync(f[0]));});
+  res.writeHead(200,{"content-type":f[1],"cache-control":"no-store","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});const bytes=fs.readFileSync(f[0]);res.end(req.url==="/"||req.url==="/login"?renderScopedPage(bytes.toString("utf8"),req.url):bytes);});
  let browser;
  try{
   server.listen(0,"127.0.0.1");await once(server,"listening");const origin="http://127.0.0.1:"+server.address().port;
   browser=await chromium.launch({headless:true});
   if(out)fs.mkdirSync(out,{recursive:true});
+  // Verify initial HTML with scripts disabled, not merely the post-render DOM.
+  for(const width of [390,1440]){
+   const context=await browser.newContext({javaScriptEnabled:false,viewport:{width,height:900}});
+   try{const page=await context.newPage();await page.goto(origin+"/login");
+    assert.equal(await page.locator("#public-landing").isVisible(),false);assert.equal(await page.locator("#login-panel").isVisible(),true);
+    assert.equal(await page.locator("#login-panel").getAttribute("inert"),"");assert.equal(await page.locator("#workspace").isVisible(),false);
+    for(const id of ["signin","accept-invite"]){assert.equal(await page.locator("#"+id).getAttribute("method"),"post");assert.equal(await page.locator("#"+id).getAttribute("action"),"/login");}
+   }finally{await context.close();}
+  }
   for(const width of [320,390,768,1440]){
    const page=await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce"}),errors=[],external=[];
    page.on("pageerror",error=>errors.push(String(error)));page.on("request",request=>{if(!request.url().startsWith(origin+"/"))external.push(request.url());});

@@ -1,7 +1,7 @@
 "use strict";
 // Local HTTPS gateway for synthetic functional UI only. Never serve on a public host.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),https=require("node:https"),{spawnSync}=require("node:child_process"),{once}=require("node:events"),{chromium}=require("playwright");
-const {createScopedExportHandler}=require("../../../src/scoped-export-http.cjs"),{pngSize}=require("../../../src/scoped-student-png.cjs");
+const {createScopedExportHandler,renderScopedPage}=require("../../../src/scoped-export-http.cjs"),{pngSize}=require("../../../src/scoped-student-png.cjs");
 const {credits100,nullableInt,splitComponents,planDeltas,parseRuleWindows,shiftTemplate}=require("../browser/client");
 const {educationFiles}=require("../../../src/scoped-export-bridge"),{workbookEntries,verifyEducationDownload}=require("./scoped-report-workbook.cjs");
 module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixture,getPort}){
@@ -27,7 +27,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
  const upstream=(route,body,headers)=>new Promise((resolve,reject)=>{const h={host:"example.invalid",origin:"https://example.invalid",accept:"application/json","content-type":"application/json","content-length":Buffer.byteLength(body)};if(headers.cookie)h.cookie=headers.cookie;const req=http.request({hostname:"127.0.0.1",port:getPort(),path:route,method:"POST",headers:h,timeout:10000},r=>{let chunks=[],size=0;r.on("data",b=>{size+=b.length;if(size>8*1024*1024)r.destroy(Error("response bound"));else chunks.push(b);});r.on("error",reject);r.on("end",()=>resolve({status:r.statusCode,headers:r.headers,body:Buffer.concat(chunks)}));});req.on("error",reject);req.on("timeout",()=>req.destroy(Error("timeout")));req.end(body);});
  const proxy=https.createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},async(req,res)=>{
   try{if(handle&&await handle(req,res))return;if(req.headers.host!=="example.invalid")return response(res,404,"{}");
-   if(req.method==="GET"&&staticFiles.has(req.url)){const [file,type]=staticFiles.get(req.url);const bytes=fs.readFileSync(file);if(typedDir&&(req.url==="/"||req.url==="/login")){const original=bytes.toString("utf8"),html=original.replace('<script defer src="/rehearsal/ui.js"></script>','<link rel="stylesheet" href="/rehearsal/typed-views.css"><script defer src="/rehearsal/typed-views.js"></script><script defer src="/rehearsal/ui.js"></script>');assert.notEqual(html,original,"Typed asset injection anchor changed");return response(res,200,html,type);}return response(res,200,bytes,type);}
+   if(req.method==="GET"&&staticFiles.has(req.url)){const [file,type]=staticFiles.get(req.url);const bytes=fs.readFileSync(file);if(req.url==="/"||req.url==="/login")return response(res,200,renderScopedPage(bytes.toString("utf8"),req.url,!!typedDir),type);return response(res,200,bytes,type);}
    if(req.method!=="POST"||req.headers.origin!=="https://example.invalid"||req.headers["content-type"]!=="application/json")return response(res,403,"{}");
    if(!routes.has(req.url))return response(res,404,"{}");
    let parts=[],size=0;for await(const b of req){size+=b.length;if(size>64*1024)return response(res,413,"{}");parts.push(b);}const body=Buffer.concat(parts);

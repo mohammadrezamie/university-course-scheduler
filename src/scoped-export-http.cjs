@@ -106,4 +106,24 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly,origin=ORI
   return true;
  };
 }
-module.exports={createScopedExportHandler};
+// Render the requested public shell before first paint. Do not select or
+// expose an authenticated view here; that remains the client/API's job.
+function renderScopedPage(index,route,typed=false){
+ if(typeof index!=="string"||!["/","/login"].includes(route)||typeof typed!=="boolean")throw Error("Invalid public page");
+ const once=(source,old,next)=>{if(source.split(old).length!==2)throw Error("Unexpected candidate index");return source.replace(old,next);};
+ let page=index;
+ const publicTag='<div id="public-landing" class="public-landing">',loginTag='<div id="login-panel" class="login-panel" hidden inert>';
+ if(page.split(publicTag).length!==2||page.split(loginTag).length!==2)throw Error("Unexpected public shell");
+ if(route==="/login"){
+  page=once(page,publicTag,'<div id="public-landing" class="public-landing" hidden>');
+  page=once(page,loginTag,'<div id="login-panel" class="login-panel" inert>');
+  page=once(page,'<title>واحدچی | برنامه‌ریزی دروس دانشگاهی</title>','<title>واحدچی | ورود</title>');
+ }
+ if(typed){
+  const anchor='<script defer src="/rehearsal/ui.js"></script>';
+  page=once(page,anchor,'<link rel="stylesheet" href="/rehearsal/typed-views.css"><script defer src="/rehearsal/typed-views.js"></script>'+anchor);
+ }
+ return page;
+}
+
+module.exports={createScopedExportHandler,renderScopedPage};
