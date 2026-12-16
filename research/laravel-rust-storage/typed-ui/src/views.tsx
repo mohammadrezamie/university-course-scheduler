@@ -26,7 +26,7 @@ function AgendaList({model,filter}:{model:Agenda;filter:AgendaFilter}){
  return <>{visibleDays(model,filter).map(d=><section key={d.day} className="border-0 p-0 mb-4"><h4>{label(d.day)} · {fa(d.sessions.length)} جلسه</h4><ul className="agenda-items">{d.sessions.length?d.sessions.map(x=><SessionDetails key={x.id} x={x}/>):<li>جلسه‌ای ثبت نشده است.</li>}</ul></section>)}</>;
 }
 function ProposalReview({model}:{model:Proposal}){
- return <><p>جلسات پیشنهادی: {fa(model.rows.length)} · اهداف بدون تخصیص: {model.unassigned===null?"نامشخص":fa(model.unassigned)}</p><ul className="proposal-rows">{model.rows.map(([course,teacher,room,day,time],i)=><li key={i}><strong dir="auto">{course}</strong><span>{day} · <bdi dir="ltr">{time}</bdi> · {teacher} · {room}</span></li>)}</ul></>;
+ return <><p>جلسات پیشنهادی: {fa(model.rows.length)} · اهداف بدون تخصیص: {model.unassigned===null?"نامشخص":fa(model.unassigned)}</p><p>{model.qualityStatus}{model.quality&&<> · کمترین میانگین درس: {fa(model.quality.minimum)} · میانگین کل: {fa(model.quality.mean)} · فاصله میان درس‌ها: {fa(model.quality.spread)}</>}</p><ul className="proposal-rows">{model.rows.map(([course,teacher,room,day,time],i)=><li key={i}><strong dir="auto">{course}</strong><span>{day} · <bdi dir="ltr">{time}</bdi> · {teacher} · {room}</span></li>)}</ul></>;
 }
 const roles:Readonly<Record<string,string>>={root:"مدیر سامانه",manager:"مدیر گروه",representative:"نماینده"};
 function AuditRows({rows}:{rows:readonly AuditEvent[]}){

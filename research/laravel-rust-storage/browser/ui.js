@@ -1,6 +1,6 @@
 "use strict";
 (()=>{
- const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
+ const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
  const status=(text,code="ok")=>{$("status").textContent=text;$("status").dataset.state=code;};
  const navLinks=[...document.querySelectorAll(".section-nav a")];
  const clearNav=()=>navLinks.forEach(link=>link.removeAttribute("aria-current"));
@@ -19,15 +19,23 @@
  function sessionButtons(){const x=sessionChoice(),s=c.state(),ok=x&&x.state==="draft"&&x.instructorFile===s.file?.id&&!s.file.archived&&!s.term.archived&&s.details?.context&&s.details.offerings.some(o=>o.id===x.offering&&o.state==="draft");$("session-edit").disabled=!ok||x.locked;$("session-lock").disabled=!ok||x.locked;$("session-unlock").disabled=!ok||!x.locked;$("session-cancel").disabled=!ok||x.locked;}
  function showProposal(){
   const s=c.state(),p=s.preview?.proposals.find(x=>x.proposal===$("proposals").value),host=$("proposal-detail"),diag=$("proposal-technical");
-  clearView(host);diag.textContent="";$("proposal-technical-box").hidden=!p;if(!p)$("proposal-technical-box").open=false;
+  clearView(host);diag.textContent="";$("proposal-technical-box").hidden=!s.preview;if(!s.preview)$("proposal-technical-box").open=false;
+  const review=proposalReviewSummary(s.preview,p);
+  if(s.preview)diag.textContent=JSON.stringify({selectedRank:p?.rank??null,selectedUnassigned:p?.unassignedTargets??null,bestProposalOutcomes:s.preview.bestProposalOutcomes,targets:s.preview.targets},null,2);
   if(p){
    const rows=p.assignments.map(a=>[s.details.offerings.find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / ")||"گروه انتخاب‌شده",s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name||("استاد پرونده "+a.assignment.instructorFile.slice(0,8)+" · "+a.assignment.instructor.slice(0,8)),s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name||"اتاق نامشخص",days[a.assignment.slot.day]||"روز نامشخص",clock(a.assignment.slot.startMinute)+" – "+clock(a.assignment.slot.endMinute)]);
-   const model={rows,unassigned:Array.isArray(p.unassignedTargets)?p.unassignedTargets.length:null};
+   const model={rows,unassigned:review.unassigned,qualityStatus:review.qualityStatus,quality:review.quality};
    if(window.VahedchiTypedViews)window.VahedchiTypedViews.proposal(host,model);else{
-    const summary=document.createElement("p");summary.textContent="جلسات پیشنهادی: "+rows.length+" · اهداف بدون تخصیص: "+(model.unassigned??"نامشخص");host.append(summary);
+    const summary=document.createElement("p");summary.textContent="جلسات پیشنهادی: "+rows.length.toLocaleString("fa-IR")+" · اهداف بدون تخصیص: "+(model.unassigned===null?"نامشخص":model.unassigned.toLocaleString("fa-IR"));host.append(summary);
+    const quality=document.createElement("p");quality.textContent=model.qualityStatus+(model.quality?" · کمترین میانگین درس: "+model.quality.minimum.toLocaleString("fa-IR")+" · میانگین کل: "+model.quality.mean.toLocaleString("fa-IR")+" · فاصله میان درس‌ها: "+model.quality.spread.toLocaleString("fa-IR"):"");host.append(quality);
     const list=document.createElement("ul");list.className="proposal-rows";for(const [course,teacher,room,day,time] of rows){const li=document.createElement("li"),title=document.createElement("strong"),detail=document.createElement("span"),clockLabel=document.createElement("bdi");title.textContent=course;title.dir="auto";clockLabel.dir="ltr";clockLabel.textContent=time;detail.append(day+" · ",clockLabel," · "+teacher+" · "+room);li.append(title,detail);list.append(li);}host.append(list);
    }
-   diag.textContent=JSON.stringify({rank:p.rank,unassigned:p.unassignedTargets,outcomes:s.preview.bestProposalOutcomes},null,2);
+
+  }
+  const bestNote=$("plan-best-outcomes");bestNote.textContent="";bestNote.hidden=!s.preview;
+  if(s.preview){const note=bestNote;
+   note.textContent="نتیجه بهترین پیشنهاد: "+(review.reasons===null?"جزئیات اهداف نامشخص است.":review.reasons.length?review.reasons.map(x=>x.label+" ("+x.count.toLocaleString("fa-IR")+")").join(" · "):"همه اهداف درخواست تخصیص یافته‌اند.");
+   if(!s.preview.proposals.length)note.textContent="پیشنهاد قابل ثبت وجود ندارد. "+note.textContent;
   }
   $("apply-plan").disabled=!p||!p.assignments.length||s.file.archived||s.term.archived;
  }

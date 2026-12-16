@@ -47,6 +47,24 @@
   const shift=x=>({...x,startMinute:x.startMinute+delta,endMinute:x.endMinute+delta});
   return {...copy(source),day,startMinute,endMinute,segments:source.segments.map(shift),breaks:source.breaks.map(shift)};
  }
+ // Read-only planner review. Best-proposal reasons never describe other alternatives.
+ const planReasons=Object.freeze({"offering-cancelled":"گروه لغوشده","policy-requires-components":"اجزای تدریس تعریف نشده","unbound-existing-session":"جلسه قبلی بدون جزء مشخص","capacity-unknown-or-zero":"ظرفیت نامشخص یا صفر","demand-unknown":"تقاضا نامشخص","existing-demand-excess":"گروه‌های موجود بیش از تقاضا","already-scheduled":"قبلاً زمان‌بندی شده","no-remaining-demand":"تقاضای باقیمانده ندارد","no-feasible-candidate":"گزینه مجاز پیدا نشد","demand-reserved-by-best-proposal":"تقاضا به گروه دیگری اختصاص یافته","not-selected-bounded-search":"در جست‌وجوی محدود انتخاب نشد","not-selected-joint-constraints":"با محدودیت‌های مشترک انتخاب نشد"});
+ function proposalReviewSummary(preview,selected){
+  const count=Array.isArray(preview?.targets)&&preview.targets.length<=12?preview.targets.length:null;
+  const n=selected?.unassignedTargets;
+  const unassigned=Number.isSafeInteger(n)&&n>=0&&n<=12&&(count===null||n<=count)?n:null;
+  const enabled=selected?.qualityRankingEnabled;
+  const m=selected?.qualityMetrics,validScore=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=100;
+  const quality=enabled===true&&m?.enabled===true&&m.basis==="direct-measured-course-scores"&&[m.minimumCourseMean,m.overallMean,m.crossCourseSpread].every(validScore)&&m.minimumCourseMean<=m.overallMean?{minimum:m.minimumCourseMean,mean:m.overallMean,spread:m.crossCourseSpread}:null;
+  const qualityStatus=enabled===false?"در رتبه‌بندی از امتیاز کیفیت استفاده نشده است.":enabled===true?(quality?"رتبه‌بندی بر پایه امتیازهای مستقیم؛ تأیید رسمی نیست.":"رتبه‌بندی کیفیت فعال است؛ شاخص‌های تفصیلی در این پاسخ موجود نیست."):"وضعیت رتبه‌بندی کیفیت نامشخص است.";
+  const outcomes=preview?.bestProposalOutcomes,targets=preview?.targets;
+  let reasons=null;
+  if(count!==null&&Array.isArray(outcomes)&&outcomes.length===count&&new Set(outcomes.map(x=>x?.target)).size===count&&outcomes.every(x=>Number.isSafeInteger(x?.target)&&x.target>=0&&x.target<count&&targets.some(t=>t?.target===x.target)&&typeof x.assigned==="boolean"&&typeof x.reason==="string")){
+   const totals=new Map();for(const x of outcomes){if(x.assigned)continue;const label=Object.hasOwn(planReasons,x.reason)?planReasons[x.reason]:"دلیل دیگر یا نامشخص";totals.set(label,(totals.get(label)||0)+1);}
+   reasons=[...totals].map(([label,count])=>({label,count}));
+  }
+  return {unassigned,qualityStatus,quality,reasons};
+ }
  // The visible archived suffix is searchable too; keep identity and stored names unchanged.
  const fileDisplayName=x=>x.name+(x.archived?" (بایگانی)":"");
  // Filter only the currently authorized page; normalization is for matching, never identity.
@@ -449,6 +467,6 @@
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));need(kind==="student"||format==="weekly");const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&format==="weekly"&&type==="image/png"?"png":kind==="student"&&format==="mobile"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);
