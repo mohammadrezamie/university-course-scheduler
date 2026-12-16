@@ -3,7 +3,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),https=require("node:https"),{spawnSync}=require("node:child_process"),{once}=require("node:events"),{chromium}=require("playwright");
 const {createScopedExportHandler}=require("../../../src/scoped-export-http.cjs"),{pngSize}=require("../../../src/scoped-student-png.cjs");
 const {credits100,nullableInt,splitComponents,planDeltas,parseRuleWindows,shiftTemplate}=require("../browser/client");
-const {educationFiles}=require("../../../src/scoped-export-bridge"),{verifyEducationDownload}=require("./scoped-report-workbook.cjs");
+const {educationFiles}=require("../../../src/scoped-export-bridge"),{workbookEntries,verifyEducationDownload}=require("./scoped-report-workbook.cjs");
 module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixture,getPort}){
  await require("./scoped-report-client.cjs")();
  await require("./scoped-rule-client.cjs")();
