@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Renderer entrypoint qualification lane — #116 / #118
+
+Trigger the existing two-replica renderer workflow on the separate entrypoint validation branch and relevant service/environment/host-test PR paths. Execute the actual Node host/path contract tests before renderer packaging, then preserve all existing transfer and reproducibility checks. No interruption of the current main-target qualification; no production action or delivery closure. New exact-head CI pending.
+
+
 ## Draft renderer entrypoint binding — #116 / #118
 
 Remove the duplicate operator-path renderer script from the disabled service template. Execute the already allowlisted and verified candidate entrypoint directly; resolve candidate root once and check it matches the executing script, resolve Node path and exact sibling Playwright package and browser roots, refuse mismatched or external paths, clear NODE_OPTIONS and NODE_PATH from the unit and use explicit package loading. Keep the existing sandbox, service users and denial paths. Add filesystem fixtures for current symlink resolution, copied entrypoint, wrong executable/browser roots and external package symlink; no fixture executable runs. Stop both services before switching current; actual host trust and renderer sandbox remain independent gates. Staged separately from running #143; new tests not executed. No deployment, main merge or delivery closure.
