@@ -667,10 +667,10 @@
     moveBoard=null;moveReview=null;const pin=stamp(),context=details?.context;
     need(context,"Select a teaching context");
     const at={...base(),context:context.id};
-    async function collect(read,limit,bound,valid){
+    async function collect(read,limit,bound,valid,fullEnvelope=true){
      const rows=[],ids=new Set();let after=null;
      do{
-      const v=await read(after);received(v.termRevision===pin.expectedTermRevision&&v.publicationAllowed===false&&Array.isArray(v.items)&&v.items.length<=limit);
+      const v=await read(after);received((!fullEnvelope||v.termRevision===pin.expectedTermRevision&&v.publicationAllowed===false)&&Array.isArray(v.items)&&v.items.length<=limit);
       for(const row of v.items){
        received(row&&typeof row.id==="string"&&row.id.length>0&&!ids.has(row.id)&&
         (rows.length===0||row.id>rows.at(-1).id)&&valid(row));
@@ -686,7 +686,7 @@
     const offerings=await collect(async after=>pinned(await api("offering/page",{stamp:pin,limit:LIMIT,after}),pin,true),LIMIT,1000,
      o=>rev(o.revision)&&["draft","cancelled"].includes(o.state)&&Array.isArray(o.courses)&&o.courses.length>0&&o.courses.every(y=>typeof y.name==="string"&&Number.isSafeInteger(y.theory100)&&Number.isSafeInteger(y.practical100)));
     const instructors=await collect(async after=>pinned(await api("catalog/page",{stamp:pin,kind:"instructor",limit:LIMIT,after}),pin,true),LIMIT,1000,
-     x=>typeof x.name==="string");
+     x=>typeof x.name==="string",false); // Catalog v1 returns revision/fileRevision, not termRevision/publicationAllowed; pinned request is enforced by server context.
     const sessions=await collect(async after=>{
      const v=pinned(await api("teaching/sessions",{...at,limit:100,after}),pin);
      received(v.context===context.id&&v.resourceBooking===false);return v;
