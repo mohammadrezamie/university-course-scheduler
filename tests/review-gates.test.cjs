@@ -33,3 +33,28 @@ assert.throws(() => verifyReviews(candidate, trust, records, 20));
 assert.throws(() => verifyReviews(candidate, trust, records, 9));
 assert.throws(() => verifyReviews(candidate, { ...trust, owner: trust.operator }, records, 12));
 assert.throws(() => verifyReviews({ ...candidate, commit: "0".repeat(40) }, trust, records, 12));
+const fs = require("node:fs"), path = require("node:path"), os = require("node:os");
+const { journal } = require("../scripts/review-gates.cjs");
+const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "synthetic-decisions-"));
+try {
+  const append = record => journal(candidate, trust, dir, record, 14);
+  const verify = () => journal(candidate, trust, dir, undefined, 14);
+  assert.throws(verify);
+  records.forEach(append);
+  verify();
+  assert.throws(() => append(records[0]));
+  const change = (record, issuedAt, decision) => {
+    const next = { ...record, issuedAt, decision };
+    append({ ...next, signature: sign(next) });
+  };
+  change(records[1], 12, "withdrawn");
+  assert.throws(verify);
+  change(records[1], 13, "approved");
+  assert.throws(verify);
+  change(records.at(-1), 14, "approved");
+  verify();
+  fs.unlinkSync(path.join(dir, "00000001.json"));
+  assert.throws(verify);
+} finally {
+  fs.rmSync(dir, { recursive: true, force: true });
+}

@@ -10,6 +10,7 @@ import stat
 import subprocess
 import tarfile
 import tempfile
+import tomllib
 
 from scoped_candidate_preflight import (
     BIN, COMMIT, HEX, MANIFEST, MIB, R, RELEASE_FILES, ROOT, T,
@@ -70,6 +71,15 @@ def assemble(args):
     validate_typed(payload, args.commit)
     inventory = json.loads(payload["licenses/rust-inventory.json"], object_pairs_hook=no_duplicates)
     require(inventory["schemaVersion"] == 1 and inventory["packages"], "Missing inventory")
+    locked = tomllib.loads(payload[R + "Cargo.lock"].decode())["package"]
+    expected = sorted((p["name"], p["version"], "crates.io" if "source" in p else "local-research-package")
+                      for p in locked)
+    actual = sorted((p["name"], p["version"], p["source"]) for p in inventory["packages"])
+    require(expected == actual, "Inventory differs from lock")
+    notices = payload["licenses/rust-notices.txt"].decode()
+    for name, version, origin in actual:
+        if origin == "crates.io":
+            require(f"--- {name}-{version} / " in notices, "Missing Rust notice entry")
     manifest = dict(schema="vahedchi-scoped-release-v1", syntheticOnly=True, publicationAllowed=False,
                     build="release", testedCommit=args.commit, platform="linux-x64",
                     node="26.15.0", playwright="1.66.0",

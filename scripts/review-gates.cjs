@@ -1,6 +1,7 @@
 "use strict";
 // Offline only. The operator supplies a separately governed, current trust registry.
 const fs = require("node:fs");
+const path = require("node:path");
 const crypto = require("node:crypto");
 const assert = require("node:assert/strict");
 
@@ -36,7 +37,7 @@ function signedBytes(record) {
   return Buffer.from(JSON.stringify(fields.slice(0, -1).map(key => record[key])));
 }
 
-function verifyReviews(expected, trust, decisions, now = Math.floor(Date.now() / 1000)) {
+function trustedKeys(expected, trust) {
   assert.match(expected.commit, /^[a-f0-9]{40}$/);
   assert.match(expected.archiveSha256, hash);
   assert.match(expected.scopeSha256, hash);
@@ -44,6 +45,7 @@ function verifyReviews(expected, trust, decisions, now = Math.floor(Date.now() /
   const keys = new Map(), fingerprints = new Set();
   for (const [role, pem] of Object.entries(trust)) {
     assert.equal(typeof pem, "string");
+    assert.match(pem, /^-----BEGIN PUBLIC KEY-----/);
     const key = crypto.createPublicKey(pem);
     assert.equal(key.asymmetricKeyType, "ed25519");
     const fingerprint = key.export({ type: "spki", format: "der" }).toString("hex");
@@ -51,35 +53,82 @@ function verifyReviews(expected, trust, decisions, now = Math.floor(Date.now() /
     fingerprints.add(fingerprint);
     keys.set(role, key);
   }
-  assert.ok(Array.isArray(decisions) && decisions.length === Object.keys(authorities).length);
-  const gates = new Map();
-  for (const record of decisions) {
+  return keys;
+}
+
+function authenticate(record, expected, keys, now) {
     assert.deepEqual(Object.keys(record).sort(), [...fields].sort());
     assert.equal(record.schema, "vahedchi-review-v1");
-    assert.ok(typeof record.gate === "string" && Object.hasOwn(authorities, record.gate) && !gates.has(record.gate));
-    assert.equal(record.decision, "approved");
+    assert.ok(typeof record.gate === "string" && Object.hasOwn(authorities, record.gate));
+    assert.ok(["approved", "withdrawn", "rejected"].includes(record.decision));
     for (const name of ["commit", "archiveSha256", "scopeSha256"]) assert.equal(record[name], expected[name]);
     assert.match(record.evidenceSha256, hash);
     assert.ok(Number.isSafeInteger(record.issuedAt) && Number.isSafeInteger(record.expiresAt) &&
-      record.issuedAt > 0 && record.issuedAt <= now && now < record.expiresAt);
+      record.issuedAt > 0 && record.issuedAt <= now && record.issuedAt < record.expiresAt);
     assert.match(record.signature, /^[0-9a-f]{128}$/);
     assert.ok(crypto.verify(null, signedBytes(record), keys.get(authorities[record.gate]),
       Buffer.from(record.signature, "hex")));
+}
+
+function verifyReviews(expected, trust, decisions, now = Math.floor(Date.now() / 1000)) {
+  const keys = trustedKeys(expected, trust);
+  assert.ok(Array.isArray(decisions) && decisions.length === Object.keys(authorities).length);
+  const gates = new Map();
+  for (const record of decisions) {
+    authenticate(record, expected, keys, now);
+    assert.ok(!gates.has(record.gate) && record.decision === "approved" && now < record.expiresAt);
     gates.set(record.gate, record.issuedAt);
   }
-  assert.equal(gates.get("release"), Math.max(...gates.values()));
+  const owner = gates.get("release");
+  gates.delete("release");
+  assert.ok(owner > Math.max(...gates.values()));
   return true;
 }
 
-module.exports = { authorities, signedBytes, verifyReviews, readPrivate };
+// Operator-controlled append-only directory, one per exact artifact and scope.
+// Missing sequence numbers, competing decisions at the same second and partial writes fail closed.
+function journal(expected, trust, directory, incoming, now = Math.floor(Date.now() / 1000)) {
+  const keys = trustedKeys(expected, trust);
+  const stat = fs.lstatSync(directory);
+  assert.ok(directory === fs.realpathSync(directory) && stat.isDirectory() &&
+    stat.uid === process.getuid() && (stat.mode & 0o777) === 0o700);
+  const names = fs.readdirSync(directory).sort();
+  const filename = n => String(n).padStart(8, "0") + ".json";
+  const latest = new Map();
+  function accept(record) {
+    authenticate(record, expected, keys, now);
+    assert.ok((latest.get(record.gate)?.issuedAt ?? 0) < record.issuedAt);
+    latest.set(record.gate, record);
+  }
+  names.forEach((name, i) => {
+    assert.equal(name, filename(i));
+    accept(readPrivate(path.join(directory, name)));
+  });
+  if (incoming !== undefined) {
+    accept(incoming);
+    const handle = fs.openSync(path.join(directory, filename(names.length)), "wx", 0o600);
+    try {
+      fs.writeFileSync(handle, JSON.stringify(incoming) + "\n");
+      fs.fsyncSync(handle);
+    } finally { fs.closeSync(handle); }
+    const parent = fs.openSync(directory, fs.constants.O_DIRECTORY);
+    try { fs.fsyncSync(parent); } finally { fs.closeSync(parent); }
+    return;
+  }
+  verifyReviews(expected, trust, [...latest.values()], now);
+  assert.deepEqual(fs.readdirSync(directory).sort(), names);
+}
+
+module.exports = { authorities, signedBytes, verifyReviews, readPrivate, journal };
 if (require.main === module) {
   try {
-    const [commit, archiveSha256, scopeSha256, registry, reviews, ...rest] = process.argv.slice(2);
+    const [commit, archiveSha256, scopeSha256, registry, reviews, incoming, ...rest] = process.argv.slice(2);
     assert.equal(rest.length, 0);
-    verifyReviews({ commit, archiveSha256, scopeSha256 }, readPrivate(registry), readPrivate(reviews));
-    console.log("Review signatures match this candidate and scope.");
+    journal({ commit, archiveSha256, scopeSha256 }, readPrivate(registry), reviews,
+      incoming === undefined ? undefined : readPrivate(incoming));
+    console.log(incoming === undefined ? "Current signed review set matched." : "Signed decision recorded privately.");
   } catch {
-    console.error("Private review verification refused.");
+    console.error("Private review processing refused.");
     process.exitCode = 1;
   }
 }
