@@ -23,7 +23,7 @@
   const review=proposalReviewSummary(s.preview,p);
   if(s.preview)diag.textContent=JSON.stringify({selectedRank:p?.rank??null,selectedUnassigned:p?.unassignedTargets??null,bestProposalOutcomes:s.preview.bestProposalOutcomes,targets:s.preview.targets},null,2);
   if(p){
-   const rows=p.assignments.map(a=>[s.details.offerings.find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / ")||"گروه انتخاب‌شده",s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name||("استاد پرونده "+a.assignment.instructorFile.slice(0,8)+" · "+a.assignment.instructor.slice(0,8)),s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name||"اتاق نامشخص",days[a.assignment.slot.day]||"روز نامشخص",clock(a.assignment.slot.startMinute)+" – "+clock(a.assignment.slot.endMinute)]);
+   const rows=p.assignments.map(a=>[[...s.details.offerings,...s.batchPicks].find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / ")||"گروه انتخاب‌شده",s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name||("استاد پرونده "+a.assignment.instructorFile.slice(0,8)+" · "+a.assignment.instructor.slice(0,8)),s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name||"اتاق نامشخص",days[a.assignment.slot.day]||"روز نامشخص",clock(a.assignment.slot.startMinute)+" – "+clock(a.assignment.slot.endMinute)]);
    const model={rows,unassigned:review.unassigned,qualityStatus:review.qualityStatus,quality:review.quality};
    if(window.VahedchiTypedViews)window.VahedchiTypedViews.proposal(host,model);else{
     const summary=document.createElement("p");summary.textContent="جلسات پیشنهادی: "+rows.length.toLocaleString("fa-IR")+" · اهداف بدون تخصیص: "+(model.unassigned===null?"نامشخص":model.unassigned.toLocaleString("fa-IR"));host.append(summary);
@@ -50,7 +50,13 @@
   $("peer-files").disabled=!ok;$("peer-next-files").disabled=!ok||!s.coord?.cursor;$("peer-next-courses").disabled=!ready||!peer.next;
   $("peer-summary").textContent=peer?peer.file.name+" · نسخه "+peer.file.revision+" · "+peer.courses.length+" درس":"";
   opts(form("shared-offering").main,d?.courses||[]);opts(form("shared-offering").other,peer?.courses||[]);
-  setEnabled("shared-offering",ready);setEnabled("shared-context",ready&&!d.context&&peer.context===null);
+  setEnabled("shared-offering",ready);const canPin=ready&&!d.context&&peer.context===null;
+  $("pin-peer").disabled=!canPin||s.contextPeers.length>=99||s.contextPeers.some(x=>x.id===peer.file.id);
+  $("reset-peers").disabled=!s.contextPeers.length;
+  $("context-peers").textContent=s.contextPeers.length?
+   "محیط با پرونده جاری و فقط این پرونده‌ها ساخته می‌شود: "+s.contextPeers.map(x=>x.name+" · "+x.id.slice(0,8)).join("، "):
+   "در صورت خالی بودن فهرست، پرونده جاری و پرونده دوم در محیط قرار می‌گیرند.";
+  setEnabled("shared-context",ok&&!d.context&&(canPin||s.contextPeers.length>0));
   const same=o?.participants.length>=2&&o.participants.every(x=>x.theory100===o.participants[0].theory100&&x.practical100===o.participants[0].practical100);
   const ids=o?[...new Set(o.participants.map(x=>x.file))]:[];
   const inContext=!!d?.context&&ids.includes(s.file.id)&&ids.every(id=>d.context.files.some(x=>x.file===id&&!x.archived));
@@ -58,7 +64,7 @@
   $("configure-shared").disabled=!same||!canConfigure;
   $("split-signatures").textContent=o?.participants.map(x=>x.name+" · "+x.theory100/100+" نظری / "+x.practical100/100+" عملی").join(" | ")||"";
   setEnabled("split-component",canConfigure&&o.participants.length===2);
-  const whole=ok&&inContext&&d.context.files.length===2&&ids.length===2&&o.participants.length===2&&o.state==="draft";
+  const whole=ok&&inContext&&d.context.files.length>1&&d.context.files.every(x=>!x.archived)&&o.state==="draft";
   opts(form("shared-rule").instructor,d?.instructors||[]);setEnabled("shared-rule",whole);setEnabled("shared-policy",whole&&!d.policy&&o.components.length>0);
   const sr=form("shared-rule").instructor.value;if(!s.rule||s.rule.instructor!==sharedRuleKey)sharedRuleKey=null;
   $("shared-rule-save").disabled=!whole||!sharedRuleKey||sharedRuleKey!==sr||s.rule?.instructor!==sr||s.rule?.record!==null;
@@ -80,7 +86,15 @@
   const ap=form("append-policy");opts(ap.source,(d?.policy?.policy?.templates||[]).map((x,i)=>({id:String(i),name:days[x.day]+" "+clock(x.startMinute)+"–"+clock(x.endMinute)+" · "+x.theory100/100+" نظری / "+x.practical100/100+" عملی"})));
   setEnabled("append-policy",usable&&!!d.policy&&!d.sessions.some(x=>x.state==="draft")&&d.policy.policy.templates.length<200);
   const batch=form("batch-plan").targets,chosen=new Set([...batch.selectedOptions].map(x=>x.value));
-  batch.replaceChildren();for(const x of d?.offerings||[]){if(x.state!=="draft"||x.componentCount===0)continue;const option=new Option(x.courses.map(y=>y.name).join(" / ")+" · "+x.id.slice(0,8),x.id);option.selected=chosen.has(x.id);batch.add(option);}
+  $("context-targets").hidden=!usable;
+  opts($("batch-source"),(d?.context?.files||[]).map(x=>({id:x.file,name:(x.name||x.file)+" · "+x.file.slice(0,8)})));
+  if(s.batchPage)$("batch-source").value=s.batchPage.sourceFile;
+  opts($("batch-row"),(s.batchPage?.items||[]).map(x=>({id:x.id,name:x.courses.map(y=>y.name).join(" / ")+" · "+x.id.slice(0,8)})));
+  $("batch-more").disabled=!s.batchPage?.next;
+  $("batch-add").disabled=!s.batchPage?.items.length||s.batchPicks.length>=12;
+  $("batch-note").textContent=s.batchPage?"گروه‌های قابل انتخاب در صفحه: "+s.batchPage.items.length+" · افزوده: "+s.batchPicks.length:"";
+  const choices=new Map([...(d?.offerings||[]),...s.batchPicks].map(x=>[x.id,x]));
+  batch.replaceChildren();for(const x of choices.values()){if(x.state!=="draft"||x.componentCount===0)continue;const option=new Option(x.courses.map(y=>y.name).join(" / ")+" · "+x.id.slice(0,8),x.id);option.selected=chosen.has(x.id);batch.add(option);}
   setEnabled("batch-plan",ok&&!!d.context&&!!d.policy&&d.context.files.every(x=>!x.archived)&&batch.options.length>0);
   const ek=s.evaluation&&form("evaluation").instructor.value&&form("evaluation").course.value?JSON.stringify([form("evaluation").instructor.value,form("evaluation").course.value]):null;
   $("evaluation-save").disabled=!ok||!ek||ek!==evalKey;$("evaluation-result").textContent=s.evaluation&&ek===evalKey?"امتیاز مستقیم: "+(s.evaluation.directScore??"نامشخص")+" · "+s.evaluation.status:"";
@@ -384,7 +398,28 @@
  $("peer-file").onchange=e=>{if(e.target.value)act(()=>c.peerRead(e.target.value),"پرونده دوم خوانده شد");else act(()=>c.peerFiles());};
  $("peer-next-courses").onclick=()=>act(()=>c.peerNextCourses(),"پرونده دوم خوانده شد");
  submit("shared-offering",v=>act(()=>c.createSharedOffering(v.main,v.other,nullableInt(v.capacity),nullableInt(v.seats),nullableInt(v.otherSeats),v.program,v.cohort,v.otherProgram,v.otherCohort),"گروه مشترک ثبت شد",true));
- submit("shared-context",v=>act(()=>c.createSharedContext(v.name,[{name:v.room,capacity:nullableInt(v.capacity)}]),"محیط مشترک ثبت شد",true));
+ $("pin-peer").onclick=()=>act(()=>c.pinContextPeer(),"پرونده به فهرست افزوده شد");
+ $("reset-peers").onclick=()=>act(()=>c.resetContextPeers());
+ $("batch-source").onchange=()=>{
+  $("batch-row").replaceChildren();$("batch-add").disabled=$("batch-more").disabled=true;
+ };
+ $("batch-read").onclick=()=>act(()=>c.batchOfferings($("batch-source").value),"گروه‌ها خوانده شدند");
+ $("batch-more").onclick=()=>act(()=>c.batchOfferings($("batch-source").value,true),"گروه‌ها خوانده شدند");
+ $("batch-add").onclick=()=>act(()=>c.pickBatchOffering($("batch-row").value),"گزینه افزوده شد");
+ $("batch-clear").onclick=()=>act(()=>c.clearBatch());
+ function contextRooms(v){
+  const rooms=[{name:v.room,capacity:nullableInt(v.capacity)}];
+  if(v.room2?.trim())rooms.push({name:v.room2,capacity:nullableInt(v.capacity2)});
+  for(const line of v.extraRooms.split("\n")){
+   if(!line.trim())continue;
+   const [name,capacity="",...extra]=line.split("|").map(x=>x.trim());
+   if(!name||extra.length||rooms.length>=100)throw Error("Invalid room");
+   rooms.push({name,capacity:bound(capacity,1000000)});
+  }
+  if(new Set(rooms.map(x=>x.name.trim())).size!==rooms.length)throw Error("Duplicate room");
+  return rooms;
+ }
+ submit("shared-context",v=>act(()=>c.createSharedContext(v.name,contextRooms(v)),"محیط مشترک ثبت شد",true));
  submit("split-component",(v,f)=>act(()=>c.configureSplitComponent(c.state().selectedOffering.id,credits100(v.theory),credits100(v.practical)),"اجزای متفاوت ثبت شد",true));
  $("edit-rule-read").onclick=()=>act(async()=>{const e=form("edit-rule"),instructor=e.instructor.value,v=await c.readSharedRule(instructor);editKey=v.record?instructor:null;e.remove.replaceChildren();e.addSelected.checked=false;e.confirm.checked=false;
   if(v.record){for(const [file,course] of v.record.eligible){const s=c.state(),name=file===s.file.id?s.details.courses.find(x=>x.id===course)?.name:null;e.remove.add(new Option((name||course)+" · "+file,JSON.stringify([file,course])));}e.windows.value=v.record.availability.map(([d,a,b])=>d+" "+clock(a)+" "+clock(b)).join("\n");e.cap.value=v.record.maxOccupiedMinutes??"";}
@@ -398,7 +433,7 @@
  submit("shared-policy",(v,f)=>act(()=>c.createSharedPolicy(c.state().selectedOffering.id,v.reference,bound(v.theory,1440),bound(v.practical,1440),bound(v.gap,1440),[{day:Number(v.day),startMinute:minute(v.start)},...(v.day2!==""?[{day:Number(v.day2),startMinute:minute(v.start2)}]:[]),...(v.day3!==""?[{day:Number(v.day3),startMinute:minute(v.start3)}]:[])],bound(v.minimum,100),f.elements.knownCap.checked),"الگوی مشترک ثبت شد",true));
  $("configure-shared").onclick=()=>act(()=>c.configureSharedComponent(c.state().selectedOffering.id),"جزء مشترک ثبت شد",true);
  $("configure-component").onclick=()=>act(()=>c.configureComponent(c.state().selectedOffering.id),"جزء ثبت شد",true);
- submit("new-context",v=>act(()=>c.createContext(v.name,[{name:v.room,capacity:nullableInt(v.capacity)},...(v.room2.trim()?[{name:v.room2,capacity:nullableInt(v.capacity2)}]:[])]),"محیط ثبت شد",true));
+ submit("new-context",v=>act(()=>c.createContext(v.name,contextRooms(v)),"محیط ثبت شد",true));
  form("teacher-rule").instructor.onchange=()=>{ruleKey=null;$("rule-save").disabled=true;$("rule-result").textContent="";};
  $("rule-read").onclick=()=>act(async()=>{const e=form("teacher-rule"),v=await c.readRule(e.instructor.value);ruleKey=e.instructor.value;if(v.record){const a=v.record.availability;if(v.record.eligible.length!==1||a.length<1||a.length>2||a.length===2&&(a[0][1]!==a[1][1]||a[0][2]!==a[1][2])){ruleKey=null;throw Error("Use complete rule editor");}e.course.value=v.record.eligible[0][1];if(a.length){e.day.value=String(a[0][0]);e.start.value=clock(a[0][1]);e.end.value=clock(a[0][2]);}e.day2.value=a.length===2?String(a[1][0]):"";e.cap.value=v.record.maxOccupiedMinutes??"";}},"شرایط خوانده شد");
  submit("teacher-rule",v=>act(()=>c.saveRule(v.instructor,v.course,windows(v),bound(v.cap,10080)),"شرایط ثبت شد",true));

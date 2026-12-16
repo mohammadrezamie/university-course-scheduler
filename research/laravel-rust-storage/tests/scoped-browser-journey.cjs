@@ -243,7 +243,10 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const readPeer=async()=>{await a.locator("#peer-files").click();await wait(a,"انجام شد");await a.locator("#peer-file").selectOption(right.id);await wait(a,"پرونده دوم خوانده شد");};
   await readPeer();
   await submit(a,"shared-offering",{main:ca,other:cb,capacity:"30",seats:"12",otherSeats:"18",program:"A",cohort:"A",otherProgram:"B",otherCohort:"B"},"گروه مشترک ثبت شد");
-  await readPeer();await submit(a,"shared-context",{name:"Shared room context",room:"Shared room",capacity:"30"},"محیط مشترک ثبت شد");
+  await readPeer();
+  await a.locator("#pin-peer").click();await wait(a,"پرونده به فهرست افزوده شد");
+  assert.ok(await a.locator("#pin-peer").isDisabled());
+  await submit(a,"shared-context",{name:"Shared room context",room:"Shared room",capacity:"30"},"محیط مشترک ثبت شد");
   const shared=await a.locator("#offering option").nth(1).getAttribute("value");await a.locator("#offering").selectOption(shared);await wait(a,"گروه خوانده شد");
   await a.locator("#configure-shared").click();await wait(a,"جزء مشترک ثبت شد");
   await a.locator("#offering").selectOption(shared);await wait(a,"گروه خوانده شد");
@@ -287,6 +290,12 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const localId=(await a.locator("#offering option").evaluateAll(xs=>xs.map(x=>x.value))).find(x=>x&&x!==splitId);assert.ok(localId);
   await a.locator("#offering").selectOption(localId);await wait(a,"گروه خوانده شد");await a.locator("#configure-component").click();await wait(a,"جزء ثبت شد");
   const preA=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),preB=await call("file/read",{space:space.id,term:term.id,id:bb.id},mgr);
+  await a.locator("#context-targets summary").click();
+  await a.locator("#batch-source").selectOption(bb.id);
+  await a.locator("#batch-read").click();await wait(a,"گروه‌ها خوانده شدند");
+  await a.locator("#batch-row").selectOption(splitId);
+  await a.locator("#batch-add").click();await wait(a,"گزینه افزوده شد");
+  assert.equal(await a.locator("#batch-plan [name=targets] option").count(),2);
   await a.locator("#batch-plan [name=targets]").selectOption([splitId,localId]);await submit(a,"batch-plan",{newGroups:"0"},"پیشنهاد آماده است");
   const prop=await a.locator("#proposals option").nth(1).getAttribute("value");assert.ok(prop);await a.locator("#proposals").selectOption(prop);assert.ok(await a.locator("#proposal-detail .proposal-rows li").count()>0);if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});await a.locator("#proposal-detail").screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-proposal-review.png")});}await a.locator("#proposal-technical-box summary").focus();await a.keyboard.press("Enter");assert.equal(await a.locator("#proposal-technical-box").getAttribute("open"),"");await a.locator("#apply-plan").click();await wait(a,"پیشنهاد ثبت شد");
   const la=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),lb=await call("file/read",{space:space.id,term:term.id,id:bb.id},mgr),p2={space:space.id,term:term.id,expectedRevision:la.revision,expectedTermRevision:la.termRevision};

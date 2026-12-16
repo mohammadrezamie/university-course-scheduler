@@ -152,9 +152,9 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let external=null;
+  let external=null,contextPeers=[],batchPage=null,batchPicks=[];
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
-  const clearTransient=()=>{external=null;membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clearTransient=()=>{external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -259,14 +259,17 @@
   function sharedPins(o){need(o?.participants?.some(x=>x.file===file.id));const ids=[...new Set(o.participants.map(x=>x.file))];if(ids.length===1)return localPins();if(details.context&&ids.every(id=>details.context.files.some(x=>x.file===id)))return contextPins(ids);const pins=peerPins();need(ids.length===2&&pins.every(p=>ids.includes(p.file)),"Read the other participating file first");return pins;}
   function fullContext(){writable();need(details?.context);return {...base(),context:details.context.id};}
   function fullPins(){return contextPins(details.context.files.map(x=>x.file));}
-  function selectedShared(id){activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.participants.length===2&&new Set(o.participants.map(x=>x.file)).size===2);const pins=fullPins();need(pins.length===2&&o.participants.every(x=>pins.some(p=>p.file===x.file)),"Select a group covering the whole two-file context");return {o,pins};}
+  function selectedShared(id){activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.participants.some(x=>x.file===file.id));const pins=fullPins();need(o.participants.every(x=>pins.some(p=>p.file===x.file)),"Select a group in this context");return {o,pins};}
   async function previewTargets(requested){
    preview=null;const at=fullContext(),pins=fullPins();need(details.policy&&Array.isArray(requested)&&requested.length>=1&&requested.length<=12);
    need(new Set(requested.map(t=>t.offering)).size===requested.length&&requested.every(t=>typeof t.offering==="string"&&Number.isSafeInteger(t.newGroups)&&t.newGroups>=0&&t.newGroups<=12));
    const targets=[];
-   for(const t of requested){activeOffering(t.offering);const v=pinned(await api("offering/read",{...base(),id:t.offering}),at),o=v.offering;
+   for(const t of requested){
+    const picked=batchPicks.find(x=>x.id===t.offering);
+    if(!picked)activeOffering(t.offering);
+    const v=pinned(await api("offering/read",{...base(),id:t.offering}),at),o=v.offering;
     received(o?.id===t.offering&&o.state==="draft"&&o.publicationAllowed===false&&Array.isArray(o.participants)&&o.participants.length>0&&Array.isArray(o.components));
-    const ids=[...new Set(o.participants.map(x=>x.file))];need(ids.includes(file.id)&&ids.every(id=>pins.some(p=>p.file===id)),"Every participant must be active in the context");
+    const ids=[...new Set(o.participants.map(x=>x.file))];need(ids.includes(picked?.sourceFile??file.id)&&ids.every(id=>pins.some(p=>p.file===id)),"Every participant must be active in the context");
     need(o.components.length>0,"Configure delivery components first");targets.push({...t,files:ids});
    }
    const slots=[...new Map(details.policy.policy.templates.map(({day,startMinute,endMinute})=>[day+":"+startMinute+":"+endMinute,{day,startMinute,endMinute}])).values()];
@@ -284,7 +287,7 @@
   async function getOffering(id){preview=null;selectedOffering=null;need(details?.offerings.some(o=>o.id===id));const p=base(),v=pinned(await api("offering/read",{...p,id}),p);received(v.offering?.id===id&&v.offering.publicationAllowed===false&&Array.isArray(v.offering.participants)&&Array.isArray(v.offering.components));selectedOffering=v.offering;return copy(selectedOffering);}
   function sessionInput(o,component,instructor,room,slot){activeOffering(o);need(details.instructors.some(i=>i.id===instructor)&&details.context?.rooms.some(r=>r.id===room));need(selectedOffering?.id===o&&selectedOffering.components.some(x=>x.id===component));const pins=contextPins([file.id,...selectedOffering.participants.map(x=>x.file)]);return {...base(),context:details.context.id,files:pins,offering:o,component,instructorFile:file.id,instructor,room,...slot};}
   function slot(day,start,end){const d=Number(day),a=minute(start),b=minute(end);need(Number.isInteger(d)&&d>=0&&d<=6&&a<b);return {day:d,startMinute:a,endMinute:b};}
-  function adopt(v,steps=1){if(v.revision!==workspace.revision+steps||v.fileRevision!==file.revision+steps){const e=Error("Invalid write acknowledgement; refresh required");e.transport=true;throw e;}workspace.revision=v.revision;file.revision=v.fileRevision;const x=files.find(y=>y.id===file.id);if(x)x.revision=file.revision;fileCursor=null;filePages=[];details=null;clearTransient();return copy(v);}
+  function adopt(v,steps=1,fileSteps=steps){if(v.revision!==workspace.revision+steps||v.fileRevision!==file.revision+fileSteps){const e=Error("Invalid write acknowledgement; refresh required");e.transport=true;throw e;}workspace.revision=v.revision;file.revision=v.fileRevision;const x=files.find(y=>y.id===file.id);if(x)x.revision=file.revision;fileCursor=null;filePages=[];details=null;clearTransient();return copy(v);}
   const rootOnly=()=>need(session&&!stale&&globalRole==="root","Root authority required");
   const membershipScope=()=>{need(session&&!stale&&workspace&&["root","manager"].includes(workspace.role),"Membership administration requires selected authorized workspace");return {space:workspace.id,expectedRevision:workspace.revision};};
   const currentMembers=()=>membershipPage&&workspace&&membershipPage.space===workspace.id&&membershipPage.revision===workspace.revision&&!stale?membershipPage:null;
@@ -295,7 +298,7 @@
   function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
    workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
   }
-  const state=()=>copy({external,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
+  const state=()=>copy({external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -499,7 +502,24 @@
     const part=(pin,course,kind,seats,programLabel,cohortLabel)=>({...pin,course,kind,seats,coverage:"pending",approvalRef:null,approver:null,programLabel,cohortLabel});
     const v=await api("offering/create",{...base(),capacity,participants:[part(pins[0],main,"main",seats,program,cohort),part(pins[1],other,"equivalent",otherSeats,otherProgram,otherCohort)]});return adoptMany(v,pins);
    }),
-   createSharedContext:(name,rooms)=>run(async()=>{need(details&&!details.context&&coord?.peer&&coord.peer.context===null);const pins=peerPins();return adoptMany(await api("teaching/context/create",{...base(),name,files:pins,rooms}),pins);}),
+   pinContextPeer:()=>run(async()=>{
+    writable();
+    const peer=coord?.peer;
+    need(details&&!details.context&&peer&&peer.context===null&&contextPeers.length<99&&
+     !contextPeers.some(x=>x.id===peer.file.id));
+    contextPeers.push(copy(peer.file));
+   }),
+   resetContextPeers:()=>run(async()=>{contextPeers=[];}),
+   createSharedContext:(name,rooms)=>run(async()=>{
+    need(details&&!details.context);
+    let pins;
+    if(contextPeers.length){
+     pins=[...localPins(),...contextPeers.map(x=>({file:x.id,expectedFileRevision:x.revision}))];
+    }else{
+     need(coord?.peer&&coord.peer.context===null);
+     pins=peerPins();
+    }
+    return adoptMany(await api("teaching/context/create",{...base(),name,files:pins,rooms}),pins);}),
    configureSplitComponent:(id,theory100,practical100)=>run(async()=>{activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.components.length===0);const components=splitComponents(o.participants,theory100,practical100),pins=sharedPins(o);return adoptMany(await api("offering/components",{...base(),offering:id,expectedOfferingRevision:o.revision,files:pins,components}),pins);}),
    readSharedRule:instructor=>run(async()=>{need(details?.instructors.some(i=>i.id===instructor));const p=fullContext();rule=null;rule={instructor,record:pinned(await api("teaching/rules/read",{...p,instructorFile:file.id,instructor}),p).rules};return copy(rule);}),
    editContextRule:(instructor,remove,includeOffering,availability,maxOccupiedMinutes)=>run(async()=>{
@@ -541,6 +561,26 @@
    editSession:(id,instructor,room,day,start,end)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&!x.locked&&x.instructorFile===file.id);await getOffering(x.offering);const input=sessionInput(x.offering,x.component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/edit",{id,expectedSessionRevision:x.revision,session:input}),input.files);}),
    changeSession:(id,operation)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&x.instructorFile===file.id&&["lock","unlock","cancel"].includes(operation));const o=await getOffering(x.offering),pins=contextPins([file.id,...o.participants.map(p=>p.file)]);return adoptMany(await api("teaching/session/change",{...base(),context:details.context.id,files:pins,id,expectedSessionRevision:x.revision,operation}),pins);}),
    previewPlan:(offering,newGroups)=>run(()=>previewTargets([{offering,newGroups}])),
+   batchOfferings:(sourceFile,next=false)=>run(async()=>{
+    const pin=fullPins().find(x=>x.file===sourceFile);
+    need(pin);
+    if(next)need(batchPage?.sourceFile===sourceFile&&batchPage.next);
+    const after=next?batchPage.next:null;
+    const p={...base(),...pin};
+    const v=pinned(await api("offering/page",{stamp:p,limit:LIMIT,after}),p,true);
+    received(Array.isArray(v.items)&&v.items.length<=LIMIT&&v.items.every(x=>
+     typeof x.id==="string"&&rev(x.revision)&&Array.isArray(x.courses)));
+    const cursor=checkedCursor(v.nextAfter,after);
+    received(!cursor||cursor===v.items.at(-1)?.id&&cursor>(after??""));
+    batchPage={sourceFile,next:cursor,items:v.items.filter(x=>x.state==="draft"&&x.componentCount>0)};
+   }),
+   pickBatchOffering:id=>run(async()=>{
+    const row=batchPage?.items.find(x=>x.id===id);
+    need(row&&batchPicks.length<12&&!batchPicks.some(x=>x.id===id));
+    batchPicks.push({...copy(row),sourceFile:batchPage.sourceFile});
+    preview=null;
+   }),
+   clearBatch:()=>run(async()=>{batchPicks=[];batchPage=null;preview=null;}),
    previewBatch:targets=>run(()=>previewTargets(targets)),
    applyPlan:id=>run(async()=>{need(preview?.value.proposals.some(p=>p.proposal===id&&p.assignments.length>0));
     const {plan,targets}=preview,candidate=preview.value.proposals.find(p=>p.proposal===id),{delta,groups}=planDeltas(plan.files,targets,candidate.assignments);
@@ -548,7 +588,8 @@
     received(v.proposal===id&&v.publicationAllowed===false&&v.termRevision===term.revision&&v.revision===workspace.revision+steps&&Array.isArray(v.sessions)&&v.sessions.length===candidate.assignments.length&&Array.isArray(v.createdOfferings)&&v.createdOfferings.length===groups.length&&new Set(v.createdOfferings).size===groups.length&&v.files&&!Array.isArray(v.files)&&Object.keys(v.files).length===plan.files.length&&plan.files.every(p=>v.files[p.file]===p.expectedFileRevision+delta.get(p.file)));
     const cloned=new Map(groups.map((g,i)=>[g,v.createdOfferings[i]])),seen=new Set();
     for(let i=0;i<v.sessions.length;i++){const s=v.sessions[i],a=candidate.assignments[i],x=a.assignment;received(s&&typeof s.id==="string"&&!seen.has(s.id)&&s.offering===(a.newGroup?cloned.get(x.target):a.template)&&s.instructorFile===x.instructorFile&&s.instructor===x.instructor&&s.room===x.room&&s.day===x.slot.day&&s.startMinute===x.slot.startMinute&&s.endMinute===x.slot.endMinute&&s.state==="draft"&&s.publicationAllowed===false&&(!a.newGroup?s.component===a.sourceComponent:typeof s.component==="string"));seen.add(s.id);}
-    received(delta.get(file.id)===steps);for(const f of files)if(Object.hasOwn(v.files,f.id))f.revision=v.files[f.id];return adopt({...v,fileRevision:v.files[file.id]},steps);
+    for(const f of files)if(f.id!==file.id&&Object.hasOwn(v.files,f.id))f.revision=v.files[f.id];
+    return adopt({...v,fileRevision:v.files[file.id]},steps,delta.get(file.id));
    }),
    history:(cursor=null)=>run(async()=>{
     need(session&&!stale&&workspace&&["root","member"].includes(globalRole));const p={space:workspace.id,expectedRevision:workspace.revision};
