@@ -30,6 +30,11 @@ async function main(){
     assert.deepEqual(await page.locator("footer .partner-marks img").evaluateAll(es=>es.map(e=>e.getAttribute("src").split("/").at(-1))),expectedMarks);
     assert.ok(await page.locator("header img,footer img").evaluateAll(es=>es.every(e=>e.complete&&e.naturalWidth>0)));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"landing overflow "+width);
+    assert.deepEqual(await page.locator("#public-nav a").evaluateAll(es=>es.map(e=>e.getAttribute("href"))),["/#features","/#workflow","/#about","/#privacy","/login"]);
+    assert.ok(await page.locator("#public-nav a").evaluateAll(es=>es.every(e=>e.getBoundingClientRect().height>=44)));
+    const brandLayout=await page.locator(".site-footer").evaluate(e=>{const rect=s=>e.querySelector(s).getBoundingClientRect(),brand=rect(".footer-brand .brand img"),partners=rect(".footer-partners"),copy=rect(".footer-copyright");return {primary:brand.height,partnerHeights:[...e.querySelectorAll(".partner-marks img")].map(x=>x.getBoundingClientRect().height),ordered:brand.bottom<=partners.top&&partners.bottom<=copy.top,owners:e.querySelector(".footer-copyright").textContent};});
+    assert.ok(brandLayout.ordered&&brandLayout.partnerHeights.length===6&&brandLayout.partnerHeights.every(h=>h>0&&h<=30&&brandLayout.primary>=2*h),"Footer ownership hierarchy "+width);
+    for(const owner of ["مرکز تحقیقات هوش مصنوعی و تحلیل داده‌ها","دانشگاه آزاد اسلامی واحد علوم و تحقیقات","شرکت تکین نوآوران آینده"])assert.ok(brandLayout.owners.includes(owner));
     const cta=page.locator("#hero-login");await page.locator("#main").focus();let reached=false;
     for(let i=0;i<30;i++){await page.keyboard.press("Tab");if(await cta.evaluate(e=>document.activeElement===e)){reached=true;break;}}
     assert.ok(reached,"landing CTA keyboard navigation "+width);assert.ok(await cta.evaluate(e=>e.matches(":focus-visible")));
