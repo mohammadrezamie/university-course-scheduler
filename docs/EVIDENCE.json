@@ -2202,8 +2202,8 @@
       "id": "planner-identity-quality-parity-candidate",
       "decision": "VC-017",
       "pr": 135,
-      "head": "5f74bea807156cf01078c3ac4c795945f45d0cb1",
-      "status": "pending",
+      "head": "5150e0a71570cf7e29b5c0ac4344079620faced3",
+      "status": "passed",
       "runs": [
         {
           "id": "49670234341",
@@ -2324,11 +2324,26 @@
           "id": "49679445565",
           "outcome": "failed",
           "scope": "Exact-head Rust: 53 tests passed; process completed 5/5 groups and per-proposal Node/Rust metric/rank checks; final Node/Rust best-plan minimum differed, revealing partial-state ranking mismatch (Rust complete targets/new-only coverage vs Node assignment count/baseline-inclusive coverage)"
+        },
+        {
+          "id": "49681465915",
+          "outcome": "passed",
+          "scope": "Exact-head Node 22.24.0/26.15.0 synthetic pilot and Chromium"
+        },
+        {
+          "id": "49681465908",
+          "outcome": "passed",
+          "scope": "Exact-head documentation and evidence consistency"
+        },
+        {
+          "id": "49681465893",
+          "outcome": "passed",
+          "scope": "55 locked Rust tests, browser contract, actual 205-file/18-context/210-session process, five-editor workload, encrypted backup/verify/restore, exact all-report readback and independent synthetic executable package/browser journey"
         }
       ],
-      "scope": "Unmerged research candidate: globally unique instructor identity across eligible files, direct-measured section-weighted and weighted-manual-policy Node/Rust quality objective",
-      "limitations": "5f74bea passed 53 Rust tests and complete demand/per-proposal audit; best-plan minimum parity failed. 5d50957 attempted baseline coverage and assignment count alignment. Follow-up preserves complete physical groups, deduplicates baseline coverage and uses scarcity-first target order with analytic fixture regressions. Exact new CI, full 205-file workload, resource measurements, encrypted restore and independent review remain open; no production authorization.",
-      "next": "Verify the scarcity-first bounded search under both request orders against analytic optimum 46.8/50/19.2 and unchanged Node reference; preserve multi-component completion objective, then integrated full-term workload, artifact inspection and independent review.",
+      "scope": "Unmerged research candidate PR #135; globally unique instructor identity across eligible files, section-weighted direct-measured quality parity, complete-physical-group scarcity-first bounded search, 205-file/18-context/210-session workload, five-editor rollback, encrypted restore and exact report readback. Common Node/Rust best plan matches analytic 46.8/50/19.2 oracle. Candidate artifact 16947650571 (29 files, debug build, publicationAllowed=false); outer ZIP SHA-256 ae5d509e290564c0e272694a28417430184f7e472f7c0ccc8ff5d8823fff0e9a, inner TAR SHA-256 f7a1a613e96036dbb97e8dfe39c213dcddf34fd5db6501286cc8a183416e67eb, binary SHA-256 e81654ffa648cdfa50a6d5b6d0627dd79d1303ac6f3cf361b632024be064e451. Visual artifact 16947301034 SHA-256 91bc998f3a5b9181566c7ed6405c60c67af7fea0a92d54a7949f306b1fc76179.",
+      "limitations": "Synthetic debug build and synthetic records only; no production SLA or institutional approval. The 18 contexts are independent, not a joint cross-context optimizer. Node pure-solver and Rust authenticated HTTP CPU/latency/RSS measurements have different boundaries and must not be interpreted as direct speed equivalence. The candidate artifact explicitly sets publicationAllowed=false. PR #135 remains draft, no independent PR review has been submitted/requested, and issue #111 remains open until independent review and merge. No production authorization.",
+      "next": "Obtain independent review of the exact 5150e0a code, tests, objective, evidence and artifact; address any review findings and rerun exact-head CI. Only after approval merge PR #135 with Closes #111, verify GitHub closes #111 and update the live issue dashboard. Keep production/security, institutional academic approval, private device/print acceptance and joint cross-context semantics as separate release gates.",
       "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
     }
   ]
