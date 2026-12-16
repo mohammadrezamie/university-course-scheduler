@@ -154,6 +154,15 @@ jobs:
         run: |
           cargo +1.100.1 build --locked --manifest-path research/laravel-rust-storage/Cargo.toml
           VAHEDCHI_TYPED_UI_DIR="$RUNNER_TEMP/vahedchi-typed/dist" node research/laravel-rust-storage/tests/process-smoke.cjs research/laravel-rust-storage/target/debug/vahedchi-laravel-storage-research
+      - name: Exercise actual encrypted cross-device recovery with the exact built binary
+        timeout-minutes: 5
+        env:
+          TMPDIR: /tmp
+        run: |
+          set -eu
+          binary="$(realpath research/laravel-rust-storage/target/debug/vahedchi-laravel-storage-research)"
+          digest="$(sha256sum "$binary" | cut -d ' ' -f 1)"
+          python3 tests/test_scoped_recovery_process.py --binary "$binary" --binary-sha256 "$digest"
       - name: Assemble and independently exercise exact synthetic candidate package
         env:
           VAHEDCHI_EXPECTED_TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
