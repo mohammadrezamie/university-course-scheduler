@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+
+### First integrated checks and corrections
+
+Exact validation head `230fb23e18a676278f779813e8ae4a393bd42977`: [scoped contract and typed build](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49697474523) passed, docs 49697474505, migration inventory 49697474550 and shared header 49697474620 passed. Both Node versions ran the full unit suite successfully but [generated artifact check 49697474651](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49697474651) failed because the demo and Apps Script bundle still used the old education-report source. Both were regenerated with the committed build scripts using exact checked-in inputs (virtual filesystem; no generated-file hand edit). The diff is only the expected three additions/one deletion in each generated file. The actual Chromium synthetic gateway also omitted nine newly integrated routes that the explicit client allowlist and Rust routes support; add those exact routes, preserving the existing origin/cookie/body checks. The browser test source parses; actual integrated replay remains pending. Keep the original in-flight Rust qualification intact. No issue closure or release authorization.
+
 ## Integrated V1 validation — post VC-018
 
 Owner requested continuation after Codex exhausted its allocation. Preserve original implementation head `5658e4161c3c58f0e80fafad65cbb6796a0a6813` (23 commits, 70 changed files relative to main). Validation branch `validation/v1-integrated` resumes tests and fixes; no production activation or acceptance waiver. Expand the existing fast browser-contract lane to execute the entire newly added `test:scoped-contracts` suite, including signed review, release, notices and recovery fixtures, while typed build and Rust qualification run in their established lanes. Exact integrated results pending. 17/25 delivery issues closed; all eight remaining gates open. The public landing page and premium header/footer remain explicit UI work after backend functional qualification. No deadline.
