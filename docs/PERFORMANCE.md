@@ -1,5 +1,10 @@
 # Zero-cost performance engineering plan
 
+## Fixed-viewport UX measurement — #116 / #6
+
+Exact predecessor `9cfa94d0e0a8545a430f3a4b148082e7946e7785` passed all nine distinct CI categories, 57 Rust tests, both extracted browser replays and strict separate-build reproducibility. The predecessor journey layout-shift value 0.329006 included viewport resizing, so it does not demonstrate the <=0.1 CLS target. Add fresh 390x900 and 1440x900 browser contexts in the authenticated synthetic journey, separately record initial public landing and login-to-manager navigation/report/filter interaction, reject resize-contaminated samples, use session-window CLS and trusted browser Event Timing interaction IDs. Report conservative maximum duration (16 ms observer threshold) separately from network-inclusive preview duration and from field INP. Report LCP <=2500 ms, CLS <=0.1 and interaction upper estimate <=200 ms as individual booleans; any missing measurement invalidates the fixture, any target miss remains explicitly unaccepted. Existing visual matrix and functional assertions remain. No production dependency, source runtime, schema or release permission change. New-head browser and full CI pending; no field metrics, independent review or issue closure claimed. 17/25 bounded delivery issues closed by count. The new test is not a waiver of UX acceptance.
+
+
 Status: initial Apps Script one-call bootstrap implemented in source; CI pending, actual service latency not measured. Execution tracker: [issue #6](https://github.com/mohammadrezamie/university-course-scheduler/issues/6).
 
 ## Constraints and ownership

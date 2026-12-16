@@ -194,9 +194,87 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
    filterProfiles.push({mode,viewportWidth:390,routeCalls:observations.length-before,gridMounted:await a.locator("#agenda-grid .agenda-col").count(),...summaryStats(samples)});
   }
   const reportSamples=[];for(let i=0;i<5;i++){const before=observations.length,start=performance.now();const [response]=await Promise.all([a.waitForResponse(r=>r.url().endsWith("/scoped/v1/report/snapshot")&&r.request().method()==="POST"),a.locator("#report").click()]);assert.equal(response.status(),200);await wait(a,"گزارش پیش‌نویس دریافت شد");await a.locator("#report").waitFor({state:"visible"});await a.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));assert.equal(await a.locator("#agenda-mode").inputValue(),"list");assert.equal(await a.locator("#agenda-grid .agenda-col").count(),0);assert.equal(observations.length-before,1,"Student preview must use exactly one scoped request");reportSamples.push(performance.now()-start);}
+  // Separate fixed-viewport lab documents: never mix resize samples with CLS.
+  // Event Timing records trusted interactions, not synthetic dispatch or network waits.
+  const fixedViewportProfiles=[];
+  for(const width of [390,1440]){
+   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:900}});
+   try{
+    const page=await context.newPage();
+    await page.addInitScript(()=>{
+     const entries={lcp:[],shifts:[],events:[]},observers=[];
+     const supported=PerformanceObserver.supportedEntryTypes;
+     for(const [type,key] of [["largest-contentful-paint","lcp"],["layout-shift","shifts"],["event","events"]]){
+      if(!supported.includes(type))continue;
+      const collect=list=>{for(const e of list){
+       if(key==="lcp")entries.lcp.push(e.startTime);
+       if(key==="shifts"&&!e.hadRecentInput)entries.shifts.push([e.startTime,e.value]);
+       if(key==="events"&&e.interactionId>0)entries.events.push([e.interactionId,e.duration]);
+      }};
+      const observer=new PerformanceObserver(list=>collect(list.getEntries()));
+      observer.observe({type,buffered:true,...(type==="event"?{durationThreshold:16}:{})});
+      observers.push([observer,collect]);
+     }
+     let resized=false;addEventListener("resize",()=>{resized=true;});
+     window.readFixedLab=()=>{
+      for(const [observer,collect] of observers)collect(observer.takeRecords());
+      let first=-Infinity,last=-Infinity,total=0,cls=0;
+      for(const [time,value] of [...entries.shifts].sort((a,b)=>a[0]-b[0])){
+       if(time-last>=1000||time-first>=5000){first=time;total=0;}
+       total+=value;last=time;cls=Math.max(cls,total);
+      }
+      const interactions=new Map();
+      for(const [id,duration] of entries.events)interactions.set(id,Math.max(interactions.get(id)||0,duration));
+      const count=performance.interactionCount;
+      // The maximum observed duration (or threshold for sub-threshold events) is
+      // a conservative lab upper estimate, not the field INP percentile.
+      const supportedTiming=supported.includes("event")&&Number.isInteger(count)&&count>0;
+      const maxInteractionMs=supportedTiming?Math.max(16,...interactions.values()):null;
+      return {viewportWidth:innerWidth,viewportHeight:innerHeight,resized,
+       lcpMs:entries.lcp.at(-1)??null,cls:supported.includes("layout-shift")?cls:null,
+       shiftEntries:entries.shifts.length,interactionCount:supportedTiming?count:null,
+       observedInteractions:interactions.size,maxInteractionMs,
+       eventDurationThresholdMs:16};
+     };
+    });
+    await page.goto("https://example.invalid/");
+    await page.evaluate(()=>document.fonts.ready);
+    await page.locator("#hero-login").waitFor();
+    await page.waitForTimeout(1000);
+    const landing=await page.evaluate(()=>window.readFixedLab());
+    await loginUI(page,g.username,password);
+    await select(page,id);
+    await page.locator("#report").click();await wait(page,"گزارش پیش‌نویس دریافت شد");
+    const day=page.locator("#agenda-day");
+    await day.focus();
+    for(let i=0;i<6;i++){
+     await page.keyboard.press(i%2?"Home":"End");
+     await page.keyboard.press("Enter");
+     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    }
+    await day.selectOption("all");
+    await page.locator("#report").click();await wait(page,"گزارش پیش‌نویس دریافت شد");
+    await page.evaluate(()=>document.fonts.ready);
+    await page.waitForTimeout(1000);
+    const workspace=await page.evaluate(()=>window.readFixedLab());
+    for(const sample of [landing,workspace]){
+     assert.equal(sample.viewportWidth,width);assert.equal(sample.viewportHeight,900);
+     assert.equal(sample.resized,false,"Fixed-viewport evidence invalidated by resize");
+     assert.ok(Number.isFinite(sample.lcpMs)&&sample.lcpMs>0);
+     assert.ok(Number.isFinite(sample.cls)&&sample.cls>=0);
+    }
+    assert.ok(Number.isInteger(workspace.interactionCount)&&workspace.interactionCount>0);
+    assert.ok(Number.isFinite(workspace.maxInteractionMs));
+    const targets={landingLcp:landing.lcpMs<=2500,landingCls:landing.cls<=.1,
+     workspaceLcp:workspace.lcpMs<=2500,workspaceCls:workspace.cls<=.1,
+     interactionUpperEstimate:workspace.maxInteractionMs<=200};
+    fixedViewportProfiles.push({width,landing,workspace,targets,targetsMet:Object.values(targets).every(Boolean)});
+    // Closing this separate browser context does not invalidate the original manager session.
+   }finally{await context.close();}
+  }
   const journey=await a.evaluate(()=>window.syntheticMetrics);
   assert.ok(journey.lcpMs>0&&journey.largestShiftWindow>=0&&journey.maxTaskMs>=0);
-  const profile={journey,journeyScope:"Manager navigation through report preview including viewport changes, lab observations only",syntheticOnly:true,renderer:typedDir?"typed":"native",browser:browser.version(),fixtureSessions:2,measurementBoundary:"390px local synthetic HTTPS; filter change dispatch through two animation frames, report Playwright click through response/render and two animation frames; not INP or production capacity",filters:filterProfiles,reportPreview:{routeCallsPerSample:1,...summaryStats(reportSamples)}};
+  const profile={fixedViewportProfiles,fixedViewportBoundary:"Two separate fixed-viewport lab documents per width; landing and login-to-manager journey; max Event Timing duration is a conservative lab estimate, not field INP; target misses remain explicit and block UX acceptance",journey,journeyScope:"Manager navigation through report preview including viewport changes, lab observations only",syntheticOnly:true,renderer:typedDir?"typed":"native",browser:browser.version(),fixtureSessions:2,measurementBoundary:"390px local synthetic HTTPS; filter change dispatch through two animation frames, report Playwright click through response/render and two animation frames; not INP or production capacity",filters:filterProfiles,reportPreview:{routeCallsPerSample:1,...summaryStats(reportSamples)}};
   console.log("Scoped browser performance "+JSON.stringify(profile));if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});fs.writeFileSync(path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-performance-"+profile.renderer+".json"),JSON.stringify(profile,null,2)+"\n");}
   await a.locator("#agenda-mode").selectOption("both");if(measurementViewport)await a.setViewportSize(measurementViewport);
   const oldViewport=a.viewportSize();for(const width of [320,390,768,1440]){await a.setViewportSize({width,height:900});await a.locator("#overview").scrollIntoViewIfNeeded();assert.equal(await a.locator("footer img").count(),7);assert.ok(await a.locator("footer").evaluate(e=>{const b=e.querySelector(".footer-brand .brand img").getBoundingClientRect(),p=e.querySelector(".footer-partners").getBoundingClientRect(),c=e.querySelector(".footer-copyright").getBoundingClientRect();return b.bottom<=p.top&&p.bottom<=c.top&&[...e.querySelectorAll(".partner-marks img")].every(x=>x.getBoundingClientRect().height<=30&&b.height>=2*x.getBoundingClientRect().height);}));assert.equal(await a.locator("#overview-metrics > div").count(),4);assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Unexpected document horizontal overflow at "+width);await a.locator("#agenda-heading").scrollIntoViewIfNeeded();await a.locator(".timeline-scroll").focus();assert.equal(await a.locator(".timeline-scroll").evaluate(e=>e===document.activeElement),true);const axis=await a.locator(".agenda-axis .axis-start").count();if(axis)assert.ok(await a.locator(".agenda-axis .axis-start").evaluate(e=>e.getBoundingClientRect().top>=e.parentElement.getBoundingClientRect().top-1),"First clock label clipped");if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});await a.screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-agenda-"+width+".png")});await a.locator("#agenda").screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-agenda-panel-"+width+".png")});}}if(oldViewport)await a.setViewportSize(oldViewport);await a.emulateMedia({reducedMotion:"reduce"});assert.equal(await a.locator("#agenda").evaluate(e=>getComputedStyle(e).scrollBehavior),"auto");assert.equal(await a.locator("#report").evaluate(e=>getComputedStyle(e).transitionDuration),"0s");await a.locator(".agenda-list-link").focus();await a.keyboard.press("Enter");assert.equal(await a.locator("#agenda-list").evaluate(e=>document.activeElement===e),true);await a.emulateMedia({reducedMotion:"no-preference"});assert.match(await a.locator("#report").evaluate(e=>getComputedStyle(e).transitionDuration),/0\.12s/);const nav=a.locator(".section-nav a[href=\"#reports-heading\"]");await nav.focus();await a.keyboard.press("Enter");assert.equal(await nav.getAttribute("aria-current"),"location");assert.equal(await a.locator("#reports-heading").evaluate(e=>e===document.activeElement),true);const contrast=await a.locator("#report").evaluate(e=>{const s=getComputedStyle(e),lum=v=>{const rgb=v.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];};const a=lum(s.color),b=lum(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);});assert.ok(contrast>=4.5,"Report action text contrast below 4.5:1");
