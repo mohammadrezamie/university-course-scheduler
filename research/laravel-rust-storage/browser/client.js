@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -173,9 +173,9 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[];
+  let manualPage=null,groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[];
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
-  const clearTransient=()=>{groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clearTransient=()=>{manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -281,6 +281,15 @@
   function fullContext(){writable();need(details?.context);return {...base(),context:details.context.id};}
   function fullPins(){return contextPins(details.context.files.map(x=>x.file));}
   function selectedShared(id){activeOffering(id);const o=selectedOffering;need(o?.id===id&&o.participants.some(x=>x.file===file.id));const pins=fullPins();need(o.participants.every(x=>pins.some(p=>p.file===x.file)),"Select a group in this context");return {o,pins};}
+  function policySlots(indices){
+   let slots=[...new Map(details.policy.policy.templates.map(({day,startMinute,endMinute})=>[day+":"+startMinute+":"+endMinute,{day,startMinute,endMinute}])).values()];
+   if(indices?.length){
+    need(new Set(indices).size===indices.length&&indices.every(i=>Number.isSafeInteger(i)&&i>=0&&i<slots.length));
+    slots=indices.map(i=>slots[i]);
+   }
+   need(slots.length>=1&&slots.length<=32,"Too many distinct policy slots for one bounded run");
+   return slots;
+  }
   async function previewTargets(requested,indices){
    preview=null;const at=fullContext(),pins=fullPins();need(details.policy&&Array.isArray(requested)&&requested.length>=1&&requested.length<=12);
    need(new Set(requested.map(t=>t.offering)).size===requested.length&&requested.every(t=>typeof t.offering==="string"&&Number.isSafeInteger(t.newGroups)&&t.newGroups>=0&&t.newGroups<=12));
@@ -293,12 +302,7 @@
     const ids=[...new Set(o.participants.map(x=>x.file))];need(ids.includes(picked?.sourceFile??file.id)&&ids.every(id=>pins.some(p=>p.file===id)),"Every participant must be active in the context");
     need(o.components.length>0,"Configure delivery components first");targets.push({...t,files:ids});
    }
-   let slots=[...new Map(details.policy.policy.templates.map(({day,startMinute,endMinute})=>[day+":"+startMinute+":"+endMinute,{day,startMinute,endMinute}])).values()];
-   if(indices?.length){
-    need(new Set(indices).size===indices.length&&indices.every(i=>Number.isSafeInteger(i)&&i>=0&&i<slots.length));
-    slots=indices.map(i=>slots[i]);
-   }
-   need(slots.length>=1&&slots.length<=32,"Too many distinct policy slots for one bounded run");
+   const slots=policySlots(indices);
    const plan={...at,files:pins,targets:requested.map(({offering,newGroups})=>({offering,newGroups})),slots};
    const value=pinned(await api("plan/preview",plan),plan);received(value.publicationAllowed===false&&Array.isArray(value.proposals));
    for(const candidate of value.proposals){received(typeof candidate.proposal==="string"&&Array.isArray(candidate.assignments));if(candidate.assignments.length)planDeltas(pins,targets,candidate.assignments);}
@@ -310,7 +314,17 @@
   function adoptLocal(v,steps=1){received(Number.isSafeInteger(steps)&&steps>0);const map=Array.isArray(v.files)?Object.fromEntries(v.files.map(x=>[x.file,x.revision])):v.files;
    received(map&&Object.keys(map).length===1&&map[file.id]===file.revision+steps&&v.revision===workspace.revision+steps);return adopt({...v,fileRevision:map[file.id]},steps);}
   async function getOffering(id){preview=null;selectedOffering=null;need(details?.offerings.some(o=>o.id===id));const p=base(),v=pinned(await api("offering/read",{...p,id}),p);received(v.offering?.id===id&&v.offering.publicationAllowed===false&&Array.isArray(v.offering.participants)&&Array.isArray(v.offering.components));selectedOffering=v.offering;return copy(selectedOffering);}
-  function sessionInput(o,component,instructor,room,slot){activeOffering(o);need(details.instructors.some(i=>i.id===instructor)&&details.context?.rooms.some(r=>r.id===room));need(selectedOffering?.id===o&&selectedOffering.components.some(x=>x.id===component));const pins=contextPins([file.id,...selectedOffering.participants.map(x=>x.file)]);return {...base(),context:details.context.id,files:pins,offering:o,component,instructorFile:file.id,instructor,room,...slot};}
+  function sessionInput(o,component,instructor,room,slot,prior=null){
+   activeOffering(o);
+   need(details.context?.rooms.some(r=>r.id===room));
+   need(selectedOffering?.id===o&&selectedOffering.components.some(x=>x.id===component));
+   const choice=manualPage?.component===component&&manualPage.plan.targets[0].offering===o?
+    manualPage.items.find(x=>x.instructor===instructor):null;
+   need(choice||prior?.instructor===instructor||details.instructors.some(i=>i.id===instructor));
+   const instructorFile=prior?.instructor===instructor?prior.instructorFile:choice?.instructorFile??file.id;
+   const pins=contextPins([instructorFile,...(prior?[prior.instructorFile]:[]),...selectedOffering.participants.map(x=>x.file)]);
+   return {...base(),context:details.context.id,files:pins,offering:o,component,instructorFile,instructor,room,...slot};
+  }
   function slot(day,start,end){const d=Number(day),a=minute(start),b=minute(end);need(Number.isInteger(d)&&d>=0&&d<=6&&a<b);return {day:d,startMinute:a,endMinute:b};}
   function adopt(v,steps=1,fileSteps=steps){if(v.revision!==workspace.revision+steps||v.fileRevision!==file.revision+fileSteps){const e=Error("Invalid write acknowledgement; refresh required");e.transport=true;throw e;}workspace.revision=v.revision;file.revision=v.fileRevision;const x=files.find(y=>y.id===file.id);if(x)x.revision=file.revision;fileCursor=null;filePages=[];details=null;clearTransient();return copy(v);}
   const rootOnly=()=>need(session&&!stale&&globalRole==="root","Root authority required");
@@ -323,7 +337,7 @@
   function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
    workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
   }
-  const state=()=>copy({groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
+  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -516,7 +530,7 @@
     received(v.offering?.id===o.id&&v.institutionApproved===false&&v.publicationAllowed===false);
     return adoptMany(v,pins);
    }),
-   readOffering:id=>run(async()=>{if(id===null){selectedOffering=null;preview=null;return null;}return getOffering(id);}),
+   readOffering:id=>run(async()=>{manualPage=null;if(id===null){selectedOffering=null;preview=null;return null;}return getOffering(id);}),
    clearPreview:()=>{need(!busy);preview=null;},
    peerFiles:()=>run(()=>peerFiles()),
    peerNextFiles:()=>run(()=>{need(coord?.cursor);return peerFiles(coord.cursor);}),
@@ -606,6 +620,27 @@
    readRule:instructor=>run(async()=>{need(details?.instructors.some(i=>i.id===instructor));const p=localContext();rule=null;rule={instructor,record:pinned(await api("teaching/rules/read",{...p,instructorFile:file.id,instructor}),p).rules};return copy(rule);}),
    saveRule:(instructor,course,availability,maxOccupiedMinutes)=>run(async()=>{need(rule?.instructor===instructor&&details.courses.some(x=>x.id===course));if(rule.record){const a=rule.record.availability;need(rule.record.eligible.length===1&&a.length>=1&&a.length<=2&&(a.length===1||a[0][1]===a[1][1]&&a[0][2]===a[1][2]),"Use complete rule editor");}return adoptLocal(await api(rule.record?"teaching/rules/change":"teaching/rules/create",{...localContext(),files:localPins(),instructorFile:file.id,instructor,eligible:[{file:file.id,course}],availability,maxOccupiedMinutes}));}),
    savePolicy:(course,reference,theoryMinutes,practicalMinutes,gap,slots,minimumDirectQuality,requireKnownCreditCap)=>run(async()=>{const x=details?.courses.find(x=>x.id===course);need(!details?.policy,"Existing policy is read-only in this limited editor");need(x&&theoryMinutes>0&&practicalMinutes>0&&gap!==null);const t=x.theory100*theoryMinutes/100,p=x.practical100*practicalMinutes/100;need(Number.isInteger(t)&&Number.isInteger(p)&&(gap===0||t>0&&p>0));const templates=slots.map(({day,startMinute})=>{let at=startMinute;const segments=[],breaks=[];if(t){segments.push({startMinute:at,endMinute:at+t,kind:"theory"});at+=t;}if(gap){breaks.push({startMinute:at,endMinute:at+gap});at+=gap;}if(p){segments.push({startMinute:at,endMinute:at+p,kind:"practical"});at+=p;}need(at<=1440);return {day,startMinute,endMinute:at,theory100:x.theory100,practical100:x.practical100,segments,breaks};});return adoptLocal(await api("teaching/policy/save",{...localContext(),files:localPins(),expectedPolicyRevision:details.policy?.revision??0,policy:{evidenceReference:reference,minutesPerTheoryCredit:theoryMinutes,minutesPerPracticalCredit:practicalMinutes,requireKnownCreditCap,minimumDirectQuality,templates,cohorts:[]}}));}),
+   manualOptions:(component,indices,more=false)=>run(async()=>{
+    const o=selectedOffering;
+    activeOffering(o.id);
+    need(o.components.some(x=>x.id===component)&&details.policy);
+    const plan={...fullContext(),files:fullPins(),targets:[{offering:o.id,newGroups:0}],slots:policySlots(indices)};
+    const offset=more?manualPage?.nextOffset:0;
+    if(more)need(offset&&manualPage.component===component&&JSON.stringify(plan)===JSON.stringify(manualPage.plan));
+    manualPage=null;
+    const v=pinned(await api("plan/options",{plan,component,offset}),plan);
+    received(v.component===component&&v.termRevision===plan.expectedTermRevision&&v.publicationAllowed===false&&
+     v.resourceBooking===false&&Array.isArray(v.items)&&v.items.length<=25&&Number.isSafeInteger(v.total)&&
+     v.total>=offset+v.items.length&&v.total<=50000&&Array.isArray(v.demand)&&v.diagnostic?.template===o.id&&
+     (v.nextOffset===null?v.total===offset+v.items.length:v.nextOffset===offset+25&&v.items.length===25&&v.total>v.nextOffset));
+    for(const x of v.items){
+     received(plan.files.some(p=>p.file===x.instructorFile)&&typeof x.instructor==="string"&&typeof x.name==="string"&&
+      details.context.rooms.some(r=>r.id===x.room)&&plan.slots.some(t=>t.day===x.slot.day&&
+       t.startMinute===x.slot.startMinute&&t.endMinute===x.slot.endMinute));
+    }
+    manualPage={...v,plan};
+   }),
+   clearManualOptions:()=>{need(!busy);manualPage=null;},
    previewSession:(o,component,instructor,room,day,start,end)=>run(async()=>{
     const input=sessionInput(o,component,instructor,room,slot(day,start,end));
     const v=pinned(await api("teaching/session/preview",input),input);
@@ -613,8 +648,8 @@
     return copy(v);
    }),
    createSession:(o,component,instructor,room,day,start,end)=>run(async()=>{const input=sessionInput(o,component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/create",input),input.files);}),
-   editSession:(id,instructor,room,day,start,end)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&!x.locked&&x.instructorFile===file.id);await getOffering(x.offering);const input=sessionInput(x.offering,x.component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/edit",{id,expectedSessionRevision:x.revision,session:input}),input.files);}),
-   changeSession:(id,operation)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&x.instructorFile===file.id&&["lock","unlock","cancel"].includes(operation));const o=await getOffering(x.offering),pins=contextPins([file.id,...o.participants.map(p=>p.file)]);return adoptMany(await api("teaching/session/change",{...base(),context:details.context.id,files:pins,id,expectedSessionRevision:x.revision,operation}),pins);}),
+   editSession:(id,instructor,room,day,start,end)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&!x.locked);await getOffering(x.offering);const input=sessionInput(x.offering,x.component,instructor,room,slot(day,start,end),x);return adoptMany(await api("teaching/session/edit",{id,expectedSessionRevision:x.revision,session:input}),input.files);}),
+   changeSession:(id,operation)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&["lock","unlock","cancel"].includes(operation));const o=await getOffering(x.offering),pins=contextPins([x.instructorFile,...o.participants.map(p=>p.file)]);return adoptMany(await api("teaching/session/change",{...base(),context:details.context.id,files:pins,id,expectedSessionRevision:x.revision,operation}),pins);}),
    previewPlan:(offering,newGroups,indices)=>run(()=>previewTargets([{offering,newGroups}],indices)),
    batchOfferings:(sourceFile,next=false)=>run(async()=>{
     const pin=fullPins().find(x=>x.file===sourceFile);

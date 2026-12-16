@@ -2,6 +2,21 @@
   "openapi": "3.1.0",
   "info": {"title": "Scoped draft session preview", "version": "1.0.0"},
   "paths": {
+    "/scoped/v1/plan/options": {
+      "post": {
+        "security": [{"session": []}],
+        "description": "Read unranked feasible combinations for one existing offering component. Use all active context file revisions. Reuse an identical plan for the next offset. No scores, reservation or write.",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/OptionsPage"}}}},
+        "responses":{
+          "200":{"description":"Up to 25 options plus per-course remaining and excess demand, unknown limits and stage-local diagnostics","content":{"application/json":{"schema":{"$ref":"#/components/schemas/OptionsResult"}}}},
+          "401":{"description":"Session required"},
+          "403":{"description":"Forbidden origin or archived scope"},
+          "404":{"description":"Missing or inaccessible scope or component"},
+          "409":{"description":"Stale revision or inconsistent active policy"},
+          "422":{"description":"Invalid input, page or workload bound"}
+        }
+      }
+    },
     "/scoped/v1/teaching/session/preview": {
       "post": {
         "security": [{"session": []}],
@@ -22,6 +37,42 @@
   "components": {
     "securitySchemes": {"session": {"type": "apiKey", "in": "cookie", "name": "__Host-vahedchi-research"}},
     "schemas": {
+      "Slot":{
+        "type":"object","additionalProperties":false,"required":["day","startMinute","endMinute"],
+        "properties":{"day":{"type":"integer","minimum":0,"maximum":6},"startMinute":{"type":"integer","minimum":0,"maximum":1439},"endMinute":{"type":"integer","minimum":1,"maximum":1440}}
+      },
+      "OptionsPage":{
+        "type":"object","additionalProperties":false,"required":["plan","component","offset"],
+        "properties":{
+          "component":{"type":"string"},"offset":{"type":"integer","minimum":0,"maximum":49999,"multipleOf":25},
+          "plan":{"type":"object","additionalProperties":false,
+            "required":["space","term","context","expectedRevision","expectedTermRevision","files","targets","slots"],
+            "properties":{
+              "space":{"type":"string"},"term":{"type":"string"},"context":{"type":"string"},
+              "expectedRevision":{"$ref":"#/components/schemas/Revision"},"expectedTermRevision":{"$ref":"#/components/schemas/Revision"},
+              "files":{"$ref":"#/components/schemas/Session/properties/files"},
+              "slots":{"type":"array","minItems":1,"maxItems":32,"uniqueItems":true,"items":{"$ref":"#/components/schemas/Slot"}},
+              "targets":{"type":"array","minItems":1,"maxItems":1,"items":{"type":"object","additionalProperties":false,"required":["offering","newGroups"],"properties":{"offering":{"type":"string"},"newGroups":{"const":0}}}}
+            }
+          }
+        }
+      },
+      "OptionsResult":{
+        "type":"object","additionalProperties":false,
+        "required":["revision","termRevision","component","items","nextOffset","total","demand","diagnostic","unknownRoomCapacity","unknownTimeLimit","resourceBooking","publicationAllowed"],
+        "properties":{
+          "revision":{"$ref":"#/components/schemas/Revision"},"termRevision":{"$ref":"#/components/schemas/Revision"},
+          "component":{"type":"string"},"total":{"type":"integer","minimum":0,"maximum":50000},
+          "nextOffset":{"type":["integer","null"],"multipleOf":25,"minimum":25,"maximum":49999},
+          "items":{"type":"array","maxItems":25,"items":{"type":"object","additionalProperties":false,
+            "required":["instructorFile","instructor","name","room","slot","softCohortConflicts"],
+            "properties":{"instructorFile":{"type":"string"},"instructor":{"type":"string"},"name":{"type":"string"},"room":{"type":"string"},"slot":{"$ref":"#/components/schemas/Slot"},"softCohortConflicts":{"type":["integer","null"],"minimum":0}}}},
+          "demand":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["file","course","remaining","excess"],"properties":{"file":{"type":"string"},"course":{"type":"string"},"remaining":{"type":["integer","null"],"minimum":0},"excess":{"type":["integer","null"],"minimum":0}}}},
+          "diagnostic":{"type":"object","required":["template","reason","components"]},
+          "unknownRoomCapacity":{"type":"integer","minimum":0},"unknownTimeLimit":{"type":"integer","minimum":0},
+          "resourceBooking":{"const":false},"publicationAllowed":{"const":false}
+        }
+      },
       "Revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
       "Session": {
         "type": "object", "additionalProperties": false,

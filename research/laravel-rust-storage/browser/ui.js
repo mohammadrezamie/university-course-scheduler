@@ -16,7 +16,7 @@
  const windows=v=>[v.day,...(v.day2!==""?[v.day2]:[])].map(day=>({day:Number(day),startMinute:minute(v.start),endMinute:minute(v.end)}));
  const setEnabled=(id,yes)=>{for(const e of form(id))e.disabled=!yes;};
  const sessionChoice=()=>c.state().details?.sessions.find(x=>x.id===form("edit-session").id.value);
- function sessionButtons(){const x=sessionChoice(),s=c.state(),ok=x&&x.state==="draft"&&x.instructorFile===s.file?.id&&!s.file.archived&&!s.term.archived&&s.details?.context&&s.details.offerings.some(o=>o.id===x.offering&&o.state==="draft");$("session-edit").disabled=!ok||x.locked;$("session-lock").disabled=!ok||x.locked;$("session-unlock").disabled=!ok||!x.locked;$("session-cancel").disabled=!ok||x.locked;}
+ function sessionButtons(){const x=sessionChoice(),s=c.state(),ok=x&&x.state==="draft"&&!s.file.archived&&!s.term.archived&&s.details?.context&&s.details.offerings.some(o=>o.id===x.offering&&o.state==="draft");$("session-edit").disabled=!ok||x.locked;$("session-lock").disabled=!ok||x.locked;$("session-unlock").disabled=!ok||!x.locked;$("session-cancel").disabled=!ok||x.locked;}
  function showProposal(){
   const s=c.state(),p=s.preview?.proposals.find(x=>x.proposal===$("proposals").value),host=$("proposal-detail"),diag=$("proposal-technical");
   clearView(host);diag.textContent="";$("proposal-technical-box").hidden=!s.preview;if(!s.preview)$("proposal-technical-box").open=false;
@@ -57,7 +57,8 @@
  }
  function renderPlanning(s){const d=s.details,ok=!!d&&!s.file.archived&&!s.term.archived,local=ok&&d.context?.files.length===1&&d.context.files[0].file===s.file.id,o=s.selectedOffering;
   for(const id of ["evaluation","new-offering","teacher-rule","teaching-policy"])opts(form(id).course,d?.courses||[]);
-  for(const id of ["evaluation","teacher-rule","manual-session","edit-session"])opts(form(id).instructor,d?.instructors||[]);
+  for(const id of ["evaluation","teacher-rule","edit-session"])opts(form(id).instructor,d?.instructors||[]);
+  renderOptions(s);
   for(const id of ["manual-session","edit-session"])opts(form(id).room,d?.context?.rooms||[]);
   opts($("offering"),(d?.offerings||[]).map(x=>({id:x.id,name:x.courses.map(y=>y.name).join(" / ")+" · "+x.id.slice(0,8)+(x.shared?" (مشترک)":"")+(x.state==="cancelled"?" (لغوشده)":"")})));
   if(o)$("offering").value=o.id;
@@ -501,6 +502,48 @@
  $("rule-read").onclick=()=>act(async()=>{const e=form("teacher-rule"),v=await c.readRule(e.instructor.value);ruleKey=e.instructor.value;if(v.record){const a=v.record.availability;if(v.record.eligible.length!==1||a.length<1||a.length>2||a.length===2&&(a[0][1]!==a[1][1]||a[0][2]!==a[1][2])){ruleKey=null;throw Error("Use complete rule editor");}e.course.value=v.record.eligible[0][1];if(a.length){e.day.value=String(a[0][0]);e.start.value=clock(a[0][1]);e.end.value=clock(a[0][2]);}e.day2.value=a.length===2?String(a[1][0]):"";e.cap.value=v.record.maxOccupiedMinutes??"";}},"شرایط خوانده شد");
  submit("teacher-rule",v=>act(()=>c.saveRule(v.instructor,v.course,windows(v),bound(v.cap,10080)),"شرایط ثبت شد",true));
  submit("teaching-policy",(v,f)=>act(()=>c.savePolicy(v.course,v.reference,bound(v.theory,1440),bound(v.practical,1440),bound(v.gap,1440),[{day:Number(v.day),startMinute:minute(v.start)},...(v.day2!==""?[{day:Number(v.day2),startMinute:minute(v.start2)}]:[])],bound(v.minimum,100),f.elements.knownCap.checked),"الگو ثبت شد",true));
+ function renderOptions(s){
+  const page=s.manualPage,d=s.details,o=s.selectedOffering;
+  const teachers=new Map((d?.instructors||[]).map(x=>[x.id,x]));
+  for(const x of page?.items||[])teachers.set(x.instructor,{id:x.instructor,name:x.name+" · "+x.instructorFile.slice(0,8)});
+  opts(form("manual-session").instructor,[...teachers.values()]);
+  $("manual-options").disabled=!d?.policy||s.file.archived||s.term.archived||o?.state!=="draft"||!o.components.length;
+  $("manual-next").hidden=!page?.nextOffset;
+  $("manual-choice").disabled=!page?.items.length;
+  values($("manual-choice"),(page?.items||[]).map((x,i)=>({id:String(i),name:[
+   x.name,d.context.rooms.find(r=>r.id===x.room).name,days[x.slot.day],
+   clock(x.slot.startMinute)+" – "+clock(x.slot.endMinute),x.softCohortConflicts?"هشدار تداخل ورودی":""
+  ].filter(Boolean).join(" · ")})));
+  const feedback=$("manual-reasons");
+  feedback.textContent="";
+  if(!page)return;
+  const labels={"teacher-ineligible":"صلاحیت ناکافی","teacher-unavailable":"خارج از زمان حضور",
+   "direct-quality-unavailable-or-below-threshold":"ارزیابی مستقیم ناکافی یا نامشخص",
+   "room-capacity":"ظرفیت ناکافی اتاق","timing-policy-mismatch":"ناسازگاری زمان با سیاست",
+   "base-conflict-or-workload":"تعارض با برنامه یا سقف تدریس","capacity-unknown-or-zero":"ظرفیت نامشخص یا صفر",
+   "already-scheduled":"جزء قبلاً برنامه‌ریزی شده","demand-unknown":"تقاضای نامشخص",
+   "existing-demand-excess":"گروه بیشتر از تقاضا","no-feasible-candidate":"گزینه مجاز پیدا نشد"};
+  const reasons=Object.entries(page.diagnostic.components[0]?.rejectedAtStage||{}).map(([k,n])=>(labels[k]||"رد در بررسی")+" "+n);
+  const demand=page.demand.map(x=>(o.participants.find(p=>p.file===x.file&&p.course===x.course)?.name||"درس")+
+   " · باقی‌مانده "+(x.remaining??"نامشخص")+" · مازاد "+(x.excess??"نامشخص"));
+  feedback.textContent=[page.total+" گزینه با شرایط ثبت‌شده",...demand,
+   page.diagnostic.reason?(labels[page.diagnostic.reason]||"نیازمند بازبینی گروه"):"",
+   "اتاق با ظرفیت نامشخص "+page.unknownRoomCapacity,"استاد با سقف زمانی نامشخص "+page.unknownTimeLimit,
+   "شمارش ردها در هر مرحله",...reasons].filter(Boolean).join("؛ ");
+ }
+ const listOptions=more=>act(()=>c.manualOptions(form("manual-session").component.value,selectedSlots(),more),"گزینه‌ها بررسی شدند");
+ $("manual-options").onclick=()=>listOptions(false);
+ $("manual-next").onclick=()=>listOptions(true);
+ const resetOptions=()=>{if(!running){c.clearManualOptions();renderOptions(c.state());$("manual-feedback").textContent="";}};
+ form("manual-session").component.onchange=resetOptions;
+ $("manual-choice").onchange=()=>{
+  const value=$("manual-choice").value;
+  if(value==="")return;
+  const item=c.state().manualPage.items[Number(value)],f=form("manual-session");
+  f.instructor.value=item.instructor;f.room.value=item.room;f.day.value=String(item.slot.day);
+  f.start.value=clock(item.slot.startMinute);f.end.value=clock(item.slot.endMinute);
+  $("manual-feedback").textContent="";$("manual-preview").focus();
+ };
  $("manual-session").oninput=()=>{$("manual-feedback").textContent="";};
  $("manual-preview").onclick=async()=>{
   if(!$("manual-session").reportValidity())return;
@@ -521,10 +564,15 @@
  submit("auto-plan",v=>act(()=>c.previewPlan(c.state().selectedOffering.id,nullableInt(v.newGroups),selectedSlots()),"پیشنهاد آماده است"));
  submit("batch-plan",(v,f)=>act(()=>c.previewBatch([...f.elements.targets.selectedOptions].map(x=>({offering:x.value,newGroups:nullableInt(v.newGroups)})),selectedSlots()),"پیشنهاد آماده است"));
  const invalidatePlan=()=>{if(!running){c.clearPreview();$("proposals").replaceChildren(new Option("انتخاب کنید",""));$("plan-diagnostics").textContent="";showProposal();}};
- $("planning-slots").onchange=invalidatePlan;
+ $("planning-slots").onchange=()=>{invalidatePlan();resetOptions();};
  form("auto-plan").newGroups.oninput=invalidatePlan;form("batch-plan").newGroups.oninput=invalidatePlan;form("batch-plan").targets.onchange=invalidatePlan;
  $("proposals").onchange=showProposal;$("apply-plan").onclick=()=>act(()=>c.applyPlan($("proposals").value),"پیشنهاد ثبت شد",true);
- form("edit-session").id.onchange=()=>{const x=sessionChoice(),e=form("edit-session");if(x){e.instructor.value=x.instructor;e.room.value=x.room;e.day.value=String(x.day);e.start.value=clock(x.startMinute);e.end.value=clock(x.endMinute);}sessionButtons();};
+ form("edit-session").id.onchange=()=>{const x=sessionChoice(),e=form("edit-session");if(x){
+  opts(e.instructor,c.state().details.instructors);
+  if(![...e.instructor.options].some(option=>option.value===x.instructor)){
+   e.instructor.add(new Option("حفظ استاد فعلی · "+x.instructor.slice(0,8),x.instructor));
+  }
+  e.instructor.value=x.instructor;e.room.value=x.room;e.day.value=String(x.day);e.start.value=clock(x.startMinute);e.end.value=clock(x.endMinute);}sessionButtons();};
  submit("edit-session",v=>act(()=>c.editSession(v.id,v.instructor,v.room,v.day,v.start,v.end),"جلسه ویرایش شد",true));
  for(const op of ["lock","unlock","cancel"])$("session-"+op).onclick=()=>{if(op!=="cancel"||confirm("این جلسه لغو شود؟"))act(()=>c.changeSession(form("edit-session").id.value,op),"وضعیت جلسه ثبت شد",true);};
  let archivePage=null;

@@ -89,6 +89,11 @@
 <label>دقیقه در واحد عملی<input name="practice" inputmode="numeric" required></label>
 <button>ثبت نسخهٔ سیاست پیش از ثبت جلسات</button>
 </form></details>
+<div class="actions">
+<button type="button" id="manual-options">یافتن گزینه‌های جزء انتخابی</button>
+<button type="button" id="manual-next" hidden>گزینه‌های بعدی</button>
+</div>
+<p id="manual-reasons" role="status"></p><label>ترکیب پیشنهادی استاد، اتاق و زمان<select id="manual-choice"></select></label>
 <form id="manual-session"><label>جزء<select name="component" required></select></label><label>استاد<select name="instructor" required></select></label><label>اتاق<select name="room" required></select></label><label>روز<select name="day"></select></label><label>شروع<input name="start" required></label><label>پایان<input name="end" required></label><button type="button" id="manual-preview">بررسی پیش از ثبت</button><button>ثبت جلسه</button><output id="manual-feedback" aria-live="polite"></output></form>
 <label>بازه‌های مجاز برنامه‌ریزی خودکار و گروهی، حداکثر ۳۲ بازه (انتخاب خالی یعنی همه)
 <select multiple id="planning-slots"></select></label>

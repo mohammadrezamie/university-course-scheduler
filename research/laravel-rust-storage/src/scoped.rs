@@ -366,6 +366,7 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/report/snapshot",report::snapshot);
             route.post("/scoped/v1/report/details/read",domain::report_meta::read);
             route.post("/scoped/v1/report/details/save",domain::report_meta::save);
+            route.post("/scoped/v1/plan/options",optimizer::options);
             route.post("/scoped/v1/plan/preview",optimizer::preview);
             route.post("/scoped/v1/plan/apply",optimizer::apply);
             route.post("/scoped/v1/teaching/session/change",lifecycle::change_session);

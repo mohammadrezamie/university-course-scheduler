@@ -140,6 +140,12 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await submit(a,"teaching-policy",{course,reference:"Synthetic explicit minutes",theory:"50",practical:"100",gap:"30",day:"0",start:"08:00",day2:"1",start2:"08:00",minimum:"60"},"الگو ثبت شد");
   await pickOffering();
   const component=await a.locator("#manual-session [name=component] option").nth(1).getAttribute("value"),room=await a.locator("#manual-session [name=room] option").nth(1).getAttribute("value");assert.ok(component&&room);
+  await a.locator("#manual-session [name=component]").selectOption(component);
+  await a.locator("#manual-options").click();await wait(a,"گزینه‌ها بررسی شدند");
+  await a.locator("#manual-choice").selectOption("0");
+  assert.equal(await a.locator("#manual-session [name=instructor]").inputValue(),teacher);
+  await a.locator("#manual-preview").click();await wait(a,"بررسی انجام شد");
+  await a.locator("#manual-feedback").filter({hasText:"تدریس 125"}).waitFor();
   await submit(a,"manual-session",{component,instructor:teacher,room,day:"0",start:"08:00",end:"10:35"},"جلسه ثبت شد");
   const sessionId=await a.locator("#edit-session [name=id] option").nth(1).getAttribute("value");assert.ok(sessionId);
   const pickSession=async(id=sessionId)=>{await a.locator("#edit-session [name=id]").selectOption(id);};

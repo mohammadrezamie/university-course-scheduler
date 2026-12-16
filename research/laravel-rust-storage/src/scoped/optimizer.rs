@@ -187,7 +187,28 @@ async fn direct_scores(tx:&mut db::Transaction<'_>,space:&str,term:&str,file:&st
  }
  Ok(direct)
 }
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields)]
+struct OptionsPage{plan:Plan,component:String,offset:usize}
+
+pub(super) async fn options(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;
+ let input:OptionsPage=request.parse()?;
+ let p=&input.plan;
+ laravel::abort_unless(p.targets.len()==1&&p.targets[0].new_groups==0&&input.offset<50_000&&input.offset%25==0,422)?;
+ let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{
+  let mut search=load_mode(tx,&token,p,Some((&input.component,input.offset))).await?;
+  Ok(search.diagnostics.pop().expect("manual page"))
+ }).await?;
+ Ok(reply(v))
+}
+
 async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<Search>{
+ load_mode(tx,token,p,None).await
+}
+
+async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<(&str,usize)>)->laravel::Result<Search>{
  let (_,_,rev)=access(tx,token,&p.space).await?;
  teaching::context_exists(tx,&p.space,&p.term,&p.context).await?;
  let tr=teaching::term_revision(tx,&p.term,true).await?;
@@ -229,10 +250,14 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
   }
   let has_session=tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND offering=? AND cancelled=0 LIMIT 1").bind(&p.space).bind(&p.term).bind(&t.offering).select_one().await?.is_some();
   let components=offering["components"].as_array().expect("components");
+  if let Some((id,_))=manual{
+   laravel::abort_unless(components.iter().any(|c|c["id"]==id),404)?;
+  }
   let component_count=components.len() as i64;
   let unbound=offering["unboundDraftSessions"].as_i64().expect("unbound count");
   let mut parts=Vec::new();
   for c in components{
+   if manual.is_some_and(|(id,_)|c["id"]!=id){continue}
    if t.new_groups==0&&c["activeDraftSessions"].as_i64().unwrap_or(0)>0{continue}
    let linked=c["participants"].as_array().expect("component participants").iter().map(|l|(l["file"].as_str().expect("file").to_owned(),l["course"].as_str().expect("course").to_owned())).collect::<Vec<_>>();
    laravel::abort_unless(!linked.is_empty()&&linked.iter().all(|l|courses.contains(l)),409)?;
@@ -248,12 +273,14 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
  }
  let rows=tx.query("SELECT id,capacity FROM scoped_context_rooms WHERE space=? AND term=? AND context=? ORDER BY id LIMIT 101").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
  laravel::abort_unless(rows.len()<=100,422)?;
+ let room_count=rows.len();
  let mut rooms=Vec::new();
  for row in rows{if let Some(cap)=row.try_get::<Option<i64>>("capacity")?{rooms.push((row.try_get::<String>("id")?,cap));}}
  let rows=tx.query("SELECT r.instructor_file,r.instructor,r.eligible,r.availability,r.max_occupied_minutes,i.max100 FROM scoped_teacher_rules r JOIN scoped_instructors i ON i.space=r.space AND i.term=r.term AND i.file=r.instructor_file AND i.id=r.instructor WHERE r.space=? AND r.term=? AND r.context=? ORDER BY r.instructor LIMIT 101").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
  laravel::abort_unless(rows.len()<=100,422)?;
  let task_count=targets.iter().map(|t|t.parts.len()).sum::<usize>();
  laravel::abort_unless(task_count<=32&&task_count.saturating_mul(rows.len()).saturating_mul(rooms.len()).saturating_mul(slots.len())<=50_000,422)?;
+ let rule_count=rows.len();
  let mut teachers=BTreeMap::<String,Teacher>::new();
  for row in rows{
   let Some(cap)=row.try_get::<Option<i64>>("max_occupied_minutes")? else{continue};
@@ -333,6 +360,29 @@ async fn load(tx:&mut db::Transaction<'_>,token:&str,p:&Plan)->laravel::Result<S
   let no_candidate=lists.is_empty()||lists.iter().any(Vec::is_empty);
   diagnostics.push(json!({"target":i,"template":t.template,"newGroup":t.new_group,"candidates":candidate_count,"reason":t.blocked.or(if no_candidate{Some("no-feasible-candidate")}else{None}),"requiredDraftSessions":t.parts.len(),"components":part_diagnostics,"coveragePending":t.coverage_pending,"componentCount":t.component_count,"componentPlanStatus":if t.component_count==0{"missing"}else{"pending"},"institutionApproved":false,"officialWorkloadChecked":false}));
   candidates.push(lists);
+ }
+ if let Some((component,offset))=manual{
+  // Use only the selected component. Do not rank, reserve or expose assessment data.
+  let list=candidates[0].first().map(Vec::as_slice).unwrap_or_default();
+  laravel::abort_unless(offset==0||offset<list.len(),422)?;
+  let mut items=Vec::new();
+  for c in list.iter().skip(offset).take(25){
+   let row=tx.query("SELECT name FROM scoped_instructors WHERE space=? AND term=? AND file=? AND id=?")
+    .bind(&p.space).bind(&p.term).bind(&c.instructor_file).bind(&c.instructor).select_one().await?;
+   laravel::abort_unless(row.is_some(),409)?;
+   let name:String=row.expect("known instructor").try_get("name")?;
+   items.push(json!({"instructorFile":c.instructor_file,"instructor":c.instructor,"name":name,
+    "room":c.room,"slot":c.slot,"softCohortConflicts":c.policy_timing.as_ref().map(|t|&t["softCohortConflicts"])}));
+  }
+  let demand=remaining.iter().map(|((file,course),left)|json!({"file":file,"course":course,
+   "remaining":left.map(|n|n.max(0)),"excess":left.map(|n|(-n).max(0))})).collect::<Vec<_>>();
+  let next=(offset+items.len()<list.len()).then_some(offset+items.len());
+  let result=json!({"revision":rev,"termRevision":tr,"component":component,"items":items,
+   "nextOffset":next,"total":list.len(),"demand":demand,"diagnostic":diagnostics[0],
+   "unknownRoomCapacity":room_count-rooms.len(),"unknownTimeLimit":rule_count-teachers.len(),
+   "resourceBooking":false,"publicationAllowed":false});
+  return Ok(Search{targets,base,proposals:Vec::new(),quality_enabled:false,pruned:false,
+   expansions:0,diagnostics:vec![result]});
  }
  quality_enabled&=quality_relevant;
  let (proposals,pruned,expansions)=beam(&targets,&candidates,&teachers,&base,quality_enabled,configured.as_ref(),&facts);

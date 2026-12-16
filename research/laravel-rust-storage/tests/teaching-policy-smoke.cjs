@@ -48,6 +48,17 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acc
  const trial=timing(0,0,0,0,630,785);
  await call("teaching/session/preview",trial,404,oc);
  await call("teaching/session/preview",timing(0,1,1,0,630,785),422);
+ const pageInput={plan:{...at(),files:pins(),targets:[{offering:trial.offering,newGroups:0}],
+  slots:[{day:0,startMinute:630,endMinute:785}]},component:trial.component,offset:0};
+ await call("plan/options",pageInput,404,oc);
+ await call("plan/options",{...pageInput,offset:1},422);
+ await call("plan/options",{...pageInput,component:"foreign"},404);
+ const choices=await call("plan/options",pageInput);
+ assert.ok(choices.items.some(x=>x.instructor===trial.instructor&&x.room===trial.room));
+ assert.ok(choices.items.every(x=>x.instructor===trial.instructor&&!Object.hasOwn(x,"quality")));
+ assert.equal(choices.publicationAllowed,false);
+ assert.equal(choices.resourceBooking,false);
+ assert.deepEqual(await call("plan/options",pageInput),choices);
  const checked=await call("teaching/session/preview",trial);
  assert.equal(checked.revision,trial.expectedRevision);
  assert.equal(checked.resourceBooking,false);
