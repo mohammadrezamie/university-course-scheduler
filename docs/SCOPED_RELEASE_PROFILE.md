@@ -1,5 +1,10 @@
 # VC-018 release-profile qualification and private decision intake
 
+## Optimized-profile qualification lane — #116
+
+The existing integrated CI exercises the debug binary. Add a separate, read-only-permission, synthetic-only GitHub Actions lane for the pinned optimized build (`cargo build --locked --release`), exact typed assets, the full authenticated process and 205-file workload, independent Node references and encrypted restore. Assert that the emitted metrics identify the actual release-profile binary and record the commit, binary/lock/typed digests, sanitized inventory and performance measurements. Collect provisional notices privately; missing notices fail that step rather than inventing license approval. No executable, raw metadata, draft notices, signed decisions or release archive is published by this lane. Actual independent license review, reviewed-notice assembly/reproduction, protected approvals and host work remain required. This is a stacked qualification-only change based on the integrated candidate; it does not replace or cancel the current debug qualification. New workflow not yet run at commit creation; no delivery closure.
+
+
 **IMPLEMENTED — NOT RUN.** These commands belong to the subsequent authorized validation mission. Nothing here authorizes service activation, real data, real migration, publication or a new runtime. The [debug rehearsal](SCOPED_CANDIDATE_REHEARSAL.md) remains independently required.
 
 ## Inputs and provenance
