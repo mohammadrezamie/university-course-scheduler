@@ -1,5 +1,9 @@
 # Changelog
 
+## Backup lane verification — #118 / #119
+
+Local exact-source checks for staged `7bd02da36f46f710602cd689f496b1cd53f6daad`: two recovery tests passed under root and unprivileged user, plus three occupied-output denials and one clean cross-device backup path with a mock executable under unprivileged user. See [project state](PROJECT_STATE.md#backup-lane-local-qualification--118--119). No real encryption, host operation, new exact-head CI or external approval; actual operator rehearsal remains pending. Preserve green PR #143. No new issue closure.
+
 ## Offline backup destination preflight — #118 / #119
 
 On the separate `validation/v1-parallel-hardening` lane, refuse an occupied local envelope, remote envelope or adjacent checksum receipt (including dangling symlinks and directories) before invoking the backup writer. Preserve exclusive publication and authentication, which remain necessary against races after preflight. Existing artifacts are never removed or overwritten; a mid-operation failure still requires quarantine and reconciliation. New synthetic regression covers all three output paths and an empty destination set. No actual host execution or data access; local/CI validation pending at this commit. The sole PR #143 exact `0b581db08cef45a18551cde70e90637178dd32f8` retains all nine green workflow categories; this staged successor is not yet qualified. Independent review, institutional/operator and release approvals remain outstanding. 17/25 delivery issues closed by count.
