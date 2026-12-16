@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Isolated TLS reverse-proxy routing and canonical security headers — #118 / #116
+
+The existing deny-all nginx template adds canonical security headers but only hides the upstream Cache-Control header. A disposable loopback TLS fixture with fake native and renderer upstreams reproduces duplicate X-Content-Type-Options when the upstream also sends it. Hide the six other upstream policy headers before adding the reviewed vhost policy, preserving attachment headers and the shipped deny-all ACL. Add a dedicated actual nginx HTTPS regression: 22 cases, nine fake upstream requests, route ownership, canonical host/scheme, stripped spoofed forwarding metadata, intact cookie/origin/body and attachment, health/foreign-host denial and canonical single policy headers on success and denial. A local unprivileged nginx 1.26.3 / OpenSSL 3.5.5 fixture passed 22/22 after correction and failed before correction; no production nginx, DNS, CDN or host configuration touched. Exact GitHub CI pending. Preserve running #151 qualification; no independent approval, main merge or delivery closure.
+
 ## Export snapshot envelope hardening — #105 / #116
 
 On a separate successor of #143 at `fd68f0faefa2845ae0a618fd4b0647dd052e19f5`, require one exact JSON media type and no-store header on both upstream report snapshots; reject unexpected cookies/attachments and incomplete or interrupted responses as upstream failures. Extend the real-loopback HTTP regression with malformed/duplicate media type and duplicate cache headers, unsolicited cookies/attachments, truncated first and second snapshots, oversized snapshots (preserving 413 before synchronous abort), and recovery of the single export slot. No weakening of authorization or revision pinning. Exact successor CI pending; no independent approval, main merge, delivery closure or host action. Preserve #143 qualification.

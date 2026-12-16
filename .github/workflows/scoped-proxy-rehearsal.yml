@@ -1,0 +1,40 @@
+name: Scoped TLS proxy rehearsal (synthetic only)
+on:
+  push:
+    branches:
+      - validation/v1-proxy-routing
+  pull_request:
+    paths:
+      - '.github/workflows/scoped-proxy-rehearsal.yml'
+      - 'deploy/scoped/vahedchi.ir.conf.template'
+      - 'tests/test_scoped_proxy_routing.py'
+      - 'tests/test_scoped_nginx_rehearsal.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: scoped-proxy-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  proxy:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Locate disposable runner tools
+        run: |
+          if ! command -v nginx >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends nginx
+          fi
+          nginx -v
+          openssl version
+      - name: Verify default denial and isolated TLS proxy routing
+        run: |
+          test "$(id -u)" != 0
+          python3 tests/test_scoped_nginx_rehearsal.py
+          python3 tests/test_scoped_proxy_routing.py
+          git diff --exit-code
