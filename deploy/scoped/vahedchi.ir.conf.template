@@ -7,6 +7,7 @@ server {
     ssl_certificate_key <REVIEWED_KEY_PATH>;
     ssl_protocols TLSv1.2 TLSv1.3;
 
+    if ($host != vahedchi.ir) { return 421; }
     deny all;
     access_log off;
     client_max_body_size 64k;
@@ -33,6 +34,9 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy no-referrer always;
     add_header X-Frame-Options DENY always;
+    add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
 
     location = /health { return 404; }
 

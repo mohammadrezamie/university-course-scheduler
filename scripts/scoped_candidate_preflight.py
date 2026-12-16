@@ -133,6 +133,9 @@ def inspect_snapshot(raw, commit, destination=None, *, release=False):
                     chunk = read_exact(stream, min(MIB, remaining))
                     if first and rel == BIN:
                         require(chunk.startswith(b"\x7fELF"), "Invalid executable header")
+                        if release:
+                            require(chunk[4:6] == b"\x02\x01" and chunk[18:20] == b"\x3e\x00",
+                                    "Expected a little-endian 64-bit x86 executable")
                     first = False
                     h.update(chunk)
                     if buf is not None:

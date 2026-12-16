@@ -59,7 +59,8 @@ def assemble(args):
     for name in sorted(RELEASE_FILES):
         if name == BIN:
             data = bounded(SOURCE / R / "target/release" / Path(BIN).name, 512 * MIB)
-            require(data.startswith(b"\x7fELF") and digest(data) == args.binary_sha256, "Wrong release binary")
+            require(data[:6] == b"\x7fELF\x02\x01" and data[18:20] == b"\x3e\x00" and
+                    digest(data) == args.binary_sha256, "Wrong release binary")
         elif name in GENERATED:
             data = bounded(args.typed / name[len(T):])
         elif name in NOTICES:
@@ -88,7 +89,7 @@ def assemble(args):
     payload[MANIFEST] = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
     with tempfile.TemporaryDirectory(dir=args.archive.parent) as temp:
         path = Path(temp) / "archive"
-        with path.open("xb") as output:
+        with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as output:
             with gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as compressed:
                 with tarfile.open(fileobj=compressed, mode="w|", format=tarfile.USTAR_FORMAT) as tar:
                     for directory in sorted(layout(True)[2]):
@@ -106,7 +107,18 @@ def assemble(args):
         with authenticated_snapshot(path, checksum, args.commit) as snapshot:
             inspect_snapshot(snapshot, args.commit, release=True)
         os.link(path, args.archive)
+    parent = os.open(args.archive.parent, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(parent)
+    finally:
+        os.close(parent)
     print(checksum)
+
+
+def verify_release(args):
+    with authenticated_snapshot(args.archive, args.sha256, args.commit) as snapshot:
+        count = inspect_snapshot(snapshot, args.commit, release=True)
+    print(f"Release profile verified against trusted checksum, {count} payload files, no extraction.")
 
 
 def promote(args):
@@ -120,7 +132,7 @@ def promote(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("assemble", "promote"):
+    for action in ("assemble", "verify", "promote"):
         command = commands.add_parser(action)
         command.add_argument("archive", type=Path)
         command.add_argument("--commit", required=True)
@@ -130,8 +142,9 @@ if __name__ == "__main__":
             command.add_argument("--licenses", type=Path, required=True)
         else:
             command.add_argument("--sha256", required=True)
+        if action == "promote":
             command.add_argument("--scope-sha256", required=True)
             for name in ("trust", "decisions", "destination"):
                 command.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()
-    (assemble if args.action == "assemble" else promote)(args)
+    {"assemble": assemble, "promote": promote, "verify": verify_release}[args.action](args)
