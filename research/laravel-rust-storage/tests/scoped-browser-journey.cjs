@@ -326,7 +326,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   for(const [f,n] of [[la.file,1],[lb.file,2]]){const v=await call("report/snapshot",{...p2,file:f.id,expectedFileRevision:f.revision,audience:"student"},mgr);assert.equal(v.offerings.find(x=>x.id===splitId).sessions.length,n);assert.equal(v.offerings.length,f.id===aa.id?2:1);assert.equal(v.publicationAllowed,false);}
   await a.locator("details").filter({has:a.locator("#policy-check")}).locator("summary").click();
   await a.locator("#policy-check").click();
-  await a.locator("#policy-result").filter({hasText:"جلسه بررسی شد"}).waitFor();
+  await a.locator("#policy-review-result").filter({hasText:"جلسه بررسی شد"}).waitFor();
   assert.ok((await a.locator("#policy-revision textarea").inputValue()).includes("T"));
   await a.locator("#coordination-editor summary").click();
   await a.locator("#external-first").click();

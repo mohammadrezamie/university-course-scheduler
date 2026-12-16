@@ -35,3 +35,20 @@ assert.ok(!svg.includes(capacityLabel));
 const unknown=structuredClone(education);unknown.demand[0].requested=null;assert.match(bridge.educationModel(unknown).rows[1].notes,/تقاضا نامشخص/);
 assert.throws(()=>bridge.educationModel({...unknown,demand:[{...unknown.demand[0],requested:1000000}]}));
 console.log("Scoped export bridge checks passed ("+(http?"actual synthetic HTTP projection":"fixture")+")");
+// Long notes must remain editable without creating extra physical allocations.
+{
+ const {scopedPrintWorkbook}=require("../src/scoped-print-workbook");
+ const heading=Array(15).fill("عنوان"),line=Array(15).fill("");
+ const notes="=SUM(A1:A2) "+"دَرس آزمایشی ".repeat(120)+"\n".repeat(42)+"پایان";
+ line[0]=1;line[1]=notes;line[5]="0007";line[7]=30;line[8]=0;
+ const parts=scopedPrintWorkbook([["ردیف‌های اکسل",1]],[heading,line],Array(15).fill(20),"آموزش").workbookParts();
+ const xml=parts.get("xl/worksheets/sheet2.xml");
+ assert.match(xml,/ادامه 1/);
+ const cells=[...xml.matchAll(/<c r="B(\d+)" s="4" t="inlineStr"><is><t xml:space="preserve">([^<]*)<\/t>/g)];
+ assert.equal(cells.map(match=>match[2]).join(""),notes);
+ assert.equal([...xml.matchAll(/r="[HI]\d+" s="4"><v>/g)].length,2);
+ assert.equal(xml.split("0007").length,2);
+ assert.doesNotMatch(xml,/<f(?:\s|>)/);
+ assert.ok([...xml.matchAll(/ ht="(\d+)"/g)].every(m=>Number(m[1])<=400));
+ assert.ok(parts.get("xl/workbook.xml").includes("$O$"+(8+cells.length)));
+}

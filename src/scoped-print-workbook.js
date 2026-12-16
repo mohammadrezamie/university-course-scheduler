@@ -25,6 +25,25 @@ function height(values,widths=W){
  let lines=1;for(let i=0;i<values.length;i++){const perLine=Math.max(3,Math.floor(widths[i]*.80));const n=String(values[i]??"").split(/\r?\n/).reduce((a,b)=>a+Math.max(1,Math.ceil([...b].length/perLine)),0);lines=Math.max(lines,n);}
  const h=lines*15+10;if(h>400)throw Error("Text requires an alternate detailed report; no clipped print row");return Math.max(30,h);
 }
+// Keep each continuation adjacent and independently identifiable across page breaks.
+// Count Unicode grapheme boundaries so Persian marks stay with their base letters.
+const segmenter=new Intl.Segmenter("fa",{granularity:"grapheme"});
+function printableChunks(value,width){
+ if(typeof value!=="string"||!value)return [value];
+ const perLine=Math.max(3,Math.floor(width*.80)),out=[];
+ let chunk="",lines=1,column=0;
+ for(const {segment} of segmenter.segment(value)){
+  const newline=/[\r\n]/.test(segment),size=[...segment].length;
+  if(newline||column+size>perLine){
+   if(lines===26){out.push(chunk);chunk="";lines=newline?2:1;}else lines++;
+   column=0;
+  }
+  chunk+=segment;
+  if(!newline)column+=size;
+ }
+ if(chunk)out.push(chunk);
+ return out;
+}
 function styles(){
  const font=(size,bold,color)=>'<font>'+(bold?'<b/>':'')+'<sz val="'+size+'"/><color rgb="'+color+'"/><name val="Tahoma"/></font>';
  const fill=c=>'<fill><patternFill patternType="solid"><fgColor rgb="'+c+'"/><bgColor indexed="64"/></patternFill></fill>';
@@ -34,12 +53,26 @@ function styles(){
 }
 function scopedPrintWorkbook(meta,rows,widths,name){
  if(!Array.isArray(rows)||rows.length<1||rows.length>3001||rows.some(r=>r.length!==15))throw Error("Invalid education rows");
- const parts=createScheduleWorkbook(meta,rows,widths,name).workbookParts(),m=new Map(meta);
+ const m=new Map(meta);
  const info=[["نیمسال",m.get("نیمسال")],["رشته",m.get("رشته")],["مقطع",m.get("مقطع")],["گرایش",m.get("گرایش")],["کد رشته / گروه",m.get("کد رشته / گروه")],["مدیر گروه",m.get("مدیر گروه")]];
  const label=(a)=>a.map(([k,v])=>k+": "+(v||"—")).join("    |    ");
  const header=[rows[0].slice(),Array(15).fill("")];header[0][7]="ظرفیت";header[0][8]="";header[1][7]="درس اصلی";header[1][8]="درس معادل";
  const data=[];let previous=null;
- for(const source of rows.slice(1)){const r=source.slice();if(r[0]===previous)r[7]="";previous=r[0];data.push(r);}
+ for(const source of rows.slice(1)){
+  const r=source.slice();
+  if(r[0]===previous)r[7]="";
+  previous=r[0];
+  const columns=r.map((value,i)=>printableChunks(value,W[i]));
+  const count=Math.max(...columns.map(c=>c.length));
+  if(data.length+count>3000)throw Error("Printable report exceeds row limit");
+  for(let index=0;index<count;index++){
+   const line=columns.map(c=>c[index]??"");
+   if(index)line[0]="ادامه "+r[0];
+   data.push(line);
+  }
+ }
+ const summary=meta.map(([key,value])=>[key,key==="ردیف‌های اکسل"?data.length:value]);
+ const parts=createScheduleWorkbook(summary,[rows[0],...data],widths,name).workbookParts();
  const last=8+data.length;let body=full("واحدچی | گزارش برنامه درسی آموزش",1,2,38)+full(label(info.slice(0,1)),2,3,height([label(info.slice(0,1))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(1,4)),3,3,height([label(info.slice(1,4))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(4)),4,3,height([label(info.slice(4))],[W.reduce((a,b)=>a+b,0)]))+full("پیش‌نویس؛ نیازمند تأیید | نسخه "+(m.get("نسخه")||"—")+" | ظرفیت هر گروه فقط یک بار درج شده است؛ خانه خالی نامشخص یا تکراری است.",5,5,34)+row(header[0],6,1,44)+row(header[1],7,1,28);
  data.forEach((r,i)=>body+=row(r,i+8,4,height(r)));
  body+=full("نام و امضای مدیر گروه:  ....................................      بررسی و تأیید آموزش:  ....................................",last,3,38);

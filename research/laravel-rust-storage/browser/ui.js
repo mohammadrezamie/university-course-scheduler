@@ -249,7 +249,7 @@
    box.append(group);
   }
   setEnabled("allocation-form",editable&&o?.state==="draft");
-  $("policy-result").textContent="";
+  $("policy-review-result").textContent="";
   $("policy-check").disabled=!d?.context;
   const f=form("policy-revision"),policy=d?.policy?.policy;
   $("policy-revision").reset();
@@ -264,7 +264,7 @@
    f.templates.value=policy.templates.map(t=>[t.day,t.theory100/100,t.practical100/100,
     ...t.segments.map(x=>(x.kind==="theory"?"T":"P")+clock(x.startMinute)+"-"+clock(x.endMinute))].join(" ")).join("\n");
   }
-  setEnabled("policy-revision",editable&&!!policy);
+  setEnabled("policy-revision",editable&&!!policy&&!d.sessions.some(x=>x.state==="draft")&&d.context.files.every(x=>!x.archived));
  }
  fillDays("external-form","day",true);
  form("external-form").day.options[0].text="زمان نامشخص";
@@ -297,7 +297,7 @@
  $("policy-check").onclick=async()=>{
   let result;
   await act(async()=>{result=await c.revalidatePolicy();});
-  if(result)$("policy-result").textContent=result.valid===null?"سیاست تعریف نشده است":
+  if(result)$("policy-review-result").textContent=result.valid===null?"سیاست تعریف نشده است":
    result.checkedSessions+" جلسه بررسی شد · "+result.issues.length+" مورد نیازمند اصلاح "+
    result.issues.map(x=>x.session.slice(0,8)+" ("+x.codes.join("، ")+")").join("، ");
  };
@@ -386,7 +386,7 @@
  submit("catalog-edit",(v,f)=>act(()=>{const nullable=x=>String(x??"").trim()||null,fields=v.kind==="course"?{code:v.code,name:v.name,theory100:credits100(v.theory),practical100:credits100(v.practical),metadata:Object.fromEntries(["major","degree","track","cohort","curriculum"].map(k=>[k,nullable(v[k])]))}:{name:v.name,appointment:v.appointment,department:nullable(v.department),external:f.elements.external.checked,max100:v.cap.trim()?credits100(v.cap):null};return c.changeCatalog(v.kind,v.record,fields);},"رکورد اصلاح شد",true));
  submit("rename-file",v=>act(()=>c.renameFile(v.name),"نام پرونده اصلاح شد",true));
  submit("new-course",(v,form)=>act(async()=>{await c.createCourse(v.code,v.name,credits100(v.theory),credits100(v.practical));form.reset();},"درس ثبت شد",true));
- submit("new-teacher",(v,form)=>act(async()=>{await c.createInstructor(v.name,v.appointment,v.cap.trim()?credits100(v.cap):null);form.reset();},"استاد ثبت شد",true));
+ submit("new-teacher",(v,form)=>act(async()=>{await c.createInstructor(v.name,v.appointment,v.cap.trim()?credits100(v.cap):null,!!v.external,v.department.trim()||null);form.reset();},"استاد ثبت شد",true));
  $("demand").elements.course.onchange=e=>{const row=c.state().details?.demand.find(x=>x.id===e.target.value);$("demand").elements.requested.value=row?.requested??"";};
  submit("demand",v=>act(()=>c.saveDemand(v.course,nullableInt(v.requested)),"تقاضا ثبت شد",true));
  form("evaluation").instructor.onchange=form("evaluation").course.onchange=()=>{evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";$("evaluation-result").textContent="";$("evaluation-save").disabled=true;};
