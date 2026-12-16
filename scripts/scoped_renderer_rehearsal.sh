@@ -97,5 +97,8 @@ assert.equal(require(p+"/package.json").version,"1.66.0");
 })().catch(error=>{console.error(error);process.exitCode=1;});
 NODE
 env -u NODE_PATH -u NODE_OPTIONS "$replay/node/bin/node" "$source_root/tests/scoped-renderer-entrypoint-process.cjs" "$source_root" "$replay" "$work" > "$evidence/renderer-entrypoint.json"
+if [[ -n "${VAHEDCHI_COMBINED_DEBUG_CANDIDATE:-}" ]]; then
+  env -u NODE_PATH -u NODE_OPTIONS "$replay/node/bin/node" "$source_root/tests/scoped-combined-runtime-process.cjs" "$source_root" "$replay" "$work" "$VAHEDCHI_COMBINED_DEBUG_CANDIDATE" > "$evidence/combined-runtime.json"
+fi
 printf '%s\n' 'verified-transfer; sandbox-requested offline PNG smoke passed' > "$evidence/qualification-stage.txt"
 printf '%s\n' 'Disposable builder-only rehearsal. Committed candidate dependency lock; independent provenance, license, OS compatibility and actual host acceptance remain required. No runtime archive uploaded.' >> "$evidence/scope.txt"

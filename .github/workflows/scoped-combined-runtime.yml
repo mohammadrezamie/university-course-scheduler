@@ -1,0 +1,85 @@
+name: Scoped combined runtime qualification (synthetic only)
+on:
+  push:
+    branches:
+      - validation/v1-combined-runtime
+  pull_request:
+    paths:
+      - '.github/workflows/scoped-combined-runtime.yml'
+      - 'scripts/scoped_renderer_rehearsal.sh'
+      - 'scripts/scoped_renderer_inventory.py'
+      - 'scripts/scoped_candidate_preflight.py'
+      - 'scripts/scoped-candidate-artifact.cjs'
+      - 'tests/scoped-combined-runtime-process.cjs'
+      - 'deploy/scoped/**'
+      - 'deploy/renderer-lock/**'
+      - 'research/laravel-rust-storage/**'
+      - 'src/scoped-*.js'
+      - 'src/scoped-*.cjs'
+      - 'src/education-report.js'
+      - 'src/export-files.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: scoped-combined-runtime-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  combined:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.12'
+      - name: Build exact typed assets
+        working-directory: research/laravel-rust-storage/typed-ui
+        run: |
+          node check-lock.cjs
+          npm ci --ignore-scripts --no-audit --fund=false
+          npm run build
+          node capture-build.cjs
+          sha256sum --check --strict typed-build.sha256
+          git diff --exit-code -- package-lock.json
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Build exact locked native debug binary
+        working-directory: research/laravel-rust-storage
+        run: |
+          echo '3bd7b169745d4170cc2ac814c392ae44c47278b9331425b10f8778a6bc9c5292  Cargo.lock' | sha256sum --check --strict
+          cargo +1.100.1 build --locked
+      - name: Verify private native candidate archive and replay actual combined services
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d "$RUNNER_TEMP/combined.XXXXXXXX")"
+          trap 'chmod -R u+rwX "$work"; rm -rf -- "$work"' EXIT
+          commit="$(git rev-parse HEAD)"
+          mkdir "$work/build"
+          export VAHEDCHI_EXPECTED_TESTED_COMMIT="$commit"
+          export VAHEDCHI_TYPED_BUILD_DIR="$GITHUB_WORKSPACE/research/laravel-rust-storage/typed-ui"
+          node scripts/scoped-candidate-artifact.cjs create "$work/build/vahedchi-scoped-candidate"
+          tar --format=ustar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$work/build" -cf - vahedchi-scoped-candidate | gzip -n > "$work/candidate.tar.gz"
+          sha="$(sha256sum "$work/candidate.tar.gz" | cut -d ' ' -f1)"
+          python3 scripts/scoped_candidate_preflight.py "$work/candidate.tar.gz" --commit "$commit" --sha256 "$sha" --stage "$work/staged"
+          export VAHEDCHI_COMBINED_DEBUG_CANDIDATE="$work/staged/vahedchi-scoped-candidate"
+          node scripts/scoped-candidate-artifact.cjs verify "$VAHEDCHI_COMBINED_DEBUG_CANDIDATE"
+          bash scripts/scoped_renderer_rehearsal.sh "$RUNNER_TEMP/combined-evidence"
+          printf '%s\n' "$sha" > "$RUNNER_TEMP/combined-evidence/native-debug-archive.sha256"
+          node scripts/scoped-candidate-artifact.cjs verify "$VAHEDCHI_COMBINED_DEBUG_CANDIDATE"
+          git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-combined-runtime-evidence
+          path: ${{ runner.temp }}/combined-evidence/
+          if-no-files-found: warn
+          retention-days: 7
