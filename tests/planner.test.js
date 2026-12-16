@@ -18,6 +18,9 @@ function plannerTests(generateProposals,engine,createQualityModel,summarize,base
  const quality=createQualityModel({criteria,aggregates,terms:["T"],sources:["S"],demo:true});
  const fair=run(w,{quality,beamWidth:50,maxExpansions:5000});
  test("quality fairness spreads strong instructors",()=>fair.qualityApplied&&fair.status==="complete"&&fair.proposals[0].metrics.quality.minimum===70&&fair.proposals[0].metrics.quality.spread===0);
+ const excellentWorkspace=JSON.parse(JSON.stringify(w));excellentWorkspace.sections=[];excellentWorkspace.rooms=[];excellentWorkspace.courses=excellentWorkspace.courses.slice(0,1);excellentWorkspace.courses[0].demand=2;excellentWorkspace.instructors.forEach(i=>i.eligible=i.eligible.filter(c=>c==="C01"));excellentWorkspace.profile.days=["Monday"];excellentWorkspace.profile.slots=excellentWorkspace.profile.slots.filter(s=>s.id==="S04");
+ const excellent=run(excellentWorkspace,{quality,beamWidth:50,maxExpansions:5000});
+ test("excellent-only plan remains all-excellent",()=>excellent.qualityApplied&&excellent.proposals[0].metrics.quality.minimum===100&&excellent.proposals[0].metrics.quality.mean===100&&excellent.proposals[0].metrics.quality.spread===0&&excellent.proposals[0].additions.every(s=>["Q0","Q1"].includes(s.instructor)));
  const sparse=createQualityModel({criteria,aggregates:aggregates.slice(1),terms:["T"],sources:["S"],demo:true});const incomplete=run(w,{quality:sparse,beamWidth:50});
  test("unknown quality not used to rank",()=>!incomplete.qualityApplied&&incomplete.status==="complete");
  test("same time four instructors permitted",()=>fair.proposals[0].additions.length===4&&fair.proposals[0].additions.every(s=>s.slot==="S04"));

@@ -4,6 +4,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),os=require("nod
 assert.equal(process.versions.node,"26.15.0");assert.equal(require("playwright/package.json").version,"1.66.0");
 delete process.env.VAHEDCHI_REPORT_ARTIFACTS;
 const root=path.resolve(__dirname,"../../..");require("../../../scripts/scoped-candidate-artifact.cjs").verify(root);
+const args=process.argv.slice(2);assert.ok(args.length===0||args.length===1&&args[0]==="--native");delete process.env.VAHEDCHI_TYPED_UI_DIR;if(!args.length)process.env.VAHEDCHI_TYPED_UI_DIR=path.join(root,"research/laravel-rust-storage/typed-ui/dist");
 const binary=path.join(root,"bin/vahedchi-laravel-storage-research");
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"vahedchi-process-")),dir=path.join(temp,"candidate");
 const env={...Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith("VAHEDCHI_"))),VAHEDCHI_SYNTHETIC_ONLY:"1",VAHEDCHI_DATA_DIR:dir};

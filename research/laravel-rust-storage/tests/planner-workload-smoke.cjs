@@ -3,6 +3,8 @@
 // deterministic five-group scheduling, concurrent commit and audit rollback.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{performance}=require("node:perf_hooks"),{DatabaseSync}=require("node:sqlite");
 const bridge=require("../../../src/scoped-export-bridge"),{execFileSync}=require("node:child_process"),{createHash}=require("node:crypto");
+const manualPolicy=require("../../../contracts/faculty-quality/v1/manual-policy.json");
+const manualScores=[[100,80,60,40,20,0],[0,20,40,60,80,100]];
 const fullTerm=require("./planner-full-term-smoke.cjs");
 module.exports=async function workload({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture}){
  const dir=path.join(temp,"planner-workload"),env={VAHEDCHI_DATA_DIR:dir};
@@ -41,7 +43,7 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  adopt(await call("demand/save",{stamp:stamp(file),course:b,expectedDemandRevision:0,requested:1},reps[0]),file);
  const selected=[courses[0],b,unknown],teachers=[];
  for(let i=0;i<2;i++)teachers.push(adopt(await call("catalog/instructor/create",{stamp:stamp(file),name:"Synthetic teacher "+i,appointment:"faculty",department:null,external:false,max100:300},manager),file).instructor.id);
- for(let i=0;i<2;i++)for(let j=0;j<3;j++)adopt(await call("evaluation/save",{stamp:stamp(file),instructor:teachers[i],course:selected[j],expectedEvaluationRevision:0,scores:Array.from({length:6},(_,k)=>({criterion:"K0"+(k+1),score:i?70:90}))},manager),file);
+ for(let i=0;i<2;i++)for(let j=0;j<3;j++)adopt(await call("evaluation/save",{stamp:stamp(file),instructor:teachers[i],course:selected[j],expectedEvaluationRevision:0,scores:manualPolicy.criteria.map((criterion,k)=>({criterion:criterion.id,score:manualScores[i][k]}))},manager),file);
  const groups=[];
  for(const course of selected){
   const o=adopt(await call("offering/create",{...base(),capacity:20,participants:[{file,course,expectedFileRevision:fileRevs.get(file),kind:"main",seats:20,coverage:"pending",approvalRef:null,approver:null,programLabel:"Synthetic",cohortLabel:"Synthetic cohort"}]},manager)).offering;
@@ -52,7 +54,8 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  const at=()=>({...base(),context:context.id});
  const slots=Array.from({length:6},(_,i)=>({day:i<3?0:1,startMinute:480+(i%3)*60,endMinute:530+(i%3)*60}));
  for(const teacher of teachers)adopt(await call("teaching/rules/create",{...at(),files:pins(),instructorFile:file,instructor:teacher,eligible:selected.map(course=>({file,course})),availability:[{day:0,startMinute:480,endMinute:660},{day:1,startMinute:480,endMinute:660}],maxOccupiedMinutes:150},manager));
- adopt(await call("teaching/policy/save",{...at(),files:pins(),expectedPolicyRevision:0,policy:{evidenceReference:"Synthetic policy",minutesPerTheoryCredit:50,minutesPerPracticalCredit:100,requireKnownCreditCap:true,minimumDirectQuality:60,templates:slots.map(s=>({...s,theory100:100,practical100:0,segments:[{startMinute:s.startMinute,endMinute:s.endMinute,kind:"theory"}],breaks:[]})),cohorts:[]}},manager));
+ // Keep both non-uniform weighted scores (66 and 34) eligible; the per-teacher 150-minute and 300-credit caps must still force a balanced six-session plan.
+ adopt(await call("teaching/policy/save",{...at(),files:pins(),expectedPolicyRevision:0,policy:{evidenceReference:"Synthetic policy",minutesPerTheoryCredit:50,minutesPerPracticalCredit:100,requireKnownCreditCap:true,minimumDirectQuality:30,templates:slots.map(s=>({...s,theory100:100,practical100:0,segments:[{startMinute:s.startMinute,endMinute:s.endMinute,kind:"theory"}],breaks:[]})),cohorts:[]}},manager));
  const contextInfo=await call("teaching/context/read",{stamp:stamp(file)},manager);assert.equal(contextInfo.context.id,context.id);assert.deepEqual(contextInfo.context.files.map(f=>f.file),[file]);assert.equal(contextInfo.context.rooms.length,3);assert.equal((await call("teaching/context/read",{stamp:stamp(files[1])},manager)).context,null);
  await call("teaching/context/read",{stamp:stamp(file)},other,404);await call("teaching/context/read",{stamp:{...stamp(file),expectedFileRevision:1}},manager,409);
  const offerPage=async(after=null)=>call("offering/page",{stamp:stamp(file),limit:1,after},manager);const discovered=[];let cursorOffer=null;do{const x=await offerPage(cursorOffer);discovered.push(...x.items);cursorOffer=x.nextAfter;}while(cursorOffer);assert.deepEqual(discovered.map(x=>x.id).sort(),groups.map(x=>x.id).sort());assert.ok(discovered.every(x=>x.courses.length===1&&!Object.hasOwn(x.courses[0],"approvalRef")&&!Object.hasOwn(x.courses[0],"approver")));await call("offering/page",{stamp:stamp(files[1]),limit:1,after:groups[0].id},manager,422);
@@ -60,7 +63,10 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  const plan=()=>({...at(),files:pins(),targets:[{offering:groups[0].id,newGroups:4},{offering:groups[1].id,newGroups:0},{offering:groups[2].id,newGroups:0}],slots});
  const proposal=plan();await call("plan/preview",proposal,other,404);
  const p=await call("plan/preview",proposal,manager);
- assert.equal(p.proposals[0].rank[0],5);assert.equal(p.proposals[0].assignments.length,5);assert.equal(p.qualityRankingEnabled,true);assert.ok(p.expansions<=50000);
+ assert.deepEqual(p.proposals[0].rank,[5,0,46800,50000,-19200],"five complete groups and analytic quality optimum; unknown-demand target remains uncovered");assert.equal(p.proposals[0].assignments.length,5);assert.equal(p.qualityRankingEnabled,true);assert.ok(p.expansions<=50000);
+ const reversed=await call("plan/preview",{...proposal,targets:proposal.targets.slice().reverse()},manager);
+ assert.deepEqual(reversed.proposals[0].rank,p.proposals[0].rank,"reversed request must preserve the fixture's best rank");
+ assert.ok(reversed.expansions<=50000);
  assert.equal(p.targets.at(-1).reason,"demand-unknown");assert.equal(p.bestProposalOutcomes.at(-1).reason,"demand-unknown");
  assert.ok(p.targets[0].components[0].rejectedAtStage["room-capacity"]>0);
  const samples=[],resourceBefore=serviceResources();
@@ -77,9 +83,13 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  const clock=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"),day=d=>"D"+d,slotId=s=>"S"+s.day+"-"+s.startMinute;
  const availability=[0,1].map(d=>({day:day(d),start:"08:00",end:"11:00",confirmed:true}));
  const workspace={synthetic:true,term:"Synthetic common subset",profile:{days:[day(0),day(1)],start:"08:00",end:"11:00",theoryMinutesPerCredit:50,practicalMinutesPerCredit:100,breaks:[],requireRoom:true,requireConfirmedRoom:true,requireKnownCapacity:true,slots:slots.map(s=>({id:slotId(s),days:[day(s.day)],start:clock(s.startMinute),end:clock(s.endMinute),segments:[[clock(s.startMinute),clock(s.endMinute)]],theoryCredits:1,practicalCredits:0}))},courses:[{id:selected[0],theoryCredits:1,practicalCredits:0,demand:5,expectedSize:20},{id:selected[1],theoryCredits:1,practicalCredits:0,demand:1,expectedSize:20}],instructors:teachers.map(id=>({id,eligible:selected.slice(0,2),availability,maxCredits:3})),rooms:context.rooms.map(r=>({id:r.id,types:["theory"],capacity:r.capacity,availability})),sections:[{id:initial.id,course:selected[0],instructor:initial.instructor,room:initial.room,day:day(initial.day),slot:slotId(initial),state:"draft"}]};
- const rustProposals=common.proposals.map(v=>v.assignments.map((a,i)=>({id:"RUST_"+i,course:a.template===groups[0].id?selected[0]:selected[1],instructor:a.assignment.instructor,room:a.assignment.room,day:day(a.assignment.slot.day),slot:slotId(a.assignment.slot),state:"draft"})));
- const comparison=JSON.parse(execFileSync(process.execPath,[path.join(__dirname,"planner-node-reference.cjs")],{input:JSON.stringify({workspace,rustProposals}),encoding:"utf8",timeout:60000,maxBuffer:1024*1024}));
- sequential.sort((a,b)=>a-b);comparison.rustHttp={samples:sequential.map(x=>Math.round(x*100)/100),medianMs:Math.round(sequential[1]*100)/100,expansions:common.expansions,serviceBefore:commonBefore,serviceAfter:commonAfter};
+ const rustProposals=common.proposals.map(v=>({assignments:v.assignments.map((a,i)=>({id:"RUST_"+i,course:a.template===groups[0].id?selected[0]:selected[1],instructor:a.assignment.instructor,room:a.assignment.room,day:day(a.assignment.slot.day),slot:slotId(a.assignment.slot),state:"draft"})),rank:v.rank,qualityMetrics:v.qualityMetrics}));
+ const comparison=JSON.parse(execFileSync(process.execPath,[path.join(__dirname,"planner-node-reference.cjs")],{input:JSON.stringify({workspace,rustProposals,manualScores}),encoding:"utf8",timeout:60000,maxBuffer:1024*1024}));
+ sequential.sort((a,b)=>a-b);
+ const rustCpuTicks=commonAfter.cpuTicks-commonBefore.cpuTicks;assert.ok(rustCpuTicks>=0);
+ const rustCpuMs=Math.round(rustCpuTicks*1000/commonAfter.cpuClockTicksPerSecond);
+ const rustPeakRssKiB=Math.max(commonBefore.peakRssKiB,commonAfter.peakRssKiB);
+ comparison.rustHttp={samples:sequential.map(x=>Math.round(x*100)/100),medianMs:Math.round(sequential[1]*100)/100,expansions:common.expansions,cpuTicksDelta:rustCpuTicks,cpuClockTicksPerSecond:commonAfter.cpuClockTicksPerSecond,cpuMs:rustCpuMs,rssBeforeKiB:commonBefore.rssKiB,rssAfterKiB:commonAfter.rssKiB,rssDeltaKiB:commonAfter.rssKiB-commonBefore.rssKiB,peakRssKiB:rustPeakRssKiB,measurementBoundary:"long-lived Rust service process; three authenticated HTTP previews; CPU is /proc tick delta; RSS/HWM are process-wide",serviceBefore:commonBefore,serviceAfter:commonAfter};
  const walk=async(cookie)=>{let cursor=null;const ids=[];do{const x=await call("files",{...base(),limit:37,cursor},cookie);ids.push(...x.files.map(f=>f.id));cursor=x.cursor;}while(cursor);assert.equal(ids.length,205);assert.equal(new Set(ids).size,205);assert.deepEqual(ids.slice().sort(),files.slice().sort());};
  await walk(manager);await walk(reps[0]);
  const snapshot=()=>call("report/snapshot",{...stamp(file),audience:"student"},manager);

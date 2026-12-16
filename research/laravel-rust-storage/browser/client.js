@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -47,11 +47,113 @@
   const shift=x=>({...x,startMinute:x.startMinute+delta,endMinute:x.endMinute+delta});
   return {...copy(source),day,startMinute,endMinute,segments:source.segments.map(shift),breaks:source.breaks.map(shift)};
  }
+ // Read-only planner review. Best-proposal reasons never describe other alternatives.
+ const planReasons=Object.freeze({"offering-cancelled":"گروه لغوشده","policy-requires-components":"اجزای تدریس تعریف نشده","unbound-existing-session":"جلسه قبلی بدون جزء مشخص","capacity-unknown-or-zero":"ظرفیت نامشخص یا صفر","demand-unknown":"تقاضا نامشخص","existing-demand-excess":"گروه‌های موجود بیش از تقاضا","already-scheduled":"قبلاً زمان‌بندی شده","no-remaining-demand":"تقاضای باقیمانده ندارد","no-feasible-candidate":"گزینه مجاز پیدا نشد","demand-reserved-by-best-proposal":"تقاضا به گروه دیگری اختصاص یافته","not-selected-bounded-search":"در جست‌وجوی محدود انتخاب نشد","not-selected-joint-constraints":"با محدودیت‌های مشترک انتخاب نشد"});
+ function proposalReviewSummary(preview,selected){
+  const count=Array.isArray(preview?.targets)&&preview.targets.length<=12?preview.targets.length:null;
+  const n=selected?.unassignedTargets;
+  const unassigned=Number.isSafeInteger(n)&&n>=0&&n<=12&&(count===null||n<=count)?n:null;
+  const enabled=selected?.qualityRankingEnabled;
+  const m=selected?.qualityMetrics,validScore=v=>typeof v==="number"&&Number.isFinite(v)&&v>=0&&v<=100;
+  const quality=enabled===true&&m?.enabled===true&&m.basis==="direct-measured-course-scores"&&[m.minimumCourseMean,m.overallMean,m.crossCourseSpread].every(validScore)&&m.minimumCourseMean<=m.overallMean?{minimum:m.minimumCourseMean,mean:m.overallMean,spread:m.crossCourseSpread}:null;
+  const qualityStatus=enabled===false?"در رتبه‌بندی از امتیاز کیفیت استفاده نشده است.":enabled===true?(quality?"رتبه‌بندی بر پایه امتیازهای مستقیم؛ تأیید رسمی نیست.":"رتبه‌بندی کیفیت فعال است؛ شاخص‌های تفصیلی در این پاسخ موجود نیست."):"وضعیت رتبه‌بندی کیفیت نامشخص است.";
+  const outcomes=preview?.bestProposalOutcomes,targets=preview?.targets;
+  let reasons=null;
+  if(count!==null&&Array.isArray(outcomes)&&outcomes.length===count&&new Set(outcomes.map(x=>x?.target)).size===count&&outcomes.every(x=>Number.isSafeInteger(x?.target)&&x.target>=0&&x.target<count&&targets.some(t=>t?.target===x.target)&&typeof x.assigned==="boolean"&&typeof x.reason==="string")){
+   const totals=new Map();for(const x of outcomes){if(x.assigned)continue;const label=Object.hasOwn(planReasons,x.reason)?planReasons[x.reason]:"دلیل دیگر یا نامشخص";totals.set(label,(totals.get(label)||0)+1);}
+   reasons=[...totals].map(([label,count])=>({label,count}));
+  }
+  return {unassigned,qualityStatus,quality,reasons};
+ }
+ // The visible archived suffix is searchable too; keep identity and stored names unchanged.
+ const fileDisplayName=x=>x.name+(x.archived?" (بایگانی)":"");
+ // Filter only the currently authorized page; normalization is for matching, never identity.
+ function filterFilePage(rows,query){
+  const norm=x=>digits(x).normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u064b-\u065f\u0670\u0640\u200c\u200d]/g,'').replace(/\s+/g,' ').toLowerCase();
+  const q=norm(query);return rows.filter(x=>norm(x.name).includes(q)||norm(fileDisplayName(x)).includes(q));
+ }
+ // Read only explicitly scoped history. Search metadata, never silently search private before/after values.
+ function filterHistoryPage(rows,query,role){
+  const q=digits(query).toLowerCase();return rows.filter(e=>(!role||e.role===role)&&[e.operation,e.actor,e.entity,e.term??"",String(e.revision),e.at].some(x=>x.toLowerCase().includes(q)));
+ }
+ function historyPageView(v,p,cursor){
+  received(Array.isArray(v.events)&&v.events.length<=LIMIT);
+  let after=cursor?.after??0;const ids=new Set();
+  for(const e of v.events){
+   received(e&&typeof e.id==="string"&&e.id&&!ids.has(e.id)&&rev(e.revision)&&e.revision>after&&e.revision<=p.expectedRevision&&[e.actor,e.role,e.operation,e.at].every(x=>typeof x==="string"&&x.length>0)&&typeof e.entity==="string"&&(e.entity.length>0||e.operation==="saveReportDetails"&&e.after?.kind==="header"&&typeof e.after.file==="string"&&e.after.file.length>0&&e.before?.kind==="header"&&e.before.file===e.after.file)&&(e.term===null||typeof e.term==="string")&&Array.isArray(e.changedFields)&&e.changedFields.every(x=>typeof x==="string")&&Object.hasOwn(e,"before")&&Object.hasOwn(e,"after"));ids.add(e.id);after=e.revision;
+  }
+  const next=v.cursor??null;
+  received(next===null||typeof next==="object"&&!Array.isArray(next)&&Object.keys(next).sort().join(",")==="after,revision,space"&&next.space===p.space&&next.revision===p.expectedRevision&&next.after===after&&v.events.length===LIMIT);
+  return copy({revision:v.revision,events:v.events,cursor:next});
+ }
+ // Read-only, page-local summary. Never turn a partial page or unknown demand into a whole-file total.
+ function scopeOverview(s){
+  if(!s?.session||s.stale||!s.file||!s.details)return null;
+  const d=s.details,rows=d.demand;need(Array.isArray(rows));
+  let requested=0,assigned=0,unknown=0,remaining=0,excess=0,known=0;
+  for(const x of rows){need(Number.isSafeInteger(x.draftGroups)&&x.draftGroups>=0);if(x.requested===null){unknown++;continue;}
+   need(Number.isSafeInteger(x.requested)&&x.requested>=0);known++;requested+=x.requested;assigned+=x.draftGroups;remaining+=Math.max(0,x.requested-x.draftGroups);excess+=Math.max(0,x.draftGroups-x.requested);}
+  return {courses:d.courses.length,instructors:d.instructors.length,groups:d.offerings.length,contextSessions:d.sessions.filter(x=>x.state==="draft").length,
+   demand:{known,unknown,requested,assigned,remaining,excess,page:d.pages.demand.length,more:!!d.more.demand},archived:!!(s.file.archived||s.term.archived)};
+ }
+ // Exact session timing: reserve the whole occupied interval, do not infer missing teaching evidence.
+ function sessionTiming(x){
+  if(x.teachingSegments==null){need(x.teachingMinutes==null,"Missing timing segments");return {teachingMinutes:null,segments:[],breaks:[]};}
+  need(Array.isArray(x.teachingSegments)&&x.teachingSegments.length>=1&&x.teachingSegments.length<=20,"Invalid teaching segments");
+  let at=x.startMinute,total=0;const breaks=[],segments=[];
+  for(const s of x.teachingSegments){
+   need(Number.isSafeInteger(s.startMinute)&&Number.isSafeInteger(s.endMinute)&&s.startMinute>=at&&s.endMinute>s.startMinute&&s.endMinute<=x.endMinute&&["theory","practical"].includes(s.kind),"Invalid teaching segment");
+   if(s.startMinute>at)breaks.push({startMinute:at,endMinute:s.startMinute});segments.push({startMinute:s.startMinute,endMinute:s.endMinute,kind:s.kind});total+=s.endMinute-s.startMinute;at=s.endMinute;
+  }
+  need(segments[0].startMinute===x.startMinute&&at===x.endMinute&&total===x.teachingMinutes,"Invalid teaching totals");
+  return {teachingMinutes:total,segments,breaks};
+ }
+ function educationReview(s){
+  need(s?.schema==="scoped-report-v1"&&s.audience==="education"&&s.publicationAllowed===false&&typeof s.file==="string"&&[s.revision,s.termRevision,s.fileRevision].every(rev)&&Array.isArray(s.offerings)&&s.offerings.length<=1000&&Array.isArray(s.demand)&&s.demand.length<=3000);
+  const str=x=>typeof x==="string"?x:"",key=p=>JSON.stringify([p.file,p.course]),counts=new Map(),groups=new Set(),sessionIds=new Set(),courseIds=new Set();
+  const header=["major","degree","track","programCode","headName"].map(k=>str(s.header?.[k]));
+  let sessions=0,participants=0,unassignedComponents=0,unknownComponents=0,missingGroup=0,missingExam=0,missingInstructor=0,unknownSeats=0,unmet=0,unknownDemand=0;
+  for(const o of s.offerings){
+   need(typeof o.id==="string"&&!groups.has(o.id)&&Array.isArray(o.participants)&&o.participants.length>0&&Array.isArray(o.sessions)&&Array.isArray(o.components));groups.add(o.id);participants+=o.participants.length;need(participants<=3000);
+   const keys=new Set();let main=0;
+   for(const p of o.participants){need(typeof p.file==="string"&&typeof p.course==="string"&&!keys.has(key(p))&&["main","equivalent"].includes(p.kind)&&(p.seats===null||Number.isSafeInteger(p.seats)&&p.seats>=0));keys.add(key(p));if(p.kind==="main")main++;if(p.seats===null)unknownSeats++;if(p.file===s.file)counts.set(p.course,(counts.get(p.course)||0)+1);}
+   need(main===1&&o.participants.some(p=>p.file===s.file));
+   if(!str(o.groupNumber))missingGroup++;if(!str(o.details?.examDate)||!str(o.details?.examTime))missingExam++;
+   if(!o.components.length)unknownComponents++;for(const comp of o.components){need(Number.isSafeInteger(comp.activeDraftSessions)&&comp.activeDraftSessions>=0);if(!comp.activeDraftSessions)unassignedComponents++;}
+   for(const x of o.sessions){need(typeof x.id==="string"&&!sessionIds.has(x.id)&&++sessions<=3000&&Array.isArray(x.courses)&&x.courses.length&&x.courses.every(p=>keys.has(key(p)))&&new Set(x.courses.map(key)).size===x.courses.length);sessionIds.add(x.id);if(!str(x.details?.givenName)||!str(x.details?.familyName))missingInstructor++;}
+  }
+  for(const d of s.demand){need(typeof d.course==="string"&&!courseIds.has(d.course)&&(d.requested===null||Number.isSafeInteger(d.requested)&&d.requested>=0&&d.requested<=1000000));courseIds.add(d.course);if(d.requested===null)unknownDemand++;else unmet+=Math.max(0,d.requested-(counts.get(d.course)||0));}
+  need(Array.isArray(s.externalDeliveries)&&s.externalDeliveries.every(e=>e.resourceBooking===false&&["inbound","outbound"].includes(e.direction)&&["pending","confirmed"].includes(e.status)));
+  return {header,groups:groups.size,sessions,participants,unassignedComponents,unknownComponents,missingGroup,missingExam,missingInstructor,unknownSeats,unmet,unknownDemand,external:s.externalDeliveries.length,revision:s.revision,termRevision:s.termRevision,fileRevision:s.fileRevision,archived:!!s.archived,termLabel:str(s.termLabel),fileLabel:str(s.fileLabel)};
+ }
+ // Only the revision-pinned student projection is accepted. Copy an explicit allowlist into the view.
+ function studentAgenda(snapshot){
+  need(snapshot?.schema==="scoped-report-v1"&&snapshot.audience==="student"&&snapshot.publicationAllowed===false&&typeof snapshot.file==="string"&&Array.isArray(snapshot.offerings)&&snapshot.offerings.length<=1000);
+  const items=[],ids=new Set(),key=x=>JSON.stringify([x.file,x.course]),str=x=>typeof x==="string"?x:"",valid=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+  function add(x){need(typeof x.id==="string"&&!ids.has(x.id)&&items.length<3000&&valid(x.day,0,6)&&valid(x.startMinute,0,1439)&&valid(x.endMinute,x.startMinute+1,1440));ids.add(x.id);items.push(x);}
+  const groups=snapshot.offerings.slice().sort((a,b)=>a.id.localeCompare(b.id));
+  need(new Set(groups.map(x=>x.id)).size===groups.length);
+  for(const [index,o] of groups.entries()){
+   need(Array.isArray(o.participants)&&o.participants.length>0&&o.participants.every(x=>x.file===snapshot.file)&&new Set(o.participants.map(key)).size===o.participants.length&&Array.isArray(o.sessions));
+   for(const x of o.sessions){need(Array.isArray(x.courses)&&x.courses.length>0&&new Set(x.courses.map(key)).size===x.courses.length);
+    const linked=x.courses.map(y=>{const p=o.participants.find(p=>key(p)===key(y));need(p,"Nonlocal course link");return p;});
+    add({id:x.id,day:x.day,startMinute:x.startMinute,endMinute:x.endMinute,title:linked.map(p=>str(p.name)).join(" / "),instructor:str(x.instructor),room:str(x.room),group:str(o.groupNumber)||String(index+1),provisional:!str(o.groupNumber),external:false,coverageUnknown:x.coverageUnknown===true,...sessionTiming(x)});
+   }
+  }
+  for(const x of snapshot.externalDeliveries||[]){need(x.direction==="outbound"&&x.status==="confirmed"&&x.resourceBooking===false);
+   add({id:"external:"+x.id,day:x.day,startMinute:x.startMinute,endMinute:x.endMinute,title:str(x.name),instructor:str(x.reportedInstructor),room:"",group:str(x.groupNumber),provisional:!str(x.groupNumber),external:true,coverageUnknown:false,teachingMinutes:null,segments:[],breaks:[]});
+  }
+  const start=Math.min(480,...items.map(x=>x.startMinute)),end=Math.max(1110,...items.map(x=>x.endMinute));
+  const days=Array.from({length:7},(_,day)=>{const sessions=items.filter(x=>x.day===day).sort((a,b)=>a.startMinute-b.startMinute||b.endMinute-a.endMinute||a.id.localeCompare(b.id));let cluster=[],ends=[],max=-1;
+   const flush=()=>{for(const x of cluster)x.lanes=ends.length;cluster=[];ends=[];max=-1;};
+   for(const x of sessions){if(cluster.length&&x.startMinute>=max)flush();let lane=ends.findIndex(t=>t<=x.startMinute);if(lane<0)lane=ends.length;ends[lane]=x.endMinute;max=Math.max(max,x.endMinute);x.lane=lane;cluster.push(x);}flush();return {day,sessions};});
+  return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
+ }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let session=false,busy=false,stale=false,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null;
-  const clearTransient=()=>{selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;};
-  const clear=()=>{clearTransient();workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;details=null;};
-  const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;details=null;};
+  let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
+  const clearTransient=()=>{membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
+  const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
   const invalid=e=>{if(e.status===401||e.status===403||e.status===404){session=false;clear();stale=false;}else if(e.status===409){clear();stale=true;}else if(e.status===undefined||e.status>=500){clear();stale=true;}};
   async function run(fn){need(!busy,"Operation already running");busy=true;try{return await fn();}catch(e){if(e instanceof ApiError||e.transport)invalid(e);throw e;}finally{busy=false;}}
@@ -65,13 +167,22 @@
   }
   const api=(route,body)=>{need(session,"Sign in required");need(ROUTES.has(route));return send(SCOPE+route,body);};
   const page=(items,max=LIMIT)=>{received(Array.isArray(items)&&items.length<=max);const seen=new Set();for(const x of items){received(x&&typeof x.id==="string"&&x.id&&!seen.has(x.id)&&typeof x.name==="string");seen.add(x.id);}return items;};
-  const base=()=>{need(session&&workspace&&term&&!stale);return {space:workspace.id,term:term.id,expectedRevision:workspace.revision,expectedTermRevision:term.revision};};
+  const base=()=>{need(session&&globalRole==="member"&&workspace&&term&&!stale);return {space:workspace.id,term:term.id,expectedRevision:workspace.revision,expectedTermRevision:term.revision};};
   const stamp=()=>{need(file);return {...base(),file:file.id,expectedFileRevision:file.revision};};
   const writable=()=>{need(file&&!file.archived&&!term.archived,"Archived or unselected file");return stamp();};
   function pinned(v,p,hasFile=false){if(v.revision!==p.expectedRevision||(Object.hasOwn(v,"termRevision")&&v.termRevision!==p.expectedTermRevision)||(hasFile&&v.fileRevision!==p.expectedFileRevision))throw new ApiError(409);return v;}
-  async function loadWorkspaces(after=null){const v=await api("workspace/page",{limit:LIMIT,after});workspaces=page(v.items);received(workspaces.every(x=>rev(x.revision)&&["root","manager","representative"].includes(x.role)));workspaceAfter=v.nextAfter??null;workspace=null;terms=[];termAfter=null;clearTerm();stale=false;return copy(workspaces);}
-  async function loadTerms(after=null){need(workspace);const v=await api("term/page",{space:workspace.id,expectedRevision:workspace.revision,limit:LIMIT,after});if(v.revision!==workspace.revision)throw new ApiError(409);terms=page(v.items);received(terms.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));termAfter=v.nextAfter??null;clearTerm();return copy(terms);}
-  async function loadFiles(cursor=null){const p=base(),v=pinned(await api("files",{...p,limit:LIMIT,cursor}),p);files=page(v.files);received(files.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));fileCursor=v.cursor??null;clearFile();return copy(files);}
+  async function loadWorkspaces(after=null){const v=await api("workspace/page",{limit:LIMIT,after});received(["root","member"].includes(v.globalRole));globalRole=v.globalRole;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=page(v.items);received(workspaces.every(x=>rev(x.revision)&&(globalRole==="root"?x.role==="root":["manager","representative"].includes(x.role))));workspaceAfter=checkedCursor(v.nextAfter,after);workspace=null;terms=[];termAfter=null;clearTerm();stale=false;return copy(workspaces);}
+  async function loadTerms(after=null){need(workspace);const v=await api("term/page",{space:workspace.id,expectedRevision:workspace.revision,limit:LIMIT,after});if(v.revision!==workspace.revision)throw new ApiError(409);terms=page(v.items);received(terms.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));termAfter=checkedCursor(v.nextAfter,after);clearTerm();return copy(terms);}
+  function checkedFileCursor(v,p,rows,stack){
+   if(v==null)return null;
+   received(typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).sort().join(",")==="after,revision,space,term,termRevision"&&v.space===p.space&&v.term===p.term&&v.revision===p.expectedRevision&&v.termRevision===p.expectedTermRevision&&typeof v.after==="string"&&v.after===rows.at(-1)?.id&&rows.length===LIMIT&&!stack.some(x=>x?.after===v.after));return copy(v);
+  }
+  async function loadFiles(cursor=null,stack=[null]){
+   const p=base(),v=pinned(await api("files",{...p,limit:LIMIT,cursor}),p),rows=page(v.files);
+   received(rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));
+   received(v.termRevision===p.expectedTermRevision);const next=checkedFileCursor(v.cursor,p,rows,stack);
+   files=rows;fileCursor=next;filePages=stack;clearFile();return copy(files);
+  }
   async function loadDetails(){clearTransient();const p=stamp();const [courses,instructors,demand,context,offerings]=await Promise.all([api("catalog/page",{stamp:p,kind:"course",limit:LIMIT,after:null}),api("catalog/page",{stamp:p,kind:"instructor",limit:LIMIT,after:null}),api("demand/page",{stamp:p,limit:LIMIT,after:null}),api("teaching/context/read",{stamp:p}),api("offering/page",{stamp:p,limit:LIMIT,after:null})]);for(const x of [courses,instructors,demand,context,offerings])pinned(x,p,true);const ctx=context.context;received(ctx===null||typeof ctx.id==="string"&&Array.isArray(ctx.files)&&ctx.files.some(x=>x.file===p.file&&x.revision===p.expectedFileRevision)&&Array.isArray(ctx.rooms));
    received(Array.isArray(offerings.items)&&offerings.items.length<=LIMIT&&offerings.items.every(x=>typeof x.id==="string"&&rev(x.revision)&&Array.isArray(x.courses)));
    let sessions=[],policy=null,sessionAfter=null;
@@ -99,11 +210,42 @@
    return copy(details);
   }
   // A second file is explicitly discovered and read at the same authorized scope revision.
-  async function peerFiles(cursor=null){const p=writable(),v=pinned(await api("files",{...base(),limit:LIMIT,cursor}),p);const rows=page(v.files);received(rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));coord={files:rows.filter(x=>x.id!==file.id&&!x.archived),cursor:v.cursor??null,peer:null};return copy(coord);}
+  async function peerFiles(cursor=null){const p=writable(),v=pinned(await api("files",{...base(),limit:LIMIT,cursor}),p);const rows=page(v.files);received(rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));received(v.termRevision===p.expectedTermRevision);coord={files:rows.filter(x=>x.id!==file.id&&!x.archived),cursor:checkedFileCursor(v.cursor,p,rows,[cursor]),peer:null};return copy(coord);}
   async function peerRead(id,after=null){need(coord?.files.some(x=>x.id===id));const p=base(),row=coord.files.find(x=>x.id===id);if(after!==null)need(coord.peer?.file.id===id&&coord.peer.next===after);
    const v=pinned(await api("file/read",{space:p.space,term:p.term,id}),p);if(v.file?.id!==id||v.file.revision!==row.revision||v.file.archived||v.termArchived)throw new ApiError(409);
    const stamp={...p,file:id,expectedFileRevision:row.revision};const [cat,ctx]=await Promise.all([api("catalog/page",{stamp,kind:"course",limit:LIMIT,after}),api("teaching/context/read",{stamp})]);pinned(cat,stamp,true);pinned(ctx,stamp,true);
    const next=checkedCursor(cat.nextAfter,after);coord.peer={file:copy(v.file),courses:page(cat.items),next,context:ctx.context};return copy(coord.peer);
+  }
+  // Independent read-only source navigation, without switching the active target.
+  async function reuseTerms(after=null,stack=[null]){
+   const p=writable(),v=await api("term/page",{space:p.space,expectedRevision:p.expectedRevision,limit:LIMIT,after});
+   if(v.revision!==p.expectedRevision)throw new ApiError(409);
+   const rows=page(v.items);received(rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));
+   const next=checkedCursor(v.nextAfter,after);received(next===null||!stack.includes(next));
+   reuse={terms:rows,termNext:next,termStack:stack,term:null,files:[],fileNext:null,fileStack:[],source:null,kind:"course",rows:[],rowNext:null,rowStack:[],picks:[]};return copy(reuse);
+  }
+  async function reuseFiles(t,cursor=null,stack=[null]){
+   const p=writable(),source={space:p.space,term:t.id,expectedRevision:p.expectedRevision,expectedTermRevision:t.revision};
+   const v=pinned(await api("files",{...source,limit:LIMIT,cursor}),source),rows=page(v.files);
+   received(v.termRevision===t.revision&&rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));
+   const next=checkedFileCursor(v.cursor,source,rows,stack);
+   Object.assign(reuse,{term:copy(t),files:rows.filter(x=>x.id!==p.file),fileNext:next,fileStack:stack,source:null,rows:[],rowNext:null,rowStack:[],picks:[]});return copy(reuse);
+  }
+  function reuseStamp(){
+   const p=writable();need(reuse?.term&&reuse.source&&reuse.source.id!==p.file);
+   return {space:p.space,term:reuse.term.id,file:reuse.source.id,expectedRevision:p.expectedRevision,expectedTermRevision:reuse.term.revision,expectedFileRevision:reuse.source.revision};
+  }
+  async function reuseRows(kind,after=null,stack=[null]){
+   need(["course","instructor"].includes(kind));const p=reuseStamp(),v=pinned(await api("catalog/page",{stamp:p,kind,limit:LIMIT,after}),p,true),rows=page(v.items),next=checkedCursor(v.nextAfter,after);
+   received(v.archived===(reuse.term.archived||reuse.source.archived)&&(next===null||next===rows.at(-1)?.id&&rows.length===LIMIT&&!stack.includes(next)));
+   Object.assign(reuse,{kind,rows,rowNext:next,rowStack:stack});return copy(reuse);
+  }
+  async function reuseSelectFile(id){
+   const p=writable(),t=reuse?.term,row=reuse?.files.find(x=>x.id===id);need(t&&row&&id!==p.file);
+   const source={space:p.space,term:t.id,expectedRevision:p.expectedRevision,expectedTermRevision:t.revision};
+   const v=pinned(await api("file/read",{space:p.space,term:t.id,id}),source);
+   if(v.termRevision!==t.revision||v.termArchived!==t.archived||v.file?.id!==id||v.file.revision!==row.revision||v.file.archived!==row.archived)throw new ApiError(409);
+   reuse.source=copy(v.file);reuse.picks=[];return reuseRows("course");
   }
   function peerPins(){writable();need(coord?.peer&&!coord.peer.file.archived);return [...localPins(),{file:coord.peer.file.id,expectedFileRevision:coord.peer.file.revision}];}
   function contextPins(ids){writable();need(details?.context&&ids.includes(file.id));const unique=[...new Set(ids)];return unique.map(id=>{const x=details.context.files.find(f=>f.file===id);need(x&&!x.archived&&rev(x.revision),"Every affected file must be active in the context");return {file:id,expectedFileRevision:x.revision};});}
@@ -139,25 +281,101 @@
   async function getOffering(id){preview=null;selectedOffering=null;need(details?.offerings.some(o=>o.id===id));const p=base(),v=pinned(await api("offering/read",{...p,id}),p);received(v.offering?.id===id&&v.offering.publicationAllowed===false&&Array.isArray(v.offering.participants)&&Array.isArray(v.offering.components));selectedOffering=v.offering;return copy(selectedOffering);}
   function sessionInput(o,component,instructor,room,slot){activeOffering(o);need(details.instructors.some(i=>i.id===instructor)&&details.context?.rooms.some(r=>r.id===room));need(selectedOffering?.id===o&&selectedOffering.components.some(x=>x.id===component));const pins=contextPins([file.id,...selectedOffering.participants.map(x=>x.file)]);return {...base(),context:details.context.id,files:pins,offering:o,component,instructorFile:file.id,instructor,room,...slot};}
   function slot(day,start,end){const d=Number(day),a=minute(start),b=minute(end);need(Number.isInteger(d)&&d>=0&&d<=6&&a<b);return {day:d,startMinute:a,endMinute:b};}
-  function adopt(v,steps=1){if(v.revision!==workspace.revision+steps||v.fileRevision!==file.revision+steps){const e=Error("Invalid write acknowledgement; refresh required");e.transport=true;throw e;}workspace.revision=v.revision;file.revision=v.fileRevision;const x=files.find(y=>y.id===file.id);if(x)x.revision=file.revision;fileCursor=null;details=null;clearTransient();return copy(v);}
-  const state=()=>copy({session,stale,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,details,selectedOffering,evaluation,rule,coord,reportDetail,preview:preview?.value??null});
+  function adopt(v,steps=1){if(v.revision!==workspace.revision+steps||v.fileRevision!==file.revision+steps){const e=Error("Invalid write acknowledgement; refresh required");e.transport=true;throw e;}workspace.revision=v.revision;file.revision=v.fileRevision;const x=files.find(y=>y.id===file.id);if(x)x.revision=file.revision;fileCursor=null;filePages=[];details=null;clearTransient();return copy(v);}
+  const rootOnly=()=>need(session&&!stale&&globalRole==="root","Root authority required");
+  const membershipScope=()=>{need(session&&!stale&&workspace&&["root","manager"].includes(workspace.role),"Membership administration requires selected authorized workspace");return {space:workspace.id,expectedRevision:workspace.revision};};
+  const currentMembers=()=>membershipPage&&workspace&&membershipPage.space===workspace.id&&membershipPage.revision===workspace.revision&&!stale?membershipPage:null;
+  function accountView(x){received(x&&typeof x.id==="string"&&x.id&&typeof x.username==="string"&&["root","member"].includes(x.role)&&rev(x.generation)&&typeof x.active==="boolean");return {id:x.id,username:x.username,role:x.role,generation:x.generation,active:x.active};}
+  function memberView(x){received(x&&typeof x.actor==="string"&&x.actor&&typeof x.name==="string"&&["manager","representative"].includes(x.role)&&typeof x.membershipActive==="boolean"&&typeof x.accountActive==="boolean"&&["none","accepted","cancelled","expired","invalid","pending"].includes(x.acceptanceState));return {actor:x.actor,name:x.name,role:x.role,membershipActive:x.membershipActive,accountActive:x.accountActive,acceptanceState:x.acceptanceState};}
+  async function loadMembers(after=null){const p=membershipScope();membershipPage=null;const v=await api("workspace/members/page",{...p,limit:LIMIT,after});if(v.revision!==p.expectedRevision)throw new ApiError(409);received(Array.isArray(v.items)&&v.items.length<=LIMIT&&v.snapshotPinned===false);const items=v.items.map(memberView);received(new Set(items.map(x=>x.actor)).size===items.length);membershipPage={space:p.space,revision:v.revision,items,after:checkedCursor(v.nextAfter,after)};return copy(membershipPage);}
+  async function loadAccounts(after=null){rootOnly();accountPage=null;selectedAccount=null;const v=await api("account/page",{limit:LIMIT,after});received(Array.isArray(v.accounts)&&v.accounts.length<=LIMIT&&v.snapshotPinned===false);const items=v.accounts.map(accountView);received(new Set(items.map(x=>x.id)).size===items.length);accountPage={items,after:checkedCursor(v.after,after)};return copy(accountPage);}
+  function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
+   workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
+  }
+  const state=()=>copy({session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
    logout:()=>run(async()=>{try{if(session)await send(AUTH+"logout",{});}finally{session=false;stale=false;clear();}}),
+   acceptInvitation:(username,invitation,password)=>run(async()=>{need(!session);clear();const v=await send(SCOPE+"auth/accept-invitation",{username,invitation,password});received(v.ok===true);return true;}),
+   createWorkspace:name=>run(async()=>{rootOnly();const v=await api("workspace/create",{name});received(typeof v.id==="string"&&v.id&&typeof v.name==="string"&&v.revision===1);workspaces=[];workspace=null;workspaceAfter=null;terms=[];termAfter=null;membershipPage=null;clearTerm();return {id:v.id,name:v.name,revision:v.revision};}),
+   publishTerm:name=>run(async()=>{rootOnly();const v=await api("term/publish",{name});received(typeof v.id==="string"&&v.id&&typeof v.name==="string"&&v.revision===1&&v.archived===false);terms=[];termAfter=null;clearTerm();return {id:v.id,name:v.name,revision:v.revision};}),
+   archiveTerm:()=>run(async()=>{rootOnly();need(term&&!term.archived);const before=term,v=await api("term/archive",{term:before.id,expectedRevision:before.revision});received(v.id===before.id&&v.name===before.name&&v.revision===before.revision+1&&v.archived===true);term=copy(v);terms=terms.map(x=>x.id===v.id?copy(v):x);return copy(term);}),
+   readMembers:()=>run(()=>loadMembers()),
+   nextMembers:()=>run(()=>{const p=currentMembers();need(p?.after);return loadMembers(p.after);}),
+   inviteMember:(name,role)=>run(async()=>{const p=membershipScope();need(workspace.role==="root"?["manager","representative"].includes(role):role==="representative");
+    const v=await api("invite",{...p,name,role});received(typeof v.membership?.actor==="string"&&v.membership.actor&&typeof v.username==="string"&&v.username&&typeof v.invitation==="string"&&v.invitation&&v.expiresInSeconds===3600&&v.membership.acceptancePending===true);
+    adoptMembership(v,p,v.membership.actor,role,true);return {username:v.username,secret:v.invitation,expiresInSeconds:v.expiresInSeconds};
+   }),
+   revokeMember:target=>run(async()=>{const p=membershipScope(),row=currentMembers()?.items.find(x=>x.actor===target);need(row?.membershipActive&&(workspace.role==="root"||row.role==="representative"));const v=await api("revoke",{...p,target});adoptMembership(v,p,target,row.role,false);return true;}),
+   readAccounts:()=>run(()=>loadAccounts()),
+   nextAccounts:()=>run(()=>{rootOnly();need(accountPage?.after);return loadAccounts(accountPage.after);}),
+   readAccount:target=>run(async()=>{rootOnly();need(accountPage?.items.some(x=>x.id===target));selectedAccount=null;const v=accountView((await api("account/read",{target})).account);received(v.id===target);selectedAccount=v;return copy(v);}),
+   changeAccount:(target,operation)=>run(async()=>{rootOnly();const before=selectedAccount;need(before?.id===target&&before.role==="member"&&["reset","disable","enable"].includes(operation)&&(operation==="reset"||before.active===(operation==="disable")));const v=await api("account/change",{target,operation,expectedGeneration:before.generation}),a=accountView(v.account);received(a.id===before.id&&a.username===before.username&&a.role==="member"&&a.generation===before.generation+1&&a.active===(operation==="reset"?before.active:operation==="enable")&&(operation==="reset"?typeof v.secret==="string"&&!!v.secret:!Object.hasOwn(v,"secret")));selectedAccount=null;accountPage=null;membershipPage=null;return operation==="reset"?{username:a.username,secret:v.secret}:null;}),
+   grantExisting:(target,name,role)=>run(async()=>{rootOnly();const p=membershipScope();need(selectedAccount?.id===target&&selectedAccount.role==="member"&&selectedAccount.active&&["manager","representative"].includes(role));const v=await api("grant-existing",{...p,target,name,role});adoptMembership(v,p,target,role,true);return true;}),
    refresh:()=>run(()=>loadWorkspaces()),
    nextWorkspaces:()=>run(()=>{need(workspaceAfter);return loadWorkspaces(workspaceAfter);}),
-   chooseWorkspace:id=>run(async()=>{const x=workspaces.find(w=>w.id===id);need(x);workspace=copy(x);terms=[];termAfter=null;clearTerm();return loadTerms();}),
+   chooseWorkspace:id=>run(async()=>{const x=workspaces.find(w=>w.id===id);need(x);workspace=copy(x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();return loadTerms();}),
    nextTerms:()=>run(()=>{need(termAfter);return loadTerms(termAfter);}),
-   chooseTerm:id=>run(async()=>{const x=terms.find(t=>t.id===id);need(x);term=copy(x);files=[];fileCursor=null;clearFile();return loadFiles();}),
-   nextFiles:()=>run(()=>{need(fileCursor);return loadFiles(fileCursor);}),
+   chooseTerm:id=>run(async()=>{const x=terms.find(t=>t.id===id);need(x);term=copy(x);files=[];fileCursor=null;filePages=[];clearFile();return globalRole==="root"?copy(term):loadFiles();}),
+   nextFiles:()=>run(()=>{need(fileCursor&&filePages.length);return loadFiles(fileCursor,[...filePages,fileCursor]);}),
+   previousFiles:()=>run(()=>{need(filePages.length>1);const stack=filePages.slice(0,-1);return loadFiles(stack[stack.length-1],stack);}),
    chooseFile:id=>run(async()=>{const x=files.find(f=>f.id===id);need(x);const p=base(),v=pinned(await api("file/read",{space:p.space,term:p.term,id}),p);if(v.file?.id!==id||v.file.revision!==x.revision||v.termArchived!==term.archived)throw new ApiError(409);file=copy(v.file);details=null;return loadDetails();}),
-   createFile:name=>run(async()=>{const p=base();need(!term.archived);const v=await api("file/create",{...p,name});if(v.revision!==p.expectedRevision+1||!v.file?.id||v.file.revision!==1){const e=Error("Invalid create acknowledgement");e.transport=true;throw e;}workspace.revision=v.revision;file=copy(v.file);files=[copy(file)];fileCursor=null;details=null;return copy(file);}),
+   createFile:name=>run(async()=>{const p=base();need(!term.archived);const v=await api("file/create",{...p,name});if(v.revision!==p.expectedRevision+1||!v.file?.id||v.file.revision!==1){const e=Error("Invalid create acknowledgement");e.transport=true;throw e;}workspace.revision=v.revision;file=copy(v.file);files=[copy(file)];fileCursor=null;filePages=[];details=null;return copy(file);}),
    loadDetails:()=>run(loadDetails),
    detailPage:(kind,direction)=>run(()=>detailPage(kind,direction)),
    firstFiles:()=>run(()=>loadFiles(null)),
    firstTerms:()=>run(()=>loadTerms(null)),
    firstWorkspaces:()=>run(()=>loadWorkspaces(null)),
+   reuseTerms:()=>run(()=>reuseTerms()),
+   reuseTermPage:direction=>run(()=>{need(reuse&&["next","previous"].includes(direction));const stack=reuse.termStack;need(direction==="next"?reuse.termNext:stack.length>1);return direction==="next"?reuseTerms(reuse.termNext,[...stack,reuse.termNext]):reuseTerms(stack.at(-2),stack.slice(0,-1));}),
+   reuseChooseTerm:id=>run(()=>{const t=reuse?.terms.find(x=>x.id===id);need(t);return reuseFiles(t);}),
+   reuseFilePage:direction=>run(()=>{need(reuse?.term&&["next","previous"].includes(direction));const stack=reuse.fileStack;need(direction==="next"?reuse.fileNext:stack.length>1);return direction==="next"?reuseFiles(reuse.term,reuse.fileNext,[...stack,reuse.fileNext]):reuseFiles(reuse.term,stack.at(-2),stack.slice(0,-1));}),
+   reuseChooseFile:id=>run(()=>reuseSelectFile(id)),
+   reuseKind:kind=>run(()=>reuseRows(kind)),
+   reuseRecordPage:direction=>run(()=>{need(reuse?.source&&["next","previous"].includes(direction));const stack=reuse.rowStack;need(direction==="next"?reuse.rowNext:stack.length>1);return direction==="next"?reuseRows(reuse.kind,reuse.rowNext,[...stack,reuse.rowNext]):reuseRows(reuse.kind,stack.at(-2),stack.slice(0,-1));}),
+   reusePick:id=>run(async()=>{
+    const p=reuseStamp(),kind=reuse.kind;need(reuse.rows.some(x=>x.id===id)&&reuse.picks.length<40&&!reuse.picks.some(x=>x.kind===kind&&x.record.id===id));
+    const v=pinned(await api("catalog/detail",{stamp:p,kind,id}),p,true),x=v.record;
+    received(v.publicationAllowed===false&&v.archived===(reuse.term.archived||reuse.source.archived)&&x?.id===id&&rev(x.recordRevision)&&typeof x.name==="string"&&Object.hasOwn(x,"origin"));
+    if(kind==="course")received(typeof x.code==="string"&&[x.theory100,x.practical100].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)&&x.metadata&&Array.isArray(x.aliases)&&x.aliases.length<=20);
+    else received(["faculty","visiting","assistant","unknown"].includes(x.appointment)&&typeof x.department==="string"&&typeof x.external==="boolean"&&(x.max100===null||Number.isSafeInteger(x.max100)));
+    reuse.picks.push({kind,record:copy(x)});return copy(reuse);
+   }),
+   reuseRemove:(kind,id)=>run(()=>{need(reuse?.picks.some(x=>x.kind===kind&&x.record.id===id));reuse.picks=reuse.picks.filter(x=>x.kind!==kind||x.record.id!==id);return copy(reuse);}),
+   reuseCommit:()=>run(async()=>{
+    const target=writable(),source=reuseStamp(),picks=reuse.picks;need(picks.length>=1&&picks.length<=40);
+    const list=kind=>picks.filter(x=>x.kind===kind).map(x=>({id:x.record.id,expectedRecordRevision:x.record.recordRevision}));
+    const v=await api("catalog/copy",{source,target,courses:list("course"),instructors:list("instructor")});
+    received(v.termSpecificDataCopied===false&&v.publicationAllowed===false&&Array.isArray(v.courses)&&Array.isArray(v.instructors)&&v.courses.length===list("course").length&&v.instructors.length===list("instructor").length);
+    for(const [kind,rows] of [["course",v.courses],["instructor",v.instructors]]){
+     const seen=new Set(),origins=new Set();for(const x of rows){const o=x.origin,pick=picks.find(y=>y.kind===kind&&y.record.id===o?.id)?.record;
+      received(pick&&o.term===source.term&&o.file===source.file&&o.recordRevision===pick.recordRevision&&!origins.has(o.id)&&typeof x.id==="string"&&x.id!==o.id&&!seen.has(x.id)&&x.recordRevision===1&&x.name===pick.name);
+      seen.add(x.id);origins.add(o.id);
+      if(kind==="course")received(x.code===pick.code&&x.theory100===pick.theory100&&x.practical100===pick.practical100&&JSON.stringify(x.metadata)===JSON.stringify(pick.metadata)&&JSON.stringify(x.aliases)===JSON.stringify(pick.aliases.map(a=>({...a,state:"pending",evidence:null}))));
+      else received(x.appointment===pick.appointment&&x.department===pick.department&&x.external===pick.external&&x.max100===null);
+     }
+    }
+    return adopt(v);
+   }),
+   readCatalog:(kind,id)=>run(async()=>{
+    need(["course","instructor"].includes(kind)&&details?.[kind==="course"?"courses":"instructors"].some(x=>x.id===id));catalogDetail=null;
+    const p=stamp(),v=pinned(await api("catalog/detail",{stamp:p,kind,id}),p,true),x=v.record;
+    received(v.publicationAllowed===false&&v.archived===(file.archived||term.archived)&&x?.id===id&&rev(x.recordRevision)&&typeof x.name==="string"&&Object.hasOwn(x,"origin"));
+    if(kind==="course")received(typeof x.code==="string"&&[x.theory100,x.practical100].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000)&&x.metadata&&["major","degree","track","cohort","curriculum"].every(k=>x.metadata[k]===null||typeof x.metadata[k]==="string")&&Array.isArray(x.aliases)&&x.aliases.length<=20);
+    else received(["faculty","visiting","assistant","unknown"].includes(x.appointment)&&typeof x.department==="string"&&typeof x.external==="boolean"&&(x.max100===null||Number.isSafeInteger(x.max100)&&x.max100>=0&&x.max100<=1000000));
+    catalogDetail={kind,id,record:copy(x)};return copy(catalogDetail);
+   }),
+   changeCatalog:(kind,id,fields)=>run(async()=>{
+    const p=writable(),d=catalogDetail;need(d?.kind===kind&&d.id===id&&details?.[kind==="course"?"courses":"instructors"].some(x=>x.id===id),"Read exact record first");
+    let payload;
+    if(kind==="course"){need(Object.keys(fields).sort().join(",")==="code,metadata,name,practical100,theory100");payload={...fields,aliases:copy(d.record.aliases)};}
+    else {need(kind==="instructor"&&Object.keys(fields).sort().join(",")==="appointment,department,external,max100,name");payload=fields;}
+    const v=await api("catalog/"+kind+"/change",{stamp:p,id,expectedRecordRevision:d.record.recordRevision,...payload});
+    received(v.publicationAllowed===false&&v.record?.id===id&&v.record.recordRevision===d.record.recordRevision+1&&JSON.stringify(v.record.origin)===JSON.stringify(d.record.origin)&&(kind!=="course"||JSON.stringify(v.record.aliases)===JSON.stringify(d.record.aliases)));
+    return adopt(v);
+   }),
+   renameFile:name=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"rename",name});received(v.file?.id===p.file&&v.file.archived===false&&v.file.revision===p.expectedFileRevision+1&&typeof v.file.name==="string"&&v.file.name!==file.name);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
    createCourse:(code,name,theory100,practical100)=>run(async()=>adopt(await api("catalog/course/create",{stamp:writable(),code,name,theory100,practical100}))),
    createInstructor:(name,appointment,max100)=>run(async()=>adopt(await api("catalog/instructor/create",{stamp:writable(),name,appointment,max100,external:false,department:null}))),
    saveDemand:(course,requested)=>run(async()=>{const row=details?.demand.find(x=>x.id===course);need(row);return adopt(await api("demand/save",{stamp:writable(),course,expectedDemandRevision:row.demandRevision??0,requested}));}),
@@ -219,7 +437,11 @@
     for(let i=0;i<v.sessions.length;i++){const s=v.sessions[i],a=candidate.assignments[i],x=a.assignment;received(s&&typeof s.id==="string"&&!seen.has(s.id)&&s.offering===(a.newGroup?cloned.get(x.target):a.template)&&s.instructorFile===x.instructorFile&&s.instructor===x.instructor&&s.room===x.room&&s.day===x.slot.day&&s.startMinute===x.slot.startMinute&&s.endMinute===x.slot.endMinute&&s.state==="draft"&&s.publicationAllowed===false&&(!a.newGroup?s.component===a.sourceComponent:typeof s.component==="string"));seen.add(s.id);}
     received(delta.get(file.id)===steps);for(const f of files)if(Object.hasOwn(v.files,f.id))f.revision=v.files[f.id];return adopt({...v,fileRevision:v.files[file.id]},steps);
    }),
-   history:(cursor=null)=>run(async()=>{const p=base(),v=pinned(await api("history",{space:p.space,expectedRevision:p.expectedRevision,limit:LIMIT,cursor}),p);received(Array.isArray(v.events)&&v.events.length<=LIMIT);return copy(v);}),
+   history:(cursor=null)=>run(async()=>{
+    need(session&&!stale&&workspace&&["root","member"].includes(globalRole));const p={space:workspace.id,expectedRevision:workspace.revision};
+    need(cursor===null||cursor.space===p.space&&cursor.revision===p.expectedRevision&&rev(cursor.after)&&cursor.after<=p.expectedRevision);
+    const v=pinned(await api("history",{...p,limit:LIMIT,cursor}),p);return historyPageView(v,p,cursor);
+   }),
    archiveFile:()=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"archive",name:null});received(v.file?.id===p.file&&v.file.archived===true&&v.file.revision===p.expectedFileRevision+1);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
    readReportDetail:(kind,entity)=>run(async()=>{
     reportDetail=null;const p=stamp();need(details&&["header","offering","session","pending"].includes(kind));
@@ -242,9 +464,9 @@
     return adopt(v);
    }),
    report:audience=>run(async()=>{need(["student","education"].includes(audience));const p=stamp(),v=pinned(await api("report/snapshot",{...p,audience}),p,true);received(v.schema==="scoped-report-v1"&&v.space===p.space&&v.term===p.term&&v.file===p.file&&v.audience===audience&&v.publicationAllowed===false);return copy(v);}),
-   download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&type==="image/png"?"png":kind==="student"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
+   download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile"].includes(format));need(kind==="student"||format==="weekly");const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=kind==="education"&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&format==="weekly"&&type==="image/png"?"png":kind==="student"&&format==="mobile"&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,planDeltas,parseRuleWindows,shiftTemplate,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);

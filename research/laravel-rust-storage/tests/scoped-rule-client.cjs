@@ -8,9 +8,9 @@ module.exports=async function verifyRules(){
  const response=b=>({ok:true,status:200,headers:{get:k=>k==="cache-control"?"no-store":"application/json"},text:async()=>JSON.stringify(b)});
  const fetcher=async(path,opt)=>{count++;const b=JSON.parse(opt.body),q=path.replace(/^\/scoped\/v1\//,""),stamp={revision,termRevision:1,fileRevision:fr.a};
   if(path.endsWith("/auth/login"))return response({ok:true});
-  if(q==="workspace/page")return response({items:[{id:"w",name:"W",role:"manager",revision}]});
+  if(q==="workspace/page")return response({globalRole:"member",items:[{id:"w",name:"W",role:"manager",revision}]});
   if(q==="term/page")return response({revision,items:[{id:"t",name:"T",revision:1,archived:false}]});
-  if(q==="files")return response({revision,files:["a","b"].map(row)});
+  if(q==="files")return response({revision,termRevision:1,cursor:null,files:["a","b"].map(row)});
   if(q==="file/read")return response({...stamp,termArchived:false,file:row(b.id)});
   if(q==="catalog/page")return response({...stamp,items:b.kind==="instructor"?[{id:"i",name:"Teacher"}]:[{id:"ca",name:"Course"}]});
   if(q==="demand/page")return response({...stamp,items:[]});
