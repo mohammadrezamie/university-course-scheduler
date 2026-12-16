@@ -327,6 +327,7 @@ class ReleaseInputs(unittest.TestCase):
                         verify(root, commit, receipt, sha)
                     root.chmod(0o700)
                     (root / "browsers").chmod(0o700)
+                    unexpected.parent.chmod(0o700)
                     unexpected.unlink()
                     unexpected.parent.rmdir()
                     for directory, _, _ in os.walk(root, topdown=False):
