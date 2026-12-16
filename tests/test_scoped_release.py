@@ -385,9 +385,100 @@ class ReleaseInputs(unittest.TestCase):
                     finally:
                         os.removexattr(victim, "system.posix_acl_access")
                     mapped()
+                    # A directory default ACL is unsafe even without changing mode.
+                    default_acl = struct.pack("<I", 2) + b"".join(struct.pack("<HHI", *e) for e in
+                        [(1, 5, 0xffffffff), (2, 5, uid + 1), (4, 5, 0xffffffff),
+                         (16, 5, 0xffffffff), (32, 0, 0xffffffff)])
+                    os.setxattr(root, "system.posix_acl_default", default_acl)
+                    try:
+                        with self.assertRaisesRegex(ValueError, "Unexpected renderer ACL"):
+                            mapped()
+                    finally:
+                        os.removexattr(root, "system.posix_acl_default")
+                    mapped()
+                    if uid == 0:
+                        # Only a disposable Linux root test. Never create accounts,
+                        # execute fixture bytes, or alter any host outside this tree.
+                        base.chmod(0o755)
+                        cli = Path(__file__).resolve().parents[1] / "scripts/scoped_renderer_inventory.py"
+                        args = [sys.executable, str(cli), "verify", str(root),
+                                "--commit", commit, "--manifest", str(receipt),
+                                "--sha256", sha, "--mapped-group"]
+                        subprocess.run(args + [str(gid)], check=True, capture_output=True)
+                        self.assertNotEqual(subprocess.run(args + [str(gid + 1)],
+                            capture_output=True).returncode, 0)
+                        for actor, member in ((65530, True), (65531, True), (65532, False)):
+                            pid = os.fork()
+                            if pid == 0:
+                                try:
+                                    os.setgroups([gid] if member else [])
+                                    os.setgid(actor)
+                                    os.setuid(actor)
+                                    if os.access(root, os.W_OK) or os.access(victim, os.W_OK):
+                                        os._exit(1)
+                                    if os.access(victim, os.R_OK) != member or os.access(root / "node/bin/node", os.X_OK) != member:
+                                        os._exit(2)
+                                    if member and victim.read_bytes() != b"synthetic fixture":
+                                        os._exit(3)
+                                    os._exit(0)
+                                except BaseException:
+                                    os._exit(4)
+                            _, status = os.waitpid(pid, 0)
+                            self.assertEqual(status, 0)
             finally:
                 for directory, _, _ in os.walk(root):
                     os.chmod(directory, 0o700)
+
+    def test_renderer_rebuild_comparison_denies_mismatched_evidence(self):
+        from compare_renderer_rebuilds import compare
+        commit = "a" * 40
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            a, b = root / "a", root / "b"
+            a.mkdir()
+            b.mkdir()
+            manifest = {
+                "sourceCommit": commit, "syntheticOnly": True, "publicationAllowed": False,
+                "files": [{"path": "node/LICENSE", "type": "file", "mode": 256, "bytes": 12}]
+            }
+            smoke = {"syntheticOnly": True, "publicationAllowed": False, "sandboxRequested": True,
+                     "offlinePage": True, "node": "26.15.0", "playwright": "1.66.0",
+                     "chromium": "synthetic-version", "pngBytes": 12}
+            def put_json(directory, name, value):
+                (directory / name).write_text(json.dumps(value))
+            for directory in (a, b):
+                (directory / "tested-commit.txt").write_text(commit)
+                (directory / "qualification-stage.txt").write_text(
+                    "verified-transfer; sandbox-requested offline PNG smoke passed")
+                (directory / "renderer-lock-candidate.json").write_text("{}")
+                (directory / "renderer-lock.sha256").write_text(hashlib.sha256(b"{}").hexdigest())
+                put_json(directory, "renderer-manifest.json", manifest)
+                (directory / "renderer-manifest.sha256").write_text(
+                    hashlib.sha256((directory / "renderer-manifest.json").read_bytes()).hexdigest())
+                (directory / "renderer-archive.sha256").write_text("b" * 64)
+                put_json(directory, "renderer-smoke.json", smoke)
+                put_json(directory, "renderer-npm-audit.json", {"metadata": {"vulnerabilities": {
+                    "high": 0, "critical": 0}}})
+            self.assertTrue(compare(a, b, commit)["independentRebuildsMatched"])
+            for name, content in (
+                ("tested-commit.txt", "c" * 40),
+                ("qualification-stage.txt", "pending"),
+                ("renderer-lock-candidate.json", "changed"),
+                ("renderer-manifest.json", "{}"),
+                ("renderer-archive.sha256", "d" * 64),
+                ("renderer-smoke.json", json.dumps(dict(smoke, sandboxRequested=False))),
+                ("renderer-npm-audit.json", json.dumps({"metadata": {"vulnerabilities": {
+                    "high": 1, "critical": 0}}})),
+            ):
+                target = b / name
+                original = target.read_bytes()
+                target.write_text(content)
+                try:
+                    with self.assertRaises(ValueError):
+                        compare(a, b, commit)
+                finally:
+                    target.write_bytes(original)
+            self.assertTrue(compare(a, b, commit)["independentRebuildsMatched"])
 
 
 if __name__ == "__main__":

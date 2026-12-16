@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - validation/v1-renderer-inventory
+      - validation/v1-renderer-service-mapping
   pull_request:
     paths:
       - '.github/workflows/scoped-renderer-runtime.yml'
@@ -47,6 +48,10 @@ jobs:
           bash -n scripts/scoped_renderer_rehearsal.sh
       - name: Verify synthetic transfer contracts
         run: python3 -m unittest discover -s tests -p test_scoped_release.py
+      - name: Verify root-owned mapping with disposable numeric identities
+        if: github.event_name == 'push' && github.ref == 'refs/heads/validation/v1-renderer-service-mapping'
+        run: |
+          sudo -- "$(command -v python3)" -m unittest discover -s tests -p test_scoped_release.py
       - name: Build and verify disposable runtime-only renderer
         run: bash scripts/scoped_renderer_rehearsal.sh "$RUNNER_TEMP/renderer-runtime-evidence"
       - uses: actions/upload-artifact@v4

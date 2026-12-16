@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Renderer permission and comparison regression qualification — #116 / #118
+
+The integrated #143 exact `ca83b82aa886853b849d503f67582dfa39573348` passed all ten workflow categories (eleven runs), including native and optimized independent rebuild comparison. Preserve that exact-head evidence. Add separate renderer-service-mapping branch CI trigger without cancelling the existing renderer inventory lane. Extend synthetic mapped-tree tests with directory default ACL denial, root-owned CLI verification and wrong GID rejection, two disposable numeric member identities and one unrelated identity verifying read/execute and no write access. Run root-only fixtures only on the dedicated push branch in a disposable hosted runner; no account creation, host access or fixture execution. Add comparator regression for exact-match acceptance and seven negative evidence mutations (commit, stage, lock, manifest, archive hash, sandbox, high-severity audit). New tests and matrix qualification pending; no actual host or independent approval. No main merge or delivery closure.
+
+
 ## Draft separate renderer service-group transfer verification — #116 / #118
 
 Preserve original independently pinned private renderer manifest. Add explicit read-only verification of separately materialized root-owned renderer tree with trusted non-root numeric GID, 0550 directories/executables and 0440 ordinary files, Linux POSIX ACL denial and exact original byte/path/mode reconstruction. The private builder manifest must match unchanged; normalization is permitted only after the actual mapped permissions and ownership are checked. Do not copy, chmod, chown, install or activate anything on a real host. Add synthetic owner/group/mode/ACL denial fixtures. Stage separately from the active independent rebuild CI; not yet executed. Parent/mount trust, exclusive group membership, systemd isolation, native libraries and actual host sandbox still require authorized operator acceptance. No independent approval or delivery closure.
