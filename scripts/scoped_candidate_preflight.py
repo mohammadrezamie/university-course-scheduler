@@ -84,6 +84,21 @@ RELEASE_FILES = frozenset({
 })
 
 
+# Strict deployment projection: build/verification evidence stays with the trusted builder.
+# The separate pinned Node/Chromium renderer distribution is an operator dependency.
+RUNTIME_FILES = frozenset({
+    BIN, "LICENSE", "licenses/DarsChin-MIT.txt", "licenses/rust-notices.txt",
+    "assets/fonts/estedad/OFL.txt", "assets/fonts/estedad/Estedad-variable.woff2",
+    *("assets/branding/" + n for n in ("vahedchi-icon.svg", "aidarc.webp", "azad-university.webp",
+       "science-research-branch.webp", "takin.webp", "takinpro.webp", "takintech.webp")),
+    *(R + "browser/" + n for n in ("client.js", "ui.js", "index.html", "style.css")),
+    *(T + n for n in ("dist/typed-views.js", "dist/typed-views.css", "typed-runtime-notices.txt")),
+    *("src/" + n for n in ("scoped-export-http.cjs", "scoped-student-png.cjs", "scoped-export-bridge.js",
+       "scoped-print-workbook.js", "education-report.js", "export-files.js")),
+    "deploy/scoped/export-rehearsal.cjs", "deploy/scoped/check-health.cjs",
+})
+RUNTIME_RECEIPT = "runtime-receipt.json"
+
 DRAFT_NOTICE = "licenses/rust-notices-draft.txt"
 REHEARSAL_FILES = (RELEASE_FILES - {"licenses/rust-notices.txt"}) | {DRAFT_NOTICE}
 
@@ -96,9 +111,11 @@ def layout(release, rehearsal=False):
     return files, members, directories
 
 
-def inspect_snapshot(raw, commit, destination=None, *, release=False, rehearsal=False):
+def inspect_snapshot(raw, commit, destination=None, *, release=False, rehearsal=False, runtime_sha=None):
     """Validate headers and bytes; rehearsal archives can never be staged."""
     require(not rehearsal or destination is None, "Rehearsal cannot be staged")
+    require(runtime_sha is None or (destination is not None and release and not rehearsal and HEX.fullmatch(runtime_sha)), "Runtime projection requires a verified release")
+    require(RUNTIME_FILES <= RELEASE_FILES, "Runtime allowlist outside release")
     allowed, members, parents = layout(release, rehearsal)
     found, directories, captured = {}, set(), {}
     total = 0
@@ -131,7 +148,7 @@ def inspect_snapshot(raw, commit, destination=None, *, release=False, rehearsal=
             buf = bytearray() if rel in (MANIFEST, T + "typed-commit.txt") else None
             if rel == T + "typed-commit.txt":
                 require(info.size == 41, "Invalid typed commit length")
-            target = destination / name if destination is not None else None
+            target = destination / name if destination is not None and (runtime_sha is None or rel in RUNTIME_FILES) else None
             # All parent directories were created privately from the trusted allowlist.
             out = os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") if target is not None else nullcontext()
             with out as sink:
@@ -170,6 +187,8 @@ def inspect_snapshot(raw, commit, destination=None, *, release=False, rehearsal=
     if destination is not None:
         # Never grant executable permission before the complete archive has passed.
         for name, entry in found.items():
+            if runtime_sha is not None and entry["path"] not in RUNTIME_FILES:
+                continue
             target = destination / name
             if release:
                 with target.open("rb") as file:
@@ -177,14 +196,30 @@ def inspect_snapshot(raw, commit, destination=None, *, release=False, rehearsal=
                     os.fsync(file.fileno())
             else:
                 target.chmod(entry["mode"])
+    if runtime_sha is not None:
+        receipt = {"schema": "vahedchi-runtime-projection-v1", "testedCommit": commit,
+                   "sourceArchiveSha256": runtime_sha, "syntheticOnly": True,
+                   "publicationAllowed": False,
+                   "files": [dict(found[ROOT + "/" + name], mode=0o500 if name == BIN else 0o400)
+                             for name in sorted(RUNTIME_FILES)]}
+        target = destination / ROOT / RUNTIME_RECEIPT
+        with os.fdopen(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o400), "wb") as stream:
+            stream.write(json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode())
+            os.fchmod(stream.fileno(), 0o400)
+            stream.flush()
+            os.fsync(stream.fileno())
+        return len(RUNTIME_FILES)
     return len(expected)
 
 def verify(path, expected_sha, commit):
     with authenticated_snapshot(path, expected_sha, commit) as raw:
         return inspect_snapshot(raw, commit)
 
-def stage(path, expected_sha, commit, destination, *, release=False):
+def stage(path, expected_sha, commit, destination, *, release=False, runtime_only=False):
     """Create one new private rehearsal tree. No overwrite, activation or execution."""
+    require(not runtime_only or release, "Runtime projection requires reviewed release profile")
+    parents = ({str(d) for n in RUNTIME_FILES | {RUNTIME_RECEIPT} for d in PurePosixPath(ROOT + "/" + n).parents if str(d) != "."}
+               if runtime_only else layout(release)[2])
     destination = Path(destination)
     require(destination.is_absolute() and destination == destination.resolve(), "Canonical absolute destination required")
     parent = destination.parent
@@ -195,11 +230,12 @@ def stage(path, expected_sha, commit, destination, *, release=False):
         # Exclusive mkdir: pre-existing directories/symlinks are never cleaned or overwritten.
         destination.mkdir(mode=0o700)
         try:
-            for name in sorted(layout(release)[2], key=lambda x: (x.count("/"), x)):
+            for name in sorted(parents, key=lambda x: (x.count("/"), x)):
                 (destination / name).mkdir(mode=0o700)
-            count = inspect_snapshot(raw, commit, destination, release=release)
+            count = inspect_snapshot(raw, commit, destination, release=release,
+                                     runtime_sha=expected_sha if runtime_only else None)
             if release:
-                directories = sorted(layout(True)[2], key=lambda name: -name.count("/"))
+                directories = sorted(parents, key=lambda name: -name.count("/"))
                 for directory in [*(destination / name for name in directories), destination, parent]:
                     fd = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
                     try:

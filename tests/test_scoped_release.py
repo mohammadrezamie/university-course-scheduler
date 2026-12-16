@@ -13,7 +13,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from scoped_release import GENERATED, T, assemble, validate_typed, verify_release
-from scoped_candidate_preflight import BIN, DRAFT_NOTICE, R, RELEASE_FILES, layout, stage
+from scoped_candidate_preflight import BIN, DRAFT_NOTICE, R, ROOT, RELEASE_FILES, RUNTIME_FILES, RUNTIME_RECEIPT, layout, stage
 import scoped_release
 
 
@@ -125,6 +125,39 @@ class ReleaseInputs(unittest.TestCase):
                 verify_release(reviewed)
             with self.assertRaises(ValueError):
                 verify_release(reviewed, rehearsal=True)
+            self.assertTrue(RUNTIME_FILES < RELEASE_FILES)
+            self.assertFalse(any(name.endswith(("Cargo.lock", "package-lock.json", "typed-build.sha256", "typed-commit.txt", "inventory.json")) for name in RUNTIME_FILES))
+            refused = root / "runtime-refused"
+            with self.assertRaises(ValueError):
+                stage(a.archive, a.sha256, commit, refused, release=True, runtime_only=True)
+            self.assertFalse(refused.exists())
+            with self.assertRaises(ValueError):
+                stage(reviewed.archive, reviewed.sha256, commit, refused, runtime_only=True)
+            self.assertFalse(refused.exists())
+            dest = root / "runtime"
+            try:
+                self.assertEqual(stage(reviewed.archive, reviewed.sha256, commit, dest, release=True, runtime_only=True), len(RUNTIME_FILES))
+                payload = dest / ROOT
+                self.assertEqual({str(p.relative_to(payload)) for p in payload.rglob("*") if p.is_file()}, RUNTIME_FILES | {RUNTIME_RECEIPT})
+                receipt = json.loads((payload / RUNTIME_RECEIPT).read_bytes())
+                self.assertEqual(receipt["sourceArchiveSha256"], reviewed.sha256)
+                self.assertEqual(receipt["testedCommit"], commit)
+                self.assertFalse(receipt["publicationAllowed"])
+                self.assertTrue(receipt["syntheticOnly"])
+                self.assertEqual([x["path"] for x in receipt["files"]], sorted(RUNTIME_FILES))
+                for item in receipt["files"]:
+                    file = payload / item["path"]
+                    self.assertEqual(hashlib.sha256(file.read_bytes()).hexdigest(), item["sha256"])
+                    self.assertEqual(file.stat().st_mode & 0o777, 0o500 if item["path"] == BIN else 0o400)
+                    self.assertEqual(file.stat().st_mode & 0o777, item["mode"])
+                with self.assertRaises(FileExistsError):
+                    stage(reviewed.archive, reviewed.sha256, commit, dest, release=True, runtime_only=True)
+                self.assertEqual(json.loads((payload / RUNTIME_RECEIPT).read_bytes()), receipt)
+            finally:
+                if dest.exists():
+                    import os
+                    for directory, _, _ in os.walk(dest):
+                        os.chmod(directory, 0o700)
 
 
 if __name__ == "__main__":
