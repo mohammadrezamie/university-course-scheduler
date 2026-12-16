@@ -55,45 +55,76 @@
   }
   $("component-check").textContent=message;
  }
- function previewMove(id,offset=0){chosenMove=null;return act(()=>c.moveOptions(id,offset),"مقصدهای مجاز بررسی شدند");}
+ async function previewMove(id,offset=0,keyboard=false){chosenMove=null;await act(()=>c.moveOptions(id,offset),"مقصدهای مجاز بررسی شدند");
+  if(c.state().moveReview?.id===id){
+   const buttons=[...$("move-week").querySelectorAll("[data-move-session]")];
+   const focus=keyboard?$("move-week").querySelector("[data-move-option]")||$("move-cancel"):buttons.find(b=>b.dataset.moveSession===id);
+   focus?.focus({preventScroll:!keyboard});
+  }
+ }
  function chooseMove(index){const s=c.state(),review=s.moveReview,option=review?.options[index];if(running||!option)return;
   chosenMove=index;for(const b of $("move-week").querySelectorAll("[data-move-option]"))b.setAttribute("aria-pressed",String(Number(b.dataset.moveOption)===index));
-  $("move-confirm-text").textContent="انتقال به "+days[option.day]+"، "+clock(option.startMinute)+" تا "+clock(option.endMinute)+(option.conditional?"؛ دارای موارد نامشخص یا هشدار، نیازمند بازبینی":"؛ بررسی قیود ثبت‌شده موفق");
-  $("move-confirm").disabled=false;$("move-confirm").focus({preventScroll:true});
+  $("move-confirm-text").textContent="انتقال به "+days[option.day]+"، "+clock(option.startMinute)+" تا "+clock(option.endMinute)+(option.conditional?"؛ "+moveWarnings(option).join(" · "):"؛ بررسی قیود ثبت‌شده موفق");
+  $("move-confirm").disabled=false;$("move-confirm").focus();
+ }
+ function moveWarnings(x){
+  return [x.capacityUnresolved?"ظرفیت نامشخص":null,!x.availabilityChecked?"شرایط حضور یا صلاحیت بررسی نشده":null,
+   !x.occupiedLimitKnown?"سقف زمانی نامشخص":null,!x.creditCapKnown?"سقف واحد نامشخص":null,
+   x.softCohortConflicts?"هشدار تداخل ورودی: "+x.softCohortConflicts.toLocaleString("fa-IR"):null].filter(Boolean);
  }
  function renderMoveBoard(s){
-  const host=$("move-week"),d=s.details,review=s.moveReview,visible=!!d?.context;
+  const host=$("move-week"),d=s.details,board=s.moveBoard,review=s.moveReview,visible=!!d?.context;
   $("move-board").hidden=!visible;host.replaceChildren();chosenMove=null;$("move-confirm").disabled=true;$("move-confirm-text").textContent="";
   $("move-cancel").hidden=!review;$("move-previous").hidden=!review||review.offset===0;
   $("move-next").hidden=!review||review.offset+review.examined>=review.total;
-  $("move-status").textContent=review?review.options.length+" مقصد در این صفحه تأیید شد؛ "+(review.examined-review.options.length)+" مقصد قابل انتقال نبود. هیچ تغییری هنوز ثبت نشده است.": "یک جلسه پیش‌نویس را انتخاب کنید تا مقصدهای مجاز بررسی شوند. فقط جلسات و گروه‌های صفحه جاری قابل ویرایش‌اند.";
-  if(!visible)return;
+  $("move-filters").hidden=!board;$("move-load").disabled=!visible||!!review;
+  $("move-search").disabled=$("move-day-filter").disabled=!!review;
+  if(!visible){$("move-search").value="";$("move-day-filter").value="all";return;}
+  if(!board){$("move-status").textContent="برنامه کامل پرونده را دریافت کنید؛ هیچ تغییری خودکار ثبت نمی‌شود.";return;}
   const writable=!s.stale&&!s.file.archived&&!s.term.archived;
+  const search=$("move-search").value.trim().toLocaleLowerCase("fa"),dayFilter=$("move-day-filter").value;
+  const groups=new Map(board.offerings.map(o=>[o.id,o])),teachers=new Map(board.instructors.map(x=>[x.id,x]));
+  const roomNames=new Map(d.context.rooms.map(x=>[x.id,x.name]));
+  const rows=board.sessions.filter(x=>{
+   if(review)return true;
+   const o=groups.get(x.offering),hay=[...o.courses.map(y=>y.name+" "+y.code),teachers.get(x.instructor)?.name||"",roomNames.get(x.room)||""].join(" ").toLocaleLowerCase("fa");
+   return (dayFilter==="all"||String(x.day)===dayFilter)&&hay.includes(search);
+  });
+  $("move-status").textContent=review?review.options.length.toLocaleString("fa-IR")+" مقصد بررسی‌شده در این صفحه؛ "+(review.examined-review.options.length).toLocaleString("fa-IR")+" مقصد قابل انتقال نبود. هیچ تغییری هنوز ثبت نشده است.":
+   "نمایش "+rows.length.toLocaleString("fa-IR")+" از "+board.sessions.length.toLocaleString("fa-IR")+" جلسه پیش‌نویس پرونده. یک جلسه را برای بررسی مقصد انتخاب کنید.";
   for(let day=0;day<7;day++){
-   const col=document.createElement("section"),title=document.createElement("h4");col.className="move-day";title.textContent=days[day];col.append(title);
-   for(const x of d.sessions.filter(y=>y.day===day&&y.state==="draft").sort((a,b)=>a.startMinute-b.startMinute||a.id.localeCompare(b.id))){
-    const o=d.offerings.find(y=>y.id===x.offering),b=document.createElement("button"),label=document.createElement("strong"),detail=document.createElement("span");
-    b.type="button";b.className="move-source";b.dataset.moveSession=x.id;label.textContent=o?.courses.map(y=>y.name).join(" / ")||"جلسه گروه خارج از صفحه";
-    detail.textContent=clock(x.startMinute)+" – "+clock(x.endMinute)+" · "+(d.instructors.find(y=>y.id===x.instructor)?.name||"استاد پرونده دیگر")+(x.locked?" · قفل‌شده":"");
-    b.append(label,detail);b.disabled=!writable||x.locked||!x.component||!x.policyTiming?.template||o?.state!=="draft"||!d.policy;
+   if(!review&&dayFilter!=="all"&&String(day)!==dayFilter)continue;
+   const col=document.createElement("section"),title=document.createElement("h4"),entries=[];col.className="move-day";title.textContent=days[day];col.append(title);
+   for(const x of rows.filter(y=>y.day===day)){
+    const o=groups.get(x.offering),b=document.createElement("button"),label=document.createElement("strong"),detail=document.createElement("span"),meta=document.createElement("span");
+    b.type="button";b.className="move-source";b.dataset.moveSession=x.id;label.textContent=o.courses.map(y=>y.name).join(" / ");
+    detail.textContent=clock(x.startMinute)+" – "+clock(x.endMinute)+" · "+(teachers.get(x.instructor)?.name||"استاد پرونده دیگر");
+    meta.textContent=(o.courses.length===1?((o.courses[0].theory100+o.courses[0].practical100)/100).toLocaleString("fa-IR")+" واحد · ":"")+
+     (roomNames.get(x.room)||"اتاق نامشخص")+(x.locked?" · قفل‌شده":"");
+    b.append(label,detail,meta);b.disabled=!writable||x.locked||!x.component||!x.policyTiming?.template||o.state!=="draft"||!d.policy;
     b.setAttribute("aria-pressed",String(review?.id===x.id));b.draggable=!b.disabled&&review?.id===x.id;
-    b.onclick=()=>previewMove(x.id);
+    b.onclick=e=>previewMove(x.id,0,e.detail===0);
     b.ondragstart=e=>{if(!b.draggable){e.preventDefault();return;}e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",x.id);};
-    col.append(b);
+    entries.push({at:x.startMinute,kind:0,key:x.id,node:b});
    }
    for(const [index,x] of (review?.options||[]).entries())if(x.day===day){
     const b=document.createElement("button");b.type="button";b.className="move-target"+(x.conditional?" conditional":"");b.dataset.moveOption=String(index);
     b.setAttribute("aria-pressed","false");b.textContent=(x.conditional?"مقصد با هشدار":"مقصد بررسی‌شده")+" · "+clock(x.startMinute)+" – "+clock(x.endMinute);
+    for(const warning of moveWarnings(x)){const span=document.createElement("span");span.textContent=warning;b.append(span);}
     b.onclick=()=>chooseMove(index);b.ondragover=e=>{if(!running&&review?.id){e.preventDefault();e.dataTransfer.dropEffect="move";}};
-    b.ondrop=e=>{e.preventDefault();if(e.dataTransfer.getData("text/plain")===review?.id)chooseMove(index);};col.append(b);
+    b.ondrop=e=>{e.preventDefault();if(e.dataTransfer.getData("text/plain")===review?.id)chooseMove(index);};
+    entries.push({at:x.startMinute,kind:1,key:String(index),node:b});
    }
-   if(col.children.length===1){const empty=document.createElement("p");empty.className="muted";empty.textContent="—";col.append(empty);}host.append(col);
+   for(const entry of entries.sort((a,b)=>a.at-b.at||a.kind-b.kind||a.key.localeCompare(b.key)))col.append(entry.node);
+   if(entries.length===0){const empty=document.createElement("p");empty.className="muted";empty.textContent="—";col.append(empty);}host.append(col);
   }
  }
- $("move-confirm").onclick=()=>{const review=c.state().moveReview,index=chosenMove;if(review&&index!==null)act(()=>c.applyMove(review.id,index),"جلسه ویرایش شد",true);};
- $("move-cancel").onclick=()=>{if(!running){c.clearMoveReview();renderMoveBoard(c.state());$("move-board").querySelector("summary").focus();}};
- $("move-next").onclick=()=>{const r=c.state().moveReview;if(r)previewMove(r.id,r.offset+32);};
- $("move-previous").onclick=()=>{const r=c.state().moveReview;if(r)previewMove(r.id,r.offset-32);};
+ $("move-load").onclick=()=>act(()=>c.loadMoveBoard(),"برنامه هفتگی خوانده شد");
+ for(const id of ["move-search","move-day-filter"])$(id).addEventListener("input",()=>{if(!running&&!c.state().moveReview)renderMoveBoard(c.state());});
+ $("move-confirm").onclick=()=>{const review=c.state().moveReview,index=chosenMove;if(review&&index!==null)act(()=>c.applyMove(review.id,index),"جلسه ویرایش شد",()=>c.loadMoveBoard());};
+ $("move-cancel").onclick=()=>{if(!running){const id=c.state().moveReview?.id;c.clearMoveReview();renderMoveBoard(c.state());const source=[...$("move-week").querySelectorAll("[data-move-session]")].find(b=>b.dataset.moveSession===id);(source||$("move-load")).focus();}};
+ $("move-next").onclick=()=>{const r=c.state().moveReview;if(r)previewMove(r.id,r.offset+32,true);};
+ $("move-previous").onclick=()=>{const r=c.state().moveReview;if(r)previewMove(r.id,r.offset-32,true);};
  function renderPlanning(s){const d=s.details,ok=!!d&&!s.file.archived&&!s.term.archived,local=ok&&d.context?.files.length===1&&d.context.files[0].file===s.file.id,o=s.selectedOffering;
   for(const id of ["evaluation","new-offering","teacher-rule","teaching-policy"])opts(form(id).course,d?.courses||[]);
   for(const id of ["evaluation","teacher-rule","edit-session"])opts(form(id).instructor,d?.instructors||[]);
@@ -309,7 +340,7 @@
   const disabled=!s.file||s.file.archived||s.term.archived||!d;for(const form of [$("new-course"),$("new-teacher"),$("demand")])for(const x of form.elements)x.disabled=disabled;
   if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderCoordination(s);renderReportEditor(s);renderAdmin(s);renderLegacy(s);renderHistory(s);renderCatalog(s);renderReuse(s);
  }
- async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;const prior=document.activeElement,wasSignedIn=c.state().session,panels=["signin","accept-panel","workspace","details","education-editor","admin-panel","audit-panel","legacy-panel"];clearSecret();running=true;status("در حال دریافت…","busy");for(const id of panels){$(id).inert=true;$(id).setAttribute("aria-busy","true");}try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
+ async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;const prior=document.activeElement,wasSignedIn=c.state().session,panels=["signin","accept-panel","workspace","details","education-editor","admin-panel","audit-panel","legacy-panel"];clearSecret();running=true;status("در حال دریافت…","busy");for(const id of panels){$(id).inert=true;$(id).setAttribute("aria-busy","true");}try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();if(typeof refreshDetails==="function")await refreshDetails();}render();status(success);}
  catch(e){render();const saved=$("status").dataset.state==="saved";status(e.status===409?(saved?"ثبت انجام شد؛ اطلاعات تغییر کرده، فضا را دوباره انتخاب کنید":"اطلاعات تغییر کرده؛ فضا را دوباره انتخاب کنید. ثبت خودکار انجام نشد."):e.status===401||e.status===403||e.status===404?"دسترسی برقرار نیست؛ دوباره وارد شوید.":e.status===422?"اطلاعات یا قالب خروجی معتبر نیست؛ ورودی را بررسی کنید.":"عملیات تأیید نشد؛ اطلاعات را بازخوانی کنید.",e.status===409?"stale":"error");}
  finally{for(const id of panels){$(id).inert=false;$(id).removeAttribute("aria-busy");}running=false;const signedIn=c.state().session;const available=el=>el instanceof HTMLElement&&el.isConnected&&el.getClientRects().length>0&&!el.matches(":disabled")&&!el.closest("[hidden],[inert]");if(signedIn&&!wasSignedIn){$("spaces").focus({preventScroll:true});}else if(!signedIn&&wasSignedIn){form("signin").username.focus({preventScroll:true});}else if(!available(document.activeElement)||document.activeElement===document.body){const target=available(prior)?prior:signedIn?$("spaces"):form("signin").username;target.focus({preventScroll:true});}}}
  const submit=(id,fn)=>$(id).addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget,fields=Object.fromEntries(new FormData(form));fn(fields,form);});

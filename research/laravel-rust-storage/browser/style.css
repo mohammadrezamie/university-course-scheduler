@@ -171,3 +171,9 @@ body[data-entry="login"] .mast-inner{min-block-size:84px}
 .move-source[draggable="true"]{cursor:grab}
 #move-confirm{background:var(--action);color:#fff;font-weight:700;min-height:48px}
 @media(max-width:768px){.move-week{grid-template-columns:1fr}.move-day{padding:10px}.move-source,.move-target{font-size:14px}}
+
+#move-filters{margin-block:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.move-target span{display:block;font-size:12px;font-weight:500;line-height:1.55}
+.move-source:disabled{opacity:.72;cursor:default}
+#move-confirm-text{overflow-wrap:anywhere;max-width:100%}
+@media(max-width:768px){#move-filters{grid-template-columns:1fr}}

@@ -153,6 +153,13 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#session-unlock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();
   // Actual weekly move: preview is read-only, drag/click selects only, explicit confirm writes once.
   await a.locator("#move-board summary").click();
+  await a.locator("#move-load").click();await wait(a,"برنامه هفتگی خوانده شد");
+  await a.locator("#move-search").fill("no matching synthetic course");
+  assert.equal(await a.locator("#move-week [data-move-session]").count(),0);
+  await a.locator("#move-search").fill("");
+  await a.locator("#move-day-filter").selectOption("6");
+  assert.equal(await a.locator("#move-week [data-move-session]").count(),0);
+  await a.locator("#move-day-filter").selectOption("all");
   const moveCard=a.locator("#move-week [data-move-session]").filter({hasText:"Synthetic UI mixed course"});
   assert.equal(await moveCard.count(),1);
   const beforeMove=await call("file/read",{space:space.id,term:term.id,id},mgr);
@@ -166,6 +173,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const afterPreview=await call("file/read",{space:space.id,term:term.id,id},mgr);assert.equal(afterPreview.revision,beforeMove.revision);
   await a.locator("#move-confirm").click();await wait(a,"جلسه ویرایش شد");
   assert.equal(await a.locator("#move-confirm").isDisabled(),true);
+  assert.match(await moveCard.locator("..").locator("h4").textContent(),/یکشنبه/);
   assert.ok(observations.some(x=>x.path==="/scoped/v1/teaching/session/edit-preview"&&x.status===200));
   await pickOffering();await submit(a,"auto-plan",{newGroups:"1"},"پیشنهاد آماده است");const proposal=await a.locator("#proposals option").nth(1).getAttribute("value");assert.ok(proposal);await a.locator("#proposals").selectOption(proposal);assert.ok(await a.locator("#proposal-detail .proposal-rows li").count()>0);assert.equal(await a.locator("#proposal-technical-box").isVisible(),true);assert.match(await a.locator("#proposal-detail").textContent(),/اهداف بدون تخصیص: ۰/);assert.match(await a.locator("#plan-best-outcomes").textContent(),/همه اهداف/);assert.doesNotMatch(await a.locator("#proposal-detail").textContent(),/اهداف بدون تخصیص: نامشخص/);assert.match(await a.locator("#proposal-detail").textContent(),/کمترین میانگین درس: ۸۰/);assert.match(await a.locator("#proposal-detail").textContent(),/میانگین کل: ۸۰/);assert.match(await a.locator("#proposal-detail").textContent(),/فاصله میان درس‌ها: ۰/);if(typedDir)assert.equal(await a.locator("#proposal-detail").getAttribute("data-renderer"),"react");await a.locator("#apply-plan").click();await wait(a,"پیشنهاد ثبت شد");assert.equal(await a.locator("#proposal-detail .proposal-rows li").count(),0);assert.equal(await a.locator("#proposal-technical").textContent(),"");
   assert.equal(await a.locator("#sessions tr").count(),2);
