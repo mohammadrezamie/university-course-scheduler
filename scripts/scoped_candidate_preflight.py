@@ -4,9 +4,13 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import re
+import shutil
 import stat
 import tarfile
+import tempfile
+from contextlib import contextmanager, nullcontext
 from pathlib import Path, PurePosixPath
 
 ROOT = "vahedchi-scoped-candidate"
@@ -53,44 +57,61 @@ def no_duplicates(pairs):
         out[key] = value
     return out
 
-def verify(path, expected_sha, commit):
+@contextmanager
+def authenticated_snapshot(path, expected_sha, commit):
+    """Snapshot exact compressed bytes into a private, unlinked file before parsing."""
     require(HEX.fullmatch(expected_sha) and COMMIT.fullmatch(commit), "Expected digest and commit required")
-    st = path.lstat()
-    require(stat.S_ISREG(st.st_mode) and 0 < st.st_size <= 160 * MIB, "Invalid archive file or compressed size")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as source, tempfile.TemporaryFile(mode="w+b") as snapshot:
+        st = os.fstat(source.fileno())
+        require(stat.S_ISREG(st.st_mode) and 0 < st.st_size <= 160 * MIB, "Invalid archive file or compressed size")
+        h, size = hashlib.sha256(), 0
+        while chunk := source.read(MIB):
+            size += len(chunk)
+            require(size <= 160 * MIB, "Compressed archive limit exceeded")
+            h.update(chunk)
+            snapshot.write(chunk)
+        require(size == st.st_size and h.hexdigest() == expected_sha, "Archive SHA-256 mismatch")
+        snapshot.seek(0)
+        yield snapshot
+
+def inspect_snapshot(raw, commit, destination=None):
+    """Validate headers and bytes; optionally stage only allowed regular files."""
     found, directories, captured = {}, set(), {}
     total = 0
-    with path.open("rb") as raw:
-        require(hashlib.file_digest(raw, "sha256").hexdigest() == expected_sha, "Archive SHA-256 mismatch")
-        raw.seek(0)
-        with gzip.GzipFile(fileobj=raw) as stream:
-            while True:
-                block = read_exact(stream, 512)
-                if block == bytes(512):
-                    require(read_exact(stream, 512) == bytes(512), "Invalid tar end")
-                    tail = stream.read(65537)
-                    require(len(tail) <= 65536 and not any(tail), "Unexpected tar trailing data")
-                    break
-                require(block[257:263] in (b"ustar\0", b"ustar "), "Only standard tar headers allowed")
-                require(block[156:157] in (b"0", b"\0", b"5"), "Special tar entry refused")
-                info = tarfile.TarInfo.frombuf(block, "utf-8", "strict")
-                name = info.name
-                require(not info.linkname and name not in found and name not in directories, "Link or duplicate entry")
-                if info.isdir():
-                    require(name in DIRS and info.size == 0 and info.mode in (0o700, 0o755), "Unexpected directory")
-                    directories.add(name)
-                    continue
-                require(info.isfile() and name in FULL, "Unexpected archive member")
-                rel = name[len(ROOT) + 1:]
-                limit = 512 * MIB if rel == BIN else 128 * 1024 if rel == MANIFEST else 8 * MIB
-                require(0 < info.size <= limit and info.mode == (0o755 if rel == BIN else 0o644), "Invalid member size or mode")
-                total += info.size
-                require(total <= 600 * MIB, "Uncompressed payload limit exceeded")
-                h = hashlib.sha256()
-                remaining = info.size
-                first = True
-                buf = bytearray() if rel in (MANIFEST, T + "typed-commit.txt") else None
-                if rel == T + "typed-commit.txt":
-                    require(info.size == 41, "Invalid typed commit length")
+    with gzip.GzipFile(fileobj=raw) as stream:
+        while True:
+            block = read_exact(stream, 512)
+            if block == bytes(512):
+                require(read_exact(stream, 512) == bytes(512), "Invalid tar end")
+                tail = stream.read(65537)
+                require(len(tail) <= 65536 and not any(tail), "Unexpected tar trailing data")
+                break
+            require(block[257:263] in (b"ustar\0", b"ustar "), "Only standard tar headers allowed")
+            require(block[156:157] in (b"0", b"\0", b"5"), "Special tar entry refused")
+            info = tarfile.TarInfo.frombuf(block, "utf-8", "strict")
+            name = info.name
+            require(not info.linkname and name not in found and name not in directories, "Link or duplicate entry")
+            if info.isdir():
+                require(name in DIRS and info.size == 0 and info.mode in (0o700, 0o755), "Unexpected directory")
+                directories.add(name)
+                continue
+            require(info.isfile() and name in FULL, "Unexpected archive member")
+            rel = name[len(ROOT) + 1:]
+            limit = 512 * MIB if rel == BIN else 128 * 1024 if rel == MANIFEST else 8 * MIB
+            require(0 < info.size <= limit and info.mode == (0o755 if rel == BIN else 0o644), "Invalid member size or mode")
+            total += info.size
+            require(total <= 600 * MIB, "Uncompressed payload limit exceeded")
+            h = hashlib.sha256()
+            remaining = info.size
+            first = True
+            buf = bytearray() if rel in (MANIFEST, T + "typed-commit.txt") else None
+            if rel == T + "typed-commit.txt":
+                require(info.size == 41, "Invalid typed commit length")
+            target = destination / name if destination is not None else None
+            # All parent directories were created privately from the trusted allowlist.
+            out = os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") if target is not None else nullcontext()
+            with out as sink:
                 while remaining:
                     chunk = read_exact(stream, min(MIB, remaining))
                     if first and rel == BIN:
@@ -99,11 +120,13 @@ def verify(path, expected_sha, commit):
                     h.update(chunk)
                     if buf is not None:
                         buf.extend(chunk)
+                    if sink is not None:
+                        sink.write(chunk)
                     remaining -= len(chunk)
-                require(not any(read_exact(stream, (-info.size) % 512)), "Nonzero tar member padding")
-                found[name] = {"path": rel, "bytes": info.size, "sha256": h.hexdigest(), "mode": info.mode}
-                if buf is not None:
-                    captured[rel] = bytes(buf)
+            require(not any(read_exact(stream, (-info.size) % 512)), "Nonzero tar member padding")
+            found[name] = {"path": rel, "bytes": info.size, "sha256": h.hexdigest(), "mode": info.mode}
+            if buf is not None:
+                captured[rel] = bytes(buf)
     require(set(found) == FULL and directories == DIRS, "Missing or unexpected archive members")
     m = json.loads(captured[MANIFEST], object_pairs_hook=no_duplicates)
     require(type(m) is dict and set(m) == {"schema", "syntheticOnly", "publicationAllowed", "build",
@@ -116,19 +139,48 @@ def verify(path, expected_sha, commit):
     require(type(m["files"]) is list and all(type(x) is dict and type(x.get("bytes")) is int
         and type(x.get("mode")) is int for x in m["files"]) and m["files"] == expected, "Manifest file mismatch")
     require(captured[T + "typed-commit.txt"] == (commit + "\n").encode(), "Typed commit mismatch")
+    if destination is not None:
+        # Never grant executable permission before the complete archive has passed.
+        for name, entry in found.items():
+            (destination / name).chmod(entry["mode"])
     return len(expected)
+
+def verify(path, expected_sha, commit):
+    with authenticated_snapshot(path, expected_sha, commit) as raw:
+        return inspect_snapshot(raw, commit)
+
+def stage(path, expected_sha, commit, destination):
+    """Create one new private rehearsal tree. No overwrite, activation or execution."""
+    destination = Path(destination)
+    require(destination.is_absolute() and destination == destination.resolve(), "Canonical absolute destination required")
+    parent = destination.parent
+    st = parent.stat()
+    require(stat.S_ISDIR(st.st_mode) and st.st_uid == os.geteuid() and not (st.st_mode & 0o022),
+            "Destination parent must be owned and not group/world writable")
+    with authenticated_snapshot(path, expected_sha, commit) as raw:
+        # Exclusive mkdir: pre-existing directories/symlinks are never cleaned or overwritten.
+        destination.mkdir(mode=0o700)
+        try:
+            for name in sorted(DIRS, key=lambda x: (x.count("/"), x)):
+                (destination / name).mkdir(mode=0o700)
+            return inspect_snapshot(raw, commit, destination)
+        except BaseException:
+            shutil.rmtree(destination)
+            raise
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--sha256", required=True, help="Trusted archive SHA-256")
     parser.add_argument("--commit", required=True, help="Trusted exact tested commit")
+    parser.add_argument("--stage", type=Path, help="Exclusive new private rehearsal destination; no execution")
     a = parser.parse_args()
     try:
-        n = verify(a.archive, a.sha256, a.commit)
+        n = stage(a.archive, a.sha256, a.commit, a.stage) if a.stage is not None else verify(a.archive, a.sha256, a.commit)
     except (ValueError, OSError, EOFError, tarfile.TarError, UnicodeError) as e:
         parser.exit(1, "Candidate preflight refused: " + str(e) + "\n")
-    print(f"Pre-extraction synthetic candidate verified: {a.commit}, {n} exact files.")
+    print(f"Verified synthetic candidate: {a.commit}, {n} exact files; " +
+          ("staged privately, no execution." if a.stage is not None else "no extraction."))
 
 if __name__ == "__main__":
     main()

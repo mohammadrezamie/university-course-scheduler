@@ -158,9 +158,7 @@ jobs:
           tar --format=ustar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz" vahedchi-scoped-candidate
           archive="$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz"
           digest="$(sha256sum "$archive" | cut -d " " -f 1)"
-          python3 scripts/scoped_candidate_preflight.py "$archive" --sha256 "$digest" --commit "$VAHEDCHI_EXPECTED_TESTED_COMMIT"
-          mkdir "$RUNNER_TEMP/candidate-extracted"
-          tar --no-same-owner --no-same-permissions -C "$RUNNER_TEMP/candidate-extracted" -xzf "$archive"
+          python3 scripts/scoped_candidate_preflight.py "$archive" --sha256 "$digest" --commit "$VAHEDCHI_EXPECTED_TESTED_COMMIT" --stage "$RUNNER_TEMP/candidate-extracted"
           extracted="$RUNNER_TEMP/candidate-extracted/vahedchi-scoped-candidate"
           node "$extracted/scripts/scoped-candidate-artifact.cjs" verify "$extracted"
           NODE_PATH="$GITHUB_WORKSPACE/node_modules" node "$extracted/research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs"

@@ -14,9 +14,7 @@ On a clean isolated Linux x86-64 environment with the existing pinned Node 26.15
 sha256sum -c vahedchi-scoped-candidate.tar.gz.sha256
 # Substitute values obtained independently from the reviewed CI and Git commit.
 python3 /trusted/checkout/scripts/scoped_candidate_preflight.py vahedchi-scoped-candidate.tar.gz \
-  --sha256 "$TRUSTED_ARCHIVE_SHA256" --commit "$TRUSTED_TESTED_COMMIT"
-mkdir rehearsal
-tar --no-same-owner --no-same-permissions -C rehearsal -xzf vahedchi-scoped-candidate.tar.gz
+  --sha256 "$TRUSTED_ARCHIVE_SHA256" --commit "$TRUSTED_TESTED_COMMIT" --stage "$PWD/rehearsal"
 cd rehearsal/vahedchi-scoped-candidate
 node scripts/scoped-candidate-artifact.cjs verify .
 NODE_PATH=/absolute/path/to/reviewed/node_modules node research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs
@@ -33,3 +31,6 @@ The successor includes the exact committed npm lock, typed source and build scri
 
 ## Independent pre-extraction boundary
 The Python standard-library checker runs from trusted source, not from inside the downloaded package. It hashes the compressed archive, bounds compressed and expanded bytes, rejects special headers, links, duplicate/unknown paths, unexpected modes and missing members, independently reconciles every manifest digest and the typed commit, and permits only the explicitly synthetic v2 boundary. CI produces a standard USTAR archive and runs this checker before extraction, followed by the existing independent inner typed-asset checks and both browser replays. The checksum is not a signature. A trusted expected SHA-256 and exact commit are still required; no production authorization is inferred.
+
+## Single verified snapshot staging
+The trusted checker copies at most 160 MiB of compressed bytes from a regular non-symlink file into a private temporary file, hashes the exact copied bytes against the trusted digest, then parses that same snapshot. `--stage` creates a new exclusive private directory under an existing canonical operator-owned, non-group/world-writable parent. Only exact allowlisted regular files are streamed there; they remain non-executable until all headers, bytes, manifest, modes and typed commit have passed. A failed stage removes only its newly created tree; pre-existing destinations are refused and untouched. CI now runs both extracted replays from this staging path instead of reopening the archive with a different tar extractor. No activation, signature, protection against a malicious same-UID process or production approval is implied.
