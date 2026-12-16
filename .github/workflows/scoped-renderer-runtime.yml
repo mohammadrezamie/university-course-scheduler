@@ -1,0 +1,39 @@
+name: Scoped renderer runtime rehearsal (synthetic only)
+on:
+  push:
+    branches:
+      - validation/v1-renderer-inventory
+  pull_request:
+    paths:
+      - '.github/workflows/scoped-renderer-runtime.yml'
+      - 'scripts/scoped_renderer_inventory.py'
+      - 'scripts/scoped_renderer_rehearsal.sh'
+      - 'tests/test_scoped_release.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: scoped-renderer-runtime-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  renderer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - name: Verify synthetic transfer contracts
+        run: python3 -m unittest discover -s tests -p test_scoped_release.py
+      - name: Build and verify disposable runtime-only renderer
+        run: bash scripts/scoped_renderer_rehearsal.sh "$RUNNER_TEMP/renderer-runtime-evidence"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scoped-renderer-runtime-evidence
+          path: ${{ runner.temp }}/renderer-runtime-evidence/
+          if-no-files-found: error
+          retention-days: 7

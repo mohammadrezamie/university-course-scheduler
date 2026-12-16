@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Off-host disposable CI only. No installation or activation on a host.
+set -euo pipefail
+umask 077
+[[ "$#" == 1 && "$1" == /* && ! -e "$1" ]]
+[[ "$(id -u)" != 0 && "$(uname -s)" == Linux && "$(uname -m)" == x86_64 ]]
+[[ "$(node --version)" == v26.15.0 ]]
+source_root="$(git rev-parse --show-toplevel)"
+commit="$(git rev-parse HEAD)"
+work="$(mktemp -d)"
+trap 'chmod -R u+rwX "$work"; rm -rf -- "$work"' EXIT
+evidence="$1"
+mkdir "$evidence"
+mkdir "$work/install" "$work/cache" "$work/renderer"
+root="$work/renderer"
+printf '%s\n' '{"name":"vahedchi-renderer-rehearsal","version":"0.0.0","private":true,"dependencies":{"playwright":"1.66.0"}}' > "$work/install/package.json"
+(
+  cd "$work/install"
+  # Candidate lock, generated on builder, not independently approved.
+  npm install --package-lock-only --ignore-scripts --no-audit --fund=false
+  npm ci --ignore-scripts --no-audit --fund=false
+  node -e 'for(const p of ["playwright","playwright-core"]){if(require(p+"/package.json").version!=="1.66.0")throw Error("Unexpected renderer package")}'
+  PLAYWRIGHT_BROWSERS_PATH="$work/cache" node node_modules/playwright/cli.js install --with-deps chromium
+)
+cp "$work/install/package-lock.json" "$evidence/renderer-lock-candidate.json"
+node_bin="$(realpath "$(command -v node)")"
+node_root="$(dirname "$(dirname "$node_bin")")"
+mkdir -p "$root/node/bin" "$root/node_modules" "$root/browsers"
+cp -- "$node_bin" "$root/node/bin/node"
+cp -- "$node_root/LICENSE" "$root/node/LICENSE"
+for package in playwright playwright-core; do
+  cp -a -- "$work/install/node_modules/$package" "$root/node_modules/$package"
+done
+shopt -s nullglob
+for pattern in chromium- chromium_headless_shell-; do
+  set -- "$work/cache/$pattern"*
+  [[ "$#" == 1 && -d "$1" && ! -L "$1" ]]
+  cp -a -- "$1" "$root/browsers/"
+done
+for browser in "$work/cache"/ffmpeg-*; do
+  [[ -d "$browser" && ! -L "$browser" ]]
+  cp -a -- "$browser" "$root/browsers/"
+done
+if [[ -n "$(find "$root" ! -type f ! -type d -print -quit)" ]]; then
+  echo 'Unexpected renderer special entry' >&2
+  exit 1
+fi
+find "$root" -type f -perm /111 -exec chmod 0500 {} +
+find "$root" -type f ! -perm /111 -exec chmod 0400 {} +
+find "$root" -type d -exec chmod 0500 {} +
+python3 "$source_root/scripts/scoped_renderer_inventory.py" inventory "$root" --commit "$commit" > "$evidence/renderer-manifest.json"
+digest="$(sha256sum "$evidence/renderer-manifest.json" | cut -d ' ' -f1)"
+printf '%s\n' "$digest" > "$evidence/renderer-manifest.sha256"
+# Private archive of our own verified tree; never upload the archive.
+tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$work" -cf "$work/renderer.tar" renderer
+sha256sum "$work/renderer.tar" | cut -d ' ' -f1 > "$evidence/renderer-archive.sha256"
+mkdir "$work/replay"
+tar --no-same-owner -xf "$work/renderer.tar" -C "$work/replay"
+replay="$work/replay/renderer"
+python3 "$source_root/scripts/scoped_renderer_inventory.py" verify "$replay" --commit "$commit" --manifest "$evidence/renderer-manifest.json" --sha256 "$digest"
+env -u NODE_PATH PLAYWRIGHT_BROWSERS_PATH="$replay/browsers" "$replay/node/bin/node" - "$replay" <<'NODE' > "$evidence/renderer-smoke.json"
+const assert = require("node:assert/strict"), path = require("node:path");
+const root = process.argv[2];
+assert.equal(process.versions.node,"26.15.0");
+const p = path.join(root,"node_modules/playwright");
+assert.equal(require(p+"/package.json").version,"1.66.0");
+(async()=>{
+  const browser = await require(p).chromium.launch({headless:true,chromiumSandbox:true});
+  try{
+    const page=await browser.newPage({offline:true});
+    await page.route("**/*",route=>route.abort());
+    await page.setContent("<html lang=fa dir=rtl><meta charset=utf-8><h1>واحدچی</h1></html>");
+    assert.equal(await page.locator("h1").textContent(),"واحدچی");
+    const png=await page.screenshot();
+    assert.equal(png.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+    console.log(JSON.stringify({syntheticOnly:true,publicationAllowed:false,node:process.versions.node,playwright:"1.66.0",chromium:browser.version(),pngBytes:png.length,sandboxRequested:true,offlinePage:true}));
+  }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
+NODE
+printf '%s\n' "$commit" > "$evidence/tested-commit.txt"
+printf '%s\n' 'Disposable builder-only rehearsal. Generated candidate dependency lock; independent provenance, license, OS compatibility and actual host acceptance remain required. No runtime archive uploaded.' > "$evidence/scope.txt"

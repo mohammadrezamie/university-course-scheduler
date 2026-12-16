@@ -1,5 +1,10 @@
 # Changelog
 
+## Actual renderer package rehearsal lane — #116 / #118
+
+Add a dedicated off-host synthetic CI lane triggered only by the renderer validation branch or relevant PR paths. Use Node 26.15.0 and Playwright 1.66.0 with a newly generated candidate npm lock retained for review and clean installation. Curate executable/license, package and Chromium runtime roots; deny links/special entries, normalize read-only modes, inventory and privately archive, verify pinned replay tree before actual transferred Node and sandbox-requested offline Chromium PNG smoke. Upload evidence only, not the runtime archive. The generated lock is not independently approved; actual execution is pending, OS/browser provenance and licenses, host permissions and operator acceptance remain required. No production action, merge or delivery closure.
+
+
 ## Draft renderer inventory and transfer verifier — #116 / #118
 
 Add a separate deterministic bounded inventory of a curated off-host renderer tree (Node executable/license, Playwright and core package metadata/license, Chromium and headless-shell roots), independently pinned manifest verification, no-follow traversal, mode/size/entry checks and synthetic transfer denial fixtures. No runtime source, host configuration, or dependency version changed. Actual official distribution provenance, browser revision/license and native OS dependency review, packaging, group mapping and sandbox execution are outstanding. Staged separately from running #143; fixtures authored but not executed. No production action, merge or delivery closure.

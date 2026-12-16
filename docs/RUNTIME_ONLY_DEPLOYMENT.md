@@ -1,5 +1,10 @@
 # Runtime-only deployment contract
 
+## Actual renderer package rehearsal lane — #116 / #118
+
+Add a dedicated off-host synthetic CI lane triggered only by the renderer validation branch or relevant PR paths. Use Node 26.15.0 and Playwright 1.66.0 with a newly generated candidate npm lock retained for review and clean installation. Curate executable/license, package and Chromium runtime roots; deny links/special entries, normalize read-only modes, inventory and privately archive, verify pinned replay tree before actual transferred Node and sandbox-requested offline Chromium PNG smoke. Upload evidence only, not the runtime archive. The generated lock is not independently approved; actual execution is pending, OS/browser provenance and licenses, host permissions and operator acceptance remain required. No production action, merge or delivery closure.
+
+
 Build, test and review off-host using this public repository's GitHub Actions. Never clone the repository or install development dependencies on the production server. The domain is registered only; DNS/CDN/TLS and host provisioning are not configured here.
 
 After signed reviews and externally retained checkpoint verification, `scoped_release.py promote --runtime-only` validates the complete reviewed release and stages exactly 28 allowlisted runtime files plus `runtime-receipt.json`. Compiler inputs, locks, inventories, tests and build evidence remain off-host. Browser assets, native binary, report renderer runtime modules, health/gateway scripts and attribution remain in the projection. Keep the emitted receipt digest independently from the transfer.
