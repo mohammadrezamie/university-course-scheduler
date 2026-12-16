@@ -7,7 +7,7 @@ const LOCK_SHA="ce5f9ba437476b59f39288082afa6e3444f38e13a06ee416ebb0ffef39bef515
 const GENERATED=[...BUILD_ENTRIES,BUILD_HASH].map(n=>TYPED+n);
 const SOURCE=[...[ "package.json","package-lock.json","tsconfig.json","vite.config.mjs","check-lock.cjs","check-lock.test.cjs","capture-build.cjs","src/contracts.ts","src/views.tsx","src/theme.css"].map(n=>TYPED+n),"LICENSE","licenses/DarsChin-MIT.txt","assets/fonts/estedad/OFL.txt","assets/fonts/estedad/Estedad-variable.woff2",
  ...["vahedchi-icon.svg","aidarc.webp","azad-university.webp","science-research-branch.webp","takin.webp","takinpro.webp","takintech.webp"].map(n=>"assets/branding/"+n),
- ...["client.js","ui.js","index.html","style.css"].map(n=>ROOT+"browser/"+n),
+ ...["client.js","ui.js","index.html","landing.html","style.css"].map(n=>ROOT+"browser/"+n),
  ...["scoped-browser-journey.cjs","scoped-report-client.cjs","scoped-rule-client.cjs","scoped-report-workbook.cjs","run-scoped-browser-candidate.cjs"].map(n=>ROOT+"tests/"+n),
  ROOT+"Cargo.lock","scripts/scoped-candidate-artifact.cjs","docs/SCOPED_CANDIDATE_REHEARSAL.md",
  ...["scoped-export-http.cjs","scoped-student-png.cjs","scoped-export-bridge.js","scoped-print-workbook.js","education-report.js","export-files.js"].map(n=>"src/"+n)].sort();

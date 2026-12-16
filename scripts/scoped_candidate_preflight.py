@@ -28,7 +28,7 @@ FILES = frozenset([
     R + "Cargo.lock", BIN,
     *("assets/branding/" + n for n in ("vahedchi-icon.svg", "aidarc.webp", "azad-university.webp",
        "science-research-branch.webp", "takin.webp", "takinpro.webp", "takintech.webp")),
-    *(R + "browser/" + n for n in ("client.js", "ui.js", "index.html", "style.css")),
+    *(R + "browser/" + n for n in ("client.js", "ui.js", "index.html", "landing.html", "style.css")),
     *(R + "tests/" + n for n in ("scoped-browser-journey.cjs", "scoped-report-client.cjs",
        "scoped-rule-client.cjs", "scoped-report-workbook.cjs", "run-scoped-browser-candidate.cjs")),
     *(T + n for n in ("package.json", "package-lock.json", "tsconfig.json", "vite.config.mjs",
