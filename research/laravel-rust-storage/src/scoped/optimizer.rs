@@ -576,14 +576,16 @@ fn quality_metrics_round_like_node_at_thousandth_boundaries(){
  let slot=Slot{day:0,start_minute:480,end_minute:530};
  let base=vec![
   Occupied{offering:"O1".to_owned(),instructor:"I1".to_owned(),room:"R1".to_owned(),slot:slot.clone(),courses:vec![a.clone()],quality:vec![Some(66_500)]},
-  Occupied{offering:"O1".to_owned(),instructor:"I2".to_owned(),room:"R2".to_owned(),slot:slot.clone(),courses:vec![a],quality:vec![Some(66_501)]},
-  Occupied{offering:"O2".to_owned(),instructor:"I3".to_owned(),room:"R3".to_owned(),slot,courses:vec![b],quality:vec![Some(66_501)]}
+  Occupied{offering:"O1".to_owned(),instructor:"I2".to_owned(),room:"R2".to_owned(),slot:slot.clone(),courses:vec![a.clone()],quality:vec![Some(66_510)]},
+  Occupied{offering:"O1".to_owned(),instructor:"I3".to_owned(),room:"R3".to_owned(),slot:slot.clone(),courses:vec![a],quality:vec![Some(66_510)]},
+  Occupied{offering:"O2".to_owned(),instructor:"I4".to_owned(),room:"R4".to_owned(),slot,courses:vec![b],quality:vec![Some(66_510)]}
  ];
  let rank=metrics(&Node::default(),&[],&base,true);
- // Node rounds minimum, weighted overall mean and spread independently to thousandths.
- assert_eq!(rank[2],66_501);
- assert_eq!(rank[3],66_501);
- assert_eq!(rank[4],-1);
+ // These scores are reachable from the immutable manual policy (0.01 increments).
+ // Node rounds the minimum, section-weighted mean and unrounded cross-course spread independently.
+ assert_eq!(rank[2],66_507);
+ assert_eq!(rank[3],66_508);
+ assert_eq!(rank[4],-3);
 }
 
 #[cfg(test)]
