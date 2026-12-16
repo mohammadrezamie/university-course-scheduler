@@ -2,6 +2,8 @@ name: Scoped renderer runtime rehearsal (synthetic only)
 on:
   push:
     branches:
+      - main
+      - validation/v1-live-profile
       - validation/v1-renderer-inventory
       - validation/v1-renderer-service-mapping
       - validation/v1-renderer-entrypoint

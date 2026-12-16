@@ -2,6 +2,8 @@ name: Scoped combined runtime qualification (synthetic only)
 on:
   push:
     branches:
+      - main
+      - validation/v1-live-profile
       - validation/v1-combined-runtime
       - validation/v1-combined-reports
       - validation/v1-combined-tls

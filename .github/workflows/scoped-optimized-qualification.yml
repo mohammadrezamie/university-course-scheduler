@@ -1,5 +1,9 @@
 name: Scoped optimized binary qualification (synthetic only)
 on:
+  push:
+    branches:
+      - main
+      - validation/v1-live-profile
   pull_request:
     paths:
       - '.github/workflows/scoped-optimized-qualification.yml'

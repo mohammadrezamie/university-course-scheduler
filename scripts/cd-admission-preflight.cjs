@@ -12,6 +12,9 @@ const repository = "mohammadrezamie/university-course-scheduler";
 const requiredWorkflowPaths = Object.freeze([
   ".github/workflows/runtime-only-contract.yml",
   ".github/workflows/scoped-combined-runtime.yml",
+  ".github/workflows/scoped-optimized-qualification.yml",
+  ".github/workflows/scoped-renderer-runtime.yml",
+  ".github/workflows/scoped-proxy-rehearsal.yml",
 ]);
 const hex = /^[a-f0-9]{64}$/;
 

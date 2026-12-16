@@ -2,6 +2,7 @@ name: Runtime-only projection and activation-scope contract
 on:
   push:
     branches:
+      - main
       - validation/v1-live-profile
   pull_request:
     paths:

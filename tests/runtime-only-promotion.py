@@ -1,6 +1,7 @@
 """Assert the production-shaped projection never accidentally becomes a review tree."""
 import contextlib
 import io
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -13,6 +14,24 @@ import scoped_candidate_preflight as preflight
 
 
 class RuntimePromotionTests(unittest.TestCase):
+    def test_all_release_qualification_workflows_run_on_main_and_lane(self):
+        names = (
+            "runtime-only-contract.yml",
+            "scoped-combined-runtime.yml",
+            "scoped-optimized-qualification.yml",
+            "scoped-renderer-runtime.yml",
+            "scoped-proxy-rehearsal.yml",
+        )
+        root = Path(__file__).resolve().parents[1]
+        for name in names:
+            with self.subTest(workflow=name):
+                source = (root / ".github" / "workflows" / name).read_text()
+                match = re.search(r"(?m)^  push:\n((?:    .*\n)+)", source)
+                self.assertIsNotNone(match, "Missing push trigger")
+                branches = re.findall(r"(?m)^      - ([^\n]+)$", match.group(1))
+                self.assertIn("main", branches)
+                self.assertIn("validation/v1-live-profile", branches)
+
     def test_exact_runtime_payload(self):
         expected = {
             "bin/vahedchi-laravel-storage-research",

@@ -6,6 +6,15 @@ const { requiredWorkflowPaths } = require("../scripts/cd-admission-preflight.cjs
 const commit = "a".repeat(40);
 const repo = { full_name: "mohammadrezamie/university-course-scheduler" };
 const paths = [...requiredWorkflowPaths];
+test("release admission requires the complete five-workflow qualification set", () => {
+  assert.deepEqual([...paths].sort(), [
+    ".github/workflows/runtime-only-contract.yml",
+    ".github/workflows/scoped-combined-runtime.yml",
+    ".github/workflows/scoped-optimized-qualification.yml",
+    ".github/workflows/scoped-proxy-rehearsal.yml",
+    ".github/workflows/scoped-renderer-runtime.yml",
+  ].sort());
+});
 function fixture(mutate = value => value) {
   let calls = 0;
   const runs = paths.map((path,i) => ({ id: i+1, workflow_id: i+10, run_number: 1,

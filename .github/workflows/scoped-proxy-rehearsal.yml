@@ -2,6 +2,8 @@ name: Scoped TLS proxy rehearsal (synthetic only)
 on:
   push:
     branches:
+      - main
+      - validation/v1-live-profile
       - validation/v1-proxy-routing
   pull_request:
     paths:
