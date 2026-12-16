@@ -32,7 +32,8 @@ async function main(){
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"landing overflow "+width);
     assert.deepEqual(await page.locator("#public-nav a").evaluateAll(es=>es.map(e=>e.getAttribute("href"))),["/#features","/#workflow","/#about","/#privacy","/login"]);
     assert.ok(await page.locator("#public-nav a").evaluateAll(es=>es.every(e=>e.getBoundingClientRect().height>=44)));
-    const brandLayout=await page.locator(".site-footer").evaluate(e=>{const rect=s=>e.querySelector(s).getBoundingClientRect(),brand=rect(".footer-brand .brand img"),partners=rect(".footer-partners"),copy=rect(".footer-copyright");return {primary:brand.height,partnerHeights:[...e.querySelectorAll(".partner-marks img")].map(x=>x.getBoundingClientRect().height),ordered:brand.bottom<=partners.top&&partners.bottom<=copy.top,owners:e.querySelector(".footer-copyright").textContent};});
+    const readBrandLayout=()=>page.locator(".site-footer").evaluate(e=>{const rect=s=>e.querySelector(s).getBoundingClientRect(),brand=rect(".footer-brand .brand img"),partners=rect(".footer-partners"),copy=rect(".footer-copyright");return {primary:brand.height,partnerHeights:[...e.querySelectorAll(".partner-marks img")].map(x=>x.getBoundingClientRect().height),ordered:brand.bottom<=partners.top&&partners.bottom<=copy.top,owners:e.querySelector(".footer-copyright").textContent};});
+    const brandLayout=await readBrandLayout();
     assert.ok(brandLayout.ordered&&brandLayout.partnerHeights.length===6&&brandLayout.partnerHeights.every(h=>h>0&&h<=30&&brandLayout.primary>=2*h),"Footer ownership hierarchy "+width);
     for(const owner of ["مرکز تحقیقات هوش مصنوعی و تحلیل داده‌ها","دانشگاه آزاد اسلامی واحد علوم و تحقیقات","شرکت تکین نوآوران آینده"])assert.ok(brandLayout.owners.includes(owner));
     const cta=page.locator("#hero-login");await page.locator("#main").focus();let reached=false;
@@ -43,6 +44,8 @@ async function main(){
     await page.keyboard.press("Enter");await page.waitForURL(origin+"/login");await page.evaluate(()=>document.fonts.ready);
     assert.equal(await page.locator("#public-landing").isVisible(),false);assert.ok(await page.locator("#login-panel").isVisible());assert.ok(await page.locator("#signin").isVisible());assert.equal(await page.locator("h1:visible").count(),1);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"signin overflow "+width);
+    assert.deepEqual(await readBrandLayout(),brandLayout,"Shared footer must preserve the identical hierarchy on sign-in");
+    for(const id of ["features","workflow","about","privacy"])assert.equal(await page.locator("#"+id).count(),1);
     assert.equal(await page.locator("#signin input[name=secret]").inputValue(),"");assert.equal(await page.locator("#accept-panel").getAttribute("open"),null);
     if(out)await page.screenshot({path:path.join(out,"signin-"+width+".png"),animations:"disabled",fullPage:true});
     await page.locator("#accept-panel summary").click();assert.ok(await page.locator("#accept-invite").isVisible());
