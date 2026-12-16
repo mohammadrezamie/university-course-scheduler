@@ -2197,6 +2197,139 @@
       "limitations": "Not a production SLA; independent context scheduling, not joint cross-context booking. Offline-specific watchdog 120s; browser integration successor unverified.",
       "next": "Reconcile main #133 and run combined functional browser candidate.",
       "rollback": "Keep prior safe schema, no live data or destructive restore."
+    },
+    {
+      "id": "planner-identity-quality-parity-candidate",
+      "decision": "VC-017",
+      "pr": 135,
+      "head": "5f74bea807156cf01078c3ac4c795945f45d0cb1",
+      "status": "pending",
+      "runs": [
+        {
+          "id": "49670234341",
+          "outcome": "failed",
+          "scope": "Node 22/26: all-excellent fixture retained eligibility for removed course C02"
+        },
+        {
+          "id": "49671826197",
+          "outcome": "failed",
+          "scope": "Node 22/26: fixture copied original workspace and retained Saturday availability after narrowing to Monday"
+        },
+        {
+          "id": "49671933890",
+          "outcome": "failed",
+          "scope": "Planner parity profile: unapproved Node within-course tie-breaker changed pinned baseline result hashes; Node reference restored"
+        },
+        {
+          "id": "49671934002",
+          "outcome": "failed",
+          "scope": "Documentation check: missing comma before the candidate evidence entry; JSON separator corrected"
+        },
+        {
+          "id": "49671933915",
+          "outcome": "failed",
+          "scope": "PR Node 22/26: same Monday-availability fixture issue as push run 49671826197"
+        },
+        {
+          "id": "49671933950",
+          "outcome": "failed",
+          "scope": "Locked Rust compile: new test fixture macros captured local IDs declared after macro definition; macro hygiene error"
+        },
+        {
+          "id": "49672693061",
+          "outcome": "passed",
+          "scope": "Exact PR Node 22.24.0 and 26.15.0 synthetic pilot, planner tests, profile and Chromium"
+        },
+        {
+          "id": "49672693063",
+          "outcome": "pending",
+          "scope": "Exact PR locked Rust storage/process/browser qualification in progress"
+        },
+        {
+          "id": "49672693151",
+          "outcome": "failed",
+          "scope": "Documentation consistency: candidate evidence record lacked required PR number 135; now added"
+        },
+        {
+          "id": "49673284899",
+          "outcome": "passed",
+          "scope": "Exact PR Node 22.24.0 and 26.15.0 synthetic pilot, planner tests and Chromium"
+        },
+        {
+          "id": "49673284913",
+          "outcome": "passed",
+          "scope": "Exact PR decision/evidence documentation consistency"
+        },
+        {
+          "id": "49673284896",
+          "outcome": "failed",
+          "scope": "Locked Rust integration: regression attempted a duplicate globally unique instructor ID across files; test/model corrected to preserve global identity"
+        },
+        {
+          "id": "49675632755",
+          "outcome": "passed",
+          "scope": "Exact-head decision/evidence documentation consistency"
+        },
+        {
+          "id": "49675632877",
+          "outcome": "passed",
+          "scope": "Exact-head Node 22.24.0/26.15.0 synthetic pilot, planner tests, profile and Chromium"
+        },
+        {
+          "id": "49675632812",
+          "outcome": "failed",
+          "scope": "Exact-head Rust qualification: compile error at optimizer.rs:256 because teacher map keyed by global instructor ID received file/ID tuple; lookup corrected, rerun required"
+        },
+        {
+          "id": "49677650539",
+          "outcome": "passed",
+          "scope": "Exact-head decision/evidence documentation consistency"
+        },
+        {
+          "id": "49677650818",
+          "outcome": "passed",
+          "scope": "Exact-head Node 22.24.0/26.15.0 synthetic pilot, planner tests, profile and Chromium"
+        },
+        {
+          "id": "49677650607",
+          "outcome": "failed",
+          "scope": "Exact-head Rust qualification: app compiled; test compilation failed at optimizer.rs:609 because regression borrowed an array from a temporary JSON response; fix binds owned response"
+        },
+        {
+          "id": "49678192291",
+          "outcome": "passed",
+          "scope": "Exact-head decision/evidence documentation consistency"
+        },
+        {
+          "id": "49678192331",
+          "outcome": "passed",
+          "scope": "Exact-head Node 22.24.0/26.15.0 synthetic pilot, planner tests, profile and Chromium"
+        },
+        {
+          "id": "49678192373",
+          "outcome": "failed",
+          "scope": "Exact-head Rust: 53 tests passed; actual process journeys through teaching-policy/report passed; planner workload fixture yielded 2 rather than 5 complete groups because minimumDirectQuality 60 excluded the 34-point instructor under the unchanged 150-minute cap; synthetic floor corrected to 30"
+        },
+        {
+          "id": "49679445476",
+          "outcome": "passed",
+          "scope": "Exact-head decision/evidence documentation consistency"
+        },
+        {
+          "id": "49679445491",
+          "outcome": "passed",
+          "scope": "Exact-head Node 22.24.0/26.15.0 synthetic pilot, planner tests, profile and Chromium"
+        },
+        {
+          "id": "49679445565",
+          "outcome": "failed",
+          "scope": "Exact-head Rust: 53 tests passed; process completed 5/5 groups and per-proposal Node/Rust metric/rank checks; final Node/Rust best-plan minimum differed, revealing partial-state ranking mismatch (Rust complete targets/new-only coverage vs Node assignment count/baseline-inclusive coverage)"
+        }
+      ],
+      "scope": "Unmerged research candidate: globally unique instructor identity across eligible files, direct-measured section-weighted and weighted-manual-policy Node/Rust quality objective",
+      "limitations": "5f74bea passed 53 Rust tests and complete demand/per-proposal audit; best-plan minimum parity failed. 5d50957 attempted baseline coverage and assignment count alignment. Follow-up preserves complete physical groups, deduplicates baseline coverage and uses scarcity-first target order with analytic fixture regressions. Exact new CI, full 205-file workload, resource measurements, encrypted restore and independent review remain open; no production authorization.",
+      "next": "Verify the scarcity-first bounded search under both request orders against analytic optimum 46.8/50/19.2 and unchanged Node reference; preserve multi-component completion objective, then integrated full-term workload, artifact inspection and independent review.",
+      "rollback": "Candidate branch only; main remains unchanged and Node remains the qualified reference."
     }
   ]
 }
