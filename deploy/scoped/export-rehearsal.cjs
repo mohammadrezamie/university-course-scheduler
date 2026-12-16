@@ -30,7 +30,9 @@ async function loadPublicAssets(root) {
   if (index.split(anchor).length !== 2) throw Error("Unexpected candidate index");
   const typed = '<link rel="stylesheet" href="/rehearsal/typed-views.css">' +
     '<script defer src="/rehearsal/typed-views.js"></script>';
-  assets.set("/", { bytes: Buffer.from(index.replace(anchor, typed + anchor)), type: "text/html; charset=utf-8" });
+  const page = { bytes: Buffer.from(index.replace(anchor, typed + anchor)), type: "text/html; charset=utf-8" };
+  assets.set("/", page);
+  assets.set("/login", page);
   return assets;
 }
 

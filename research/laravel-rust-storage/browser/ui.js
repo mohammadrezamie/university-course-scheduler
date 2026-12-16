@@ -241,7 +241,12 @@
  $("file-search").oninput=()=>renderFileFilter(c.state());
  function render(){const s=c.state(),d=s.details,scopeKey=s.session&&s.workspace?JSON.stringify([s.workspace.id,s.term?.id??null,s.file?.id??null]):null;
   if(scopeKey!==previousScope||!s.session||s.stale){for(const id of ["new-file","rename-file","catalog-edit","new-course","new-teacher","demand","create-workspace","publish-term","invite-member","grant-existing",...planForms])$(id).reset();evalKey=null;ruleKey=null;editKey=null;sharedRuleKey=null;clearHistory();clearNav();}previousScope=scopeKey;
-  if(!s.session)$("signin").reset(); $("welcome").hidden=s.session;$("signin").hidden=s.session;$("workspace").hidden=!s.session;$("details").hidden=!s.file||s.globalRole==="root";
+  const loginEntry=location.pathname==="/login";
+  if(!s.session)$("signin").reset(); $("welcome").hidden=s.session;$("public-landing").hidden=s.session||loginEntry;$("login-panel").hidden=s.session||!loginEntry;$("signin").hidden=s.session||!loginEntry;
+  $("public-nav").hidden=s.session;$("app-header").hidden=!s.session;$("mast-brand").href=s.session?"#main":"/";
+  $("mast-brand").setAttribute("aria-label",s.session?"واحدچی، محتوای فضای کاری":"واحدچی، صفحه اصلی");
+  document.title=s.session?"واحدچی | فضای کاری":loginEntry?"واحدچی | ورود":"واحدچی | برنامه‌ریزی دروس دانشگاهی";
+  $("workspace").hidden=!s.session;$("details").hidden=!s.file||s.globalRole==="root";
   values($("spaces"),s.workspaces,"انتخاب فضا",s.workspace?.id);values($("terms"),s.terms,"انتخاب ترم",s.term?.id);renderFileFilter(s);
   $("more-spaces").hidden=!s.workspaceAfter;$("more-terms").hidden=!s.termAfter;$("more-files").hidden=!s.fileCursor;$("new-file").hidden=!s.term||s.term.archived||s.globalRole==="root";
   $("scope").textContent=s.file?[s.workspace.name,s.term.name,s.file.name,"نسخه "+s.workspace.revision+"/"+s.term.revision+"/"+s.file.revision,s.term.archived||s.file.archived?"بایگانی؛ فقط خواندن":"پیش‌نویس"].join(" · "):"";

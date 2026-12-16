@@ -1,5 +1,9 @@
 # Product requirements
 
+## Premium public shell — separate synthetic review candidate
+
+Owner rejected the utilitarian header/footer and absence of an independent product landing. Implement a public explanation at `/` and a dedicated invited-account sign-in at `/login`, in the existing scoped HTML/client and allowlisted HTTPS gateway/renderer. Preserve the exact logo and all six partner marks, Estedad, native form IDs, typed view bridge, security boundaries, no-store and original authenticated behavior. Add full landing and sign-in screenshot/keyboard matrix at 320/390/768/1440, with actual navigation and no credentials visible on landing. Static illustrative timetable explicitly labeled, not an actual runtime screenshot. Existing brand palette; no new dependencies or remote assets, no invented support contacts. All real publication and intake remain disabled. Separate draft pending backend qualification and actual visual review. No issue closure or claim of accessibility conformance.
+
 ## Integrated V1 validation — post VC-018
 
 Owner requested continuation after Codex exhausted its allocation. Preserve original implementation head `5658e4161c3c58f0e80fafad65cbb6796a0a6813` (23 commits, 70 changed files relative to main). Validation branch `validation/v1-integrated` resumes tests and fixes; no production activation or acceptance waiver. Expand the existing fast browser-contract lane to execute the entire newly added `test:scoped-contracts` suite, including signed review, release, notices and recovery fixtures, while typed build and Rust qualification run in their established lanes. Exact integrated results pending. 17/25 delivery issues closed; all eight remaining gates open. The public landing page and premium header/footer remain explicit UI work after backend functional qualification. No deadline.

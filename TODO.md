@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Premium public shell — separate synthetic review candidate
+
+Owner rejected the utilitarian header/footer and absence of an independent product landing. Implement a public explanation at `/` and a dedicated invited-account sign-in at `/login`, in the existing scoped HTML/client and allowlisted HTTPS gateway/renderer. Preserve the exact logo and all six partner marks, Estedad, native form IDs, typed view bridge, security boundaries, no-store and original authenticated behavior. Add full landing and sign-in screenshot/keyboard matrix at 320/390/768/1440, with actual navigation and no credentials visible on landing. Static illustrative timetable explicitly labeled, not an actual runtime screenshot. Existing brand palette; no new dependencies or remote assets, no invented support contacts. All real publication and intake remain disabled. Separate draft pending backend qualification and actual visual review. No issue closure or claim of accessibility conformance.
+
 
 ### First integrated checks and corrections
 
