@@ -8,6 +8,9 @@ on:
       - 'scripts/scoped_release.py'
       - 'scripts/scoped_candidate_preflight.py'
       - 'scripts/live-activation-scope.cjs'
+      - 'scripts/cd-admission-preflight.cjs'
+      - 'scripts/review-gates.cjs'
+      - 'tests/cd-admission-preflight.test.cjs'
       - 'tests/runtime-only-promotion.py'
       - 'tests/live-activation-scope.test.cjs'
       - '.github/workflows/runtime-only-contract.yml'
@@ -29,4 +32,4 @@ jobs:
         with:
           node-version: '26.15.0'
       - run: python3 tests/runtime-only-promotion.py
-      - run: node --test tests/live-activation-scope.test.cjs
+      - run: node --test tests/live-activation-scope.test.cjs tests/cd-admission-preflight.test.cjs
