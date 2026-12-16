@@ -194,6 +194,7 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   await require("./report-recovery-smoke.cjs")({temp,cli,start,stop,post,login,acceptFixture,getPort:()=>port});
   await require("./student-download-smoke.cjs")({temp,cli,start,stop,post,login});
   await require("./teaching-policy-smoke.cjs")({temp,cli,start,stop,post,login,acceptFixture});
+  await require("./weighted-policy-smoke.cjs")({temp,cli,start,stop,post,login});
   await require("./planner-workload-smoke.cjs")({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture,build,binarySha256});
   assert.equal(binaryDigest(),binarySha256,"Binary changed during qualification");
   if(process.env.VAHEDCHI_TEST_BROWSER_AUTH==="1")await require("./scoped-browser-journey.cjs")({temp,cli,start,stop,post,login,acceptFixture,getPort:()=>port});
