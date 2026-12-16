@@ -13,6 +13,7 @@ on:
       - 'tests/test_scoped_*.py'
       - 'tests/review-gates.test.cjs'
       - 'tests/checkpoint-cli.test.cjs'
+      - 'tests/review-status-matrix.test.cjs'
       - 'tests/scoped-health.test.cjs'
       - 'tests/scoped-gateway-process.cjs'
       - 'tests/scoped-host.test.cjs'
