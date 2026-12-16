@@ -1,5 +1,10 @@
 # Zero-cost performance engineering plan
 
+## Parallel finish routing and accessible status slot — #105 / #109 / #111 / #112 / #116 / #117 / #118 / #119
+
+Keep the initially empty status live region in the rendered accessibility tree while reserving its geometry (transparent background rather than visibility:hidden). Re-ran the exact local static Chromium geometry probe at 320/390/768/1440; header/status/pagination positions and hidden-control focus/overflow checks still pass. Tested CSS blob 2069cc10083387307cc50160adade3da4dc1b9c1; no full authenticated CLS or screen-reader conformance claim. Add bounded concurrent work lanes in docs/V1_PARALLEL_FINISH.md with explicit file ownership and protected acceptance boundaries. No coding agents launched by this change; owner can route independent reviewers and parallel agents. Baseline e0682dbfd15b825d583b6bdec3aa14640246d7f5 fully green; successor requires exact CI. No release, host action, independent approval or issue closure. 17/25 closed by count.
+
+
 ## Parallel scope-navigation geometry correction — #6 / #116
 
 Exact predecessor `e0682dbfd15b825d583b6bdec3aa14640246d7f5` passed all nine CI categories (storage 49719480400, optimized 49719480317), 57 Rust tests, new weighted policy fixture and both extracted browser replays. The exact weighted JS fixture blob b53dcdfe4fa0f48d0c12da514696fcbb485780f6 also independently executed locally with a verified predecessor binary: 23 HTTP status checks, including unchanged report after denied write. Fixed viewport workspace CLS remained 0.49294–0.61208; no waiver or release approval.

@@ -127,7 +127,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* Stable login and scope navigation: reserve only controls that can appear later. */
 body[data-entry="login"] #status{min-block-size:calc(3.5em + 20px)}
-body[data-entry="login"] #status:empty{display:block;visibility:hidden}
+body[data-entry="login"] #status:empty{display:block;background:transparent}
 body[data-entry="login"] .mast-inner{min-block-size:84px}
 .workspace-shell>.scope-picker{display:grid;align-self:start;gap:8px;min-width:0}
 .scope-pages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
