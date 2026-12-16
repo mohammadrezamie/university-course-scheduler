@@ -40,7 +40,7 @@ const bridge:ViewBridge=Object.freeze({
  history(host:HTMLElement,rows:readonly AuditEvent[]){flushSync(()=>root(host).render(<AuditRows rows={rows}/>));host.dataset.renderer="react";},
  proposal(host:HTMLElement,model:Proposal){flushSync(()=>root(host).render(<ProposalReview model={model}/>));host.dataset.renderer="react";},
  overview(host:HTMLElement,model:Overview|null){if(!model){clear(host);return;}flushSync(()=>root(host).render(<OverviewCards model={model}/>));host.dataset.renderer="react";},
- agenda(grid:HTMLElement,list:HTMLElement,model:Agenda,filter:AgendaFilter){flushSync(()=>{root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});grid.dataset.renderer="react";list.dataset.renderer="react";},
+ agenda(grid:HTMLElement,list:HTMLElement,model:Agenda,filter:AgendaFilter){if(!filter.showGrid)clear(grid);flushSync(()=>{if(filter.showGrid)root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});if(filter.showGrid)grid.dataset.renderer="react";list.dataset.renderer="react";},
  table(host:HTMLElement,rows:readonly (readonly (string|number)[])[]){if(!rows.length){clear(host);return;}flushSync(()=>root(host).render(<>{rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</>));host.dataset.renderer="react";},
  names(host:HTMLElement,rows:readonly Readonly<{id:string;name:string}>[]){if(!rows.length){clear(host);return;}flushSync(()=>root(host).render(<>{rows.map(row=><li key={row.id}>{row.name}</li>)}</>));host.dataset.renderer="react";},
  clear

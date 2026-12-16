@@ -6,10 +6,11 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import stat
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from scoped_candidate_preflight import BIN, DIRS, FILES, MANIFEST, ROOT, T, verify
+from scoped_candidate_preflight import BIN, DIRS, FILES, MANIFEST, ROOT, T, verify, stage, authenticated_snapshot, inspect_snapshot
 
 COMMIT = "a" * 40
 
@@ -62,6 +63,58 @@ class PreflightTests(unittest.TestCase):
             p = Path(d) / "candidate.tar.gz"
             h = self.make(p)
             self.assertEqual(verify(p, h, COMMIT), len(FILES))
+
+    def test_private_stage(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            p, target = base / "candidate.tar.gz", base / "stage"
+            h = self.make(p)
+            self.assertEqual(stage(p, h, COMMIT, target), len(FILES))
+            root = target / ROOT
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o700)
+            self.assertEqual({str(f.relative_to(root)) for f in root.rglob("*") if f.is_file()}, FILES | {MANIFEST})
+            self.assertEqual(stat.S_IMODE((root / BIN).stat().st_mode), 0o755)
+            self.assertEqual(stat.S_IMODE((root / "LICENSE").stat().st_mode), 0o644)
+            with self.assertRaises(FileExistsError):
+                stage(p, h, COMMIT, target)
+            self.assertEqual((root / "LICENSE").read_bytes(), b"synthetic")
+            with self.assertRaises(ValueError):
+                stage(p, h, COMMIT, target / ".." / "alias")
+            link = base / "source-link"
+            link.symlink_to(p)
+            with self.assertRaises(OSError):
+                stage(link, h, COMMIT, base / "from-link")
+            self.assertFalse((base / "from-link").exists())
+
+    def test_snapshot_is_not_reopened_by_path(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "candidate.tar.gz"
+            h = self.make(p)
+            with authenticated_snapshot(p, h, COMMIT) as raw:
+                p.unlink()
+                p.write_bytes(b"replacement")
+                self.assertEqual(inspect_snapshot(raw, COMMIT), len(FILES))
+
+    def test_failed_stage_is_removed_and_existing_target_preserved(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            p, target = base / "candidate.tar.gz", base / "stage"
+            for variant in ("extra", "traversal", "absolute", "symlink", "hardlink", "duplicate", "pax",
+                            "mode", "tamper", "missing", "missing-dir", "publication", "duplicate-json"):
+                with self.subTest(variant=variant):
+                    h = self.make(p, variant)
+                    with self.assertRaises((ValueError, tarfile.TarError)):
+                        stage(p, h, COMMIT, target)
+                    self.assertFalse(target.exists())
+            h = self.make(p)
+            with self.assertRaises(ValueError):
+                stage(p, "0" * 64, COMMIT, target)
+            self.assertFalse(target.exists())
+            target.mkdir()
+            (target / "sentinel").write_bytes(b"keep")
+            with self.assertRaises(FileExistsError):
+                stage(p, h, COMMIT, target)
+            self.assertEqual((target / "sentinel").read_bytes(), b"keep")
 
     def test_negative(self):
         with tempfile.TemporaryDirectory() as d:
