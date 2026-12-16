@@ -1,5 +1,11 @@
 # Vahedchi V1 deployment target — ArvanCloud (VC-014)
 
+## Owner preparation handoff: read-only host inventory now; activation remains gated
+
+Frozen V1.0.0 #143 `2c65fa7a531fa0ca570b2d0f6573f4ae8d5cd490` has 14 successful workflow runs (including an additional issue-link run); no failed/pending runs at inspection. No independent approval is recorded. Keep the exact candidate unchanged. The owner asks to be notified when server/CDN/domain actions become necessary. Begin with a private read-only operator inventory now: confirm the purchased hostname and registrar control, existing Arvan host OS/version/architecture, available CPU/RAM/disk, current services and occupied ports, backup and rollback availability. Record only non-sensitive status in GitHub; keep addresses, credentials and actual topology in private operator custody. This is not permission to provision, edit shared services, change DNS/nameservers/CDN, install packages, open firewall ports, or activate production.
+
+Sequence: (1) private read-only inventory; (2) separately authorized isolated host rehearsal with reviewed exact runtime-only artifact, resource limits, encrypted backup/restore and other-service health checks; (3) after host and operator approval, reviewed DNS/CDN/TLS plan, private-cache bypass and origin protection, then synthetic-only ingress checks; (4) after all existing release decisions, explicit owner authorization for public release and separately approved real intake. Do not copy repository/source/build tools to production. No approval or live changes are implied by this handoff. #118 and #119 remain open; #152/#153 are post-V1.0.0. 17/25 original delivery issues closed by count. This documentation successor remains on the separate planning branch; no restart of the frozen candidate's CI.
+
 Owner report, 2026-12-15: domain ready, CDN and servers on ArvanCloud, intended users in Iran. Interpret the spoken domain as `vahedchi.ir`, matching the existing reviewed-only [Nginx template](../deploy/nginx/vahedchi.ir.conf.template). Confirm exact hostname and ownership privately before DNS/TLS configuration. This records the intended target, not independently verified DNS, certificate, account, provider capacity or deployment permission.
 
 ## Sequence after V1 readiness
