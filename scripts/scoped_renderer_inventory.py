@@ -23,7 +23,7 @@ REQUIRED = {"node/bin/node", "node/LICENSE", "node_modules/playwright/package.js
             "node_modules/playwright-core/LICENSE", "node_modules/playwright-core/browsers.json"}
 ALLOWED_DIRS = {"node", "node/bin", "node_modules", "browsers"}
 PACKAGE_ROOTS = ("node_modules/playwright", "node_modules/playwright-core")
-HEADLESS_BINARY = re.compile(r"browsers/chromium_headless_shell-[0-9]+/chrome-headless-shell-linux64/chrome-headless-shell\\Z")
+HEADLESS_BINARY = re.compile(r"browsers/chromium_headless_shell-[0-9]+/chrome-headless-shell-linux64/chrome-headless-shell\Z")
 METADATA = {p + "/package.json" for p in PACKAGE_ROOTS}
 
 
