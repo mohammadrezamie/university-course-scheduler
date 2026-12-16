@@ -54,7 +54,7 @@ test("complete signed gates and exact main push CI match without activation", t 
   assert.equal(result.reviewAndCiMatched, true);
   assert.equal(result.transferAllowed, false);
   assert.equal(result.activationAllowed, false);
-  assert.deepEqual(result.qualificationRuns, [1, 2]);
+  assert.deepEqual(result.qualificationRuns, ciEvidence.map(run => run.id));
 });
 test("missing, expired, withdrawn and rolled-back journal fail", t => {
   const f = fixture(t);
@@ -77,7 +77,7 @@ test("wrong head, fork, PR, failed, incomplete, duplicate, skipped CI and disabl
     { head_repository: { full_name: "other/fork" } }, { head_branch: "feature" },
     { event: "pull_request" }, { conclusion: "failure" }, { conclusion: "skipped" },
     { status: "in_progress" }, { path: "other.yml" }, { id: 2 }, { run_attempt: 0 }]) {
-    assert.throws(() => checkAdmission({ ...f.args(), ciEvidence: [{ ...ciEvidence[0], ...patch }, ciEvidence[1]] }));
+    assert.throws(() => checkAdmission({ ...f.args(), ciEvidence: [{ ...ciEvidence[0], ...patch }, ...ciEvidence.slice(1)] }));
   }
   assert.throws(() => checkAdmission({ ...f.args(), ciEvidence: ciEvidence.slice(0, 1) }));
   assert.throws(() => checkAdmission({ ...f.args(), policy: { ...policy, enabled: false } }));

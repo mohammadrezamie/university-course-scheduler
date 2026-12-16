@@ -43,7 +43,7 @@ function fixture(mutate = value => value) {
 const collect = read => collectCiEvidence({commit,requiredPaths:paths,read});
 test("collect exact current main runs and bounded admission data", async()=>{
   const result = await collect(fixture());
-  assert.deepEqual(result.map(x=>x.id),[1,2]);
+  assert.deepEqual(result.map(x=>x.id),paths.map((_,i)=>i+1));
   assert.ok(result.every(x=>x.head_sha===commit && x.conclusion==="success"));
   assert.equal(Object.hasOwn(result[0],"updated_at"),false);
 });
