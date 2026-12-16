@@ -212,7 +212,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
        if(key==="shifts"&&!e.hadRecentInput){
         const regions=[...new Set((e.sources||[]).slice(0,5).map(source=>{
          const node=source.node,element=node?.nodeType===1?node:node?.parentElement;
-         return element?.closest?.(safeRegions.map(id=>"#"+id).join(","))?.id||"other";
+         return element?.closest?.(safeRegions.map(id=>"#"+id).join(","))?.id||(element?.closest?.("footer")?"site-footer":"other");
         }))];
         entries.shifts.push([e.startTime,e.value,regions]);
        }

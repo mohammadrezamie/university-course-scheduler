@@ -139,3 +139,10 @@ body[data-entry="login"] .mast-inner{min-block-size:84px}
 .workspace-shell>#scope{min-block-size:calc(3.5em + 20px)}
 @media(max-width:480px){body[data-entry="login"] .mast-inner{min-block-size:100px}}
 @media(max-width:360px){body[data-entry="login"] .mast-inner{min-block-size:116px}}
+
+@media(min-width:851px){
+ body[data-entry="login"] #main{min-block-size:calc(100vh - 84px)}
+ .workspace-shell>#file-filter,.workspace-shell>#file-page-note{grid-column:1/-1}
+ .workspace-shell[data-role="member"]>#file-filter[hidden],.workspace-shell[data-role="member"]>#file-page-note[hidden]{display:flex!important;visibility:hidden}
+ .workspace-shell[data-role="member"]>#new-file[hidden]{display:flex!important;visibility:hidden}
+}
