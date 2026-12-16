@@ -1,5 +1,10 @@
 # V1 concurrent finish lanes
 
+## Exact-head acceptance packet — #105 / #109 / #111 / #112 / #116 / #117 / #118 / #119
+
+All nine main-target CI categories at `1a3a8abe0ea5c6073e98851c37e94bc217b53e32` passed, including required encrypted recovery 8/8 and six fixed-viewport profiles meeting lab targets. Independently rehashed the fresh main-target debug and report ZIPs (17005296947 and 17004767353), checked CRC, exact inner archive receipt, 46 manifest payload entries, decoded 77 PNGs and opened three A4 landscape XLSX reports with 15 columns, repeated rows and distinct footers. Add [V1_ACCEPTANCE_PACKET.md](V1_ACCEPTANCE_PACKET.md) as a concise cross-issue acceptance/evidence index; documentation only, staged on the parallel branch to preserve the green PR head. No independent review, legal or institutional approval, live host action, merge or issue closure. 17/25 closed by count.
+
+
 Integrated live PR #143 baseline: `0b581db08cef45a18551cde70e90637178dd32f8` (9/9 workflow categories successful, 57 Rust tests, weighted policy regression and both packaged browser journeys; all six fixed-viewport lab samples meet five targets, workspace CLS 0.025324 mobile / 0.003634 desktop). The staged parallel branch restores this routing document and adds offline backup destination preflight; it does not transfer exact-head CI or independent approval. Always resolve live PR #143 head before starting or approving. Owner requests concurrent finish work, not new product scope. These are suggested work assignments; no external agent has been launched or assigned by this file.
 
 | Lane | Existing issues | Boundaries and deliverable |

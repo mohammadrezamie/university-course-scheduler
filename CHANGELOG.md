@@ -1,5 +1,10 @@
 # Changelog
 
+## Exact-head acceptance packet — #105 / #109 / #111 / #112 / #116 / #117 / #118 / #119
+
+All nine main-target CI categories at `1a3a8abe0ea5c6073e98851c37e94bc217b53e32` passed, including required encrypted recovery 8/8 and six fixed-viewport profiles meeting lab targets. Independently rehashed the fresh main-target debug and report ZIPs (17005296947 and 17004767353), checked CRC, exact inner archive receipt, 46 manifest payload entries, decoded 77 PNGs and opened three A4 landscape XLSX reports with 15 columns, repeated rows and distinct footers. Add [V1_ACCEPTANCE_PACKET.md](docs/V1_ACCEPTANCE_PACKET.md) as a concise cross-issue acceptance/evidence index; documentation only, staged on the parallel branch to preserve the green PR head. No independent review, legal or institutional approval, live host action, merge or issue closure. 17/25 closed by count.
+
+
 ## Required CI recovery process regression — #118 / #119
 
 Promote the previously optional non-root cross-device synthetic recovery fixture (test blob 5301b36832b487437705719ed8dd4250072f5085, recovery blob 8d30f52cbb9af3a91db9861e2901aa5de4c80377) to a required step of Laravel Rust SQLite qualification, after the exact debug executable build/process smoke and before packaging. Use the actual canonical binary path and computed SHA-256, explicitly select /tmp, bound the step to five minutes, and fail if unprivileged or distinct-filesystem prerequisites or any of the eight recovery cases fail. No network backup or live host. The fixture has already passed locally against the verified green predecessor binary; this CI change itself has not yet run. A stacked draft PR targeting the existing qualification branch, not main, will qualify the parallel backup lane without modifying the already green main-target PR #143. Keep the two branches coordinated and do not close delivery issues on a stacked merge. Independent review, institutional/operator and owner decisions remain separate; 17/25 bounded delivery issues closed by count.
