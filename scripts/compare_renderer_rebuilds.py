@@ -42,6 +42,11 @@ def read_evidence(root, commit):
             and smoke["sandboxRequested"] is True and smoke["offlinePage"] is True
             and smoke["node"] == "26.15.0" and smoke["playwright"] == "1.66.0"
             and smoke["pngBytes"] > 8, "Unexpected smoke result")
+    entry = json.loads(read("renderer-entrypoint.json"))
+    require(entry == {"syntheticOnly": True, "publicationAllowed": False,
+                      "packagedEntrypoint": True, "loopbackOnly": True,
+                      "probes": 6, "backendRequests": 0, "gracefulStop": True},
+            "Entrypoint process evidence missing or invalid")
     audit = json.loads(read("renderer-npm-audit.json"))["metadata"]["vulnerabilities"]
     require(audit["high"] == 0 and audit["critical"] == 0, "Audit gate failed")
     return {"manifestSha256": digest(manifest), "lockSha256": digest(lock),

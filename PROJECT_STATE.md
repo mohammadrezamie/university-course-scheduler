@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Draft actual packaged renderer entrypoint replay — #116 / #118
+
+Exact predecessor f78c280 passed four Node host/path contract tests and six Python fixture groups in both independent builds; both sandbox smoke runs passed. Extend CI with a separate actual startup process fixture using transferred Node/Chromium, copied real allowlisted entrypoint and public asset files, pinned typed build, current symlink and a deny-only loopback backend. Check public home/login, exact typed JS, wrong Host, unknown and traversal-like route refusal, zero backend calls and graceful SIGTERM. This is a synthetic fixture projection, not the complete release archive or real Rust backend. Require exact entrypoint process evidence in both comparator inputs and reject its absence. New CI pending; no deployment or independent approval. Preserve main-target checks.
+
+
 ## Renderer entrypoint qualification lane — #116 / #118
 
 Trigger the existing two-replica renderer workflow on the separate entrypoint validation branch and relevant service/environment/host-test PR paths. Execute the actual Node host/path contract tests before renderer packaging, then preserve all existing transfer and reproducibility checks. No interruption of the current main-target qualification; no production action or delivery closure. New exact-head CI pending.

@@ -457,6 +457,9 @@ class ReleaseInputs(unittest.TestCase):
                     hashlib.sha256((directory / "renderer-manifest.json").read_bytes()).hexdigest())
                 (directory / "renderer-archive.sha256").write_text("b" * 64)
                 put_json(directory, "renderer-smoke.json", smoke)
+                put_json(directory, "renderer-entrypoint.json", {"syntheticOnly": True,
+                    "publicationAllowed": False, "packagedEntrypoint": True, "loopbackOnly": True,
+                    "probes": 6, "backendRequests": 0, "gracefulStop": True})
                 put_json(directory, "renderer-npm-audit.json", {"metadata": {"vulnerabilities": {
                     "high": 0, "critical": 0}}})
             self.assertTrue(compare(a, b, commit)["independentRebuildsMatched"])
@@ -467,6 +470,7 @@ class ReleaseInputs(unittest.TestCase):
                 ("renderer-manifest.json", "{}"),
                 ("renderer-archive.sha256", "d" * 64),
                 ("renderer-smoke.json", json.dumps(dict(smoke, sandboxRequested=False))),
+                ("renderer-entrypoint.json", "{}"),
                 ("renderer-npm-audit.json", json.dumps({"metadata": {"vulnerabilities": {
                     "high": 1, "critical": 0}}})),
             ):
