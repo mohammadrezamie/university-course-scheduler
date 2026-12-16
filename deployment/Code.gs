@@ -774,11 +774,13 @@ function exportEducationFiles(report,workbookFactory){
  const m=report.metadata||{},completeness=educationCompletenessLabels(summarizeEducationReport(report));
  for(const [i,r] of report.rows.entries()){
   if(!Array.isArray(r.offerings)||!r.offerings.length||r.offerings.length>100)throw Error("زیرردیف نامعتبر.");
+  let first=true;
   for(const o of r.offerings){
    if(!Array.isArray(o.equivalents)||o.equivalents.length>100)throw Error("تعداد معادل نامعتبر.");
    for(const e of o.equivalents.length?o.equivalents:[{}]){
     if(rows.length>3000)throw Error("تعداد ردیف‌های اکسل بیش از حد مجاز است.");
-    rows.push([r.number??i+1,[text(r.notes),o.pending?"نیازمند تکمیل یا تأیید":""].filter(Boolean).join("؛ "),text(r.course),text(e.title),text(e.type),text(e.programCode),credits(r.credits),capacity(o.mainCapacity),capacity(e.capacity),text(o.familyName),text(o.givenName),text(o.examDate),text(o.examTime),text(o.day),text(o.time)]);
+    rows.push([r.number??i+1,[first?text(r.firstRowNote):"",text(r.notes),o.pending?"نیازمند تکمیل یا تأیید":""].filter(Boolean).join("؛ "),text(r.course),text(e.title),text(e.type),text(e.programCode),credits(r.credits),capacity(o.mainCapacity),capacity(e.capacity),text(o.familyName),text(o.givenName),text(o.examDate),text(o.examTime),text(o.day),text(o.time)]);
+    first=false;
    }
   }
  }
