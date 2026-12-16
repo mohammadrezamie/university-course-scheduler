@@ -8,6 +8,7 @@ on:
       - '.github/workflows/scoped-renderer-runtime.yml'
       - 'scripts/scoped_renderer_inventory.py'
       - 'scripts/scoped_renderer_rehearsal.sh'
+      - 'deploy/renderer-lock/**'
       - 'tests/test_scoped_release.py'
   workflow_dispatch:
 permissions:

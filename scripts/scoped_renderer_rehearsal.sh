@@ -25,16 +25,20 @@ printf '%s\n' 'Disposable builder only. No global sandbox policy change; exact p
 printf '%s\n' 'pending' > "$evidence/qualification-stage.txt"
 mkdir "$work/install" "$work/cache" "$work/renderer"
 root="$work/renderer"
-printf '%s\n' '{"name":"vahedchi-renderer-rehearsal","version":"0.0.0","private":true,"dependencies":{"playwright":"1.66.0"}}' > "$work/install/package.json"
+lockdir="$source_root/deploy/renderer-lock"
+cp -- "$lockdir/package.json" "$lockdir/package-lock.json" "$work/install/"
+cp -- "$lockdir/package-lock.json" "$evidence/renderer-lock-candidate.json"
+sha256sum "$lockdir/package-lock.json" | cut -d ' ' -f1 > "$evidence/renderer-lock.sha256"
 (
   cd "$work/install"
-  # Candidate lock, generated on builder, not independently approved.
-  npm install --package-lock-only --ignore-scripts --no-audit --fund=false
+  # The committed candidate lock is unchanged and awaits independent review.
   npm ci --ignore-scripts --no-audit --fund=false
+  cmp package-lock.json "$lockdir/package-lock.json"
+  npm audit --omit=dev --audit-level=high --json > "$evidence/renderer-npm-audit.json"
   node -e 'for(const p of ["playwright","playwright-core"]){if(require(p+"/package.json").version!=="1.66.0")throw Error("Unexpected renderer package")}'
   PLAYWRIGHT_BROWSERS_PATH="$work/cache" node node_modules/playwright/cli.js install --with-deps chromium
 )
-cp "$work/install/package-lock.json" "$evidence/renderer-lock-candidate.json"
+cmp "$work/install/package-lock.json" "$lockdir/package-lock.json"
 node_bin="$(realpath "$(command -v node)")"
 node_root="$(dirname "$(dirname "$node_bin")")"
 mkdir -p "$root/node/bin" "$root/node_modules" "$root/browsers"
@@ -91,4 +95,4 @@ assert.equal(require(p+"/package.json").version,"1.66.0");
 })().catch(error=>{console.error(error);process.exitCode=1;});
 NODE
 printf '%s\n' 'verified-transfer; sandbox-requested offline PNG smoke passed' > "$evidence/qualification-stage.txt"
-printf '%s\n' 'Disposable builder-only rehearsal. Generated candidate dependency lock; independent provenance, license, OS compatibility and actual host acceptance remain required. No runtime archive uploaded.' >> "$evidence/scope.txt"
+printf '%s\n' 'Disposable builder-only rehearsal. Committed candidate dependency lock; independent provenance, license, OS compatibility and actual host acceptance remain required. No runtime archive uploaded.' >> "$evidence/scope.txt"
