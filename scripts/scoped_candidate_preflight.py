@@ -75,8 +75,25 @@ def authenticated_snapshot(path, expected_sha, commit):
         snapshot.seek(0)
         yield snapshot
 
-def inspect_snapshot(raw, commit, destination=None):
+RELEASE_FILES = frozenset({
+    *(name for name in FILES if not name.startswith((R + "tests/", "scripts/", "docs/", T))),
+    *(T + name for name in ("package-lock.json", "typed-lock-inventory.json", "typed-runtime-notices.txt",
+                            "typed-commit.txt", "typed-build.sha256", "dist/typed-views.js", "dist/typed-views.css")),
+    "deploy/scoped/export-rehearsal.cjs", "deploy/scoped/check-health.cjs",
+    "licenses/rust-inventory.json", "licenses/rust-notices.txt",
+})
+
+
+def layout(release):
+    files = RELEASE_FILES if release else FILES
+    members = {ROOT + "/" + name for name in files | {MANIFEST}}
+    directories = {str(d) for name in members for d in PurePosixPath(name).parents if str(d) != "."}
+    return files, members, directories
+
+
+def inspect_snapshot(raw, commit, destination=None, *, release=False):
     """Validate headers and bytes; optionally stage only allowed regular files."""
+    allowed, members, parents = layout(release)
     found, directories, captured = {}, set(), {}
     total = 0
     with gzip.GzipFile(fileobj=raw) as stream:
@@ -93,10 +110,10 @@ def inspect_snapshot(raw, commit, destination=None):
             name = info.name
             require(not info.linkname and name not in found and name not in directories, "Link or duplicate entry")
             if info.isdir():
-                require(name in DIRS and info.size == 0 and info.mode in (0o700, 0o755), "Unexpected directory")
+                require(name in parents and info.size == 0 and info.mode in (0o700, 0o755), "Unexpected directory")
                 directories.add(name)
                 continue
-            require(info.isfile() and name in FULL, "Unexpected archive member")
+            require(info.isfile() and name in members, "Unexpected archive member")
             rel = name[len(ROOT) + 1:]
             limit = 512 * MIB if rel == BIN else 128 * 1024 if rel == MANIFEST else 8 * MIB
             require(0 < info.size <= limit and info.mode == (0o755 if rel == BIN else 0o644), "Invalid member size or mode")
@@ -127,15 +144,15 @@ def inspect_snapshot(raw, commit, destination=None):
             found[name] = {"path": rel, "bytes": info.size, "sha256": h.hexdigest(), "mode": info.mode}
             if buf is not None:
                 captured[rel] = bytes(buf)
-    require(set(found) == FULL and directories == DIRS, "Missing or unexpected archive members")
+    require(set(found) == members and directories == parents, "Missing or unexpected archive members")
     m = json.loads(captured[MANIFEST], object_pairs_hook=no_duplicates)
     require(type(m) is dict and set(m) == {"schema", "syntheticOnly", "publicationAllowed", "build",
         "testedCommit", "platform", "node", "playwright", "files"}, "Invalid manifest fields")
-    require(m["schema"] == "vahedchi-scoped-candidate-v2" and m["syntheticOnly"] is True
-        and m["publicationAllowed"] is False and m["build"] == "debug" and m["testedCommit"] == commit
+    require(m["schema"] == ("vahedchi-scoped-release-v1" if release else "vahedchi-scoped-candidate-v2") and m["syntheticOnly"] is True
+        and m["publicationAllowed"] is False and m["build"] == ("release" if release else "debug") and m["testedCommit"] == commit
         and m["platform"] == "linux-x64" and m["node"] == "26.15.0" and m["playwright"] == "1.66.0",
         "Manifest boundary or exact commit mismatch")
-    expected = [found[ROOT + "/" + p] for p in sorted(FILES)]
+    expected = [found[ROOT + "/" + p] for p in sorted(allowed)]
     require(type(m["files"]) is list and all(type(x) is dict and type(x.get("bytes")) is int
         and type(x.get("mode")) is int for x in m["files"]) and m["files"] == expected, "Manifest file mismatch")
     require(captured[T + "typed-commit.txt"] == (commit + "\n").encode(), "Typed commit mismatch")
@@ -149,7 +166,7 @@ def verify(path, expected_sha, commit):
     with authenticated_snapshot(path, expected_sha, commit) as raw:
         return inspect_snapshot(raw, commit)
 
-def stage(path, expected_sha, commit, destination):
+def stage(path, expected_sha, commit, destination, *, release=False):
     """Create one new private rehearsal tree. No overwrite, activation or execution."""
     destination = Path(destination)
     require(destination.is_absolute() and destination == destination.resolve(), "Canonical absolute destination required")
@@ -161,9 +178,9 @@ def stage(path, expected_sha, commit, destination):
         # Exclusive mkdir: pre-existing directories/symlinks are never cleaned or overwritten.
         destination.mkdir(mode=0o700)
         try:
-            for name in sorted(DIRS, key=lambda x: (x.count("/"), x)):
+            for name in sorted(layout(release)[2], key=lambda x: (x.count("/"), x)):
                 (destination / name).mkdir(mode=0o700)
-            return inspect_snapshot(raw, commit, destination)
+            return inspect_snapshot(raw, commit, destination, release=release)
         except BaseException:
             shutil.rmtree(destination)
             raise
