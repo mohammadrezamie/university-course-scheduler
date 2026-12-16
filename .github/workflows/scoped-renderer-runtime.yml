@@ -8,6 +8,7 @@ on:
       - '.github/workflows/scoped-renderer-runtime.yml'
       - 'scripts/scoped_renderer_inventory.py'
       - 'scripts/scoped_renderer_rehearsal.sh'
+      - 'scripts/compare_renderer_rebuilds.py'
       - 'deploy/renderer-lock/**'
       - 'tests/test_scoped_release.py'
   workflow_dispatch:
@@ -18,6 +19,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   renderer:
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [a, b]
+    name: Renderer (${{ matrix.replica }})
     # Compatibility experiment on an unmodified hosted runner; Ubuntu 24.04
     # sandbox qualification remains separately blocked, not waived.
     runs-on: ubuntu-22.04
@@ -46,7 +52,34 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-renderer-runtime-evidence
+          name: scoped-renderer-runtime-evidence-${{ matrix.replica }}
           path: ${{ runner.temp }}/renderer-runtime-evidence/
           if-no-files-found: warn
+          retention-days: 7
+  compare-rebuilds:
+    needs: renderer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: scoped-renderer-runtime-evidence-a
+          path: ${{ runner.temp }}/renderer-a
+      - uses: actions/download-artifact@v4
+        with:
+          name: scoped-renderer-runtime-evidence-b
+          path: ${{ runner.temp }}/renderer-b
+      - name: Compare exact independent renderer rebuilds
+        run: |
+          set -o pipefail
+          python3 scripts/compare_renderer_rebuilds.py "$RUNNER_TEMP/renderer-a" "$RUNNER_TEMP/renderer-b" "$(git rev-parse HEAD)" | tee "$RUNNER_TEMP/renderer-rebuild-comparison.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scoped-renderer-rebuild-comparison
+          path: ${{ runner.temp }}/renderer-rebuild-comparison.json
+          if-no-files-found: error
           retention-days: 7

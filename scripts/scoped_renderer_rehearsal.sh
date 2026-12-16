@@ -64,11 +64,13 @@ fi
 find "$root" -type f -perm /111 -exec chmod 0500 {} +
 find "$root" -type f ! -perm /111 -exec chmod 0400 {} +
 find "$root" -type d -exec chmod 0500 {} +
+# License permissions are not executable, independent of the builder toolcache.
+chmod 0400 "$root/node/LICENSE"
 python3 "$source_root/scripts/scoped_renderer_inventory.py" inventory "$root" --commit "$commit" > "$evidence/renderer-manifest.json"
 digest="$(sha256sum "$evidence/renderer-manifest.json" | cut -d ' ' -f1)"
 printf '%s\n' "$digest" > "$evidence/renderer-manifest.sha256"
 # Private archive of our own verified tree; never upload the archive.
-tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$work" -cf "$work/renderer.tar" renderer
+tar --format=gnu --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$work" -cf "$work/renderer.tar" renderer
 sha256sum "$work/renderer.tar" | cut -d ' ' -f1 > "$evidence/renderer-archive.sha256"
 mkdir "$work/replay"
 tar --no-same-owner -xf "$work/renderer.tar" -C "$work/replay"
