@@ -31,25 +31,13 @@ async function loadPublicAssets(root) {
   return assets;
 }
 
-async function main() {
-  const { VAHEDCHI_SYNTHETIC_ONLY, VAHEDCHI_REHEARSAL_ORIGIN, VAHEDCHI_PORT,
-    VAHEDCHI_EXPORT_PORT, VAHEDCHI_CANDIDATE_DIR } = process.env;
-  const backendPort = Number(VAHEDCHI_PORT);
-  const port = Number(VAHEDCHI_EXPORT_PORT);
-  const validPort = value => Number.isInteger(value) && value >= 1024 && value <= 65535;
-  if (VAHEDCHI_SYNTHETIC_ONLY !== "1" || VAHEDCHI_REHEARSAL_ORIGIN !== "https://vahedchi.ir" ||
-      !validPort(port) || !validPort(backendPort) || port === backendPort ||
-      !VAHEDCHI_CANDIDATE_DIR || !path.isAbsolute(VAHEDCHI_CANDIDATE_DIR)) {
-    throw Error("Invalid rehearsal settings");
-  }
-  if (process.versions.node !== "26.15.0" || require("playwright/package.json").version !== "1.66.0") {
-    throw Error("Invalid renderer versions");
-  }
-  const { createScopedExportHandler } = require(path.join(VAHEDCHI_CANDIDATE_DIR, "src/scoped-export-http.cjs"));
-  const assets = await loadPublicAssets(VAHEDCHI_CANDIDATE_DIR);
-  const browser = await require("playwright").chromium.launch({ headless: true, chromiumSandbox: true });
+// The same HTTP handler is used by the operator service and denial-only fixture.
+async function createRehearsalServer({ candidateDir, backendPort, browser }) {
+  if (!path.isAbsolute(candidateDir) || !Number.isInteger(backendPort) || backendPort < 1024 || backendPort > 65535 || !browser) throw Error("Invalid rehearsal settings");
+  const { createScopedExportHandler } = require(path.join(candidateDir, "src/scoped-export-http.cjs"));
+  const assets = await loadPublicAssets(candidateDir);
   const handle = createScopedExportHandler({
-    backendPort, browser, syntheticOnly: true, origin: VAHEDCHI_REHEARSAL_ORIGIN,
+    backendPort, browser, syntheticOnly: true, origin: "https://vahedchi.ir",
   });
   const server = http.createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
     try {
@@ -73,6 +61,27 @@ async function main() {
   });
   server.maxConnections = 16;
   server.setTimeout(70000, socket => socket.destroy());
+  return server;
+}
+
+async function main() {
+  const { VAHEDCHI_SYNTHETIC_ONLY, VAHEDCHI_REHEARSAL_ORIGIN, VAHEDCHI_PORT,
+    VAHEDCHI_EXPORT_PORT, VAHEDCHI_CANDIDATE_DIR } = process.env;
+  const backendPort = Number(VAHEDCHI_PORT);
+  const port = Number(VAHEDCHI_EXPORT_PORT);
+  const validPort = value => Number.isInteger(value) && value >= 1024 && value <= 65535;
+  if (VAHEDCHI_SYNTHETIC_ONLY !== "1" || VAHEDCHI_REHEARSAL_ORIGIN !== "https://vahedchi.ir" ||
+      !validPort(port) || !validPort(backendPort) || port === backendPort ||
+      !VAHEDCHI_CANDIDATE_DIR || !path.isAbsolute(VAHEDCHI_CANDIDATE_DIR)) {
+    throw Error("Invalid rehearsal settings");
+  }
+  if (process.versions.node !== "26.15.0" || require("playwright/package.json").version !== "1.66.0") {
+    throw Error("Invalid renderer versions");
+  }
+  const browser = await require("playwright").chromium.launch({ headless: true, chromiumSandbox: true });
+  let server;
+  try { server = await createRehearsalServer({ candidateDir: VAHEDCHI_CANDIDATE_DIR, backendPort, browser }); }
+  catch (error) { await browser.close(); throw error; }
   server.once("error", () => {
     process.exitCode = 1;
     void browser.close();
@@ -91,7 +100,8 @@ async function main() {
   server.listen(port, "127.0.0.1");
 }
 
-main().catch(() => {
+module.exports = { createRehearsalServer };
+if (require.main === module) main().catch(() => {
   console.error("Synthetic export renderer refused startup");
   process.exitCode = 1;
 });
