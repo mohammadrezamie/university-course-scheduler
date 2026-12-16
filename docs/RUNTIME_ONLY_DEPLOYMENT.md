@@ -55,3 +55,32 @@ traversal, ACLs and group membership on the actual host, not just these template
 Regression fixtures exercise ACL denial even when ordinary permission bits
 appear correct; an optional root-only disposable test drops privileges to
 three numeric test identities without creating real accounts.
+
+## Renderer byte inventory (candidate)
+
+Curate the renderer on a trusted off-host builder: only the pinned Node
+executable and license, Playwright and Playwright-core package trees, and
+Chromium/headless-shell runtime browser trees under the paths already used
+by the service. Remove package-manager shims, caches, hidden metadata and
+development files not needed for this projection; do not install on the host.
+Use stopped read-only trees and no symlinks, hardlinks or special files.
+This strict inventory rejects unknown top-level paths and writable entries;
+package and browser subtrees must still receive independent content and
+license review. Node version and browser provenance are not proved by an
+inventory of bytes; separately verify official distribution checksums,
+package integrity, browser revision, native libraries and actual sandboxed
+execution. Do not generate a manifest from an untrusted transfer.
+
+```sh
+python3 scripts/scoped_renderer_inventory.py inventory /absolute/builder/renderer \
+  --commit "$REVIEWED_COMMIT" > /separate/trusted/renderer-manifest.json
+sha256sum /separate/trusted/renderer-manifest.json
+python3 scripts/scoped_renderer_inventory.py verify /absolute/mapped/renderer \
+  --commit "$REVIEWED_COMMIT" --manifest /separate/trusted/renderer-manifest.json \
+  --sha256 "$TRUSTED_RENDERER_MANIFEST_SHA"
+```
+
+Preserve exact paths, modes and bytes on transfer; keep the manifest and its
+independently retained digest off-host. This is a byte inventory and
+verification candidate, not an actual downloaded/packaged renderer, OS
+dependency lock, service permission acceptance or a release authorization.

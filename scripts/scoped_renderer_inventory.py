@@ -1,0 +1,165 @@
+"""Inventory an off-host curated renderer tree; verify against a trusted digest.
+No installation, archive extraction, code execution or service activation.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import stat
+
+from scoped_candidate_preflight import HEX, COMMIT, MIB, require, no_duplicates
+
+SCHEMA = "vahedchi-renderer-inventory-v1"
+NODE = "26.15.0"
+PLAYWRIGHT = "1.66.0"
+MAX_FILES = 20000
+MAX_BYTES = 1536 * MIB
+MAX_MANIFEST = 8 * MIB
+REQUIRED = {"node/bin/node", "node/LICENSE", "node_modules/playwright/package.json",
+            "node_modules/playwright/LICENSE", "node_modules/playwright-core/package.json",
+            "node_modules/playwright-core/LICENSE", "node_modules/playwright-core/browsers.json"}
+ALLOWED_DIRS = {"node", "node/bin", "node_modules", "browsers"}
+PACKAGE_ROOTS = ("node_modules/playwright", "node_modules/playwright-core")
+METADATA = {p + "/package.json" for p in PACKAGE_ROOTS}
+
+
+def permitted(name, directory):
+    if directory and name in ALLOWED_DIRS:
+        return True
+    if not directory and name in ("node/bin/node", "node/LICENSE"):
+        return True
+    return (any(name == p and directory or name.startswith(p + "/") for p in PACKAGE_ROOTS)
+            or name.startswith("browsers/"))
+
+
+def inventory(root, commit):
+    require(COMMIT.fullmatch(commit), "Exact source commit required")
+    root = Path(root)
+    require(root.is_absolute() and root == root.resolve(), "Canonical renderer path required")
+    entries, metadata, total = [], {}, 0
+    count = 0
+
+    def scan(fd, prefix, owner, depth):
+        nonlocal total, count
+        before = os.fstat(fd)
+        require(depth <= 24 and stat.S_ISDIR(before.st_mode) and before.st_uid == owner
+                and stat.S_IMODE(before.st_mode) in (0o500, 0o550, 0o555),
+                "Unsafe renderer directory")
+        names = os.listdir(fd)
+        require(len(names) <= MAX_FILES, "Renderer directory bound")
+        for name in sorted(names):
+            count += 1
+            rel = prefix + "/" + name if prefix else name
+            require(count <= MAX_FILES and len(rel.encode()) <= 1024 and
+                    name not in (".", "..") and not name.startswith(".") and
+                    all(32 <= ord(ch) < 127 for ch in name) and "\\" not in name,
+                    "Renderer entry bound or forbidden name")
+            info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            directory = stat.S_ISDIR(info.st_mode)
+            require(permitted(rel, directory), "Unexpected renderer entry")
+            if directory:
+                child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                try:
+                    current = os.fstat(child)
+                    require((current.st_dev, current.st_ino) == (info.st_dev, info.st_ino),
+                            "Renderer directory replaced")
+                    entries.append({"path": rel, "mode": stat.S_IMODE(current.st_mode), "type": "directory"})
+                    scan(child, rel, owner, depth + 1)
+                finally:
+                    os.close(child)
+                continue
+            require(stat.S_ISREG(info.st_mode), "Nonregular renderer entry")
+            item = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+            with os.fdopen(item, "rb") as stream:
+                start = os.fstat(stream.fileno())
+                mode = stat.S_IMODE(start.st_mode)
+                require((start.st_dev, start.st_ino) == (info.st_dev, info.st_ino)
+                        and stat.S_ISREG(start.st_mode) and start.st_uid == owner and start.st_nlink == 1
+                        and mode in (0o400, 0o440, 0o444, 0o500, 0o550, 0o555)
+                        and 0 <= start.st_size <= 512 * MIB, "Unsafe renderer file")
+                require(total + start.st_size <= MAX_BYTES, "Renderer size bound")
+                if rel in METADATA:
+                    require(0 < start.st_size <= MIB, "Renderer metadata bound")
+                digest, size, captured = hashlib.sha256(), 0, bytearray()
+                while chunk := stream.read(MIB):
+                    size += len(chunk)
+                    require(size <= start.st_size, "Renderer file grew")
+                    digest.update(chunk)
+                    if rel in METADATA:
+                        captured.extend(chunk)
+                end = os.fstat(stream.fileno())
+                require(size == start.st_size and
+                        (start.st_mtime_ns, start.st_ctime_ns, start.st_size) ==
+                        (end.st_mtime_ns, end.st_ctime_ns, end.st_size), "Renderer file changed")
+                if rel in METADATA:
+                    metadata[rel] = json.loads(captured, object_pairs_hook=no_duplicates)
+                total += size
+                entries.append({"path": rel, "mode": mode, "type": "file",
+                                "bytes": size, "sha256": digest.hexdigest()})
+        after = os.fstat(fd)
+        require(set(os.listdir(fd)) == set(names) and
+                (before.st_mtime_ns, before.st_ctime_ns) == (after.st_mtime_ns, after.st_ctime_ns),
+                "Renderer directory changed")
+
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        root_mode = stat.S_IMODE(info.st_mode)
+        scan(fd, "", info.st_uid, 0)
+    finally:
+        os.close(fd)
+    files = {e["path"]: e for e in entries if e["type"] == "file"}
+    require(REQUIRED <= files.keys() and all(files[p]["bytes"] > 0 for p in REQUIRED)
+            and files["node/bin/node"]["mode"] & 0o100
+            and any(p.startswith("browsers/chromium-") and e["mode"] & 0o100 and e["bytes"] > 0
+                    for p, e in files.items())
+            and any(p.startswith("browsers/chromium_headless_shell-") and e["mode"] & 0o100 and e["bytes"] > 0
+                    for p, e in files.items()), "Incomplete renderer projection")
+    for package in PACKAGE_ROOTS:
+        data = metadata[package + "/package.json"]
+        require(type(data) is dict and data.get("name") == PurePosixPath(package).name
+                and data.get("version") == PLAYWRIGHT, "Wrong Playwright package metadata")
+    return {"schema": SCHEMA, "sourceCommit": commit, "nodeVersionRequired": NODE,
+            "playwrightVersionRequired": PLAYWRIGHT, "rootMode": root_mode,
+            "syntheticOnly": True, "publicationAllowed": False,
+            "files": sorted(entries, key=lambda e: e["path"])}
+
+
+def manifest_bytes(root, commit):
+    data = (json.dumps(inventory(root, commit), sort_keys=True, separators=(",", ":")) + "\n").encode()
+    require(len(data) <= MAX_MANIFEST, "Renderer manifest size bound")
+    return data
+
+
+def verify(root, commit, receipt, expected_sha):
+    require(HEX.fullmatch(expected_sha), "Independent renderer manifest digest required")
+    with os.fdopen(os.open(receipt, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and
+                0 < info.st_size <= MAX_MANIFEST, "Unsafe renderer manifest")
+        data = stream.read(MAX_MANIFEST + 1)
+        require(len(data) == info.st_size and hashlib.sha256(data).hexdigest() == expected_sha,
+                "Renderer manifest digest mismatch")
+    require(manifest_bytes(root, commit) == data, "Renderer tree differs from trusted manifest")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("inventory", "verify"))
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--commit", required=True)
+    parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--sha256")
+    args = parser.parse_args()
+    if args.action == "inventory":
+        require(args.manifest is None and args.sha256 is None, "Inventory writes only to stdout")
+        print(manifest_bytes(args.root, args.commit).decode(), end="")
+    else:
+        require(args.manifest is not None and args.sha256 is not None, "Trusted manifest and digest required")
+        verify(args.root, args.commit, args.manifest, args.sha256)
+        print("Renderer tree matches trusted inventory. No executable or host approval.")
+
+
+if __name__ == "__main__":
+    main()

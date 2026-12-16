@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Draft renderer inventory and transfer verifier — #116 / #118
+
+Add a separate deterministic bounded inventory of a curated off-host renderer tree (Node executable/license, Playwright and core package metadata/license, Chromium and headless-shell roots), independently pinned manifest verification, no-follow traversal, mode/size/entry checks and synthetic transfer denial fixtures. No runtime source, host configuration, or dependency version changed. Actual official distribution provenance, browser revision/license and native OS dependency review, packaging, group mapping and sandbox execution are outstanding. Staged separately from running #143; fixtures authored but not executed. No production action, merge or delivery closure.
+
+
 ## Service permission mapping qualification candidate — #116 / #118
 
 Prior integrated #143 exact head `955fc979e6ad70aad27030c43ca89895cf1dd67b` passed all nine workflow categories (ten runs). Preserve that evidence and qualify this successor separately. Align both disabled service templates with a dedicated runtime supplementary group; primary service identities remain distinct, state access remains writer-only. Extend the mapped verifier's Linux boundary and regression with actual POSIX access/default ACL denial, stable receipt, incorrect modes and identities, and optional root-only synthetic privilege-drop checks. Template contract tests verify read-only system protection and renderer state denial. No actual user/group creation, host access, deployment or approval. New tests require CI; no independent approval or delivery closure.

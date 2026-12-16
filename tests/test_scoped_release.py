@@ -289,6 +289,69 @@ class ReleaseInputs(unittest.TestCase):
                     for directory, _, _ in os.walk(dest):
                         os.chmod(directory, 0o700)
 
+    def test_renderer_inventory_transfer(self):
+        from scoped_renderer_inventory import manifest_bytes, verify, REQUIRED
+        commit = "a" * 40
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp).resolve()
+            root = base / "renderer"
+            root.mkdir()
+            names = REQUIRED | {"browsers/chromium-123/chrome", "browsers/chromium_headless_shell-123/chrome"}
+            for name in names:
+                p = root / name
+                p.parent.mkdir(parents=True, exist_ok=True)
+                if name.endswith("/package.json"):
+                    p.write_text(json.dumps({"name": p.parent.name, "version": "1.66.0"}))
+                else:
+                    p.write_bytes(b"synthetic fixture")
+                p.chmod(0o500 if name == "node/bin/node" or name.endswith("/chrome") else 0o400)
+            for directory, _, _ in os.walk(root, topdown=False):
+                os.chmod(directory, 0o500)
+            try:
+                data = manifest_bytes(root, commit)
+                receipt = base / "renderer-manifest.json"
+                receipt.write_bytes(data)
+                sha = hashlib.sha256(data).hexdigest()
+                verify(root, commit, receipt, sha)
+                self.assertEqual(data, manifest_bytes(root, commit))
+                for wrong_commit, wrong_sha in (("b" * 40, sha), (commit, "0" * 64)):
+                    with self.assertRaises(ValueError):
+                        verify(root, wrong_commit, receipt, wrong_sha)
+                victim = root / "node/LICENSE"
+                victim.chmod(0o600)
+                victim.write_bytes(b"altered")
+                victim.chmod(0o400)
+                with self.assertRaises(ValueError):
+                    verify(root, commit, receipt, sha)
+                victim.chmod(0o600)
+                victim.write_bytes(b"synthetic fixture")
+                victim.chmod(0o400)
+                root.chmod(0o700)
+                extra = root / "package-lock.json"
+                extra.write_text("{}")
+                extra.chmod(0o400)
+                root.chmod(0o500)
+                with self.assertRaises(ValueError):
+                    verify(root, commit, receipt, sha)
+                root.chmod(0o700)
+                extra.unlink()
+                root.chmod(0o500)
+                victim.parent.chmod(0o700)
+                victim.unlink()
+                victim.symlink_to(receipt)
+                victim.parent.chmod(0o500)
+                with self.assertRaises(ValueError):
+                    verify(root, commit, receipt, sha)
+                victim.parent.chmod(0o700)
+                victim.unlink()
+                victim.write_bytes(b"synthetic fixture")
+                victim.chmod(0o400)
+                victim.parent.chmod(0o500)
+                verify(root, commit, receipt, sha)
+            finally:
+                for directory, _, _ in os.walk(root):
+                    os.chmod(directory, 0o700)
+
 
 if __name__ == "__main__":
     unittest.main()
