@@ -32,6 +32,8 @@ class RebuildComparison(unittest.TestCase):
                 "syntheticOnly": True, "build": "release", "binarySha256": self.binary, "files": 205,
                 "fullTerm": {"encryptedRestoreVerified": True, "exactAllReportReadback": True}}))
             self.write(root, "rehearsal-result.txt", "two identical archives verified; staging, overwriting and tampering refused")
+            self.write(root, "elf-sections.json", json.dumps({"schemaVersion": 1, "binarySha256": self.binary,
+                "binaryBytes": 64, "sections": [{"index": 1, "name": ".text", "sha256": "c" * 64}]}))
 
     def write(self, root, name, text):
         (root / name).write_text(text, encoding="utf-8")

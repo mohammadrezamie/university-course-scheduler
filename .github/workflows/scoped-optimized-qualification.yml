@@ -13,6 +13,8 @@ on:
       - 'tests/scoped-release-reproduction.py'
       - 'tests/test_scoped_release.py'
       - 'scripts/compare_scoped_rebuilds.py'
+      - 'scripts/scoped_elf_inventory.py'
+      - 'tests/test_scoped_elf_inventory.py'
       - 'tests/test_compare_scoped_rebuilds.py'
       - 'scripts/scoped_notices.py'
       - 'tests/test_scoped_notices.py'
@@ -90,6 +92,8 @@ jobs:
           cargo +1.100.1 build --locked --release --manifest-path "$crate/Cargo.toml"
           git rev-parse HEAD > "$evidence/tested-commit.txt"
           sha256sum "$binary" | cut -d ' ' -f1 > "$evidence/binary-sha256.txt"
+          python3 -m unittest discover -s tests -p test_scoped_elf_inventory.py
+          python3 scripts/scoped_elf_inventory.py "$binary" "$evidence/elf-sections.json"
           VAHEDCHI_TYPED_UI_DIR="$GITHUB_WORKSPACE/$crate/typed-ui/dist" VAHEDCHI_REPORT_ARTIFACTS="$visual" node "$crate/tests/process-smoke.cjs" "$binary"
           node - "$visual/planner-workload-metrics.json" "$evidence/binary-sha256.txt" <<'NODE'
           const fs = require("node:fs"), assert = require("node:assert/strict");

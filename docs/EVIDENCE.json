@@ -2564,6 +2564,39 @@
       "limitations": "No separately rebuilt binary or reviewed release artifact yet; no independent approval or production capacity claim.",
       "next": "Two separate hosted-runner builds with strict exact-commit digest comparison, then independent reviewed archive and remaining gates.",
       "rollback": "Keep main and exact predecessor evidence; no live data or activation."
+    },
+    {
+      "id": "integrated-143-rebuild-digest-mismatch",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "11bb3ab605bc98ab5fcaabdd1e8daf8003b4eed1",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49708919454",
+          "outcome": "failed",
+          "scope": "Two actual optimized workloads and archive rehearsals passed; full binary and draft archive hashes differ; strict comparison failed"
+        },
+        {
+          "id": "49708919480",
+          "outcome": "passed",
+          "scope": "Debug package and extracted UI replays"
+        },
+        {
+          "id": "49708919442",
+          "outcome": "passed",
+          "scope": "Rust supply-chain audit"
+        },
+        {
+          "id": "49708954663",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Independent runner byte reproducibility",
+      "limitations": "Exact cause of all byte differences not yet proven; upstream macro demonstrably injects nondeterministic identity. No legal or independent review.",
+      "next": "Deterministic scoped runtime registration and ELF section evidence, repeat all exact tests.",
+      "rollback": "Keep prior main, unchanged migrations and exact evidence; no activation."
     }
   ]
 }

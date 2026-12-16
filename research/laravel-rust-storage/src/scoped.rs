@@ -13,7 +13,12 @@ mod auth;
 pub(crate) mod file_recovery;
 mod report;
 mod legacy_archive;
+#[cfg(test)]
 db::migrations!(fn scope_migrations = "migrations-scoped");
+#[cfg(not(test))]
+fn scope_migrations() -> db::Migrations {
+    crate::scoped_migrations::load()
+}
 const AUTH:&str="SELECT a.id,a.role FROM auth_accounts a JOIN members m ON m.id=a.id JOIN auth_sessions s ON s.account_id=a.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()";
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]

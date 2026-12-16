@@ -14,7 +14,7 @@ TYPED = {"package-lock.json", "typed-lock-inventory.json", "typed-runtime-notice
          "typed-commit.txt", "dist/typed-views.js", "dist/typed-views.css"}
 FILES = {"tested-commit.txt", "binary-sha256.txt", "non-promotable-rehearsal.sha256",
          "source-locks.sha256", "typed-build.sha256", "build-environment.txt",
-         "planner-workload-metrics.json", "rehearsal-result.txt"}
+         "planner-workload-metrics.json", "rehearsal-result.txt", "elf-sections.json"}
 
 
 def require(ok, message):
@@ -62,18 +62,29 @@ def evidence(root, commit):
     require(b"two identical archives verified" in data["rehearsal-result.txt"] and
             b"staging, overwriting and tampering refused" in data["rehearsal-result.txt"],
             "Missing non-promotable rehearsal result")
+    elf = json.loads(data["elf-sections.json"])
+    require(elf["schemaVersion"] == 1 and elf["binarySha256"] == binary and
+            type(elf["binaryBytes"]) is int and 64 <= elf["binaryBytes"] <= 512 * 1024 * 1024 and
+            isinstance(elf["sections"], list) and 0 < len(elf["sections"]) <= 511,
+            "ELF evidence not bound to optimized binary")
     return {"binarySha256": binary, "draftArchiveSha256": archive,
             "sourceLocks": locks, "typedBuild": typed,
-            "buildEnvironmentSha256": hashlib.sha256(data["build-environment.txt"]).hexdigest()}
+            "buildEnvironmentSha256": hashlib.sha256(data["build-environment.txt"]).hexdigest(),
+            "elfSections": elf["sections"]}
 
 
 def compare(first, second, commit):
     require(COMMIT.fullmatch(commit), "Invalid commit")
     left, right = evidence(first, commit), evidence(second, commit)
-    matches = {key: left[key] == right[key] for key in left}
+    matches = {key: left[key] == right[key] for key in left if key != "elfSections"}
+    sections_a = {s["index"]: s for s in left.pop("elfSections")}
+    sections_b = {s["index"]: s for s in right.pop("elfSections")}
+    changed = [{"index": i, "a": sections_a.get(i), "b": sections_b.get(i)}
+               for i in sorted(set(sections_a) | set(sections_b)) if sections_a.get(i) != sections_b.get(i)]
     return {"schemaVersion": 1, "testedCommit": commit, "syntheticOnly": True,
             "publicationAllowed": False, "separateBuilds": 2, "matches": matches,
-            "allMatch": all(matches.values()), "replicaA": left, "replicaB": right}
+            "allMatch": all(matches.values()) and not changed, "replicaA": left, "replicaB": right,
+            "differentElfSections": changed}
 
 
 def main():

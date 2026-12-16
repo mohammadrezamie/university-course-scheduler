@@ -9,7 +9,7 @@ use std::path::{Path,PathBuf};
 use std::process::ExitCode;
 
 const MARKER:&str="vahedchi-scoped-synthetic-v1\n";
-const JOURNAL:&[&str]=&[
+pub(crate) const JOURNAL:&[&str]=&[
  "2026_12_15_000000_create_scoped_storage",
  "2026_12_15_000001_file_lifecycle",
  "2026_12_15_000002_create_scoped_academic_intake",
