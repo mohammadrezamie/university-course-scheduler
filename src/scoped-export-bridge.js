@@ -20,6 +20,25 @@ function validate(s,audience){
   for(const x of o.sessions){if(typeof x.id!=="string"||sessionIds.has(x.id)||!validInt(x.day,0,6)||!validInt(x.startMinute,0,1439)||!validInt(x.endMinute,x.startMinute+1,1440)||!Array.isArray(x.courses)||!x.courses.length||!x.courses.every(p=>keys.has(key(p)))||new Set(x.courses.map(key)).size!==x.courses.length)throw Error("Invalid session");sessionIds.add(x.id);}
  }
  if(parts>3000||sessions>3000||(audience==="student"&&s.demand.length))throw Error("Scoped report exceeds limits");
+ // Mirror the external projection's 1000-record limit and interval/capacity
+ // invariants. Reject malformed projections before creating any report rows.
+ const external=s.externalDeliveries===undefined?[]:s.externalDeliveries;
+ if(!Array.isArray(external)||external.length>1000)throw Error("Invalid external delivery collection");
+ const externalIds=new Set();
+ for(const e of external){
+  if(!e||typeof e.id!=="string"||!e.id||externalIds.has(e.id)||sessionIds.has("external:"+e.id)||typeof e.course!=="string"||!e.course||typeof e.name!=="string"||
+     !["pending","confirmed"].includes(e.status)||!["inbound","outbound"].includes(e.direction)||e.resourceBooking!==false)throw Error("Invalid external delivery");
+  externalIds.add(e.id);credits(e);
+  const absent=e.day==null&&e.startMinute==null&&e.endMinute==null;
+  const timed=validInt(e.day,0,6)&&validInt(e.startMinute,0,1439)&&validInt(e.endMinute,e.startMinute+1,1440);
+  if(!absent&&!timed)throw Error("Invalid external interval");
+  if(audience==="student"&&(e.direction!=="outbound"||e.status!=="confirmed"||!timed))throw Error("Invalid reported external interval");
+  if(audience==="education"){
+   const requested=e.requestedSeats,reserved=e.reservedSeats;
+   if((requested!=null&&!validInt(requested,0,1000000))||(reserved!=null&&!validInt(reserved,0,1000000))||
+      (reserved!=null&&e.status!=="confirmed")||(requested!=null&&reserved!=null&&reserved>requested))throw Error("Invalid external capacity");
+  }
+ }
 }
 function teachingSegments(x){
  if(x.teachingSegments==null)return [];

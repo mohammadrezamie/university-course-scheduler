@@ -52,3 +52,23 @@ console.log("Scoped export bridge checks passed ("+(http?"actual synthetic HTTP 
  assert.ok([...xml.matchAll(/ ht="(\d+)"/g)].every(m=>Number(m[1])<=400));
  assert.ok(parts.get("xl/workbook.xml").includes("$O$"+(8+cells.length)));
 }
+
+ // Reject malformed external projections independently of the server; preserve
+ // confirmed zero-seat and untimed pending coordination in education only.
+ {
+  const e={id:"synthetic-external",course:"c1",name:"Synthetic external",theory100:50,practical100:50,direction:"outbound",status:"confirmed",resourceBooking:false,day:0,startMinute:600,endMinute:675,requestedSeats:12,reservedSeats:0};
+  const edu=e=>bridge.educationModel({...education,externalDeliveries:e});
+  const stu=e=>bridge.studentModel({...student,externalDeliveries:e});
+  assert.ok(edu([e]).rows.some(r=>r.id==="external:"+e.id&&r.notes.includes("رزرو گزارش‌شده 0")));
+  assert.ok(stu([e]).days[0].classes.some(c=>c.id==="external:"+e.id));
+  const pending={...e,status:"pending",day:null,startMinute:null,endMinute:null,reservedSeats:null};
+  assert.ok(edu([pending]).rows.some(r=>r.id==="external:"+e.id));
+  assert.throws(()=>stu([pending]));
+  for(const records of [null,{},[null],[e,e],Array.from({length:1001},(_,i)=>({...e,id:"ext-"+i})),
+   ...[{id:""},{course:""},{day:7},{day:null},{startMinute:-1},{endMinute:600},{endMinute:1441},{resourceBooking:true},{theory100:0.5}].map(o=>[{...e,...o}])]){
+   assert.throws(()=>edu(records));assert.throws(()=>stu(records));
+  }
+  for(const patch of [{requestedSeats:-1},{reservedSeats:13},{reservedSeats:1.5},{status:"pending",reservedSeats:0}])assert.throws(()=>edu([{...e,...patch}]));
+  const collision=structuredClone(student);collision.offerings[0].sessions[0].id="external:"+e.id;
+  assert.throws(()=>bridge.studentModel({...collision,externalDeliveries:[e]}));
+ }

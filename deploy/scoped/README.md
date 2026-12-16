@@ -1,5 +1,10 @@
 # Scoped ArvanCloud rehearsal
 
+## Parallel report and host hardening — #112 / #117 / #118
+
+Preserve the current qualification PR while preparing a separate review branch from `0c02940acade06a6275131b37a2e8c43b4ed172b`. External report adapter now mirrors the server's 1000-record bound, unique identities, exact credit/interval and seat validation, rejects collisions with local session IDs and refuses pending/untimed student projections. Retain zero reserved seats and untimed pending education coordination. Host first-install inventory now accepts an explicitly absent/inactive systemd unit with exit 0 or 1 only when both requested properties appear exactly once; conflicting, missing, signalled, timed-out or unexpected command results fail closed. No actual host, production data, credentials, policy approval or release authorization. Local exact-source pure model and parser checks: 48 passed with mocked imports, including two reproduced predecessor defects; four changed code/test files compile. Full Node, native/browser and integration CI required after integration. These are engineering checks, not independent review. Previous CI remains attached to its exact head. 17/25 bounded delivery issues closed by count.
+
+
 Status: IMPLEMENTED — NOT RUN. The templates target an isolated synthetic candidate on the intended domain. The vhost is deny-all. Installation, credentials, DNS, CDN, TLS, firewall, service activation and host inspection require separately authorized operator work.
 
 ## Before staging

@@ -1,7 +1,7 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { evaluate } = require("../deploy/scoped/preflight.cjs");
+const { evaluate, readUnitInventory } = require("../deploy/scoped/preflight.cjs");
 
 test("first installation needs both listener and service inventories", () => {
   const state = {
@@ -18,4 +18,16 @@ test("first installation needs both listener and service inventories", () => {
     { listeners: "LISTEN 0 1 *:18766 *:*" }]) {
     assert.ok(Object.values(evaluate({ ...state, ...override })).includes(false));
   }
+});
+
+test("missing units are distinguished from failed or contradictory inventory", () => {
+  const stdout="LoadState=not-found\nActiveState=inactive\n";
+  assert.equal(readUnitInventory({status:0,stdout}),stdout);
+  assert.equal(readUnitInventory({status:1,stdout}),stdout);
+  for(const result of [
+    {status:1,stdout:""}, {status:0,stdout:stdout+"LoadState=loaded\n"},
+    {status:0,stdout:stdout+"ActiveState=active\n"}, {status:0,stdout:"LoadState=loaded\nActiveState=inactive\n"},
+    {status:2,stdout}, {status:null,signal:"SIGTERM",stdout},
+    {status:1,error:new Error("timeout"),stdout}, {status:0,stdout:"ActiveState=inactive\n"}
+  ]) assert.throws(()=>readUnitInventory(result));
 });
