@@ -115,6 +115,8 @@ function renderScopedPage(index,route,typed=false){
  const publicTag='<div id="public-landing" class="public-landing">',loginTag='<div id="login-panel" class="login-panel" hidden inert>';
  if(page.split(publicTag).length!==2||page.split(loginTag).length!==2)throw Error("Unexpected public shell");
  if(route==="/login"){
+  page=once(page,"<body>",'<body data-entry="login">');
+  page=once(page,'<nav id="public-nav" class="public-nav"','<nav id="public-nav" class="public-nav" hidden');
   page=once(page,publicTag,'<div id="public-landing" class="public-landing" hidden>');
   page=once(page,loginTag,'<div id="login-panel" class="login-panel" inert>');
   page=once(page,'<title>واحدچی | برنامه‌ریزی دروس دانشگاهی</title>','<title>واحدچی | ورود</title>');

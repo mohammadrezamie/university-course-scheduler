@@ -62,7 +62,19 @@ async function main(){
     assert.equal(await page.locator("#accept-invite input[name=invitation]").inputValue(),"");
     await page.locator(".login-intro a[href='/']").click();await page.waitForURL(origin+"/");
     assert.ok(await page.locator("#public-landing").isVisible());assert.equal(await page.locator("#signin").isVisible(),false);
-    assert.deepEqual(errors,[],"uncaught browser errors");assert.deepEqual(external,[],"external asset requests");
+    assert.deepEqual(errors,[],"uncaught browser errors");
+    // Geometry-only regression on real public assets; no session/API calls or credentials.
+    await page.goto(origin+"/login");await page.evaluate(()=>document.fonts.ready);
+    assert.equal(await page.locator("#public-nav").isVisible(),false);
+    const geometry=()=>page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)];};return {main:rect("#main"),status:rect("#status"),terms:rect("#terms"),files:rect("#files")};});
+    const entry=await geometry();
+    await page.evaluate(()=>{document.querySelector("#app-header").hidden=false;document.querySelector("#status").textContent="ورود موفق";document.querySelector("#welcome").hidden=true;document.querySelector("#workspace").hidden=false;});
+    const signed=await geometry();assert.equal(entry.main[1],signed.main[1],"Header shift "+width);assert.equal(entry.status[3],signed.status[3],"Status slot shift "+width);
+    await page.evaluate(()=>{for(const id of ["more-spaces","more-terms","previous-files","more-files"])document.getElementById(id).hidden=false;});
+    const paged=await geometry();assert.deepEqual(paged.terms.slice(0,2),signed.terms.slice(0,2));assert.deepEqual(paged.files.slice(0,2),signed.files.slice(0,2));
+    await page.evaluate(()=>{for(const id of ["more-spaces","more-terms","previous-files","more-files"])document.getElementById(id).hidden=true;});
+    assert.equal(await page.locator("#more-files").isVisible(),false);assert.equal(await page.evaluate(()=>{document.querySelector("#spaces").focus();document.querySelector("#more-files").focus();return document.activeElement.id;}),"spaces");
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"Scope controls overflow "+width);assert.deepEqual(external,[],"external asset requests");
     console.log("Public landing, sign-in, invitation disclosure, keyboard and reflow verified at "+width+"px.");
    }finally{await page.close();}
   }
