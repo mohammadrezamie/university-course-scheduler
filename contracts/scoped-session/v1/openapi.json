@@ -1,0 +1,54 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Scoped draft session preview", "version": "1.0.0"},
+  "paths": {
+    "/scoped/v1/teaching/session/preview": {
+      "post": {
+        "security": [{"session": []}],
+        "description": "Use the same JSON body as creation. Require the exact configured HTTPS Origin. Recheck all revisions and constraints at commit.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Session"}}}},
+        "responses": {
+          "200": {"description": "Read-only draft evidence", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Preview"}}}},
+          "401": {"description": "Expired or absent session"},
+          "403": {"description": "Forbidden origin, archived scope or inactive group"},
+          "404": {"description": "Missing or inaccessible scope or resource"},
+          "409": {"description": "Stale revision or occupied resource"},
+          "415": {"description": "Expected JSON"},
+          "422": {"description": "Invalid input or unsatisfied teaching rule"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"session": {"type": "apiKey", "in": "cookie", "name": "__Host-vahedchi-research"}},
+    "schemas": {
+      "Revision": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+      "Session": {
+        "type": "object", "additionalProperties": false,
+        "required": ["space","term","context","expectedRevision","expectedTermRevision","files","offering","instructorFile","instructor","room","day","startMinute","endMinute"],
+        "properties": {
+          "space": {"type":"string"}, "term": {"type":"string"}, "context": {"type":"string"},
+          "expectedRevision": {"$ref":"#/components/schemas/Revision"},
+          "expectedTermRevision": {"$ref":"#/components/schemas/Revision"},
+          "files": {"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","additionalProperties":false,"required":["file","expectedFileRevision"],"properties":{"file":{"type":"string"},"expectedFileRevision":{"$ref":"#/components/schemas/Revision"}}}},
+          "offering": {"type":"string"}, "component": {"type":["string","null"]},
+          "instructorFile": {"type":"string"}, "instructor": {"type":"string"}, "room": {"type":"string"},
+          "day": {"type":"integer","minimum":0,"maximum":6},
+          "startMinute": {"type":"integer","minimum":0,"maximum":1439},
+          "endMinute": {"type":"integer","minimum":1,"maximum":1440}
+        }
+      },
+      "Preview": {
+        "type":"object", "additionalProperties":false,
+        "required":["revision","termRevision","publicationAllowed","resourceBooking","capacityUnresolved","eligibilityAvailabilityChecked","occupiedLimitKnown","occupiedMinutes","policyTiming"],
+        "properties":{
+          "revision":{"$ref":"#/components/schemas/Revision"},"termRevision":{"$ref":"#/components/schemas/Revision"},
+          "publicationAllowed":{"const":false},"resourceBooking":{"const":false},
+          "capacityUnresolved":{"type":"boolean"},"eligibilityAvailabilityChecked":{"type":"boolean"},
+          "occupiedLimitKnown":{"type":"boolean"},"occupiedMinutes":{"type":"integer","minimum":1,"maximum":1440},
+          "policyTiming":{"type":["object","null"]}
+        }
+      }
+    }
+  }
+}

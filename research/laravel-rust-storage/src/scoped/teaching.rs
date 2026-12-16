@@ -219,17 +219,27 @@ pub(super) async fn create_session(request:Request)->laravel::Result<Response>{
  Ok(reply(v))
 }
 pub(super) async fn insert_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate)->laravel::Result<Value>{
- save_session(tx,token,input,None).await
+ save_session(tx,token,input,None,false).await
 }
 pub(super) async fn edit_session(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:SessionEdit=request.parse()?;let conn=db::default_connection()?;
- let v=conn.transaction(async |tx|{save_session(tx,&token,&input.session,Some((&input.id,input.expected_session_revision))).await}).await?;
+ let v=conn.transaction(async |tx|{save_session(tx,&token,&input.session,Some((&input.id,input.expected_session_revision)),false).await}).await?;
  Ok(reply(v))
 }
-async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate,edit:Option<(&str,i64)>)->laravel::Result<Value>{
+pub(super) async fn preview_session(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;
+ let input:SessionCreate=request.parse()?;
+ let conn=db::default_connection()?;
+ let value=conn.transaction(async |tx|{
+  save_session(tx,&token,&input,None,true).await
+ }).await?;
+ Ok(reply(value))
+}
+async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate,edit:Option<(&str,i64)>,preview:bool)->laravel::Result<Value>{
  let files=revisions(&input.files)?;
  laravel::abort_unless((0..=6).contains(&input.day)&&(0..1440).contains(&input.start_minute)&&(1..=1440).contains(&input.end_minute)&&input.start_minute<input.end_minute,422)?;
-  writer(tx).await?;let (actor,role,rev)=access(tx,token,&input.space).await?;
+  if !preview {writer(tx).await?;}
+  let (actor,role,rev)=access(tx,token,&input.space).await?;
   context_exists(tx,&input.space,&input.term,&input.context).await?;
   let tr=term_revision(tx,&input.term,true).await?;
   let prior=if let Some((id,sr))=edit{
@@ -268,6 +278,15 @@ async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreat
   laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND day=? AND cancelled=0 AND id<>? AND start_minute<? AND end_minute>? AND (instructor=? OR room=? OR offering=?) LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.day).bind(excluding).bind(input.end_minute).bind(input.start_minute).bind(&input.instructor).bind(&input.room).bind(&input.offering).select_one().await?.is_none(),409)?;
   let (rules_checked,limit_known)=teacher_checks(tx,input,excluding).await?;
   let policy_evidence=policy::check_session(tx,input,rules_checked,edit.map(|(id,_)|id)).await?;
+  if preview {
+   return Ok(json!({
+    "revision":rev,"termRevision":tr,"publicationAllowed":false,"resourceBooking":false,
+    "capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),
+    "eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,
+    "occupiedMinutes":input.end_minute-input.start_minute,
+    "policyTiming":policy_evidence.map(|(_,_,_,body)|body)
+   }));
+  }
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;
   let (id,session_revision,operation)=if let Some((id,sr))=edit{
    let n=tx.query("UPDATE scoped_draft_sessions SET instructor_file=?,instructor=?,room=?,day=?,start_minute=?,end_minute=?,rules_checked=?,occupied_limit_known=?,revision=revision+1 WHERE space=? AND term=? AND context=? AND id=? AND revision=? AND cancelled=0 AND locked=0").bind(&input.instructor_file).bind(&input.instructor).bind(&input.room).bind(input.day).bind(input.start_minute).bind(input.end_minute).bind(i64::from(rules_checked)).bind(i64::from(limit_known)).bind(&input.space).bind(&input.term).bind(&input.context).bind(id).bind(sr).update().await?;

@@ -45,7 +45,17 @@ module.exports=async function teachingPolicy({temp,cli,start,stop,post,login,acc
  await call("teaching/session/create",timing(0,1,1,0,630,785),422); // known low direct quality
  await call("teaching/session/create",timing(0,2,1,0,630,785),422); // missing evidence
  await call("teaching/session/create",timing(0,0,0,0,630,784),422); // arbitrary duration
+ const trial=timing(0,0,0,0,630,785);
+ await call("teaching/session/preview",trial,404,oc);
+ await call("teaching/session/preview",timing(0,1,1,0,630,785),422);
+ const checked=await call("teaching/session/preview",trial);
+ assert.equal(checked.revision,trial.expectedRevision);
+ assert.equal(checked.resourceBooking,false);
+ assert.equal(checked.policyTiming.teachingMinutes,125);
+ assert.equal(checked.occupiedMinutes,155);
+ assert.deepEqual(await call("teaching/session/preview",trial),checked);
  const first=adopt(await call("teaching/session/create",timing(0,0,0,0,630,785))).session;
+ await call("teaching/session/preview",trial,409);
  assert.equal(first.policyTiming.teachingMinutes,125);assert.equal(first.policyTiming.occupiedMinutes,155);assert.equal(first.policyTiming.template.theory100,150);assert.equal(first.policyTiming.template.practical100,50);
  assert.equal(first.officialWorkloadChecked,false);assert.equal(first.policyTiming.institutionApproved,false);
  const edit=(day,teacher=0,room=0,sr=1)=>({id:first.id,expectedSessionRevision:sr,session:timing(0,teacher,room,day,630,785)});
