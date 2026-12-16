@@ -34,3 +34,7 @@ The Python standard-library checker runs from trusted source, not from inside th
 
 ## Single verified snapshot staging
 The trusted checker copies at most 160 MiB of compressed bytes from a regular non-symlink file into a private temporary file, hashes the exact copied bytes against the trusted digest, then parses that same snapshot. `--stage` creates a new exclusive private directory under an existing canonical operator-owned, non-group/world-writable parent. Only exact allowlisted regular files are streamed there; they remain non-executable until all headers, bytes, manifest, modes and typed commit have passed. A failed stage removes only its newly created tree; pre-existing destinations are refused and untouched. CI now runs both extracted replays from this staging path instead of reopening the archive with a different tar extractor. No activation, signature, protection against a malicious same-UID process or production approval is implied.
+
+## VC-018 optimized profile
+
+The separate [release-profile procedure](SCOPED_RELEASE_PROFILE.md) covers independent archive assembly, review intake and private read-only staging. Keep the two allowlists separate. Neither profile authorizes publication.

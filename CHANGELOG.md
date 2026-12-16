@@ -753,3 +753,7 @@ The exact `ca7d24191a5b6f87170afd1cd2ee5bfaaea4cd44` passed [CI 49686244125](htt
 ## VC-018 implementation candidate
 
 Reconciled the #137 resource/advisory work, #138 independent full-term planner comparison and authenticated private artifact staging. Added a scoped synthetic ArvanCloud HTTPS rehearsal kit and exact-origin refusal fixtures. Education reports now surface physical group capacity once in the XLSX without duplicating participant allocations or exposing it to student reports. The education preview reports missing physical capacity. No checks were run. The [handoff](docs/CODEX_V1_HANDOFF.md) records current scope and deferred review.
+
+## VC-018 continuation — IMPLEMENTED / NOT RUN
+
+Continued from `f223da25ff9854cc5d4d40bbd549c15831d3d446` through code head `d33fdea2b5eaf5da4a9612768edb47a64259e9c0`. Added scoped manager controls for multi-course delivery, segmented policy revisions, manual candidates and assignment preview, cross-file batch planning, history and external coordination. Added private faculty projections, long-text continuation rows, authenticated student spreadsheet fallback and dense image delivery. Added executable-bound workload fixtures, release-profile assembly, notice collection, signed decision recording, first-install inventory and offline transfer/restore templates. [Qualification handoff](docs/CODEX_V1_HANDOFF.md). All validation, approvals and release actions remain pending.

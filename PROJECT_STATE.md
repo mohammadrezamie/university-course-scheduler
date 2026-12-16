@@ -4,7 +4,7 @@
 
 ## VC-018 implementation candidate
 
-The dedicated branch integrates #137, #138 and verified-byte private staging, with new scoped Arvan rehearsal templates and education capacity audit/output. All candidate checks are pending. See the [validation and release handoff](docs/CODEX_V1_HANDOFF.md) for source provenance, exact-head qualification steps and unresolved scope. The historical verified delivery count is 17/25.
+The dedicated branch integrates #137, #138 and verified-byte private staging, with new scoped Arvan rehearsal templates and education capacity audit/output. The continuation adds multi-file and manual planning, academic review and history controls, long report text, student download alternatives, optimized packaging, protected decisions and offline recovery source. All candidate checks are pending. See the [validation and release handoff](docs/CODEX_V1_HANDOFF.md) for source provenance, exact-head qualification steps and unresolved scope. The historical verified delivery count is 17/25.
 
 ## Current verified delivery — #115 closed
 

@@ -1,6 +1,6 @@
 # Roadmap — active work only
 
-VC-018 candidate implementation evidence and remaining gates are recorded in the [validation and release handoff](docs/CODEX_V1_HANDOFF.md). Delivery acceptance remains pending.
+VC-018 candidate implementation evidence and remaining gates are recorded in the [validation and release handoff](docs/CODEX_V1_HANDOFF.md). Delivery acceptance remains pending. Qualify the integrated head, regenerate both browser profiles and review the [optimized artifact and decision journal](docs/SCOPED_RELEASE_PROFILE.md) and [operator recovery procedure](deploy/scoped/README.md).
 
 **VC-018 — owner-authorized Codex implementation-only mission.** When explicitly asked to execute this mission, follow [docs/CODEX_V1_IMPLEMENTATION.md](docs/CODEX_V1_IMPLEMENTATION.md). Complete all approved V1 source and test-source work in one continuous mission on a dedicated GitHub branch; do not execute tests, builds, lint, type checks, audits, CI or the application; do not merge, close issues, deploy or publish. Write truthful pending evidence and a single exact-head handoff. This is a phase-specific exception to instructions to execute checks, not a waiver of acceptance/security/release gates. The later validation mission must execute all required checks. Use supported CI skip directives without weakening workflow protections. See the mission for branch reconciliation and completion criteria.
 
