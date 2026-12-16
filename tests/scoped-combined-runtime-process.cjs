@@ -73,21 +73,26 @@ async function main(){
   assert.equal(fs.statSync(credential).mode&0o777,0o600);
   const secret=fs.readFileSync(credential,"utf8").trim();assert.match(secret,/^[a-f0-9]{64}$/);
   fs.unlinkSync(credential);
-  let native,render;
+  let native,render,proxy;
   try{
     native=launch(binary,["serve"],env);await ready(backend,"/health",native.child);
     render=launch(path.join(renderer,"node/bin/node"),[path.join(active,"deploy/scoped/export-rehearsal.cjs")],env);
     await ready(gateway,"/",render.child);
     const {verifyRehearsal}=require(path.join(candidate,"deploy/scoped/check-health.cjs"));
     await verifyRehearsal({backend,gateway,syntheticOnly:"1"});
-    const reports=await require("./scoped-combined-report-fixture.cjs")({backend,gateway,candidate,secret});
+    // A private loopback-only TLS proxy now fronts both actual services.
+    // The shipped template remains deny-all; only its disposable copy allows loopback.
+    proxy=await require("./scoped-combined-tls-fixture.cjs").start({source,work,backend,gateway,port:await port()});
+    const tlsProbes=await proxy.probe();
+    const reports=await require("./scoped-combined-report-fixture.cjs")({backend:proxy.port,gateway:proxy.port,candidate,secret,postRequest:proxy.post});
+    await proxy.stop();proxy=null;
     await stop(render);render=null;await stop(native);native=null;
     for(const entry of selected)assert.equal(sha(fs.readFileSync(path.join(candidate,entry.path))),entry.sha256);
     console.log(JSON.stringify({testedCommit:commit,syntheticOnly:true,publicationAllowed:false,
       debugArchiveVerified:true,reviewedRelease:false,nativeAndTransferredRenderer:true,
-      healthAndDenialProbes:13,gracefulStop:true,nativeSha256:sha(fs.readFileSync(binary)),reports}));
+      healthAndDenialProbes:13,tlsProxyProbes:tlsProbes,authenticatedReportsThroughVerifiedTls:true,gracefulStop:true,nativeSha256:sha(fs.readFileSync(binary)),reports}));
   }finally{
-    try{await stop(render);}finally{await stop(native);}
+    try{if(proxy)await proxy.stop();}finally{try{await stop(render);}finally{await stop(native);}}
   }
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

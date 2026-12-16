@@ -37,17 +37,17 @@ function parts(bytes){
   }
   assert.ok(found.size>0&&i+4<=bytes.length);assert.equal(bytes.readUInt32LE(i),0x02014b50);return found;
 }
-module.exports=async function combinedReports({backend,gateway,candidate,secret}){
+module.exports=async function combinedReports({backend,gateway,candidate,secret,postRequest=post}){
   const bridge=require(path.join(candidate,"src/scoped-export-bridge.js"));
   const {pngSize}=require(path.join(candidate,"src/scoped-student-png.cjs"));
   const login=async(username,password)=>{
-    const r=inspect(await post(backend,"/research/v1/auth/login",{username,secret:password}),200,"login");
+    const r=inspect(await postRequest(backend,"/research/v1/auth/login",{username,secret:password}),200,"login");
     const set=r.headers["set-cookie"][0];for(const flag of ["secure","httponly","samesite=strict","path=/"])assert.ok(set.toLowerCase().includes(flag));
     return set.split(";")[0];
   };
   const root=await login("root",secret);
   const call=async(route,body,cookie=root,status=200)=>{
-    const r=inspect(await post(backend,"/scoped/v1/"+route,body,cookie),status,route);
+    const r=inspect(await postRequest(backend,"/scoped/v1/"+route,body,cookie),status,route);
     return JSON.parse(r.bytes.toString("utf8"));
   };
   const space=await call("workspace/create",{name:"Synthetic combined workspace"});
@@ -80,7 +80,7 @@ module.exports=async function combinedReports({backend,gateway,candidate,secret}
   assert.ok(!JSON.stringify(st).includes("ADMIN_NOTES")&&!JSON.stringify(st).includes("001-A"));
   assert.equal(bridge.studentModel(st).days[0].classes[0].group,"007");
   const edu="/scoped/v1/download/education",student="/scoped/v1/download/student";
-  const download=async(route,body,cookie=manager,status=200,o=origin)=>inspect(await post(gateway,route,body,cookie,o),status,route);
+  const download=async(route,body,cookie=manager,status=200,o=origin)=>inspect(await postRequest(gateway,route,body,cookie,o),status,route);
   const x=await download(edu,stamp());
   assert.equal(x.headers["content-type"],"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   assert.deepEqual(x.bytes,Buffer.from(bridge.educationFiles(e).xlsx()));
@@ -104,7 +104,7 @@ module.exports=async function combinedReports({backend,gateway,candidate,secret}
   await download(edu,stamp(),manager,403,"https://wrong.invalid");
   await call("revoke",{space:space.id,expectedRevision:rev,target:grant.membership.actor});
   await download(edu,stamp(),manager,404);
-  inspect(await post(backend,"/research/v1/auth/logout",{},manager),200,"logout");
+  inspect(await postRequest(backend,"/research/v1/auth/logout",{},manager),200,"logout");
   await download(edu,stamp(),manager,401);
   return {educationXlsxExact:true,studentXlsx:true,weeklyPng:true,mobilePngEntries:7,denials:7,studentProjectionPrivate:true};
 };
