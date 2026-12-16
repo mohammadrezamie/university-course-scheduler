@@ -112,9 +112,11 @@
   need(s?.schema==="scoped-report-v1"&&s.audience==="education"&&s.publicationAllowed===false&&typeof s.file==="string"&&[s.revision,s.termRevision,s.fileRevision].every(rev)&&Array.isArray(s.offerings)&&s.offerings.length<=1000&&Array.isArray(s.demand)&&s.demand.length<=3000);
   const str=x=>typeof x==="string"?x:"",key=p=>JSON.stringify([p.file,p.course]),counts=new Map(),groups=new Set(),sessionIds=new Set(),courseIds=new Set();
   const header=["major","degree","track","programCode","headName"].map(k=>str(s.header?.[k]));
-  let sessions=0,participants=0,unassignedComponents=0,unknownComponents=0,missingGroup=0,missingExam=0,missingInstructor=0,unknownSeats=0,unmet=0,unknownDemand=0;
+  let sessions=0,participants=0,unassignedComponents=0,unknownComponents=0,missingGroup=0,missingExam=0,missingInstructor=0,unknownSeats=0,unknownPhysicalCapacity=0,unmet=0,unknownDemand=0;
   for(const o of s.offerings){
    need(typeof o.id==="string"&&!groups.has(o.id)&&Array.isArray(o.participants)&&o.participants.length>0&&Array.isArray(o.sessions)&&Array.isArray(o.components));groups.add(o.id);participants+=o.participants.length;need(participants<=3000);
+   need(o.physicalCapacity==null||Number.isSafeInteger(o.physicalCapacity)&&o.physicalCapacity>=0&&o.physicalCapacity<=1000000);
+   if(o.physicalCapacity==null)unknownPhysicalCapacity++;
    const keys=new Set();let main=0;
    for(const p of o.participants){need(typeof p.file==="string"&&typeof p.course==="string"&&!keys.has(key(p))&&["main","equivalent"].includes(p.kind)&&(p.seats===null||Number.isSafeInteger(p.seats)&&p.seats>=0));keys.add(key(p));if(p.kind==="main")main++;if(p.seats===null)unknownSeats++;if(p.file===s.file)counts.set(p.course,(counts.get(p.course)||0)+1);}
    need(main===1&&o.participants.some(p=>p.file===s.file));
@@ -124,7 +126,7 @@
   }
   for(const d of s.demand){need(typeof d.course==="string"&&!courseIds.has(d.course)&&(d.requested===null||Number.isSafeInteger(d.requested)&&d.requested>=0&&d.requested<=1000000));courseIds.add(d.course);if(d.requested===null)unknownDemand++;else unmet+=Math.max(0,d.requested-(counts.get(d.course)||0));}
   need(Array.isArray(s.externalDeliveries)&&s.externalDeliveries.every(e=>e.resourceBooking===false&&["inbound","outbound"].includes(e.direction)&&["pending","confirmed"].includes(e.status)));
-  return {header,groups:groups.size,sessions,participants,unassignedComponents,unknownComponents,missingGroup,missingExam,missingInstructor,unknownSeats,unmet,unknownDemand,external:s.externalDeliveries.length,revision:s.revision,termRevision:s.termRevision,fileRevision:s.fileRevision,archived:!!s.archived,termLabel:str(s.termLabel),fileLabel:str(s.fileLabel)};
+  return {header,groups:groups.size,sessions,participants,unassignedComponents,unknownComponents,missingGroup,missingExam,missingInstructor,unknownSeats,unknownPhysicalCapacity,unmet,unknownDemand,external:s.externalDeliveries.length,revision:s.revision,termRevision:s.termRevision,fileRevision:s.fileRevision,archived:!!s.archived,termLabel:str(s.termLabel),fileLabel:str(s.fileLabel)};
  }
  // Only the revision-pinned student projection is accepted. Copy an explicit allowlist into the view.
  function studentAgenda(snapshot){
