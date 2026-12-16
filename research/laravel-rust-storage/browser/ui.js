@@ -163,7 +163,7 @@
   tableRows("sessions",(d?.sessions||[]).map(x=>[days[x.day],clock(x.startMinute)+" – "+clock(x.endMinute),d.instructors.find(t=>t.id===x.instructor)?.name||"استاد پرونده دیگر",d.context.rooms.find(r=>r.id===x.room)?.name||"—",x.state==="cancelled"?"لغوشده":x.locked?"قفل":"پیش‌نویس"]));
   opts(form("edit-session").id,(d?.sessions||[]).filter(x=>x.state==="draft").map(x=>({id:x.id,name:days[x.day]+" "+clock(x.startMinute)+" · "+x.id.slice(0,8)})));sessionButtons();
   opts($("proposals"),(s.preview?.proposals||[]).map((x,i)=>({id:x.proposal,name:"پیشنهاد "+(i+1)+" · "+x.assignments.length+" جلسه"})));$("plan-diagnostics").textContent=s.preview?(s.preview.searchPruned?"جست‌وجو محدود شده است؛ ":"")+"پیشنهادها پیش‌نویس هستند؛ نتیجه بررسی و تخصیص‌های انجام‌نشده را قبل از ثبت بخوانید.":"";showProposal();
-  $("archive").disabled=!ok;
+  $("archive").disabled=!ok;renderMoveBoard(s);
  }
  const reportKeys={header:[["major","رشته"],["degree","مقطع"],["track","گرایش"],["programCode","کد رشته / گروه"],["headName","نام کامل مدیر گروه"]],offering:[["notes","توضیحات"],["examDate","تاریخ امتحان"],["examTime","زمان امتحان (HH:MM)"],["groupNumber","شماره گروه"]],session:[["givenName","نام استاد"],["familyName","نام خانوادگی استاد"]],pending:[["notes","توضیحات"],["capacity","ظرفیت (خالی = نامشخص)"]]};
  let reportFormKey=null;
@@ -183,7 +183,60 @@
   $("report-detail-save").disabled=locked||!!v.record&&!v.current&&!e.confirmStale.checked;
  }
  function detailButtons(){const d=c.state().details,k=$("detail-kind").value,stack=d?.pages[k];$("detail-position").textContent=stack?"صفحه "+stack.length+" · "+d[k].length+" مورد":"";$("detail-first").disabled=$("detail-previous").disabled=!stack||stack.length===1;$("detail-next").disabled=!d?.more[k];}
- let agendaView=null;
+ let agendaView=null,moveBoard=null,pendingMove=null;
+ const moveStamp=s=>s.session&&!s.stale&&s.details?.context&&s.file&&s.term?JSON.stringify([s.workspace.id,s.workspace.revision,s.term.id,s.term.revision,s.file.id,s.file.revision,s.details.context.id]):null;
+ const moveWhen=(x)=>days[x.day]+" · "+clock(x.startMinute)+" – "+clock(x.endMinute);
+ const focusMove=()=>{const el=$("move-grid").querySelector("button[aria-pressed='true']")||$("move-load");el.focus({preventScroll:true});};
+ function renderMoveBoard(s){
+  const key=moveStamp(s),editable=!!key&&!s.file.archived&&!s.term.archived;
+  if(!key||moveBoard?.key!==key){moveBoard=null;pendingMove=null;}
+  const grid=$("move-grid"),note=$("move-note"),plan=s.movePreview,visible=moveBoard!==null;
+  $("move-load").disabled=!editable;$("move-clear").hidden=!plan;
+  if(!plan||pendingMove?.id!==plan.id||!plan.slots.some(x=>x.key===pendingMove.key))pendingMove=null;
+  grid.replaceChildren();$("move-confirm").hidden=!pendingMove;
+  if(!visible){note.textContent=editable?"برنامه کامل پرونده، مستقل از صفحه فعلی جلسات، پس از خواندن نمایش داده می‌شود.":"برای ویرایش، پرونده فعال دارای محیط تدریس انتخاب کنید.";return;}
+  const model=moveBoard.agenda,selected=plan&&model.days.flatMap(d=>d.sessions).find(x=>x.id===plan.id);
+  note.textContent=plan?plan.reason==="locked"?"جلسه قفل یا لغو شده است؛ ابتدا وضعیت آن را در مدیریت جلسات بررسی کنید.":plan.reason==="policy"?"برای این جلسه الگوی صریح و جزء تدریس معتبر ثبت نشده است.":selected?selected.title+" · "+plan.slots.length.toLocaleString("fa-IR")+" مقصد بررسی‌شده؛ "+plan.rejected.toLocaleString("fa-IR")+" مقصد رد شد. "+(!plan.slots.length?"مقصد مجاز دیگری در الگوی فعلی یافت نشد.":"مقصد را انتخاب کنید؛ ثبت فقط پس از تأیید. "):"انتخاب را بازخوانی کنید.":model.count.toLocaleString("fa-IR")+" جلسه در پرونده؛ برای جابه‌جایی یک درس را انتخاب کنید.";
+  for(const d of model.days){
+   const col=document.createElement("section"),title=document.createElement("h4"),list=document.createElement("div");
+   col.className="move-day";title.textContent=days[d.day];list.className="move-day-cards";col.append(title,list);grid.append(col);
+   const entries=[...d.sessions.map(x=>({kind:"session",x})),...(plan?.slots||[]).filter(x=>x.day===d.day).map(x=>({kind:"slot",x}))].sort((a,b)=>a.x.startMinute-b.x.startMinute||(a.kind==="session"?-1:1));
+   for(const {kind,x} of entries){
+    const button=document.createElement("button"),time=document.createElement("bdi"),label=document.createElement("strong"),sub=document.createElement("span");
+    button.type="button";time.dir="ltr";time.textContent=clock(x.startMinute)+"–"+clock(x.endMinute);
+    if(kind==="session"){
+     button.className="move-session";button.dataset.session=x.id;label.textContent=x.title;sub.textContent=[x.instructor||"استاد نامشخص",x.room||"اتاق نامشخص"].join(" · ");
+     const active=plan?.id===x.id;button.setAttribute("aria-pressed",String(active));button.disabled=!editable||x.external;button.draggable=!!(active&&plan.slots.length&&editable);
+     if(x.external)sub.textContent="گزارش بیرونی · فقط خواندن";
+     button.onclick=async()=>{if(running)return;pendingMove=null;await act(()=>c.moveOptions(x.id),"مقصدهای جابه‌جایی بررسی شدند");focusMove();};
+     button.ondragstart=e=>{if(!button.draggable||!e.dataTransfer){e.preventDefault();return;}e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",x.id);};
+    }else{
+     button.className="move-slot"+(x.capacityUnresolved||!x.occupiedLimitKnown?" move-slot-warning":"");
+     button.dataset.slot=x.key;label.textContent="مقصد بررسی‌شده";sub.textContent=x.capacityUnresolved||!x.occupiedLimitKnown?"هشدار: اطلاعات نامشخص":"آماده انتخاب";
+     button.disabled=!editable||!selected;button.onclick=()=>chooseMove(plan.id,x.key);
+     button.ondragover=e=>{if(selected&&e.dataTransfer){e.preventDefault();e.dataTransfer.dropEffect="move";button.classList.add("move-over");}};
+     button.ondragleave=()=>button.classList.remove("move-over");
+     button.ondrop=e=>{e.preventDefault();button.classList.remove("move-over");if(selected&&e.dataTransfer?.getData("text/plain")===plan.id)chooseMove(plan.id,x.key);};
+    }
+    button.append(time,label,sub);list.append(button);
+   }
+   if(!entries.length){const empty=document.createElement("p");empty.textContent="بدون جلسه";empty.className="muted";list.append(empty);}
+  }
+  if(pendingMove&&selected){
+   const slot=plan.slots.find(x=>x.key===pendingMove.key);
+   $("move-summary").textContent=selected.title+" · "+moveWhen(plan.session)+" ← "+moveWhen(slot);
+   $("move-warning").textContent=(slot.capacityUnresolved?"ظرفیت به‌طور کامل مشخص نیست. ":"")+
+     (!slot.occupiedLimitKnown?"سقف زمانی استاد نامشخص است. ":"")+"استاد و اتاق حفظ می‌شوند؛ شرایط در لحظه ثبت دوباره بررسی می‌شود.";
+  }
+ }
+ function chooseMove(id,key){const s=c.state(),p=s.movePreview;if(running||!p||p.id!==id||!p.slots.some(x=>x.key===key))return;
+  pendingMove={id,key};renderMoveBoard(s);$("move-confirm-title").focus();$("move-confirm").scrollIntoView({block:"nearest"});}
+ async function loadMoveBoard(){const agenda=studentAgenda(await c.report("student")),s=c.state(),key=moveStamp(s);if(key)moveBoard={key,agenda};}
+ $("move-load").onclick=()=>act(async()=>{c.cancelMove();pendingMove=null;await loadMoveBoard();},"برنامه هفتگی برای ویرایش آماده است");
+ $("move-clear").onclick=()=>{if(running)return;c.cancelMove();pendingMove=null;renderMoveBoard(c.state());$("move-load").focus();};
+ $("move-back").onclick=()=>{pendingMove=null;renderMoveBoard(c.state());focusMove();};
+ $("move-apply").onclick=async()=>{if(running||!pendingMove)return;const {id,key}=pendingMove;pendingMove=null;await act(()=>c.commitMove(id,key),"جلسه جابه‌جا شد",true,loadMoveBoard);$("move-load").focus({preventScroll:true});};
+
  function clearView(host){if(window.VahedchiTypedViews)window.VahedchiTypedViews.clear(host);else host.replaceChildren();}
  function applyAgendaMode(){const listOnly=$("agenda-mode").value==="list";for(const id of ["agenda-timeline","agenda-grid-note","agenda-list-link"])$(id).hidden=listOnly;}
  function clearAgenda(){
@@ -270,7 +323,7 @@
   const disabled=!s.file||s.file.archived||s.term.archived||!d;for(const form of [$("new-course"),$("new-teacher"),$("demand")])for(const x of form.elements)x.disabled=disabled;
   if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderCoordination(s);renderReportEditor(s);renderAdmin(s);renderLegacy(s);renderHistory(s);renderCatalog(s);renderReuse(s);
  }
- async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;const prior=document.activeElement,wasSignedIn=c.state().session,panels=["signin","accept-panel","workspace","details","education-editor","admin-panel","audit-panel","legacy-panel"];clearSecret();running=true;status("در حال دریافت…","busy");for(const id of panels){$(id).inert=true;$(id).setAttribute("aria-busy","true");}try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();}render();status(success);}
+ async function act(fn,success="انجام شد",refreshDetails=false,afterRefresh=null){if(running)return;const prior=document.activeElement,wasSignedIn=c.state().session,panels=["signin","accept-panel","workspace","details","education-editor","admin-panel","audit-panel","legacy-panel"];clearSecret();running=true;status("در حال دریافت…","busy");for(const id of panels){$(id).inert=true;$(id).setAttribute("aria-busy","true");}try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();if(afterRefresh)await afterRefresh();}render();status(success);}
  catch(e){render();const saved=$("status").dataset.state==="saved";status(e.status===409?(saved?"ثبت انجام شد؛ اطلاعات تغییر کرده، فضا را دوباره انتخاب کنید":"اطلاعات تغییر کرده؛ فضا را دوباره انتخاب کنید. ثبت خودکار انجام نشد."):e.status===401||e.status===403||e.status===404?"دسترسی برقرار نیست؛ دوباره وارد شوید.":e.status===422?"اطلاعات یا قالب خروجی معتبر نیست؛ ورودی را بررسی کنید.":"عملیات تأیید نشد؛ اطلاعات را بازخوانی کنید.",e.status===409?"stale":"error");}
  finally{for(const id of panels){$(id).inert=false;$(id).removeAttribute("aria-busy");}running=false;const signedIn=c.state().session;const available=el=>el instanceof HTMLElement&&el.isConnected&&el.getClientRects().length>0&&!el.matches(":disabled")&&!el.closest("[hidden],[inert]");if(signedIn&&!wasSignedIn){$("spaces").focus({preventScroll:true});}else if(!signedIn&&wasSignedIn){form("signin").username.focus({preventScroll:true});}else if(!available(document.activeElement)||document.activeElement===document.body){const target=available(prior)?prior:signedIn?$("spaces"):form("signin").username;target.focus({preventScroll:true});}}}
  const submit=(id,fn)=>$(id).addEventListener("submit",e=>{e.preventDefault();const form=e.currentTarget,fields=Object.fromEntries(new FormData(form));fn(fields,form);});

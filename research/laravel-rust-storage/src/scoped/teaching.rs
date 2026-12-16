@@ -18,6 +18,9 @@ pub(super) struct SessionCreate{pub(super) space:String,pub(super) term:String,p
 struct SessionEdit{id:String,expected_session_revision:i64,session:SessionCreate}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
+struct MoveRead{space:String,term:String,context:String,file:String,expected_revision:i64,expected_term_revision:i64,expected_file_revision:i64,id:String}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
 struct SessionPage{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,limit:i64,after:Option<String>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
@@ -225,6 +228,38 @@ pub(super) async fn edit_session(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:SessionEdit=request.parse()?;let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{save_session(tx,&token,&input.session,Some((&input.id,input.expected_session_revision)),false).await}).await?;
  Ok(reply(v))
+}
+// Read the actual physical session, independent of the current UI pagination.
+pub(super) async fn move_read(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:MoveRead=request.parse()?;let conn=db::default_connection()?;
+ let value=conn.transaction(async |tx|{
+  let (_,_,rev)=access(tx,&token,&input.space).await?;
+  let tr=term_revision(tx,&input.term,true).await?;
+  let file=file_value(tx,&input.space,&input.term,&input.file).await?;
+  laravel::abort_unless(file["archived"]==false,403)?;
+  laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision&&file["revision"]==input.expected_file_revision,409)?;
+  laravel::abort_unless(tx.query("SELECT file FROM scoped_context_files WHERE space=? AND term=? AND context=? AND file=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.file).select_one().await?.is_some(),404)?;
+  let old=lifecycle::session_value(tx,&input.space,&input.term,&input.context,&input.id).await?;
+  let o=offerings::value(tx,&input.space,&input.term,old["offering"].as_str().expect("offering")).await?;
+  let parts=o["participants"].as_array().expect("participants");
+  laravel::abort_unless(parts.iter().any(|p|p["file"]==input.file),404)?;
+  let component=if let Some(id)=old["component"].as_str(){
+   let item=o["components"].as_array().expect("components").iter().find(|c|c["id"]==id).expect("component FK");
+   laravel::abort_unless(item["participants"].as_array().expect("component links").iter().any(|p|p["file"]==input.file),404)?;
+   json!({"theory100":item["theory100"],"practical100":item["practical100"]})
+  }else{Value::Null};
+  let mut affected=parts.iter().map(|p|p["file"].as_str().expect("file").to_owned()).collect::<BTreeSet<_>>();
+  affected.insert(old["instructorFile"].as_str().expect("instructor file").to_owned());
+  Ok(json!({"revision":rev,"termRevision":tr,"fileRevision":input.expected_file_revision,
+   "session":old,"component":component,"affectedFiles":affected,"offeringActive":o["state"]=="draft",
+   "publicationAllowed":false,"resourceBooking":false}))
+ }).await?;Ok(reply(value))
+}
+pub(super) async fn preview_edit(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:SessionEdit=request.parse()?;let conn=db::default_connection()?;
+ let value=conn.transaction(async |tx|{
+  save_session(tx,&token,&input.session,Some((&input.id,input.expected_session_revision)),true).await
+ }).await?;Ok(reply(value))
 }
 pub(super) async fn preview_session(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;

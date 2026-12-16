@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/move-read","teaching/session/preview-edit","teaching/session/edit","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -187,9 +187,9 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let manualPage=null,groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[];
+  let manualPage=null,groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[],movePreview=null;
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
-  const clearTransient=()=>{manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clearTransient=()=>{movePreview=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -351,7 +351,7 @@
   function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
    workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
   }
-  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
+  const state=()=>copy({movePreview:movePreview?.view??null,manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,coord,reportDetail,catalogDetail,reuse,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -662,6 +662,64 @@
     return copy(v);
    }),
    createSession:(o,component,instructor,room,day,start,end)=>run(async()=>{const input=sessionInput(o,component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/create",input),input.files);}),
+   moveOptions:id=>run(async()=>{
+    movePreview=null;const p=writable(),ctx=details?.context;
+    need(ctx&&typeof id==="string"&&id.length>0&&id.length<=128);
+    const v=pinned(await api("teaching/session/move-read",{...p,context:ctx.id,id}),p,true),x=v.session;
+    received(v.publicationAllowed===false&&v.resourceBooking===false&&typeof v.offeringActive==="boolean"&&
+      x?.id===id&&x.context===ctx.id&&rev(x.revision)&&typeof x.offering==="string"&&typeof x.instructor==="string"&&
+      typeof x.instructorFile==="string"&&typeof x.room==="string"&&typeof x.locked==="boolean"&&
+      ["draft","cancelled"].includes(x.state)&&Number.isSafeInteger(x.day)&&x.day>=0&&x.day<=6&&
+      Number.isSafeInteger(x.startMinute)&&Number.isSafeInteger(x.endMinute)&&x.startMinute>=0&&x.endMinute<=1440&&x.endMinute>x.startMinute&&
+      Array.isArray(v.affectedFiles)&&new Set(v.affectedFiles).size===v.affectedFiles.length&&v.affectedFiles.includes(p.file)&&v.affectedFiles.includes(x.instructorFile)&&
+      v.affectedFiles.every(f=>typeof f==="string"&&ctx.files.some(z=>z.file===f)));
+    const view={id,session:{day:x.day,startMinute:x.startMinute,endMinute:x.endMinute,revision:x.revision},slots:[],checked:0,rejected:0,reason:null};
+    if(x.locked||x.state!=="draft"||!v.offeringActive){view.reason="locked";movePreview={stamp:p,view,choices:[]};return copy(view);}
+    if(!details.policy||!v.component||!x.component){view.reason="policy";movePreview={stamp:p,view,choices:[]};return copy(view);}
+    received(Number.isSafeInteger(v.component.theory100)&&v.component.theory100>=0&&Number.isSafeInteger(v.component.practical100)&&v.component.practical100>=0);
+    const templates=details.policy.policy.templates;
+    received(Array.isArray(templates)&&templates.length<=200);
+    const targets=[...new Map(templates.filter(t=>t.theory100===v.component.theory100&&t.practical100===v.component.practical100&&
+      t.endMinute-t.startMinute===x.endMinute-x.startMinute&&
+      !(t.day===x.day&&t.startMinute===x.startMinute&&t.endMinute===x.endMinute))
+      .map(t=>[t.day+":"+t.startMinute+":"+t.endMinute,{day:t.day,startMinute:t.startMinute,endMinute:t.endMinute}])).values()]
+      .sort((a,b)=>a.day-b.day||a.startMinute-b.startMinute||a.endMinute-b.endMinute);
+    const pins=contextPins(v.affectedFiles),choices=[];
+    // All candidate checks use the same actual edit validator, never the create validator.
+    // Bound parallel reads; reject unexpected errors. A final scope read distinguishes
+    // stale global revision from an ordinary per-slot conflict before showing any result.
+    for(let i=0;i<targets.length;i+=4){
+     const result=await Promise.all(targets.slice(i,i+4).map(async target=>{
+      const key=target.day+":"+target.startMinute+":"+target.endMinute;
+      const request={id,expectedSessionRevision:x.revision,session:{...base(),context:ctx.id,files:pins,
+       offering:x.offering,component:x.component,instructorFile:x.instructorFile,instructor:x.instructor,room:x.room,...target}};
+      let out;
+      try{out=await api("teaching/session/preview-edit",request);}catch(e){if(e instanceof ApiError&&[409,422].includes(e.status))return null;throw e;}
+      pinned(out,p);
+      received(out.publicationAllowed===false&&out.resourceBooking===false&&out.occupiedMinutes===target.endMinute-target.startMinute&&
+       typeof out.capacityUnresolved==="boolean"&&typeof out.eligibilityAvailabilityChecked==="boolean"&&typeof out.occupiedLimitKnown==="boolean"&&
+       out.eligibilityAvailabilityChecked===true&&out.policyTiming!==null&&typeof out.policyTiming==="object");
+      return {key,request,slot:{...target,key,capacityUnresolved:out.capacityUnresolved,occupiedLimitKnown:out.occupiedLimitKnown}};
+     }));
+     for(const row of result)if(row)choices.push(row);
+    }
+    const current=pinned(await api("file/read",{space:p.space,term:p.term,id:p.file}),p);
+    if(current.file?.id!==p.file||current.file.revision!==p.expectedFileRevision||current.file.archived||current.termArchived)throw new ApiError(409);
+    view.checked=targets.length;view.rejected=targets.length-choices.length;view.slots=choices.map(z=>z.slot);
+    movePreview={stamp:p,view,choices};return copy(view);
+   }),
+   cancelMove:()=>{need(!busy);movePreview=null;},
+   commitMove:(id,key)=>run(async()=>{
+    const plan=movePreview;movePreview=null;
+    need(plan?.view.id===id&&JSON.stringify(plan.stamp)===JSON.stringify(writable()),"Recheck the current session");
+    const chosen=plan.choices.find(x=>x.key===key);need(chosen,"Select a server-checked slot");
+    const result=await api("teaching/session/edit",chosen.request),old=chosen.request,slot=old.session;
+    received(result.session?.id===id&&result.session.revision===old.expectedSessionRevision+1&&result.session.state==="draft"&&
+      result.session.day===slot.day&&result.session.startMinute===slot.startMinute&&result.session.endMinute===slot.endMinute&&
+      result.session.instructor===slot.instructor&&result.session.instructorFile===slot.instructorFile&&result.session.room===slot.room&&
+      result.session.offering===slot.offering&&result.session.component===slot.component&&result.session.publicationAllowed===false);
+    return adoptMany(result,slot.files);
+   }),
    editSession:(id,instructor,room,day,start,end)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&!x.locked);await getOffering(x.offering);const input=sessionInput(x.offering,x.component,instructor,room,slot(day,start,end),x);return adoptMany(await api("teaching/session/edit",{id,expectedSessionRevision:x.revision,session:input}),input.files);}),
    changeSession:(id,operation)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&["lock","unlock","cancel"].includes(operation));const o=await getOffering(x.offering),pins=contextPins([x.instructorFile,...o.participants.map(p=>p.file)]);return adoptMany(await api("teaching/session/change",{...base(),context:details.context.id,files:pins,id,expectedSessionRevision:x.revision,operation}),pins);}),
    previewPlan:(offering,newGroups,indices)=>run(()=>previewTargets([{offering,newGroups}],indices)),
