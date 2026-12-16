@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -304,6 +304,33 @@
    createWorkspace:name=>run(async()=>{rootOnly();const v=await api("workspace/create",{name});received(typeof v.id==="string"&&v.id&&typeof v.name==="string"&&v.revision===1);workspaces=[];workspace=null;workspaceAfter=null;terms=[];termAfter=null;membershipPage=null;clearTerm();return {id:v.id,name:v.name,revision:v.revision};}),
    publishTerm:name=>run(async()=>{rootOnly();const v=await api("term/publish",{name});received(typeof v.id==="string"&&v.id&&typeof v.name==="string"&&v.revision===1&&v.archived===false);terms=[];termAfter=null;clearTerm();return {id:v.id,name:v.name,revision:v.revision};}),
    archiveTerm:()=>run(async()=>{rootOnly();need(term&&!term.archived);const before=term,v=await api("term/archive",{term:before.id,expectedRevision:before.revision});received(v.id===before.id&&v.name===before.name&&v.revision===before.revision+1&&v.archived===true);term=copy(v);terms=terms.map(x=>x.id===v.id?copy(v):x);return copy(term);}),
+   legacyPage:(cursor=null)=>run(async()=>{
+    need(session&&!stale);
+    const root=globalRole==="root";
+    const p=root?null:stamp();
+    const scope=root?{}:{space:p.space,term:p.term,file:p.file,expectedRevision:p.expectedRevision};
+    const position=root?cursor:cursor?.after;
+    if(cursor!==null){
+     need(Number.isSafeInteger(position)&&position>=0);
+     if(!root)need(cursor.space===p.space&&cursor.term===p.term&&cursor.file===p.file);
+    }
+    const limit=5;
+    const v=await api(root?"legacy/global/page":"legacy/file/page",{...scope,limit,after:cursor});
+    received(v.historical===true&&Array.isArray(v.items)&&v.items.length<=limit&&
+     (root||!Object.hasOwn(v,"manifest")));
+    let last=position??-1;
+    for(const row of v.items){
+     received(Number.isSafeInteger(row?.ordinal)&&row.ordinal===last+1&&
+      Object.hasOwn(row,"key")&&Object.hasOwn(row,"body"));
+     last=row.ordinal;
+    }
+    const next=v.nextAfter;
+    if(next!==null){
+     received(v.items.length===limit&&(root?next===last:
+      next?.space===p.space&&next.term===p.term&&next.file===p.file&&next.after===last));
+    }
+    return {items:v.items,next};
+   }),
    readMembers:()=>run(()=>loadMembers()),
    nextMembers:()=>run(()=>{const p=currentMembers();need(p?.after);return loadMembers(p.after);}),
    inviteMember:(name,role)=>run(async()=>{const p=membershipScope();need(workspace.role==="root"?["manager","representative"].includes(role):role==="representative");
@@ -449,7 +476,9 @@
       const v=pinned(await api("teaching/sessions",{...p,after,limit:LIMIT}),p);
       received(Array.isArray(v.items)&&v.items.length<=LIMIT);
       for(const row of v.items)if(row.offering===o.id&&row.state==="draft")ids.add(row.instructorFile);
-      received(!v.nextAfter||v.nextAfter!==after&&v.items.length===LIMIT);
+      received(v.context===p.context && (v.nextAfter===null ||
+       typeof v.nextAfter==="string" && v.nextAfter>(after??"") &&
+       v.nextAfter===v.items.at(-1)?.id && v.items.length===LIMIT));
       after=v.nextAfter;
      }while(after);
     }

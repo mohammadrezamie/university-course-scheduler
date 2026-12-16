@@ -73,6 +73,11 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const rc=await browser.newContext({ignoreHTTPSErrors:true}),rp=await rc.newPage();
   try{
    await rp.goto("https://example.invalid/");await visualMatrix(rp,"landing","#welcome","#signin button");await rp.locator("#signin [name=username]").fill("root");await rp.locator("#signin [name=secret]").fill(secret);await rp.locator("#signin button").click();await wait(rp,"ورود موفق");assert.equal(await rp.locator("#root-admin").isVisible(),true);assert.equal(await rp.locator("#file-choice").isVisible(),false);assert.equal(await rp.locator("#details").isVisible(),false);await visualMatrix(rp,"root","#root-admin","#create-workspace button");
+  await rp.locator("#legacy-first").click();
+  await wait(rp,"سوابق خوانده شد");
+  assert.match(await rp.locator("#legacy-count").textContent(),/سابقه‌ای پیدا نشد/);
+  await rp.locator("#legacy-clear").click();
+  assert.equal(await rp.locator("#legacy-count").textContent(),"");
    await submit(rp,"create-workspace",{name:"Synthetic root UI workspace"},"فضا ایجاد شد");await rp.locator("#refresh").click();await wait(rp,"انجام شد");const newSpace=await rp.locator("#spaces option").filter({hasText:"Synthetic root UI workspace"}).getAttribute("value");assert.ok(newSpace);await rp.locator("#spaces").selectOption(newSpace);await wait(rp,"انجام شد");await rp.locator("#history").click();await wait(rp,"تاریخچه خوانده شد");assert.match(await rp.locator("#history-list").textContent(),/createWorkspace/);assert.match(await rp.locator("#history-list").textContent(),/مدیر سامانه/);if(typedDir)assert.equal(await rp.locator("#history-list").getAttribute("data-renderer"),"react");
    await submit(rp,"publish-term",{name:"Synthetic root UI term"},"نیمسال ایجاد شد");await rp.locator("#first-terms").click();await wait(rp,"انجام شد");const rootTerm=await rp.locator("#terms option").filter({hasText:"Synthetic root UI term"}).getAttribute("value");assert.ok(rootTerm);await rp.locator("#terms").selectOption(rootTerm);await wait(rp,"انجام شد");assert.equal(await rp.locator("#details").isVisible(),false);rp.once("dialog",d=>d.accept());await rp.locator("#archive-term").click();await wait(rp,"نیمسال بایگانی شد");
    await submit(rp,"invite-member",{name:"Synthetic delegated UI manager",role:"manager"},"دعوت ایجاد شد");const issued={username:await rp.locator("#one-time-user").inputValue(),invitation:await rp.locator("#one-time-value").inputValue()};assert.ok(issued.username&&issued.invitation);await rp.locator("#dismiss-secret").click();assert.equal(await rp.locator("#one-time-value").inputValue(),"");
@@ -97,6 +102,11 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a,id);assert.match(await a.locator("#courses tr").textContent(),/0/);
   const read=await call("file/read",{space:space.id,term:term.id,id},mgr),stamp={space:space.id,term:term.id,file:id,expectedRevision:read.revision,expectedTermRevision:read.termRevision,expectedFileRevision:read.file.revision};
   const teachers=await call("catalog/page",{stamp,kind:"instructor",limit:10,after:null},mgr);assert.equal(teachers.items.length,1);const demand=await call("demand/page",{stamp,limit:10,after:null},mgr);assert.equal(demand.items[0].requested,0);assert.equal(demand.items[0].demandRevision,2);
+  await a.locator("#legacy-first").click();
+  await wait(a,"سوابق خوانده شد");
+  assert.match(await a.locator("#legacy-count").textContent(),/سابقه‌ای پیدا نشد/);
+  await a.locator("#legacy-clear").click();
+  assert.equal(await a.locator("#legacy-count").textContent(),"");
   // All remaining local operational writes go through the actual browser controls.
   const teacher=teachers.items[0].id;
   await submit(a,"demand",{course,requested:"2"},"تقاضا ثبت شد");

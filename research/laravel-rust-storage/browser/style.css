@@ -35,3 +35,4 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #allocation-parts fieldset { display: grid; gap: .75rem; margin-block: .75rem; }
 #allocation-parts legend, #cohort-summary, #policy-result { overflow-wrap: anywhere; }
 #policy-revision textarea { inline-size: 100%; font: inherit; }
+#legacy-items pre { white-space: pre-wrap; overflow-wrap: anywhere; max-block-size: 24rem; overflow: auto; unicode-bidi: plaintext; }
