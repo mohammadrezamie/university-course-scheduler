@@ -1,5 +1,9 @@
 # Product requirements
 
+## Browser qualification boundary
+
+The synthetic HTTPS proxy explicitly allows scoped commitment read/save routes; authentication, current revisions and server authorization remain mandatory. No production authorization change.
+
 ## Cross-file repair
 
 Discover instructor alternatives across active files in the authorized context, with revision-pinned per-file reads and stable file/instructor identity. Resource changes preserve original timing and component, reject worsening commitments and retain explicit confirmation. No global repair or automatic application.

@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Qualification follow-up
+
+- [ ] Rerun actual HTTPS browser and optimized process with corrected commitment endpoint allowlist. Keep explicit route boundary and log synthetic denied routes for diagnosis; do not broaden production permissions.
+
 ## #168 cross-file repair increment
 
 - [ ] Qualify shared-context instructor reassignment and unrelated-session preservation in actual browser; qualify earlier room/teacher preview denial cases.

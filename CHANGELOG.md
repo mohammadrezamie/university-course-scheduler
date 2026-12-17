@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — browser qualification fix
+
+Added the two explicit commitment endpoints to the actual browser fixture proxy allowlist and visible local route-denial diagnostics. Fixes the identified 404 in predecessor qualification; exact successor CI pending.
+
 ## Unreleased — cross-file resource alternatives
 
 Extended instructor repair discovery to active authorized context files, with individual revision pins, source labels and shared-session browser regression source. Existing preview/write gates retained; exact CI pending.

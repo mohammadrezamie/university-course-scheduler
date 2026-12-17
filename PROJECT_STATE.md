@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## V1 browser qualification blocker correction
+
+Exact head 3db73cc completed 10 successful workflows; Rust candidate process and optimized process failed at commitment read in the actual HTTPS browser journey. The test proxy allowlist omitted both commitment endpoints, so the browser received a local 404 before reaching Rust. Corrected the explicit fixture routes and made rejected paths visible in synthetic diagnostics. Earlier same-run real XLSX/PDF/PNG attachments, encrypted restore, policy and workload checks passed. Successor qualification pending; no claim of release readiness.
+
 ## VC-020 cross-file instructor repair
 
 Weekly-board teacher alternatives now enumerate active files of the authorized teaching context at their individual pinned revisions, preserve file/instructor identity and show file names. Preview/apply retains both instructor-file pins and all participants; no cross-context discovery. Added actual shared-context browser repair source checking unchanged other sessions, timing and component. Aggregate catalog capped at 1000 instructors. Exact CI pending; combined/multi-session repair and upgrade/recovery acceptance remain open.
