@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**#168 browser corrections and integration test source:** Exact predecessor public shell CI 50141591670 failed because login panel remained inert. Corrected portfolio form collection access (`form()` returns controls, not the form element), including read/change paths. Local teacher eligibility editor now accepts multiple courses in one save, preserves existing off-page selections, and auto-preview renders unsatisfied portfolio diagnostics. Actual browser shared-context portfolio save/read/clear regression authored. Fresh CI required; no closure.
+
 **#168 compiler correction:** predecessor combined CI 50140569093 and storage CI 50140569249 failed on `Limits` nested validation (E0277). Use existing validated JSON Value boundary and explicit strict typed decode with 422 rejection. Added authenticated read/save/stale and exact quota preview assertions to existing synthetic planner fixture. Fresh exact-head execution required.
 
 **#168 taxonomy and editor source:** Explicit course category metadata (lab/workshop/project/internship/seminar/fieldwork/other), no inference, omitted metadata preserved; selectable quota categories and custom membership; Persian catalog and portfolio editor, per-quota schedule review, cancellation review and conservative eligibility/subset/commitment warnings. Source authored, exact CI and authenticated UI regression pending. Warnings do not prove general feasibility; no closure or release.

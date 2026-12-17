@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#168 qualification follow-up:** Fix browser form collection misuse after failed public shell run, add multi-course eligibility editing and actual browser portfolio save/read/clear test source. Await exact-head build/browser/recovery qualification; complex contradictions remain bounded diagnostics.
+
 **#168 CI:** predecessor compile error E0277 corrected at JSON request boundary; added authenticated read/save/stale and quota preview test source. Do not claim green until exact successor CI completes.
 
 **#168 follow-up:** Taxonomy and Persian portfolio editor source staged, plus cancellation review and conservative save warnings. Remaining: exact build/CI, migration inventory reconciliation, end-to-end browser/HTTP regression, full constraint infeasibility diagnostics, UI polish and integration. Keep open.

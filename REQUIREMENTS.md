@@ -1,5 +1,7 @@
 # Product requirements
 
+**#168 eligibility input:** Local manager must be able to select multiple eligible course identities together; existing off-page links remain visible and must never be silently dropped by the editor. Show unsatisfied hard portfolio quotas directly in preview, even if no applicable proposal exists.
+
 **#168 explicit classification:** Store confirmed teaching categories independently of credit shape and name; preserve existing categories on older-client edits, allow multiple tags and explicit clearing. Missing category never matches a named category. Expose editable quota rows, fixed bounds, course/group metrics and review after cancellation. Surface provable subset and eligibility contradictions, not a claim of complete feasibility.
 
 **#168 composite workload requirement:** Support simultaneous exact/min/max/range counts by exact fractional credit, theory/practical/mixed shape, explicit course membership and explicit catalog categories such as lab/workshop/project (never infer from title or practical credits). Distinguish hard limits and advisory preferences, distinct courses and physical groups; allow intersecting filters and independent overlapping quotas, plus global course/group/credit/time limits. Warn about contradictions and unfulfilled hard minima; no silent relaxation. Full manager UI, manual/automatic/repair/cancellation diagnostics, migration and recovery required.

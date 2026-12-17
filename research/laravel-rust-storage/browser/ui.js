@@ -31,6 +31,10 @@
     host.append(line);
    }
   }
+  if(s.preview?.teachingChoicesSatisfied===false){
+   const warning=document.createElement("p");warning.setAttribute("role","alert");warning.textContent="شرایط الزامی سبد تدریس تأمین نشده‌اند؛ اعمال خودکار مجاز نیست.";host.append(warning);
+   for(const x of s.preview.teachingChoices||[]){if(x.satisfied)continue;const line=document.createElement("p");line.textContent=(s.details.instructors.find(i=>i.id===x.instructor)?.name||x.instructor)+" — کمبود "+x.deficit+"، اضافه "+x.excess;host.append(line);for(const q of x.quotas||[]){if(q.advisory||!(q.deficit||q.excess))continue;const p=document.createElement("p");p.textContent=q.label+": کمبود "+q.deficit+"، اضافه "+q.excess;host.append(p);}}
+  }
   if(s.preview)diag.textContent=JSON.stringify({selectedRank:p?.rank??null,selectedUnassigned:p?.unassignedTargets??null,bestProposalOutcomes:s.preview.bestProposalOutcomes,targets:s.preview.targets},null,2);
   if(p){
    const rows=p.assignments.map(a=>[[...s.details.offerings,...s.batchPicks].find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / ")||"گروه انتخاب‌شده",s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name||("استاد پرونده "+a.assignment.instructorFile.slice(0,8)+" · "+a.assignment.instructor.slice(0,8)),s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name||"اتاق نامشخص",days[a.assignment.slot.day]||"روز نامشخص",clock(a.assignment.slot.startMinute)+" – "+clock(a.assignment.slot.endMinute)]);
@@ -209,7 +213,12 @@
  $("repair-apply").onclick=()=>act(()=>c.applyRepair(),"اصلاح چند جلسه ثبت شد",()=>c.loadMoveBoard());
  $("repair-clear").onclick=()=>{if(!running){$("repair-rows").replaceChildren();invalidateRepair();$("repair-choice").focus();}};
  function renderPlanning(s){const d=s.details,ok=!!d&&!s.file.archived&&!s.term.archived,local=ok&&d.context?.files.length===1&&d.context.files[0].file===s.file.id,o=s.selectedOffering;
-  for(const id of ["evaluation","new-offering","teacher-rule","teaching-policy"])opts(form(id).course,d?.courses||[]);
+  for(const id of ["evaluation","new-offering","teaching-policy"])opts(form(id).course,d?.courses||[]);
+  const localCourses=form("teacher-rule").course, selectedCourses=new Set(Array.from(localCourses.selectedOptions,o=>o.value));
+  const localRule=s.rule?.instructor===form("teacher-rule").instructor.value&&ruleKey===s.rule?.instructor?s.rule.record:null;
+  const localItems=new Map((d?.courses||[]).map(x=>[x.id,x.name]));
+  for(const [f,id] of localRule?.eligible||[])if(f===s.file?.id&&!localItems.has(id))localItems.set(id,"درس ثبت‌شده خارج از صفحه جاری · "+id);
+  localCourses.replaceChildren();for(const [id,name] of localItems){const o=new Option(name,id);o.selected=selectedCourses.has(id);localCourses.add(o);}
   for(const id of ["evaluation","teacher-rule","edit-session"])opts(form(id).instructor,d?.instructors||[]);
   renderOptions(s);
   for(const id of ["manual-session","edit-session"])opts(form(id).room,d?.context?.rooms||[]);
@@ -313,7 +322,7 @@
   const choiceForm=form("choice-form"),choiceEd=s.choiceEditor;
   opts(choiceForm.instructor,d?.instructors||[]);setEnabled("choice-form",ok&&!!d.context&&d.context.files.every(x=>!x.archived));
   const choiceReady=!!choiceEd&&choiceEd.instructor===choiceForm.instructor.value&&ok&&!!d.context&&d.context.files.every(x=>!x.archived);
-  for(const x of Array.from(choiceForm.elements))if(x!==choiceForm.instructor&&x!==$("choice-read"))x.disabled=!choiceReady;
+  for(const x of Array.from(choiceForm))if(x!==choiceForm.instructor&&x!==$("choice-read"))x.disabled=!choiceReady;
   if(!choiceReady){$("choice-rows").replaceChildren();choiceForm.confirm.checked=false;}
   const choiceReport=$("choice-current");choiceReport.replaceChildren();
   for(const item of d?.teachingChoiceReview||[]){const line=document.createElement("p");line.textContent=(d.instructors.find(x=>x.id===item.instructor)?.name||item.instructor)+" — "+item.assignedCourses+" درس، "+item.assignedGroups+" گروه؛ کمبود "+item.deficit+"، اضافه "+item.excess;if(!item.satisfied)line.setAttribute("role","alert");choiceReport.append(line);for(const q of item.quotas||[]){const p=document.createElement("p");p.textContent=q.label+": "+q.assigned+"؛ کمبود "+q.deficit+"، اضافه "+q.excess+(q.advisory?" (ترجیحی)":" (الزامی)");choiceReport.append(p);}}
@@ -703,8 +712,8 @@
   field("kind","ساختار درس",s.kind,[["","همه"],["theory","نظری"],["practical","عملی"],["mixed","نظری–عملی"]]);field("category","دسته رسمی",s.category,[["","همه"],...choiceCategories]);field("members","درس‌های مشخص (اختیاری)",(s.members||[]).map(x=>JSON.stringify(x)),ed.courses.map(x=>[JSON.stringify([x.file,x.course]),x.name+(x.eligible?"":" (دیگر مجاز نیست)")]),true);
   field("unit","نوع شمارش",q.unit||"courses",[["courses","عنوان درس"],["groups","گروه"]]);field("min","حداقل",q.min);field("max","حداکثر",q.max);field("advisory","نوع شرط",q.advisory?"yes":"no",[["no","الزامی"],["yes","ترجیحی"]]);const remove=document.createElement("button");remove.type="button";remove.textContent="حذف شرط";remove.onclick=()=>{row.remove();form("choice-form").confirm.checked=false;};row.append(remove);$("choice-rows").append(row);
  }
- $("choice-read").onclick=()=>act(async()=>{const f=form("choice-form"),ed=await c.readChoices(f.instructor.value);for(const k of choiceFields)f.elements[k].value=ed.limits[k]??"";$("choice-rows").replaceChildren();for(const q of ed.limits.quotas)addChoiceRow(q);f.confirm.checked=false;}, "سبد استاد خوانده شد");
- form("choice-form").instructor.onchange=()=>{const f=form("choice-form");for(const k of choiceFields)f.elements[k].value="";$("choice-rows").replaceChildren();f.confirm.checked=false;render();};
+ $("choice-read").onclick=()=>act(async()=>{const f=form("choice-form"),ed=await c.readChoices(f.instructor.value);for(const k of choiceFields)f[k].value=ed.limits[k]??"";$("choice-rows").replaceChildren();for(const q of ed.limits.quotas)addChoiceRow(q);f.confirm.checked=false;}, "سبد استاد خوانده شد");
+ form("choice-form").instructor.onchange=()=>{const f=form("choice-form");for(const k of choiceFields)f[k].value="";$("choice-rows").replaceChildren();f.confirm.checked=false;render();};
  $("choice-add").onclick=()=>{addChoiceRow();form("choice-form").confirm.checked=false;};
  submit("choice-form",(v,f)=>act(async()=>{if(!f.confirm.checked)throw Error("Confirm choice changes");const number=x=>String(x??"").trim()===""?null:bound(String(x),100),credit=x=>String(x??"").trim()===""?null:credits100(x);
   const quotas=Array.from($("choice-rows").children,row=>{const get=k=>row.querySelector('[data-choice="'+k+'"]'),val=k=>get(k).value;return {label:val("label").trim(),selector:{total100:credit(val("total100")),theory100:credit(val("theory100")),practical100:credit(val("practical100")),kind:val("kind")||null,category:val("category")||null,members:Array.from(get("members").selectedOptions,o=>JSON.parse(o.value))},unit:val("unit"),min:number(val("min")),max:number(val("max")),advisory:val("advisory")==="yes"};});
@@ -716,9 +725,9 @@
  form("commitment-form").course.onchange=()=>{showCommitment();render();};
  submit("commitment-form",(v,f)=>act(()=>{const [file,course]=JSON.parse(v.course),count=bound(v.count,100);if(!count||!f.elements.confirm.checked)throw Error("Confirm positive exact count");const lines=String(v.fixed||"").replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).trim().split(/\r?\n/).filter(x=>x.trim());const fixed=lines.map(line=>{const m=/^(\d+)\s+([0-6])\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})$/.exec(line.trim());if(!m)throw Error("Invalid fixed slot");return {group:Number(m[1]),day:Number(m[2]),startMinute:minute(m[3]),endMinute:minute(m[4])};});return c.saveCommitment(v.instructor,file,course,count,fixed);},"تعهد قطعی ثبت شد",true));
  $("commitment-release").onclick=()=>act(()=>{const f=form("commitment-form");if(!f.confirm.checked)throw Error("Confirm explicit release");const [file,course]=JSON.parse(f.course.value);return c.saveCommitment(f.instructor.value,file,course,0,[]);},"تعهد آزاد شد",true);
- form("teacher-rule").instructor.onchange=()=>{ruleKey=null;$("rule-save").disabled=true;$("rule-result").textContent="";};
- $("rule-read").onclick=()=>act(async()=>{const e=form("teacher-rule"),v=await c.readRule(e.instructor.value);ruleKey=e.instructor.value;if(v.record){const a=v.record.availability;if(v.record.eligible.length!==1||a.length<1||a.length>2||a.length===2&&(a[0][1]!==a[1][1]||a[0][2]!==a[1][2])){ruleKey=null;throw Error("Use complete rule editor");}e.course.value=v.record.eligible[0][1];if(a.length){e.day.value=String(a[0][0]);e.start.value=clock(a[0][1]);e.end.value=clock(a[0][2]);}e.day2.value=a.length===2?String(a[1][0]):"";e.cap.value=v.record.maxOccupiedMinutes??"";}},"شرایط خوانده شد");
- submit("teacher-rule",v=>act(()=>c.saveRule(v.instructor,v.course,windows(v),bound(v.cap,10080)),"شرایط ثبت شد",true));
+ form("teacher-rule").instructor.onchange=()=>{for(const o of form("teacher-rule").course.options)o.selected=false;ruleKey=null;$("rule-save").disabled=true;$("rule-result").textContent="";};
+ $("rule-read").onclick=()=>act(async()=>{const e=form("teacher-rule"),v=await c.readRule(e.instructor.value);ruleKey=e.instructor.value;if(v.record){const a=v.record.availability;if(v.record.eligible.some(([f])=>f!==c.state().file.id)||a.length<1||a.length>2||a.length===2&&(a[0][1]!==a[1][1]||a[0][2]!==a[1][2])){ruleKey=null;throw Error("Use complete rule editor");}const ids=new Set(v.record.eligible.map(([,id])=>id));for(const id of ids)if(!Array.from(e.course.options).some(o=>o.value===id))e.course.add(new Option("درس ثبت‌شده خارج از صفحه جاری · "+id,id));for(const o of e.course.options)o.selected=ids.has(o.value);if(a.length){e.day.value=String(a[0][0]);e.start.value=clock(a[0][1]);e.end.value=clock(a[0][2]);}e.day2.value=a.length===2?String(a[1][0]):"";e.cap.value=v.record.maxOccupiedMinutes??"";}},"شرایط خوانده شد");
+ submit("teacher-rule",(v,f)=>act(()=>c.saveRule(v.instructor,Array.from(f.elements.course.selectedOptions,o=>o.value),windows(v),bound(v.cap,10080)),"شرایط ثبت شد",true));
  submit("teaching-policy",(v,f)=>act(()=>c.savePolicy(v.course,v.reference,bound(v.theory,1440),bound(v.practical,1440),bound(v.gap,1440),[{day:Number(v.day),startMinute:minute(v.start)},...(v.day2!==""?[{day:Number(v.day2),startMinute:minute(v.start2)}]:[])],bound(v.minimum,100),f.elements.knownCap.checked),"الگو ثبت شد",true));
  function renderOptions(s){
   const page=s.manualPage,d=s.details,o=s.selectedOffering;

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — portfolio browser corrections
+
+- Fix form control collection usage, support multiple eligible courses in local rules, expose hard quota preview warnings, and add actual browser journey test source. Predecessor public shell failed; successor evidence pending.
+
 ## Unreleased — portfolio request validation correction
 
 - Correct Laravel Rust nested validation incompatibility using validated JSON input and strict typed decoding. Extend existing authenticated planner fixture with choice save, stale write and quota preview assertions. Fresh CI pending.
