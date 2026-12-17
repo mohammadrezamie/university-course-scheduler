@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — dense synthetic PDF print qualification candidate
+
+- Added a separate 54-class synthetic print fixture and hosted Chromium/Poppler qualification: A4 landscape page sizes, bounded multipage output, course and instructor markers, text bounding boxes, Estedad font and education-only notes. Tests not yet executed at authoring; actual visual/print inspection and final integrated CI remain pending. No runtime package dependency, real data or release action.
+
 ## Unreleased — printable PDF candidate (#157)
 
 Added education/student PDF format selection, local branded print rendering and browser download buttons; added synthetic attachment and client regression cases. Exact CI and visual/print inspection pending. No schema or deployment changes.
