@@ -3,7 +3,6 @@
 // persistence, finalization or rollback API. No external enrollment writes.
 const {educationModel,studentModel}=require("./scoped-export-bridge");
 const PHASES=["main","supplementary","addDrop"], MAX_ROUNDS=1000;
-const own=(v,k)=>Object.hasOwn(v,k);
 const id=v=>typeof v==="string"&&v.length>0&&v.length<=250;
 const integer=v=>Number.isSafeInteger(v)&&v>0;
 const fail=msg=>{throw new Error(msg);};
@@ -14,12 +13,6 @@ const sorted=(a,key)=>a.slice().sort((x,y)=>{const p=key(x),q=key(y);return p<q?
 const pair=p=>JSON.stringify([p.file,p.course]);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const fields=(v,keys)=>Object.fromEntries(keys.map(k=>[k,text(v?.[k])]));
-function unique(items,key,max){
- if(!Array.isArray(items)||items.length>max)fail("Invalid bounded collection");
- const out=new Map();
- for(const x of items){const k=key(x);if(!id(k)||out.has(k))fail("Duplicate or invalid stable identity");out.set(k,x);}
- return out;
-}
 // Configuration is ordered explicitly; dates are optional metadata, not an
 // automatic trigger. Stable IDs, not editable labels, identify each round.
 function registrationRounds(rounds){
@@ -61,7 +54,7 @@ function sessionData(x,o,education){
  return {offering:o.id,groupNumber:text(o.groupNumber),component:text(x.component),day:number(x.day),startMinute:number(x.startMinute),endMinute:number(x.endMinute),instructor:text(x.instructor),room:text(x.room),
   courses:sorted(x.courses.map(p=>participation(parts.get(pair(p)),education)),pair),
   coverageUnknown:bool(x.coverageUnknown),
-  teachingSegments:Array.isArray(x.teachingSegments)?x.teachingSegments.map(t=>({startMinute:number(t.startMinute),endMinute:number(t.endMinute)})):null,
+  teachingSegments:Array.isArray(x.teachingSegments)?x.teachingSegments.map(t=>({startMinute:number(t.startMinute),endMinute:number(t.endMinute),kind:text(t.kind)})):null,
   teachingMinutes:number(x.teachingMinutes),...(education?fields(x.details,["givenName","familyName"]):{})};
 }
 function externalData(e,education){
