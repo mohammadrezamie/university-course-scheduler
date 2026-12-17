@@ -1,5 +1,8 @@
 name: Synthetic dense PDF print acceptance
 on:
+  push:
+    branches:
+      - validation/vc019-dense-pdf-acceptance
   pull_request:
     paths:
       - 'tests/scoped-dense-pdf-acceptance.cjs'
