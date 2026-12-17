@@ -467,9 +467,26 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#edit-rule [name=confirm]").check();await submit(a,"edit-rule",{cap:"300"},"اصلاح شرایط ثبت شد");
   const corrected=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),newRule=(await call("teaching/rules/read",{...ruleAt,expectedRevision:corrected.revision},mgr)).rules;
   assert.deepEqual(newRule.eligible,oldRule.eligible);assert.deepEqual(newRule.availability,oldRule.availability);assert.equal(newRule.maxOccupiedMinutes,300);
+  // Actual browser: record a deliberately unmet commitment, observe current-schedule
+  // review, then explicitly release it before the unrelated file-pagination fixture.
+  await a.locator("#commitment-form [name=instructor]").selectOption(ti);
+  await a.locator("#commitment-read").click();await wait(a,"تعهدات استاد خوانده شد");
+  await a.locator("#commitment-form [name=course]").selectOption({index:1});
+  await a.locator("#commitment-form [name=count]").fill("9");
+  await a.locator("#commitment-form [name=confirm]").check();
+  await a.locator("#commitment-save").click();await wait(a,"تعهد قطعی ثبت شد");
+  await a.locator("#commitment-current").filter({hasText:"تعهدات نیازمند اصلاح: 1"}).waitFor();
+  await a.locator("#commitment-form [name=instructor]").selectOption(ti);
+  await a.locator("#commitment-read").click();await wait(a,"تعهدات استاد خوانده شد");
+  await a.locator("#commitment-form [name=course]").selectOption({index:1});
+  assert.equal(await a.locator("#commitment-form [name=count]").inputValue(),"9");
+  await a.locator("#commitment-form [name=confirm]").check();await a.locator("#commitment-release").click();await wait(a,"تعهد آزاد شد");
+  await a.locator("#commitment-current").filter({hasText:"تمام تعهدات ثبت‌شده"}).waitFor();
+  const afterCommitment=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr);
+  assert.equal(afterCommitment.revision,corrected.revision+2);
   // Actual HTTP fixture: more than 200 additional files, traverse every revision-pinned page,
   // then return to the previous page, filter a Persian/mixed-script name and verify a stale cursor.
-  let listRev=corrected.revision;
+  let listRev=afterCommitment.revision;
   const created=new Set();for(let i=0;i<205;i++){const v=await call("file/create",{space:space.id,term:term.id,expectedRevision:listRev,expectedTermRevision:corrected.termRevision,name:"پرونده مصنوعی "+String(i).padStart(3,"0")+" کد"},mgr);listRev=v.revision;created.add(v.file.id);}
   await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a);
   const seen=new Set(),pageIDs=()=>a.locator("#files option").evaluateAll(xs=>xs.map(x=>x.value).filter(Boolean));let pages=0,prior=[];

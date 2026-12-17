@@ -239,7 +239,7 @@
   for(const k of scoreIds)form("evaluation")[k].disabled=!ok||!ek||ek!==evalKey;
   const cf=form("commitment-form"),ce=s.commitmentEditor;
   opts(cf.instructor,d?.instructors||[]);setEnabled("commitment-form",ok&&!!d.context&&d.context.files.every(x=>!x.archived));
-  const loadedCommitment=!!ce&&ce.instructor===cf.instructor.value&&ok;
+  const loadedCommitment=!!ce&&ce.instructor===cf.instructor.value&&ok&&!!d.context&&d.context.files.every(x=>!x.archived);
   if(loadedCommitment)opts(cf.course,ce.courses.map(x=>({id:JSON.stringify([x.file,x.course]),name:x.name+" · "+x.file.slice(0,8)+(x.eligible?"":" (دیگر مجاز نیست)")})));else cf.course.replaceChildren(new Option("ابتدا تعهدات استاد را بخوانید",""));
   const selectedCommitment=loadedCommitment&&!!cf.course.value;
   for(const field of [cf.course,cf.count,cf.fixed,cf.confirm,$("commitment-save")])field.disabled=!loadedCommitment;
