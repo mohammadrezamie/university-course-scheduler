@@ -1,5 +1,11 @@
 # Product requirements
 
+## Live activation scope v2
+
+A future live release scope MUST bind the exact source commit and release archive; runtime binary and manifest; renderer archive and manifest; reverse-proxy configuration; service unit; TLS policy; host security profile; origin; fresh store identity and schema; backup and recovery policies; real-intake scope; academic policy; migration plan; and compatible rollback plan. Each SHA-256 identity MUST match an independently retained trusted identity, and the canonical complete scope digest MUST be covered by the signed review journal. Missing, zero, substituted, legacy-v1, synthetic or publication-enabled scope data MUST fail closed. Scope validation alone MUST never authorize transfer or activation.
+
+
+
 ## Signed review-journal regressions wired into hosted CI — exact-head qualification pending
 
 The Runtime-only contract workflow now runs the three dedicated off-host review-journal suites on the pinned Node 26.15.0 runner: `tests/review-gates.test.cjs`, `tests/checkpoint-cli.test.cjs`, and `tests/review-status-matrix.test.cjs`. Their paths are also included in the pull-request trigger filter, so a change to any suite cannot silently skip this required gate. The existing CI command already runs the admission-preflight and workflow-concurrency contracts.

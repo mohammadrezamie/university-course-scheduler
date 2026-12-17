@@ -1,5 +1,14 @@
 # Roadmap — active work only
 
+## Live activation scope v2 — implementation added; exact-head CI pending
+
+- [x] Expand the canonical off-host scope contract to bind runtime binary/manifest, renderer, proxy, service/TLS/host profile, store schema, backup/recovery, intake/academic policy, migration and rollback identities.
+- [x] Add refusal tests for every independent identity, legacy v1, zero/missing digests, cross-profile substitution, malformed UTF-8, duplicate keys and noncanonical JSON.
+- [ ] Pass the updated exact-head Runtime-only contract and five synthetic qualification workflows.
+- [ ] Build a distinct live runtime/store and production receiver; add startup and ongoing revocation enforcement, then qualify migration, encrypted backup, recovery and compatible rollback. No host action or activation is implied by this scope-contract change.
+
+
+
 ## Signed review-journal regressions wired into hosted CI — exact-head qualification pending
 
 The Runtime-only contract workflow now runs the three dedicated off-host review-journal suites on the pinned Node 26.15.0 runner: `tests/review-gates.test.cjs`, `tests/checkpoint-cli.test.cjs`, and `tests/review-status-matrix.test.cjs`. Their paths are also included in the pull-request trigger filter, so a change to any suite cannot silently skip this required gate. The existing CI command already runs the admission-preflight and workflow-concurrency contracts.

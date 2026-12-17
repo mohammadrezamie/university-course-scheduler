@@ -8,18 +8,21 @@ const crypto = require("node:crypto");
 const { authorities, signedBytes, initializeCheckpoint, journal } = require("../scripts/review-gates.cjs");
 const { checkAdmission, requiredWorkflowPaths, workflowContracts,
   expectedArtifacts } = require("../scripts/cd-admission-preflight.cjs");
+const { identities } = require("../scripts/live-activation-scope.cjs");
 
 const now = 2000000000;
-const scope = { schema: "vahedchi-activation-scope-v1", mode: "live", commit: "a".repeat(40),
-  archiveSha256: "b".repeat(64), rendererArchiveSha256: "c".repeat(64),
-  rendererManifestSha256: "d".repeat(64), origin: "https://vahedchi.ir", storeId: "e".repeat(32),
-  realIntakeScopeSha256: "1".repeat(64), academicPolicySha256: "2".repeat(64),
-  migrationPlanSha256: "3".repeat(64), rollbackPlanSha256: "4".repeat(64), officialPublication: false };
+const scope = { schema: "vahedchi-activation-scope-v2", mode: "live", commit: "a".repeat(40),
+  archiveSha256: "b".repeat(64), runtimeBinarySha256: "c".repeat(64), runtimeManifestSha256: "d".repeat(64),
+  rendererArchiveSha256: "e".repeat(64), rendererManifestSha256: "f".repeat(64),
+  proxyConfigSha256: "1".repeat(64), serviceUnitSha256: "2".repeat(64), tlsPolicySha256: "3".repeat(64),
+  hostProfileSha256: "4".repeat(64), origin: "https://vahedchi.ir", storeId: "5".repeat(32),
+  storeSchemaSha256: "6".repeat(64), backupPolicySha256: "7".repeat(64), recoveryPlanSha256: "8".repeat(64),
+  realIntakeScopeSha256: "9".repeat(64), academicPolicySha256: "a".repeat(64),
+  migrationPlanSha256: "c".repeat(64), rollbackPlanSha256: "d".repeat(64), officialPublication: false };
 const rawScope = Buffer.from(JSON.stringify(scope) + "\n");
 const scopeSha256 = crypto.createHash("sha256").update(rawScope).digest("hex");
 const expected = { commit: scope.commit, archiveSha256: scope.archiveSha256, scopeSha256 };
-const trustedScope = { ...expected, rendererArchiveSha256: scope.rendererArchiveSha256,
-  rendererManifestSha256: scope.rendererManifestSha256, origin: scope.origin, storeId: scope.storeId };
+const trustedScope = { ...Object.fromEntries(identities.map(key => [key, scope[key]])), scopeSha256 };
 const repo = { full_name: "mohammadrezamie/university-course-scheduler" };
 const ciEvidence = requiredWorkflowPaths.map((workflow, i) => {
   const id = i + 1;

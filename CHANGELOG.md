@@ -1,5 +1,11 @@
 # Changelog
 
+## Live activation scope v2 identity binding
+
+Strengthen the off-host live activation scope to bind the runtime executable/manifest, renderer, proxy, service unit, TLS and host profile, fresh store schema, backup/recovery policy, real-intake scope, academic policy, migration and rollback identities to independently held digests. Reject legacy v1 and incomplete or substituted scopes. The validator continues to return `activationAllowed=false`; no live runtime, deployment or host behavior is enabled.
+
+
+
 ## Signed review-journal regressions enforced in Runtime-only CI
 
 Run the Ed25519 journal, checkpoint CLI and review-status matrix regression suites in the pinned Runtime-only hosted workflow; trigger the workflow when any suite changes. This closes the missing CI wiring only after exact-head hosted qualification passes. No runtime payload or production deployment behavior changes.

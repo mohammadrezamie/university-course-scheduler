@@ -1,5 +1,21 @@
 # VC-018 release-profile qualification and private decision intake
 
+## Canonical live activation scope v2
+
+The v2 scope is a canonical, newline-terminated JSON object with an exact field set. It binds:
+
+- **Release:** source commit and release archive SHA-256.
+- **Runtime:** executable SHA-256 and exact runtime-manifest SHA-256.
+- **Presentation and ingress:** renderer archive and manifest, reverse-proxy configuration, systemd service unit, TLS policy, and host security profile digests.
+- **State and recovery:** a fresh store ID, store schema digest, backup policy digest, recovery plan digest, migration plan digest, and compatible rollback plan digest.
+- **Governance:** exact origin, real-data intake scope, academic policy, and `officialPublication=false`.
+
+Every identity is repeated in a separately held trusted record and must match exactly. The complete canonical scope digest is the value covered by each role-specific Ed25519 review decision and the independently retained journal checkpoint. The v1 schema is rejected rather than silently interpreted under the stronger v2 contract.
+
+This module remains an off-host identity validator only. It does not prove that the referenced artifacts or host files exist, does not create production identities, and does not authorize transfer or activation. `activationAllowed` remains false until a separately reviewed live runtime, startup/revocation enforcement, receiver, migration/recovery/rollback and protected owner/operator approvals exist.
+
+
+
 ## Signed review-journal regressions wired into hosted CI — exact-head qualification pending
 
 The Runtime-only contract workflow now runs the three dedicated off-host review-journal suites on the pinned Node 26.15.0 runner: `tests/review-gates.test.cjs`, `tests/checkpoint-cli.test.cjs`, and `tests/review-status-matrix.test.cjs`. Their paths are also included in the pull-request trigger filter, so a change to any suite cannot silently skip this required gate. The existing CI command already runs the admission-preflight and workflow-concurrency contracts.

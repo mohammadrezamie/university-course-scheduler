@@ -1,5 +1,13 @@
 # Project state — current authoritative handoff
 
+## Live activation scope v2 — implementation added; exact-head CI pending
+
+The off-host live-scope contract now requires independent identities for the exact release archive, runtime executable and runtime manifest, renderer archive and manifest, proxy configuration, service unit, TLS policy, host security profile, store schema, backup policy, recovery plan, real-intake scope, academic policy, migration plan and rollback plan. The exact origin, store ID and source commit are also bound. Every identity must match a separately held trusted record, and the canonical scope digest is the value signed by the review authorities.
+
+The validator rejects the earlier v1 shape, missing/zero digests, synthetic mode, public publication, substituted runtime/renderer identities, noncanonical JSON and untrusted fields. It still returns `activationAllowed=false`: this is a stronger identity contract, not a live runtime, deployment receiver, startup guard or authorization. No production identities, keys, private decisions, host data or real records are present in GitHub. Local Node regression: 4/4 scope-contract suites passed; exact-head hosted qualification is pending.
+
+
+
 ## Signed review-journal regressions wired into hosted CI — exact-head qualification pending
 
 The Runtime-only contract workflow now runs the three dedicated off-host review-journal suites on the pinned Node 26.15.0 runner: `tests/review-gates.test.cjs`, `tests/checkpoint-cli.test.cjs`, and `tests/review-status-matrix.test.cjs`. Their paths are also included in the pull-request trigger filter, so a change to any suite cannot silently skip this required gate. The existing CI command already runs the admission-preflight and workflow-concurrency contracts.
