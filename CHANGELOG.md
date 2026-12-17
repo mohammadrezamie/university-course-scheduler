@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — stopped live backup and isolated recovery inspection
+
+Add guarded stopped-store encrypted capture and fresh isolated restore inspection with exact byte readback and internal schema/domain checks. No overwrite or startup receipts. Existing rehearsal size cap preserved; native CI pending.
+
 ## Unreleased — manual permit pin and stopped session retirement
 
 Add fixed root-owned bounded manual permit and exact pin revalidation; share stopped-store checks with transactional session retirement and deny on revocation. Native negative and rollback test source added. Prior three exact heads fully green; successor CI pending. No CLI, listener or production activation.

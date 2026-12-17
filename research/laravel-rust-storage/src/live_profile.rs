@@ -651,6 +651,124 @@ async fn prepare_live_startup_inner(dir:&Path,scope:&MatchedScope,mut check:impl
     Ok(preparation)
 }
 
+/// Read a stopped, single-link private SQLite file without following an
+/// untrusted identity replacement. This is bounded by the existing envelope
+/// rehearsal limit; production capacity must be independently qualified.
+fn read_live_snapshot(path:&Path)->io::Result<Vec<u8>> {
+    let before=private_regular(path)?;
+    require(before.len()>=100 && before.len()<=MAX_DB as u64)?;
+    let mut file=File::open(path)?;
+    let opened=file.metadata()?;
+    require(opened.dev()==before.dev() && opened.ino()==before.ino())?;
+    let mut bytes=Vec::new();
+    (&mut file).take(MAX_DB as u64+1).read_to_end(&mut bytes)?;
+    let after=file.metadata()?;
+    let current=private_regular(path)?;
+    require(bytes.len() as u64==before.len() && after.len()==before.len()
+        && after.dev()==before.dev() && after.ino()==before.ino()
+        && after.nlink()==1 && after.uid()==before.uid() && after.mode()==before.mode()
+        && after.mtime()==before.mtime() && after.mtime_nsec()==before.mtime_nsec()
+        && after.ctime()==before.ctime() && after.ctime_nsec()==before.ctime_nsec()
+        && current.dev()==after.dev() && current.ino()==after.ino()
+        && current.len()==after.len() && current.mtime()==after.mtime()
+        && current.mtime_nsec()==after.mtime_nsec() && current.ctime()==after.ctime()
+        && current.ctime_nsec()==after.ctime_nsec())?;
+    Ok(bytes)
+}
+fn no_live_sidecars(dir:&Path)->io::Result<()> {
+    for name in ["live.sqlite-wal","live.sqlite-shm","live.sqlite-journal"] {
+        match fs::symlink_metadata(dir.join(name)) {
+            Err(e) if e.kind()==io::ErrorKind::NotFound=>{},
+            _=>return Err(refused()),
+        }
+    }
+    Ok(())
+}
+async fn verify_stopped_snapshot(dir:&Path,scope:&MatchedScope)->laravel::Result<()> {
+    no_live_sidecars(dir)?;
+    let app=offline_live_app(dir,true);
+    app.boot().await?;
+    let conn=crate::connection(&app).await?;
+    let result=conn.transaction(async |tx|{
+        laravel::abort_unless(tx.query("PRAGMA query_only").scalar::<i64>().await?==Some(1),409)?;
+        check_live_startup_tx(tx,scope).await?;
+        Ok::<_,laravel::Error>(())
+    }).await;
+    conn.close().await;drop(app);
+    result?;
+    no_live_sidecars(dir)?;
+    Ok(())
+}
+/// Capture a consistent stopped store into an authenticated encrypted
+/// envelope, under the same exact manual authorization and writer lock.
+/// The caller must protect the key and durably publish the encrypted result
+/// outside the runtime directory; no plaintext export is returned.
+pub async fn capture_stopped_live_backup(dir:&Path,scope:&MatchedScope,guard:&ManualActivationGuard,key:&[u8;32])->laravel::Result<String> {
+    capture_stopped_live_backup_inner(dir,scope,key,||guard.check(scope)).await
+}
+async fn capture_stopped_live_backup_inner(dir:&Path,scope:&MatchedScope,key:&[u8;32],mut check:impl FnMut()->io::Result<()>)->laravel::Result<String> {
+    require(key.iter().any(|b|*b!=0))?;
+    check()?;
+    let _lock=lock_initialized_live_store(dir,scope)?;
+    check()?;
+    let path=dir.join("live.sqlite");
+    let bytes=read_live_snapshot(&path)?;
+    verify_stopped_snapshot(dir,scope).await?;
+    laravel::abort_unless(read_live_snapshot(&path)?==bytes,409)?;
+    check()?;
+    let encrypted=encode_live_backup(key,scope,bytes.clone())?;
+    laravel::abort_unless(decode_live_backup(key,scope,&encrypted)?==bytes,409)?;
+    check()?;
+    Ok(encrypted)
+}
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+pub struct LiveRecoveryInspection {
+    schema:&'static str,
+    store_id:String,
+    scope_sha256:String,
+    database_sha256:String,
+    bytes:usize,
+    activation_allowed:bool,
+    official_publication:bool,
+}
+/// Authenticate and restore only into an exclusive new private inspection
+/// directory. Never overwrite a runtime store, recreate startup receipts,
+/// reopen writes, or authorize promotion. The caller must choose an isolated
+/// recovery location and separately approve reconciliation/promotion.
+pub async fn inspect_live_recovery_copy(dir:&Path,scope:&MatchedScope,guard:&ManualActivationGuard,key:&[u8;32],encrypted:&str)->laravel::Result<LiveRecoveryInspection> {
+    inspect_live_recovery_copy_inner(dir,scope,key,encrypted,||guard.check(scope)).await
+}
+async fn inspect_live_recovery_copy_inner(dir:&Path,scope:&MatchedScope,key:&[u8;32],encrypted:&str,mut check:impl FnMut()->io::Result<()>)->laravel::Result<LiveRecoveryInspection> {
+    require(key.iter().any(|b|*b!=0))?;
+    check()?;
+    verify_running_binary(scope)?;
+    let bytes=decode_live_backup(key,scope,encrypted)?;
+    require(dir.is_absolute() && dir.file_name().is_some())?;
+    let parent=dir.parent().ok_or_else(refused)?;
+    let meta=fs::symlink_metadata(parent)?;
+    require(parent.canonicalize()?==parent && meta.is_dir()
+        && meta.uid()==fs::metadata("/proc/self")?.uid() && meta.mode() & 0o7777==0o700)?;
+    check()?;
+    // Failures consume this path. Never delete or reuse a partial recovery.
+    DirBuilder::new().mode(0o700).create(dir)?;
+    require(dir.canonicalize()?==dir)?;
+    File::open(parent)?.sync_all()?;
+    let path=dir.join("live.sqlite");
+    write_new(&path,&bytes)?;
+    verify_stopped_snapshot(dir,scope).await?;
+    laravel::abort_unless(read_live_snapshot(&path)?==bytes,409)?;
+    check()?;
+    let result=LiveRecoveryInspection{schema:"vahedchi-live-recovery-inspection-v1",
+        store_id:scope.store_id().to_owned(),scope_sha256:scope.scope_sha256().to_owned(),
+        database_sha256:digest(&bytes),bytes:bytes.len(),activation_allowed:false,official_publication:false};
+    write_new(&dir.join("recovery-inspected.json"),&receipt_bytes(&result)?)?;
+    File::open(dir)?.sync_all()?;
+    File::open(parent)?.sync_all()?;
+    check()?;
+    Ok(result)
+}
+
 /// Header discrimination only; not a full SQLite integrity check.
 pub(crate) fn has_live_database_header(bytes: &[u8]) -> bool {
     bytes.len() >= 100 && bytes.starts_with(b"SQLite format 3\0")
@@ -957,6 +1075,25 @@ mod tests {
         let prepared=prepare_live_startup_inner(&dir,&bound,||Ok(())).await?;
         assert_eq!(prepared.retired_sessions,1);assert!(!prepared.activation_allowed);
         assert_eq!(inspect_live_startup(&dir,&bound).await?.session_count,0);
+        let original=fs::read(dir.join("live.sqlite"))?;
+        let key=[7u8;32];
+        let encrypted=capture_stopped_live_backup_inner(&dir,&bound,&key,||Ok(())).await?;
+        assert_eq!(decode_live_backup(&key,&bound,&encrypted)?,original);
+        assert!(capture_stopped_live_backup_inner(&dir,&bound,&[0u8;32],||Ok(())).await.is_err());
+        let mut calls=0;
+        assert!(capture_stopped_live_backup_inner(&dir,&bound,&key,||{calls+=1;require(calls<3)}).await.is_err());
+        assert_eq!(fs::read(dir.join("live.sqlite"))?,original);
+        let restored=parent.path().join("recovery-copy");
+        assert!(inspect_live_recovery_copy_inner(&restored,&bound,&[8u8;32],&encrypted,||Ok(())).await.is_err());
+        assert!(!restored.exists());
+        let inspection=inspect_live_recovery_copy_inner(&restored,&bound,&key,&encrypted,||Ok(())).await?;
+        assert!(!inspection.activation_allowed);assert_eq!(inspection.database_sha256,digest(&original));
+        assert_eq!(fs::read(restored.join("live.sqlite"))?,original);
+        assert!(!restored.join("live-initialized.json").exists());
+        assert!(inspect_live_startup(&restored,&bound).await.is_err());
+        assert!(inspect_live_recovery_copy_inner(&restored,&bound,&key,&encrypted,||Ok(())).await.is_err());
+        assert!(inspect_live_recovery_copy_inner(&dir,&bound,&key,&encrypted,||Ok(())).await.is_err());
+        assert_eq!(fs::read(dir.join("live.sqlite"))?,original);
         // Wrong expected schema must roll back every migration and marker,
         // and the consumed reservation must never be reused.
         spec.store_schema_sha256="9".repeat(64);trusted.store_schema_sha256=spec.store_schema_sha256.clone();

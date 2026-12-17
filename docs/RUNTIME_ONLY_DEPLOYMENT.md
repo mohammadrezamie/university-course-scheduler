@@ -1,5 +1,9 @@
 # Runtime-only deployment contract
 
+## Stopped live backup and isolated recovery inspection
+
+The library captures only the locked stopped live store under a current manual guard. It validates actual schema/journal/domain state read-only, compares stable private bytes, encrypts and verifies the round-trip before returning only the encrypted envelope. Recovery authenticates first and writes exclusively to a fresh private inspection directory, reopens read-only and checks exact internal identity/schema/invariants and byte equality. No existing directory is overwritten; the recovery receipt cannot activate a service, and no startup receipts are recreated. A partial recovery directory is not reusable. The current 8 MiB source limit is a rehearsal bound; independently qualify real-data capacity and durable encrypted off-host publication, key custody, promotion/reconciliation and operator approval before actual recovery. No production operation has occurred.
+
 ## Manual permit and stopped session retirement foundation
 
 For the manual-first path, a separately reviewed root-owned `/etc/vahedchi-live/activation.json` (0640, canonical root-controlled non-writable ancestors, dedicated service read group) binds exact scope, commit, binary, store, independently retained review evidence and an approval window of at most 24 hours. No permit has been created. The library refuses root runtime identity, malformed/noncanonical/expired/withdrawn permit and changes to the pinned bytes. Stopped-store preparation rechecks the permit under the existing writer lock and before committing session retirement; it returns no activation permission. After-commit withdrawal still denies continuation without reviving retired sessions. This is not a host procedure or proof of independent reviews; request-level guard enforcement, held lock across listener lifetime, protected input, live renderer/proxy and recovery remain required. Native CI pending.

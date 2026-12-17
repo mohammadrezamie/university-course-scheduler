@@ -1,5 +1,9 @@
 # Product requirements
 
+## Stopped live recovery
+
+Capture only stopped, locked exact-scope live stores, check domain/schema integrity and unchanged bytes, encrypt with authenticated separate key, verify round-trip. Authenticate before creating a fresh isolated recovery directory; verify actual restored database, never overwrite or issue startup receipts. Production capacity, durable encrypted off-host publication, promotion/reconciliation and operator approval remain separate. Existing bounded rehearsal format is not a production capacity claim.
+
 ## Manual authorization and stopped session retirement
 
 The first-release manual activation decision must be independently reviewed, root-controlled and bound to exact scope, binary, store and review evidence, with canonical bytes and bounded expiry. The non-root runtime must re-read the pinned permit and refuse on removal, change, expiry or withdrawal. Retire previous sessions only in a locked, validated stopped-store transaction; revoke before commit rolls back; a later revocation denies continuation. Preparation remains non-activating. No request-level listener enforcement or cancellation is implied yet.

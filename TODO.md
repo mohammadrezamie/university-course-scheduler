@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Live recovery parallel lane
+
+- [ ] Qualify stopped encrypted capture and isolated recovery inspection against exact #176 successor; merge deliberately with #177 only after both qualify.
+- [ ] Finish protected key/command input, durable encrypted publication, production capacity and authorized recovery promotion/reconciliation; no in-place overwrite or activation.
+
 ## Live runtime authorization preparation
 
 - [x] Exact #174, #175 and #176 prior heads fully green (4/4, 4/4, 6/6).
