@@ -178,8 +178,16 @@ fn run_inner()->io::Result<ExitCode>{
  Ok(ExitCode::SUCCESS)
 }
 pub fn run()->ExitCode{
+ // A separate protected command, never selected through an environment flag.
+ if std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("live-serve")){
+  let result=(||->io::Result<()>{
+   require(std::env::args_os().count()==2 && std::env::var_os("VAHEDCHI_SYNTHETIC_ONLY").is_none())?;
+   runtime()?.block_on(crate::live_profile::operator::run_serve())
+  })();
+  return match result{Ok(())=>ExitCode::SUCCESS,Err(_)=>{eprintln!("Live service refused startup or stopped; check protected custody and reviewed scope.");ExitCode::FAILURE}};
+ }
  // Deliberately separate offline live operator from the synthetic dispatcher.
- // No environment-selected paths, keys, server, migrations or root bootstrap.
+ // No environment-selected paths or keys, and no framework migration CLI.
  if std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("live-offline")){
   let result=(||->io::Result<()>{
    require(std::env::args_os().count()==2 && std::env::var_os("VAHEDCHI_SYNTHETIC_ONLY").is_none())?;

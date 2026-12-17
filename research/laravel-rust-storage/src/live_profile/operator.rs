@@ -1,4 +1,4 @@
-//! Fixed root-controlled offline operator inputs. No listener or activation.
+//! Fixed root-controlled offline and guarded loopback operator inputs.
 use super::*;
 use std::path::PathBuf;
 const ROOT:&str="/etc/vahedchi-live";
@@ -151,6 +151,55 @@ pub(crate) async fn run_offline()->io::Result<String> {
     Ok(output)
 }
 
+// The command never accepts arbitrary paths, ports or approval values from
+// environment or arguments. The fixed root-owned request is separately pinned.
+const LIVE_PORT:u16=18765;
+const MAX_REVIEW:usize=1024*1024;
+#[derive(Serialize,Deserialize)]
+#[serde(rename_all="camelCase",deny_unknown_fields)]
+struct ServeRequest {
+    schema:String, scope_sha256:String, store_dir:PathBuf, port:u16,
+    review_evidence_sha256:String, decision:String, official_publication:bool,
+}
+fn parse_serve_request(raw:&[u8],scope_hash:&str,review_hash:&str)->io::Result<ServeRequest> {
+    require(raw.len()<=MAX_REQUEST)?;
+    let r:ServeRequest=serde_json::from_slice(raw).map_err(|_|refused())?;
+    require(raw==receipt_bytes(&r)?.as_slice() && r.schema=="vahedchi-live-serve-request-v1"
+        && nonzero_hex(scope_hash,64) && r.scope_sha256==scope_hash
+        && nonzero_hex(review_hash,64) && r.review_evidence_sha256==review_hash
+        && absolute_path(&r.store_dir) && r.port==LIVE_PORT
+        && r.decision=="approved" && !r.official_publication)?;
+    Ok(r)
+}
+/// Independent review evidence is intentionally opaque here. Its SHA-256 is
+/// authorized by the exact permit, not by caller-supplied environment values.
+/// Root custody is the operator trust boundary, not a claim that this process
+/// can verify academic review, host security or off-host recovery itself.
+pub(crate) async fn run_serve()->io::Result<()> {
+    let scope_input=PinnedInput::load("scope.json",MAX_SCOPE)?;
+    let trusted_input=PinnedInput::load("trusted.json",MAX_SCOPE)?;
+    let request_input=PinnedInput::load("serve-request.json",MAX_REQUEST)?;
+    let evidence=PinnedInput::load("review-evidence.json",MAX_REVIEW)?;
+    let permit_input=PinnedInput::load("activation.json",MAX_PERMIT as usize)?;
+    let trusted:TrustedIdentities=serde_json::from_slice(&trusted_input.bytes).map_err(|_|refused())?;
+    require(trusted_input.bytes==receipt_bytes(&trusted)?)?;
+    let scope=validate_scope(&scope_input.bytes,&trusted)?;
+    verify_running_binary(&scope)?;
+    validate_manual_permit(&permit_input.bytes,&scope,unix_seconds()?)?;
+    let permit:ManualPermit=serde_json::from_slice(&permit_input.bytes).map_err(|_|refused())?;
+    require(digest(&evidence.bytes)==permit.review_evidence_sha256)?;
+    let request=parse_serve_request(&request_input.bytes,scope.scope_sha256(),&permit.review_evidence_sha256)?;
+    // Use the identical permit identity and bytes, not a second unbound read.
+    let guard=ManualActivationGuard::pin(&permit_input.bytes,
+        permit_input.identity,&scope,unix_seconds()?)?;
+    let custody=move ||->io::Result<()>{
+        scope_input.check()?;trusted_input.check()?;request_input.check()?;
+        evidence.check()?;permit_input.check()?;Ok(())
+    };
+    custody()?;
+    serve_live_inner(&request.store_dir,scope,request.port,guard,custody).await.map_err(|_|refused())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,6 +241,23 @@ mod tests {
         assert!(parse_request(&receipt_bytes(&r)?,&hash).is_ok());
         r.destination=r.envelope.clone();
         assert!(parse_request(&receipt_bytes(&r)?,&hash).is_err());
+        Ok(())
+    }
+    #[test]
+    fn serving_request_is_exact_and_non_public()->io::Result<()> {
+        let scope="a".repeat(64);let evidence="b".repeat(64);
+        let mut r=ServeRequest{schema:"vahedchi-live-serve-request-v1".into(),
+            scope_sha256:scope.clone(),store_dir:"/private/live".into(),port:LIVE_PORT,
+            review_evidence_sha256:evidence.clone(),decision:"approved".into(),official_publication:false};
+        assert!(parse_serve_request(&receipt_bytes(&r)?,&scope,&evidence).is_ok());
+        assert!(parse_serve_request(&receipt_bytes(&r)?,&scope,&"c".repeat(64)).is_err());
+        r.port=18766;assert!(parse_serve_request(&receipt_bytes(&r)?,&scope,&evidence).is_err());
+        r.port=LIVE_PORT;r.official_publication=true;
+        assert!(parse_serve_request(&receipt_bytes(&r)?,&scope,&evidence).is_err());
+        r.official_publication=false;r.decision="withdrawn".into();
+        assert!(parse_serve_request(&receipt_bytes(&r)?,&scope,&evidence).is_err());
+        r.decision="approved".into();r.store_dir="/private/../live".into();
+        assert!(parse_serve_request(&receipt_bytes(&r)?,&scope,&evidence).is_err());
         Ok(())
     }
     #[test]

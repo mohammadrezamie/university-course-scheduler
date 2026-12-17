@@ -574,7 +574,7 @@ fn validate_manual_permit(raw:&[u8],scope:&MatchedScope,now:u64)->io::Result<()>
         && permit.issued_at>0 && permit.issued_at<=now && now<permit.expires_at
         && permit.expires_at.saturating_sub(permit.issued_at)<=MAX_PERMIT_SECONDS)
 }
-#[derive(Debug,PartialEq,Eq)]
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
 struct PermitIdentity {
     dev:u64, ino:u64, uid:u32, gid:u32, mode:u32, nlink:u64, len:u64,
     mtime:i64, mtime_nsec:i64, ctime:i64, ctime_nsec:i64,
@@ -724,19 +724,24 @@ pub(crate) async fn enforce_live_permit(request:crate::Request,next:laravel::htt
     response
 }
 
-/// Library-only loopback service. No CLI invokes this function yet.
-/// The actual deployment adapter must independently verify host, proxy,
-/// renderer and recovery evidence before invoking it.
+/// Loopback service foundation. The protected deployment adapter must
+/// independently verify host, proxy, renderer and recovery evidence first.
 pub async fn serve_live(dir:&Path,scope:MatchedScope,port:u16)->laravel::Result<()> {
-    require(port>=1024)?;
     let guard=ManualActivationGuard::acquire(&scope)?;
+    serve_live_inner(dir,scope,port,guard,||Ok(())).await
+}
+async fn serve_live_inner(dir:&Path,scope:MatchedScope,port:u16,guard:ManualActivationGuard,
+    custody:impl Fn()->io::Result<()>+Send+Sync+'static)->laravel::Result<()> {
+    require(port>=1024)?;
+    custody()?;
     let _lock=lock_initialized_live_store(dir,&scope)?;
     guard.check(&scope)?;
     let scope=std::sync::Arc::new(scope);
     let gate={
         let scope=scope.clone();
-        RequestGate::new(move ||guard.check(&scope))
+        RequestGate::new(move ||{custody()?;guard.check(&scope)})
     };
+    gate.verify()?;
     let db_path=dir.join("live.sqlite");
     let original=private_regular(&db_path)?;
     require(original.len()>100)?;
