@@ -1,5 +1,13 @@
 # Roadmap — active work only
 
+## Live runtime identity binding — implementation added; exact-head CI pending
+
+The native v2 live-profile validator now exposes the independently trusted runtime-binary digest and origin. A bounded streaming verifier hashes `/proc/self/exe`, checks executable metadata stability during the read, and requires the digest to match the trusted scope. A combined identity check also requires the configured store ID and origin to match the scope. Regression tests cover the correct binary, a separately signed-but-wrong binary digest, wrong store identity and wrong origin.
+
+This is an identity primitive only: no live listener, production database initialization, signed review journal/checkpoint verifier, revocation enforcement, receiver, migration or activation was added. Exact-head Rust unit tests and hosted qualification pending.
+
+Next: implement the root-owned admission projection and native Ed25519 journal/checkpoint verifier, then bind it to startup and each protected request; only after that add live-store internal identity and a distinct inactive receiver.
+
 ## Admission snapshot and revocation boundary — implementation added
 
 The off-host CD preflight authenticates the signed journal and external checkpoint before remote CI collection, reopens all private inputs afterward, rejects changed inputs and rechecks the journal and expiry with the current time. Scope bytes now use the same descriptor-pinned private-parent, single-link, bounded reader as review evidence; malformed UTF-8 is refused. Regressions cover disabled policy without network access, mid-collection policy change, withdrawal, expiry, exposed parent, links and oversized scope. Hosted exact-head verification pending. No new dependency, runtime payload, live listener, store or activation permission. Ref #154.

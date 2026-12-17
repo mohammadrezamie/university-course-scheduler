@@ -3,7 +3,7 @@ use crate::{Cipher, Encrypter};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, DirBuilder, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::Path;
 
@@ -11,6 +11,7 @@ pub const LIVE_APPLICATION_ID: i64 = 0x5643484c;
 const MAX_SCOPE: usize = 16_384;
 const MAX_DB: usize = 8 * 1024 * 1024;
 const MAX_ENVELOPE: usize = 64 * 1024 * 1024;
+const MAX_RUNTIME_BINARY: u64 = 512 * 1024 * 1024;
 const BACKUP_FORMAT: &str = "vahedchi-live-sqlite-v1";
 fn refused() -> io::Error { io::Error::other("live profile precondition failed") }
 fn require(valid: bool) -> io::Result<()> { if valid { Ok(()) } else { Err(refused()) } }
@@ -79,6 +80,41 @@ impl MatchedScope {
     pub fn commit(&self) -> &str { &self.scope.commit }
     pub fn archive_sha256(&self) -> &str { &self.scope.archive_sha256 }
     pub fn scope_sha256(&self) -> &str { &self.scope_sha256 }
+    pub fn runtime_binary_sha256(&self) -> &str { &self.scope.runtime_binary_sha256 }
+    pub fn origin(&self) -> &str { &self.scope.origin }
+}
+
+/// Bind this process to the exact runtime binary named by the independently trusted v2 scope.
+/// Reads the executable through procfs, streams a bounded SHA-256 and rejects file mutation.
+pub fn verify_running_binary(scope: &MatchedScope) -> io::Result<()> {
+    let mut file = File::open("/proc/self/exe")?;
+    let before = file.metadata()?;
+    require(before.is_file() && before.len() > 0 && before.len() <= MAX_RUNTIME_BINARY)?;
+    let mut hash = Sha256::new();
+    let mut buffer = [0u8; 64 * 1024];
+    let mut total = 0u64;
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 { break; }
+        total = total.checked_add(count as u64).ok_or_else(refused)?;
+        require(total <= before.len() && total <= MAX_RUNTIME_BINARY)?;
+        hash.update(&buffer[..count]);
+    }
+    let after = file.metadata()?;
+    require(total == before.len()
+        && before.dev() == after.dev() && before.ino() == after.ino()
+        && before.len() == after.len() && before.uid() == after.uid()
+        && before.mode() == after.mode() && before.mtime() == after.mtime()
+        && before.mtime_nsec() == after.mtime_nsec() && before.ctime() == after.ctime()
+        && before.ctime_nsec() == after.ctime_nsec())?;
+    require(hex::encode(hash.finalize()) == scope.runtime_binary_sha256())
+}
+
+/// Check the live origin and store identity supplied by the root-owned service configuration,
+/// then bind the running executable. Internal SQLite identity remains a separate gate.
+pub fn verify_runtime_identity(scope: &MatchedScope, store_id: &str, origin: &str) -> io::Result<()> {
+    require(scope.store_id() == store_id && scope.origin() == origin)?;
+    verify_running_binary(scope)
 }
 pub fn validate_scope(raw: &[u8], trusted: &TrustedIdentities) -> io::Result<MatchedScope> {
     require(!raw.is_empty() && raw.len() <= MAX_SCOPE)?;
@@ -275,6 +311,33 @@ mod tests {
         trusted.store_id = "f".repeat(32);
         assert!(validate_scope(&raw, &trusted).is_err());
     }
+    #[test]
+    fn runtime_binary_origin_and_store_are_bound_to_the_v2_scope() {
+        let (raw, mut trusted) = fixture();
+        let mut scope: Scope = serde_json::from_slice(&raw).unwrap();
+        let executable = fs::read("/proc/self/exe").unwrap();
+        let executable_sha = digest(&executable);
+        scope.runtime_binary_sha256 = executable_sha.clone();
+        trusted.runtime_binary_sha256 = executable_sha.clone();
+        let mut exact = serde_json::to_vec(&scope).unwrap(); exact.push(b'\\n');
+        trusted.scope_sha256 = digest(&exact);
+        let matched = validate_scope(&exact, &trusted).unwrap();
+        assert_eq!(matched.runtime_binary_sha256(), executable_sha);
+        assert_eq!(matched.origin(), "https://vahedchi.ir");
+        verify_running_binary(&matched).unwrap();
+        verify_runtime_identity(&matched, matched.store_id(), matched.origin()).unwrap();
+        assert!(verify_runtime_identity(&matched, &"f".repeat(32), matched.origin()).is_err());
+        assert!(verify_runtime_identity(&matched, matched.store_id(), "https://wrong.invalid").is_err());
+
+        let mut wrong: Scope = serde_json::from_slice(&exact).unwrap();
+        wrong.runtime_binary_sha256 = "f".repeat(64);
+        trusted.runtime_binary_sha256 = wrong.runtime_binary_sha256.clone();
+        let mut wrong_raw = serde_json::to_vec(&wrong).unwrap(); wrong_raw.push(b'\\n');
+        trusted.scope_sha256 = digest(&wrong_raw);
+        let trusted_but_wrong = validate_scope(&wrong_raw, &trusted).unwrap();
+        assert!(verify_running_binary(&trusted_but_wrong).is_err());
+    }
+
     #[test]
     fn reservation_is_fresh_private_and_inactive() {
         let (raw, trusted) = fixture();

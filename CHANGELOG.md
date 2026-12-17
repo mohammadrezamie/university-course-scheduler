@@ -1,5 +1,9 @@
 # Changelog
 
+## Live runtime identity binding
+
+Add bounded, streaming SHA-256 verification of the currently running executable against the trusted v2 live scope, plus origin/store identity checks and regression coverage. No live listener, review-journal enforcement or activation.
+
 ## Admission snapshot and revocation boundary — implementation added
 
 The off-host CD preflight authenticates the signed journal and external checkpoint before remote CI collection, reopens all private inputs afterward, rejects changed inputs and rechecks the journal and expiry with the current time. Scope bytes now use the same descriptor-pinned private-parent, single-link, bounded reader as review evidence; malformed UTF-8 is refused. Regressions cover disabled policy without network access, mid-collection policy change, withdrawal, expiry, exposed parent, links and oversized scope. Hosted exact-head verification pending. No new dependency, runtime payload, live listener, store or activation permission. Ref #154.
