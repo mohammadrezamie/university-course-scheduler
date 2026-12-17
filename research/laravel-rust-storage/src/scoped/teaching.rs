@@ -517,6 +517,12 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  let repair=json!({"id":sid,"expectedSessionRevision":1,"session":session(final_rev,cid,&one,f1,&teachers[0],room1,630,720,vec![fr(f1,11),fr(f2,10)])});
  post!(&manager,"/scoped/v1/teaching/session/edit-preview",repair.clone()).assert_ok().assert_json(json!({"commitmentImpact":{"worsens":true,"improves":false,"before":[{"assignedGroups":1,"matchedFixedGroups":1}],"after":[{"assignedGroups":1,"matchedFixedGroups":0}]}}));
  post!(&other_token,"/scoped/v1/teaching/session/edit-preview",repair).assert_status(404);
+ // A room-only replacement preserves a fixed commitment; an undersized room
+ // and a teacher without adequate eligibility/workload are not feasible repairs.
+ let room_repair=json!({"id":sid,"expectedSessionRevision":1,"session":session(final_rev,cid,&one,f1,&teachers[0],room2,480,570,vec![fr(f1,11),fr(f2,10)])});
+ post!(&manager,"/scoped/v1/teaching/session/edit-preview",room_repair.clone()).assert_ok().assert_json(json!({"commitmentImpact":{"worsens":false,"improves":false,"after":[{"assignedGroups":1,"matchedFixedGroups":1}]}}));
+ let mut undersized=room_repair.clone();undersized["session"]["room"]=json!(small);post!(&manager,"/scoped/v1/teaching/session/edit-preview",undersized).assert_status(422);
+ let mut instructor_repair=room_repair;instructor_repair["session"]["instructor"]=json!(teachers[1]);post!(&manager,"/scoped/v1/teaching/session/edit-preview",instructor_repair).assert_status(422);
  assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,audit_before);
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=1 AND start_minute=480 AND end_minute=570").bind(&sid).scalar::<i64>().await?,Some(1));
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(4));
