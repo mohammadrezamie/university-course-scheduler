@@ -1,5 +1,7 @@
 # Product requirements
 
+**#118 manual first-install inventory:** Stream an off-host, dependency-free read-only check before staging; report only fixed gate booleans, reject unknown observations and existing roots/units. It is not an approval, a capacity benchmark or a live receiver.
+
 **#168 eligibility input:** Local manager must be able to select multiple eligible course identities together; existing off-page links remain visible and must never be silently dropped by the editor. Show unsatisfied hard portfolio quotas directly in preview, even if no applicable proposal exists.
 
 **#168 explicit classification:** Store confirmed teaching categories independently of credit shape and name; preserve existing categories on older-client edits, allow multiple tags and explicit clearing. Missing category never matches a named category. Expose editable quota rows, fixed bounds, course/group metrics and review after cancellation. Surface provable subset and eligibility contradictions, not a claim of complete feasibility.

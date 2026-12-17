@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — read-only live host inventory
+
+- Add a standalone first-install inventory and fixture workflow for manual operator handoff. No host changes, secret intake, package transfer or activation.
+
 ## Unreleased — portfolio browser corrections
 
 - Fix form control collection usage, support multiple eligible courses in local rules, expose hard quota preview warnings, and add actual browser journey test source. Predecessor public shell failed; successor evidence pending.

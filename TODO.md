@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#118 next operator checkpoint:** Read-only live host inventory source and fixture workflow authored separately from in-flight portfolio qualification. Actual authorized host inventory, independent evidence, runtime-only package staging, recovery and ingress remain pending.
+
 **#168 qualification follow-up:** Fix browser form collection misuse after failed public shell run, add multi-course eligibility editing and actual browser portfolio save/read/clear test source. Await exact-head build/browser/recovery qualification; complex contradictions remain bounded diagnostics.
 
 **#168 CI:** predecessor compile error E0277 corrected at JSON request boundary; added authenticated read/save/stale and quota preview test source. Do not claim green until exact successor CI completes.
