@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — durable demand modes (#185)
+
+- Add additive native migration and scoped demand mode persistence, explicit confirmed mode switch, exact null/zero handling, known-seat and unknown-allocation accounting, Persian form, education-only notice and audience delta fields. Add HTTP and export regression sources, preserve original group-mode and migration import. Native seat-aware optimizer and full recovery/acceptance remain pending.
+
 ## Unreleased — capacity, demand and semester foundation (VC-022)
 
 - Add a bounded advisory headcount-to-group preview and inferred capacity bands, normalize valid new Iranian code-form term names and refuse duplicate numeral aliases, display Persian term label in selector. Add synthetic regression source and private reference folder locator (no private URLs or content). Correct VC-021 decision ledger mismatch; native persisted headcount mode, resource-feasible proposals, explicit category registry and full report acceptance remain V1 blockers.
