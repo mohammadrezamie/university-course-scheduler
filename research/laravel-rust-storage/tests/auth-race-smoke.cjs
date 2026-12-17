@@ -26,12 +26,50 @@ module.exports=async function authRace({temp,cli,start,stop,post,login,request,a
  await post("/scoped/v1/terms",{space:s.id},manager,401);
  await post("/scoped/v1/auth/accept-invitation",{username:pending.username,invitation:pending.invitation,password:"Synthetic independent pending password"},undefined,401);
  const next=await login(inv.username,reset.secret);await post("/scoped/v1/terms",{space:s.id},next);
+ // Real HTTP requests: exactly one reset may commit at a given generation.
+ // Unrelated authenticated reads/writes must also complete; no timing threshold is assumed.
+ const target=inv.membership.actor,change=(operation,expectedGeneration)=>({target,operation,expectedGeneration});
+ const [first,second,read,write]=await Promise.all([
+  request("/scoped/v1/account/change",change("reset",2),root),
+  request("/scoped/v1/account/change",change("reset",2),root),
+  request("/scoped/v1/account/read",{target},root),
+  request("/scoped/v1/workspace/create",{name:"Independent synthetic write during reset"},root)
+ ]);
+ assert.deepEqual([first.status,second.status].sort((a,b)=>a-b),[200,409]);
+ assert.equal(read.status,200);assert.ok([2,3].includes(read.value.account.generation));
+ assert.equal(write.status,200);assert.ok(write.value.id);
+ const winner=first.status===200?first:second,loser=first.status===409?first:second;
+ assert.equal(winner.value.account.generation,3);assert.equal(typeof winner.value.secret,"string");
+ assert.notEqual(winner.value.secret,reset.secret);assert.ok(!loser.value?.secret);
+ await post("/scoped/v1/terms",{space:s.id},next,401);
+ await post("/research/v1/auth/login",{username:inv.username,secret:reset.secret},undefined,401);
+ const current=await login(inv.username,winner.value.secret);await post("/scoped/v1/terms",{space:s.id},current);
+ // Disable competes with a reset at the same generation. Whichever wins, the
+ // loser must have no credential and all old sessions must be invalidated.
+ const [r,d]=await Promise.all([
+  request("/scoped/v1/account/change",change("reset",3),root),
+  request("/scoped/v1/account/change",change("disable",3),root)
+ ]);
+ assert.deepEqual([r.status,d.status].sort((a,b)=>a-b),[200,409]);
+ await post("/scoped/v1/terms",{space:s.id},current,401);
+ await post("/research/v1/auth/login",{username:inv.username,secret:winner.value.secret},undefined,401);
+ const final=await call("account/read",{target});
+ assert.equal(final.account.generation,4);assert.equal(final.account.active,r.status===200);
+ if(r.status===200){
+  assert.ok(r.value.secret);assert.ok(!d.value?.secret);
+  const latest=await login(inv.username,r.value.secret);await post("/scoped/v1/terms",{space:s.id},latest);
+ }else{assert.ok(!r.value?.secret);assert.ok(!d.value?.secret);}
  await stop();
  const db=new DatabaseSync(path.join(dir,"scope.sqlite"),{readOnly:true});
  try{
   assert.equal(db.prepare("SELECT count(*) n FROM scoped_invitations WHERE space=? AND account<>? AND accepted_at IS NULL AND cancelled_at IS NULL").get(s.id,inv.membership.actor).n,0);
   assert.equal(db.prepare("SELECT count(*) n FROM scope_memberships WHERE space=? AND role='representative' AND active=0").get(s.id).n,2);
-  assert.equal(db.prepare("SELECT generation FROM auth_accounts WHERE id=?").get(inv.membership.actor).generation,2);
+  assert.equal(db.prepare("SELECT generation FROM auth_accounts WHERE id=?").get(inv.membership.actor).generation,4);
+  const audit=db.prepare("SELECT operation,before_generation,after_generation FROM auth_audit WHERE target=? ORDER BY id").all(target);
+  assert.deepEqual(audit.map(x=>[x.operation,x.before_generation,x.after_generation]),[
+   ["reset",1,2],["reset",2,3],[r.status===200?"reset":"disable",3,4]
+  ]);
+  assert.equal(db.prepare("SELECT active FROM members WHERE id=?").get(target).active,r.status===200?1:0);
  }finally{db.close();}
- console.log("Actual invitation acceptance/revocation race and issuer reset denial passed.");
+ console.log("Actual invitation acceptance/revocation, issuer reset denial, concurrent reset/reset and reset/disable, independent read/write and exact audit passed.");
 };

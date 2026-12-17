@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Account-reset qualification — parallel #105 / #116
+
+Exact predecessor `fd1b2528758bbd0963ce09d89fa8a5f6f766c0d0` passed all four hosted PR workflows: storage 49957846450 (57 Rust tests, including account lifecycle, eight encrypted recovery CLI cases), combined 49957846465, optimized 49957846381 (both independent synthetic rebuilds matched), docs 49957846498. The new successor extends actual process HTTP regression with two competing resets, reset versus disable, independent authenticated read/write, stale credential/session refusal and exact persisted generation/audit verification. No timing guarantee or writer-latency measurement is inferred. Successor CI and integration remain pending; no independent approval, issue closure or production authorization.
+
 ## Pending account-reset qualification — #105 / #116
 
 Parallel #105/#116 review increment: administrator password reset now performs bounded bcrypt outside the single SQLite writer, after a read-only authorization/generation preflight and before repeating all checks inside the atomic writer. Existing reset/rollback/session invalidation coverage retained; added protected-root and stale-generation reset refusal assertions. Source-level review only; exact hosted checks and integration remain pending. No production authorization or issue closure. Verify exact Rust CI, browser/session regressions and concurrent reset/read behavior before integrating.
