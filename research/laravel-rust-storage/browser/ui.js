@@ -452,7 +452,7 @@
   $("page-note").textContent=d?"فهرست‌ها مستقل صفحه‌بندی می‌شوند؛ نبودن تقاضا در صفحه جاری به معنای نامشخص بودن آن نیست. تغییر صفحه انتخاب‌های عملیاتی را بازخوانی می‌کند.":"";
   detailButtons();$("first-spaces").disabled=!s.session;$("first-terms").disabled=!s.workspace;$("first-files").disabled=!s.term;
   const disabled=!s.file||s.file.archived||s.term.archived||!d;for(const form of [$("new-course"),$("new-teacher"),$("demand")])for(const x of form.elements)x.disabled=disabled;
-  if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderCoordination(s);renderReportEditor(s);renderAdmin(s);renderLegacy(s);renderHistory(s);renderCatalog(s);renderReuse(s);
+  if(!s.evaluation||!evalKey){evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";}if(!s.rule||!ruleKey){ruleKey=null;form("teacher-rule").cap.value="";}renderPlanning(s);renderCoordination(s);renderReportEditor(s);renderAdmin(s);renderLegacy(s);renderHistory(s);renderCatalog(s);renderReuse(s);renderRegistration(s);
  }
  async function act(fn,success="انجام شد",refreshDetails=false){if(running)return;const prior=document.activeElement,wasSignedIn=c.state().session,panels=["signin","accept-panel","workspace","details","education-editor","admin-panel","audit-panel","legacy-panel"];clearSecret();running=true;status("در حال دریافت…","busy");for(const id of panels){$(id).inert=true;$(id).setAttribute("aria-busy","true");}try{await fn();if(refreshDetails){status("ثبت شد؛ در حال بازخوانی","saved");await c.loadDetails();if(typeof refreshDetails==="function")await refreshDetails();}render();status(success);}
  catch(e){render();const saved=$("status").dataset.state==="saved";status(e.status===409?(saved?"ثبت انجام شد؛ اطلاعات تغییر کرده، فضا را دوباره انتخاب کنید":"اطلاعات تغییر کرده؛ فضا را دوباره انتخاب کنید. ثبت خودکار انجام نشد."):e.status===401||e.status===403||e.status===404?"دسترسی برقرار نیست؛ دوباره وارد شوید.":e.status===422?"اطلاعات یا قالب خروجی معتبر نیست؛ ورودی را بررسی کنید.":"عملیات تأیید نشد؛ اطلاعات را بازخوانی کنید.",e.status===409?"stale":"error");}
@@ -867,6 +867,66 @@
  $("history-previous").onclick=()=>{if(historyPages.length>1){const stack=historyPages.slice(0,-1);historyPage(stack.at(-1),stack);}};
  $("history-search").oninput=$("history-role").onchange=()=>renderHistory(c.state());
  $("archive").onclick=()=>{if(confirm("پرونده بایگانی و فقط خواندنی شود؟"))act(()=>c.archiveFile(),"پرونده بایگانی شد",true);};
+ // Registration checkpoint panel. Local edits and historical data are cleared on
+ // every scope/revision change, including revocation and stale responses.
+ const phases=[["main","انتخاب واحد اصلی"],["supplementary","انتخاب واحد تکمیلی"],["addDrop","حذف و اضافه"]];
+ let regKey=null,regPlan=null,regDraft=[],regReview=null,regHistory=null,regSnapshot=null;
+ const registrationKey=s=>s.session&&!s.stale&&s.globalRole==="member"&&s.workspace&&s.term&&s.file?JSON.stringify([s.workspace.id,s.workspace.revision,s.term.id,s.term.revision,s.file.id,s.file.revision]):null;
+ const registrationDirty=()=>!!regPlan&&JSON.stringify(regDraft)!==JSON.stringify(regPlan.rounds);
+ const registrationWritable=s=>!!registrationKey(s)&&!s.term.archived&&!s.file.archived;
+ function clearRegistration(){regPlan=null;regDraft=[];regReview=null;regHistory=null;regSnapshot=null;$("registration-rounds").replaceChildren();$("registration-history-choice").replaceChildren(new Option("انتخاب کنید",""));$("registration-preview").textContent="";$("registration-snapshot-status").textContent="";clearView($("registration-snapshot-rows"));}
+ function registrationButtons(s){
+  const writable=registrationWritable(s),loaded=!!regPlan,dirty=registrationDirty(),index=regPlan?.latest?.roundIndex??-1,valid=regDraft.length>0&&regDraft.every((r,i)=>r.label.trim()&&(!i||phases.findIndex(x=>x[0]===regDraft[i-1].phase)<=phases.findIndex(x=>x[0]===r.phase)));
+  $("registration-add").disabled=!writable||!loaded||regDraft.length>=1000;
+  $("registration-save").disabled=!writable||!dirty||!valid;
+  $("registration-prepare").disabled=!writable||!loaded||dirty||!regPlan.rounds[index+1];
+  $("registration-correction").disabled=!writable||!loaded||dirty||index<0;
+  $("registration-confirm").disabled=!writable||dirty||!regReview;
+  $("registration-history-first").disabled=!loaded;$("registration-history-more").disabled=!regHistory?.nextBefore;
+  $("registration-history-choice").disabled=!regHistory?.items.length;
+  $("registration-snapshot").disabled=!regHistory?.items.some(x=>String(x.seq)===$("registration-history-choice").value&&x.manifest.files.some(f=>f.file===s.file?.id));
+ }
+ function registrationEdited(){regReview=null;$("registration-preview").textContent="";registrationButtons(c.state());}
+ function renderRegistration(s){
+  const key=registrationKey(s);if(key!==regKey||!key){clearRegistration();regKey=key;}
+  $("registration-panel").hidden=!key;
+  $("registration-status").textContent=regPlan?(regPlan.rounds.length+" نوبت ثبت‌شده · "+(regPlan.latest?"آخرین نسخه داخلی "+regPlan.latest.seq:"هنوز نسخه داخلی ثبت نشده است")):"برای شروع، نوبت‌ها را بازخوانی کنید.";
+  const list=$("registration-rounds");list.replaceChildren();
+  const frozen=regPlan?.latest?.roundIndex??-1,editable=registrationWritable(s);
+  for(const [i,r] of regDraft.entries()){
+   const li=document.createElement("li"),field=document.createElement("fieldset"),legend=document.createElement("legend");
+   legend.textContent="نوبت "+(i+1)+(i<=frozen?" · ثبت‌شده و غیرقابل تغییر":"");field.append(legend);
+   function control(caption,input,change){const l=document.createElement("label");l.textContent=caption;input.disabled=!editable||i<=frozen;l.append(input);field.append(l);input.addEventListener("input",()=>{change(input.value);registrationEdited();});}
+   const phase=document.createElement("select");for(const [id,name] of phases)phase.add(new Option(name,id));phase.value=r.phase;control("مرحله",phase,v=>r.phase=v);
+   const name=document.createElement("input");name.maxLength=120;name.value=r.label;control("نام نوبت",name,v=>r.label=v);
+   const date=document.createElement("input");date.maxLength=40;date.value=r.date??"";control("تاریخ اختیاری",date,v=>r.date=v.trim()?v:null);
+   for(const [caption,offset] of [["بالا", -1],["پایین",1],["حذف نوبت",0]]){
+    const button=document.createElement("button");button.type="button";button.textContent=caption;const j=i+offset;
+    button.disabled=!editable||i<=frozen||(offset!==0&&(j<=frozen||j<0||j>=regDraft.length));
+    button.onclick=()=>{if(offset===0)regDraft.splice(i,1);else [regDraft[i],regDraft[j]]=[regDraft[j],regDraft[i]];registrationEdited();renderRegistration(c.state());};field.append(button);
+   }
+   li.append(field);list.append(li);
+  }
+  $("registration-preview").textContent=regReview?"نسخه "+regReview.manifest.seq+" · "+regReview.manifest.round.label+" · "+regReview.manifest.files.length+" پرونده، دو گزارش ثابت برای هر پرونده؛ فقط نسخه داخلی.":"";
+  const choice=$("registration-history-choice"),selected=choice.value;
+  values(choice,(regHistory?.items||[]).map(x=>({id:String(x.seq),name:"نسخه "+x.seq+" · "+x.manifest.round.label+" · ویرایش "+x.manifest.edition+(x.manifest.files.some(f=>f.file===s.file?.id)?"":" · فاقد این پرونده")})),"انتخاب نسخه",selected);
+  if(regSnapshot){const b=regSnapshot.snapshot,m=regSnapshot.manifest;const rows=[];
+   for(const o of b.offerings)for(const x of o.sessions){const parts=x.courses.map(p=>o.participants.find(y=>y.file===p.file&&y.course===p.course)?.name??"درس");rows.push([parts.join(" / ")+(o.groupNumber?" · "+o.groupNumber:""),days[x.day]??"—",clock(x.startMinute)+" – "+clock(x.endMinute),x.instructor,x.room]);}
+   tableRows("registration-snapshot-rows",rows);$("registration-snapshot-status").textContent=b.fileLabel+" · "+m.round.label+" · نسخه "+m.seq+" · "+rows.length+" جلسه تاریخی";
+  }else{clearView($("registration-snapshot-rows"));$("registration-snapshot-status").textContent="";}
+  registrationButtons(s);
+ }
+ async function loadRegistration(){const p=await c.registrationRead(),h=await c.registrationHistory();regKey=registrationKey(c.state());regPlan=p;regDraft=structuredClone(p.rounds);regReview=null;regHistory=h;regSnapshot=null;}
+ $("registration-read").onclick=()=>act(loadRegistration,"نوبت‌ها و نسخه‌ها خوانده شدند");
+ $("registration-add").onclick=()=>{if(!regPlan)return;const phase=regDraft.at(-1)?.phase??"main";regDraft.push({id:crypto.randomUUID(),phase,label:"نوبت "+(regDraft.filter(r=>r.phase===phase).length+1),date:null});registrationEdited();renderRegistration(c.state());};
+ $("registration-save").onclick=()=>act(async()=>{await c.registrationConfigure(regDraft,regPlan.planRevision);await loadRegistration();},"ترتیب نوبت‌ها ثبت شد",true);
+ const prepareRegistration=correction=>act(async()=>{const i=regPlan.latest?.roundIndex??-1,round=regPlan.rounds[correction?i:i+1];regReview=await c.registrationPrepare(regPlan.planRevision,regPlan.latest?.seq??0,round.id,correction);},"پیش‌نمایش نسخه داخلی آماده شد");
+ $("registration-prepare").onclick=()=>prepareRegistration(false);$("registration-correction").onclick=()=>prepareRegistration(true);
+ $("registration-confirm").onclick=()=>{if(confirm("نسخه ثابت داخلی برای همه پرونده‌های فعال ذخیره شود؟ این عملیات انتشار رسمی نیست."))act(async()=>{await c.registrationConfirm();await loadRegistration();},"نسخه داخلی ذخیره شد",true);};
+ $("registration-history-first").onclick=()=>act(async()=>{regHistory=await c.registrationHistory();regSnapshot=null;},"نسخه‌ها خوانده شدند");
+ $("registration-history-more").onclick=()=>act(async()=>{regHistory=await c.registrationHistory(regHistory.nextBefore);regSnapshot=null;},"نسخه‌های قدیمی‌تر خوانده شدند");
+ $("registration-history-choice").onchange=$("registration-audience").onchange=()=>{regSnapshot=null;renderRegistration(c.state());};
+ $("registration-snapshot").onclick=()=>act(async()=>{regSnapshot=await c.registrationSnapshot(Number($("registration-history-choice").value),$("registration-audience").value);},"نسخه تاریخی خوانده شد");
  const textField=v=>typeof v==="string"&&v.trim()?v.trim():null;
  form("report-detail").kind.onchange=()=>{clearReportFields();form("report-detail").entity.value="";renderReportEditor(c.state());};
  form("report-detail").entity.onchange=()=>{clearReportFields();renderReportEditor(c.state());};
