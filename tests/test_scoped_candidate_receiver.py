@@ -112,7 +112,7 @@ class CandidateReceiverTests(unittest.TestCase):
             self.assertEqual({p.name for p in f["candidate_root"].iterdir()}, {COMMIT})
 
     def test_rejects_wrong_bundle_commit_source_and_receipt_identities(self):
-        with tempfile.TemporaryDirectory() as temporary:
+        with tempfile.TemporaryDirectory(dir="/root") as temporary:
             f = make_fixture(Path(temporary))
             bad = [
                 ("0" * 64, COMMIT, SOURCE_ARCHIVE, f["receipt"]),
@@ -127,7 +127,7 @@ class CandidateReceiverTests(unittest.TestCase):
                 self.assertEqual(list(f["candidate_root"].iterdir()), [])
 
     def test_never_overwrites_an_existing_commit(self):
-        with tempfile.TemporaryDirectory() as temporary:
+        with tempfile.TemporaryDirectory(dir="/root") as temporary:
             f = make_fixture(Path(temporary))
             receive_candidate(f["bundle"], f["bundle_sha"], COMMIT, SOURCE_ARCHIVE,
                               f["receipt"], f["candidate_root"], RUNTIME_GID)
@@ -141,7 +141,7 @@ class CandidateReceiverTests(unittest.TestCase):
             self.assertEqual({p.name for p in f["candidate_root"].iterdir()}, {COMMIT})
 
     def test_rejects_tampered_payload_extra_path_and_symlink(self):
-        with tempfile.TemporaryDirectory() as temporary:
+        with tempfile.TemporaryDirectory(dir="/root") as temporary:
             f = make_fixture(Path(temporary))
             cases = [
                 ("tampered.tar.gz", {"mutate": "LICENSE"}),
@@ -158,7 +158,7 @@ class CandidateReceiverTests(unittest.TestCase):
                 self.assertEqual(list(f["candidate_root"].iterdir()), [])
 
     def test_requires_dedicated_root_and_non_root_runtime_group(self):
-        with tempfile.TemporaryDirectory() as temporary:
+        with tempfile.TemporaryDirectory(dir="/root") as temporary:
             f = make_fixture(Path(temporary))
             with self.assertRaises((ValueError, OSError, AssertionError)):
                 receive_candidate(f["bundle"], f["bundle_sha"], COMMIT, SOURCE_ARCHIVE,

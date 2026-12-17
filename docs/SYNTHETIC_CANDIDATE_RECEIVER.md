@@ -6,7 +6,7 @@ This protocol is an inactive staging rehearsal for the current synthetic runtime
 
 ## Off-host inputs
 
-The off-host builder creates a deterministic USTAR/GZIP bundle from a private projection that has passed `verify_runtime`. The operator independently retains four identities: exact 40-character source commit, full source archive SHA-256, runtime receipt SHA-256, and transfer bundle SHA-256. The bundle contains only the 27 allowlisted runtime files, `runtime-receipt.json` and required directories.
+The off-host builder creates a deterministic USTAR/GZIP bundle from a private projection that has passed `verify_runtime`. The operator independently retains four identities: exact 40-character source commit, full source archive SHA-256, runtime receipt SHA-256, and transfer bundle SHA-256. The bundle contains only the 28 allowlisted runtime files, `runtime-receipt.json` and required directories.
 
 ## Host prerequisites
 

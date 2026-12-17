@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Receive one verified synthetic runtime candidate into an inactive immutable root.
 
-This file is designed to be streamed to \`python3 -\` over an authenticated operator
+This file is designed to be streamed to `python3 -` over an authenticated operator
 channel. It has no project imports and never changes a current symlink or service.
 """
 import argparse
@@ -27,7 +27,7 @@ MAX_RECEIPT = 128 * 1024
 MAX_BINARY = 512 * MIB
 MAX_FILE = 8 * MIB
 MAX_TOTAL = 600 * MIB
-EXPECTED_RUNTIME_FILE_COUNT = 27
+EXPECTED_RUNTIME_FILE_COUNT = 28
 HEX = re.compile(r"^[a-f0-9]{64}$")
 COMMIT = re.compile(r"^[a-f0-9]{40}$")
 COMPONENT = re.compile(r"^[A-Za-z0-9._-]+$")
