@@ -86,3 +86,19 @@ test("renderer startup uses the packaged entrypoint and explicit renderer root",
     assert.ok(!unit.includes("/operator/export-rehearsal.cjs"));
   } finally { fs.rmSync(base,{recursive:true,force:true}); }
 });
+
+test("live renderer request binds exact permit and scope, with fixed paths and ports",()=>{
+ const {validateRendererInputs}=require("../deploy/scoped/export-rehearsal.cjs"),{createHash}=require("node:crypto");
+ const sha=b=>createHash("sha256").update(b).digest("hex"),encode=o=>Buffer.from(JSON.stringify(o)+"\n");
+ const scope={schema:"vahedchi-activation-scope-v2",mode:"live",commit:"a".repeat(40),archiveSha256:"b".repeat(64),runtimeBinarySha256:"c".repeat(64),runtimeManifestSha256:"d".repeat(64),rendererArchiveSha256:"e".repeat(64),rendererManifestSha256:"f".repeat(64),proxyConfigSha256:"1".repeat(64),serviceUnitSha256:"2".repeat(64),tlsPolicySha256:"3".repeat(64),hostProfileSha256:"4".repeat(64),origin:"https://vahedchi.ir",storeId:"5".repeat(32),storeSchemaSha256:"6".repeat(64),backupPolicySha256:"7".repeat(64),recoveryPlanSha256:"8".repeat(64),realIntakeScopeSha256:"9".repeat(64),academicPolicySha256:"a".repeat(64),migrationPlanSha256:"c".repeat(64),rollbackPlanSha256:"d".repeat(64),officialPublication:false};
+ const rawScope=encode(scope),scopeSha256=sha(rawScope),evidence=Buffer.from("synthetic evidence"),reviewEvidenceSha256=sha(evidence);
+ const trusted={...Object.fromEntries(Object.entries(scope).filter(([k])=>!["schema","mode","officialPublication"].includes(k))),scopeSha256};
+ const permit={schema:"vahedchi-manual-activation-v1",scopeSha256,commit:scope.commit,storeId:scope.storeId,runtimeBinarySha256:scope.runtimeBinarySha256,reviewEvidenceSha256,issuedAt:100,expiresAt:200,decision:"approved",officialPublication:false};
+ const request={schema:"vahedchi-live-renderer-request-v1",scopeSha256,candidateDir:"/opt/vahedchi-live/releases/candidate",rendererDir:"/opt/vahedchi-live/renderers/version",backendPort:18765,port:18766,reviewEvidenceSha256,decision:"approved",officialPublication:false};
+ const raw={scope:rawScope,trusted:encode(trusted),permit:encode(permit),request:encode(request),evidence};
+ assert.equal(validateRendererInputs(raw,150).request.port,18766);
+ assert.throws(()=>validateRendererInputs(raw,200));
+ for(const change of [{port:18767},{candidateDir:"/tmp/unsafe"},{candidateDir:"/opt/vahedchi-live/../escape"},{rendererDir:request.candidateDir},{officialPublication:true},{reviewEvidenceSha256:"0".repeat(64)}])assert.throws(()=>validateRendererInputs({...raw,request:encode({...request,...change})},150));
+ assert.throws(()=>validateRendererInputs({...raw,evidence:Buffer.from("changed")},150));
+ assert.throws(()=>validateRendererInputs({...raw,permit:encode({...permit,decision:"withdrawn"})},150));
+});
