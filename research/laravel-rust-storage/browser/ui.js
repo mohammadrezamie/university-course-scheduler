@@ -1,6 +1,6 @@
 "use strict";
 (()=>{
- const {createScopedBrowserClient,credits100,nullableInt,minute,clock,parseRuleWindows,instructorGroups,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
+ const {createScopedBrowserClient,credits100,nullableInt,semesterInfo,capacityDemandPreview,ROOM_CEILINGS,minute,clock,parseRuleWindows,instructorGroups,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
  const status=(text,code="ok")=>{$("status").textContent=text;$("status").dataset.state=code;};
  const navLinks=[...document.querySelectorAll(".section-nav a")];
  const clearNav=()=>navLinks.forEach(link=>link.removeAttribute("aria-current"));
@@ -424,14 +424,14 @@
  }
  $("file-search").oninput=()=>renderFileFilter(c.state());
  function render(){const s=c.state(),d=s.details,scopeKey=s.session&&s.workspace?JSON.stringify([s.workspace.id,s.term?.id??null,s.file?.id??null]):null;
-  if(scopeKey!==previousScope||!s.session||s.stale){for(const id of ["new-file","rename-file","catalog-edit","new-course","new-teacher","demand","create-workspace","publish-term","invite-member","grant-existing",...planForms])$(id).reset();evalKey=null;ruleKey=null;editKey=null;sharedRuleKey=null;clearHistory();clearNav();}previousScope=scopeKey;
+  if(scopeKey!==previousScope||!s.session||s.stale){for(const id of ["new-file","rename-file","catalog-edit","new-course","new-teacher","demand","create-workspace","publish-term","invite-member","grant-existing",...planForms])$(id).reset();evalKey=null;ruleKey=null;editKey=null;sharedRuleKey=null;clearHistory();clearNav();$("headcount-preview-result").textContent="";$("semester-code-preview").textContent="";}previousScope=scopeKey;
   const loginEntry=location.pathname==="/login";
   if(!s.session)$("signin").reset(); $("welcome").hidden=s.session;$("public-landing").hidden=s.session||loginEntry;$("login-panel").hidden=s.session||!loginEntry;$("signin").hidden=s.session||!loginEntry;
   $("public-nav").hidden=s.session||loginEntry;$("app-header").hidden=!s.session;$("mast-brand").href=s.session?"#main":"/";
   $("mast-brand").setAttribute("aria-label",s.session?"واحدچی، محتوای فضای کاری":"واحدچی، صفحه اصلی");
   document.title=s.session?"واحدچی | فضای کاری":loginEntry?"واحدچی | ورود":"واحدچی | برنامه‌ریزی دروس دانشگاهی";
   $("workspace").hidden=!s.session;$("details").hidden=!s.file||s.globalRole==="root";
-  values($("spaces"),s.workspaces,"انتخاب فضا",s.workspace?.id);values($("terms"),s.terms,"انتخاب ترم",s.term?.id);renderFileFilter(s);
+  values($("spaces"),s.workspaces,"انتخاب فضا",s.workspace?.id);values($("terms"),s.terms.map(t=>({...t,name:semesterInfo(t.name)?.label??t.name})),"انتخاب ترم",s.term?.id);renderFileFilter(s);
   $("more-spaces").hidden=!s.workspaceAfter;$("more-terms").hidden=!s.termAfter;$("more-files").hidden=!s.fileCursor;$("new-file").hidden=!s.term||s.term.archived||s.globalRole==="root";
   $("scope").textContent=s.file?[s.workspace.name,s.term.name,s.file.name,"نسخه "+s.workspace.revision+"/"+s.term.revision+"/"+s.file.revision,s.term.archived||s.file.archived?"بایگانی؛ فقط خواندن":"پیش‌نویس"].join(" · "):"";
   clearView($("courses"));clearView($("teachers"));$("report-summary").textContent="";clearAgenda();clearEducationReview();renderOverview(s);$("context").textContent=d?.context?.name||"";
@@ -581,7 +581,8 @@
  submit("signin",(v,form)=>act(async()=>{try{await c.login(v.username,v.secret);}finally{form.elements.secret.value="";}},"ورود موفق"));
  submit("accept-invite",(v,f)=>act(async()=>{try{if(v.password!==v.confirm)throw Error("Password confirmation");await c.acceptInvitation(v.username,v.invitation,v.password);f.reset();$("accept-panel").open=false;}finally{f.elements.invitation.value="";f.elements.password.value="";f.elements.confirm.value="";}},"حساب فعال شد؛ وارد شوید"));
  submit("create-workspace",v=>act(()=>c.createWorkspace(v.name),"فضا ایجاد شد؛ فضاها را بازخوانی کنید"));
- submit("publish-term",v=>act(()=>c.publishTerm(v.name),"نیمسال ایجاد شد؛ نیمسال‌ها را بازخوانی کنید"));
+ form("publish-term").name.oninput=e=>{$("semester-code-preview").textContent=semesterInfo(e.target.value)?.label??"";};
+ submit("publish-term",v=>act(()=>c.publishTerm(semesterInfo(v.name)?.code??v.name),"نیمسال ایجاد شد؛ نیمسال‌ها را بازخوانی کنید"));
  $("archive-term").onclick=()=>{if(confirm("نیمسال انتخاب‌شده سراسری بایگانی شود؟"))act(()=>c.archiveTerm(),"نیمسال بایگانی شد");};
  $("members-first").onclick=()=>act(()=>c.readMembers(),"اعضا خوانده شدند");$("members-next").onclick=()=>act(()=>c.nextMembers(),"اعضا خوانده شدند");
  $("revoke-member").onchange=()=>{$("member-revoke").disabled=!$("revoke-member").value;};$("member-revoke").onclick=()=>{if(confirm("عضویت انتخابی در همین فضا لغو شود؟"))act(()=>c.revokeMember($("revoke-member").value),"عضویت لغو شد؛ بازخوانی کنید");};
@@ -646,8 +647,10 @@
  submit("rename-file",v=>act(()=>c.renameFile(v.name),"نام پرونده اصلاح شد",true));
  submit("new-course",(v,form)=>act(async()=>{await c.createCourse(v.code,v.name,credits100(v.theory),credits100(v.practical));form.reset();},"درس ثبت شد",true));
  submit("new-teacher",(v,form)=>act(async()=>{await c.createInstructor(v.name,v.appointment,v.cap.trim()?credits100(v.cap):null,!!v.external,v.department.trim()||null);form.reset();},"استاد ثبت شد",true));
- $("demand").elements.course.onchange=e=>{const row=c.state().details?.demand.find(x=>x.id===e.target.value);$("demand").elements.requested.value=row?.requested??"";};
+ $("demand").elements.course.onchange=e=>{const row=c.state().details?.demand.find(x=>x.id===e.target.value);$("demand").elements.requested.value=row?.requested??"";form("demand").headcountPreview.value="";$("headcount-preview-result").textContent="";};
  submit("demand",v=>act(()=>c.saveDemand(v.course,nullableInt(v.requested)),"تقاضا ثبت شد",true));
+ $("headcount-preview").onclick=()=>{const out=$("headcount-preview-result"),s=c.state();try{const n=nullableInt(form("demand").headcountPreview.value);if(n===null||!s.details||s.stale)throw Error("Missing input");const rooms=s.details.context?.rooms??[],caps=rooms.length?rooms.map(r=>r.capacity):Object.values(ROOM_CEILINGS),v=capacityDemandPreview(n,caps);out.textContent=(rooms.length?"بر اساس ظرفیت‌های ثبت‌شده، بدون بررسی زمان: ":"بر اساس سقف‌های فرضی ۳۰/۴۵/۵۵: ")+(v.groups===null?"ظرفیت معلوم و قابل استفاده نیست.":v.groups+" گروه؛ "+v.allocation.map(a=>a.groups+" گروه "+a.studentsPerGroup+" نفره (ظرفیت "+a.capacity+")").join("، "));}catch{out.textContent="تعداد معتبر دانشجو و پرونده جاری لازم است.";}};
+ form("demand").headcountPreview.oninput=()=>{$("headcount-preview-result").textContent="";};
  form("evaluation").instructor.onchange=form("evaluation").course.onchange=()=>{evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";$("evaluation-result").textContent="";$("evaluation-save").disabled=true;};
  $("evaluation-read").onclick=()=>act(async()=>{const e=form("evaluation"),v=await c.readEvaluation(e.instructor.value,e.course.value);evalKey=JSON.stringify([e.instructor.value,e.course.value]);for(const k of scoreIds)e[k].value=v.evaluation?.scores[k]??"";},"ارزیابی خوانده شد");
  submit("evaluation",v=>act(()=>c.saveEvaluation(v.instructor,v.course,c.state().evaluation?.evaluation?.revision??0,scoreIds.map(criterion=>({criterion,score:bound(v[criterion],100)}))),"ارزیابی ثبت شد",true));
