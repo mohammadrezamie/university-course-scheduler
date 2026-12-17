@@ -2726,6 +2726,34 @@
       "limitations": "Synthetic only; no live listener/store or production authorization.",
       "next": "Qualify combined source and finish live runtime.",
       "rollback": "Preserve original candidate and no host changes."
+    },
+    {
+      "id": "vc019-offline-upgrade-162",
+      "decision": "VC-019",
+      "pr": 162,
+      "head": "5836d1c418507f09ec8bbec113e952885d9caeb5",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49958095304",
+          "outcome": "passed",
+          "scope": "Ten unit cases plus strict source/restored row comparison and eight encrypted recovery CLI cases"
+        },
+        {
+          "id": "49958095350",
+          "outcome": "passed",
+          "scope": "Synthetic pilot"
+        },
+        {
+          "id": "49958095344",
+          "outcome": "passed",
+          "scope": "Decision consistency"
+        }
+      ],
+      "scope": "Isolated synthetic offline reconciliation, exact prior head",
+      "limitations": "Not a version migration matrix, schema/trigger proof, production backup, or integrated candidate approval.",
+      "next": "Requalify consolidated candidate and perform private operator acceptance.",
+      "rollback": "Keep original and verified encrypted backups; no live changes."
     }
   ]
 }

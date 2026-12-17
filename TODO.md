@@ -1,5 +1,12 @@
 # Roadmap — active work only
 
+## Remaining divergence and release gates
+
+- [x] Reconcile #160/#162/#164 exact source/test blobs, #169 repair API and #161 dense-print evidence; close duplicate PRs.
+- [x] Restore the one missing historical #162 evidence entry from #166 without elevating its status.
+- [ ] Verify successor consistency and reconcile remaining #159 report semantic differences; retire #166 after the restored ledger is incorporated. Complete full candidate CI and actual independent host/academic/recovery acceptance.
+
+
 ## Main-target consolidation and release-only work
 
 - [x] Verify exact full-stack ancestry and seven stacked predecessor workflow sets; prepare the existing #167 as the sole main-target integration lane.

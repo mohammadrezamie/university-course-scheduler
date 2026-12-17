@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — divergent review-lane reconciliation
+
+Retire five duplicate account, recovery, PDF race, repair and dense-print review lanes after source/test comparison. Restore missing historical offline-upgrade evidence without changing its scope. No runtime changes or issue closure.
+
+
 ## Unreleased — main-target V1 integration
 
 Prepare the existing #167 as the full-stack candidate with exact ancestry preserved from #170 and #172–#177. Record qualified predecessor evidence and preserve #179 in-flight CI. No feature additions, delivery issue closure, main merge, host activation or release in this consolidation.
