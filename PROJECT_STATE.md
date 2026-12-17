@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**Latest owner decision VC-019 (2026-12-17):** [Manual-first V1 and DarsChin roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md) is the new delivery direction. Prioritize a usable standalone V1.0.0, professional education/student reports, secure manual runtime-only release and safe upgrades; full automatic CD follows later. #152/#153 are now V1 priorities. #143/#155 remain separate existing candidates, no release authorization or issue closure implied. Prior sections are historical where superseded.
+
 **VC-018 — owner-authorized Codex implementation-only mission.** When explicitly asked to execute this mission, follow [docs/CODEX_V1_IMPLEMENTATION.md](docs/CODEX_V1_IMPLEMENTATION.md). Complete all approved V1 source and test-source work in one continuous mission on a dedicated GitHub branch; do not execute tests, builds, lint, type checks, audits, CI or the application; do not merge, close issues, deploy or publish. Write truthful pending evidence and a single exact-head handoff. This is a phase-specific exception to instructions to execute checks, not a waiver of acceptance/security/release gates. The later validation mission must execute all required checks. Use supported CI skip directives without weakening workflow protections. See the mission for branch reconciliation and completion criteria.
 
 ## Current verified delivery — #115 closed
