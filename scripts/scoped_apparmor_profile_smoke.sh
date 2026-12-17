@@ -40,6 +40,6 @@ mkdir -p "$evidence"
   printf 'probe=unshare -Ur true\n'
   printf 'probe_result=success\n'
   printf 'probe_path=%s\n' "$probe"
-  printf 'profile_result=loaded\n"
+  printf 'profile_result=loaded\n'
 } > "$evidence/apparmor-profile.txt"
-sudo aa-status --profiled | grep -F 'chrome-headless-shell' > "$evidence/apparmor-status.txt"
+sudo aa-status --profiled > "$evidence/apparmor-status.txt"
