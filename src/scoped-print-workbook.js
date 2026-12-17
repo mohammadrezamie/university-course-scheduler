@@ -110,7 +110,7 @@ function scopedStudentWorkbook(meta,rows,widths,name){
   const chunks=source.map((value,i)=>printableChunks(value,cols[i]));
   const count=Math.max(1,...chunks.map(c=>c.length));
   if(number+count>3004)throw Error("Student printable row limit");
-  for(let i=0;i<count;i++){const line=chunks.map(c=>c[i]??"");if(i)line[0]="ادامه "+day;body+=row(line,++number,band?3:4,height(line,cols));}
+  for(let i=0;i<count;i++){const line=chunks.map(c=>c[i]??"");if(i){line[0]=day;line[12]="ادامه ردیف "+(number-i+1)+(line[12]?" | "+line[12]:"");}body+=row(line,++number,band?3:4,height(line,cols));}
  }
  const last=number,parts=singleSheet(createScheduleWorkbook(meta,rows,widths,name).workbookParts()),quoted="'"+String(name).replace(/'/g,"''")+"'";
  parts.set("xl/styles.xml",styles());
