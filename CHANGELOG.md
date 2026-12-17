@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — course taxonomy and portfolio editor (#168)
+
+- Draft explicit category metadata, category quota resolution, authenticated Persian editor, cancellation review, conservative contradiction warnings. No verified runtime or release claim.
+
 ## Unreleased — composite teaching quotas (#168)
 
 - Draft source for multiple simultaneous credit/shape/explicit-membership course or group quotas, hard/advisory bounds, global group minimum, automatic and manual upper-bound checks, and scoped review. Tests authored, not executed; catalog taxonomy, UI and integrated qualification pending.

@@ -8,7 +8,7 @@
  const values=(select,items,label="انتخاب کنید",chosen="")=>{select.replaceChildren(new Option(label,""));for(const i of items)select.add(new Option(i.name,i.id));select.value=chosen;};
  let chosenMove=null,running=false,previousScope=null,historyCursor=null,historyRevision=null,historyRows=[],historyPages=[],evalKey=null,ruleKey=null,editKey=null,sharedRuleKey=null;
  const days=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"],form=id=>$(id).elements,scoreIds=["K01","K02","K03","K04","K05","K06"];
- const planForms=["commitment-form","participant-add","many-offering","explicit-components","report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
+ const planForms=["choice-form","commitment-form","participant-add","many-offering","explicit-components","report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
  const fillDays=(id,name,optional=false)=>{const s=form(id)[name];s.replaceChildren();if(optional)s.add(new Option("بدون روز دوم",""));days.forEach((v,i)=>s.add(new Option(v,String(i))));};
  for(const id of ["append-policy","shared-rule","shared-policy","teacher-rule","teaching-policy","manual-session","edit-session"]){fillDays(id,"day");if(form(id).day2)fillDays(id,"day2",true);if(form(id).day3)fillDays(id,"day3",true);}
  const opts=(s,items)=>values(s,items,"انتخاب کنید",s.value);
@@ -310,6 +310,13 @@
    (s.evaluation.status==="estimated"?"برآورد از میانگین: "+s.evaluation.effectiveScore:
     s.evaluation.status==="measured"?"ارزیابی مستقیم":"بدون شواهد کافی"):"";
   for(const k of scoreIds)form("evaluation")[k].disabled=!ok||!ek||ek!==evalKey;
+  const choiceForm=form("choice-form"),choiceEd=s.choiceEditor;
+  opts(choiceForm.instructor,d?.instructors||[]);setEnabled("choice-form",ok&&!!d.context&&d.context.files.every(x=>!x.archived));
+  const choiceReady=!!choiceEd&&choiceEd.instructor===choiceForm.instructor.value&&ok&&!!d.context&&d.context.files.every(x=>!x.archived);
+  for(const x of Array.from(choiceForm.elements))if(x!==choiceForm.instructor&&x!==$("choice-read"))x.disabled=!choiceReady;
+  if(!choiceReady){$("choice-rows").replaceChildren();choiceForm.confirm.checked=false;}
+  const choiceReport=$("choice-current");choiceReport.replaceChildren();
+  for(const item of d?.teachingChoiceReview||[]){const line=document.createElement("p");line.textContent=(d.instructors.find(x=>x.id===item.instructor)?.name||item.instructor)+" — "+item.assignedCourses+" درس، "+item.assignedGroups+" گروه؛ کمبود "+item.deficit+"، اضافه "+item.excess;if(!item.satisfied)line.setAttribute("role","alert");choiceReport.append(line);for(const q of item.quotas||[]){const p=document.createElement("p");p.textContent=q.label+": "+q.assigned+"؛ کمبود "+q.deficit+"، اضافه "+q.excess+(q.advisory?" (ترجیحی)":" (الزامی)");choiceReport.append(p);}}
   const cf=form("commitment-form"),ce=s.commitmentEditor;
   opts(cf.instructor,d?.instructors||[]);setEnabled("commitment-form",ok&&!!d.context&&d.context.files.every(x=>!x.archived));
   const loadedCommitment=!!ce&&ce.instructor===cf.instructor.value&&ok&&!!d.context&&d.context.files.every(x=>!x.archived);
@@ -616,6 +623,7 @@
   if(kind==="course"){
    add("code","کد درس",x.code);add("name","نام درس",x.name);add("theory","واحد نظری",x.theory100/100,"decimal");add("practical","واحد عملی",x.practical100/100,"decimal");
    for(const [k,l] of [["major","رشته"],["degree","مقطع"],["track","گرایش"],["cohort","ورودی"],["curriculum","چارت"]])add(k,l,x.metadata[k]);
+   const categories=document.createElement("select"),categoryLabel=document.createElement("label");categoryLabel.textContent="دسته‌های آموزشی (اختیاری؛ بدون حدس از نام درس)";categories.name="teachingCategories";categories.multiple=true;categories.size=4;for(const [id,name] of choiceCategories){const o=new Option(name,id);o.selected=(x.metadata.teachingCategories||[]).includes(id);categories.add(o);}categories.disabled=locked;categoryLabel.append(categories);box.append(categoryLabel);
    const note=document.createElement("p");note.textContent="نام‌های معادل ثبت‌شده: "+x.aliases.length+"؛ بدون تغییر حفظ می‌شوند. تغییر شناسه یا امضای واحد درس استفاده‌شده مجاز نیست؛ برای امضای متفاوت درس مستقل بسازید.";box.append(note);
   }else{
    add("name","نام استاد",x.name);const l=document.createElement("label"),select=document.createElement("select");l.textContent="نوع همکاری";select.name="appointment";for(const [v,t] of [["faculty","هیئت علمی"],["visiting","مدعو"],["assistant","دستیار"],["unknown","نامشخص"]])select.add(new Option(t,v));select.value=x.appointment;select.disabled=locked;l.append(select);box.append(l);add("department","گروه آموزشی",x.department);add("cap","سقف واحد (خالی = نامشخص)",x.max100===null?"":x.max100/100,"decimal");const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.name="external";check.checked=x.external;check.disabled=locked;label.append(check,document.createTextNode("استاد بیرونی"));box.append(label);
@@ -625,7 +633,7 @@
  form("catalog-edit").kind.onchange=()=>{form("catalog-edit").record.value="";renderCatalog(c.state());};
  form("catalog-edit").record.onchange=()=>renderCatalog(c.state());
  $("catalog-read").onclick=()=>act(()=>{const f=form("catalog-edit");catalogFormKey=null;return c.readCatalog(f.kind.value,f.record.value);},"رکورد خوانده شد");
- submit("catalog-edit",(v,f)=>act(()=>{const nullable=x=>String(x??"").trim()||null,fields=v.kind==="course"?{code:v.code,name:v.name,theory100:credits100(v.theory),practical100:credits100(v.practical),metadata:Object.fromEntries(["major","degree","track","cohort","curriculum"].map(k=>[k,nullable(v[k])]))}:{name:v.name,appointment:v.appointment,department:nullable(v.department),external:f.elements.external.checked,max100:v.cap.trim()?credits100(v.cap):null};return c.changeCatalog(v.kind,v.record,fields);},"رکورد اصلاح شد",true));
+ submit("catalog-edit",(v,f)=>act(()=>{const nullable=x=>String(x??"").trim()||null,fields=v.kind==="course"?{code:v.code,name:v.name,theory100:credits100(v.theory),practical100:credits100(v.practical),metadata:{...Object.fromEntries(["major","degree","track","cohort","curriculum"].map(k=>[k,nullable(v[k])])),teachingCategories:Array.from(f.elements.teachingCategories.selectedOptions,o=>o.value)}}:{name:v.name,appointment:v.appointment,department:nullable(v.department),external:f.elements.external.checked,max100:v.cap.trim()?credits100(v.cap):null};return c.changeCatalog(v.kind,v.record,fields);},"رکورد اصلاح شد",true));
  submit("rename-file",v=>act(()=>c.renameFile(v.name),"نام پرونده اصلاح شد",true));
  submit("new-course",(v,form)=>act(async()=>{await c.createCourse(v.code,v.name,credits100(v.theory),credits100(v.practical));form.reset();},"درس ثبت شد",true));
  submit("new-teacher",(v,form)=>act(async()=>{await c.createInstructor(v.name,v.appointment,v.cap.trim()?credits100(v.cap):null,!!v.external,v.department.trim()||null);form.reset();},"استاد ثبت شد",true));
@@ -685,6 +693,23 @@
  $("configure-shared").onclick=()=>act(()=>c.configureSharedComponent(c.state().selectedOffering.id),"جزء مشترک ثبت شد",true);
  $("configure-component").onclick=()=>act(()=>c.configureComponent(c.state().selectedOffering.id),"جزء ثبت شد",true);
  submit("new-context",v=>act(()=>c.createContext(v.name,contextRooms(v)),"محیط ثبت شد",true));
+ const choiceCategories=[["laboratory","آزمایشگاه"],["workshop","کارگاه"],["project","پروژه"],["internship","کارآموزی"],["seminar","سمینار"],["fieldwork","میدانی"],["other","سایر"]];
+ const choiceFields=["minCourses","maxCourses","minGroups","maxGroups"];
+ function addChoiceRow(q={}){
+  const ed=c.state().choiceEditor;if(!ed||$("choice-rows").children.length>=24)return;
+  const row=document.createElement("fieldset");row.className="choice-row";const legend=document.createElement("legend");legend.textContent="شرط ترکیبی";row.append(legend);
+  function field(name,label,value,options,multiple=false){const l=document.createElement("label");l.textContent=label;const el=document.createElement(options?"select":"input");el.dataset.choice=name;if(options){el.multiple=multiple;for(const [id,title] of options){const o=new Option(title,id);if(multiple)o.selected=(value||[]).includes(id);el.add(o);}if(!multiple)el.value=value??"";}else{el.value=value??"";if(name!=="label")el.inputMode="decimal";}l.append(el);row.append(l);return el;}
+  const s=q.selector||{};field("label","عنوان شرط",q.label);field("total100","مجموع واحد (اختیاری)",s.total100==null?"":s.total100/100);field("theory100","واحد نظری (اختیاری)",s.theory100==null?"":s.theory100/100);field("practical100","واحد عملی (اختیاری)",s.practical100==null?"":s.practical100/100);
+  field("kind","ساختار درس",s.kind,[["","همه"],["theory","نظری"],["practical","عملی"],["mixed","نظری–عملی"]]);field("category","دسته رسمی",s.category,[["","همه"],...choiceCategories]);field("members","درس‌های مشخص (اختیاری)",(s.members||[]).map(x=>JSON.stringify(x)),ed.courses.map(x=>[JSON.stringify([x.file,x.course]),x.name+(x.eligible?"":" (دیگر مجاز نیست)")]),true);
+  field("unit","نوع شمارش",q.unit||"courses",[["courses","عنوان درس"],["groups","گروه"]]);field("min","حداقل",q.min);field("max","حداکثر",q.max);field("advisory","نوع شرط",q.advisory?"yes":"no",[["no","الزامی"],["yes","ترجیحی"]]);const remove=document.createElement("button");remove.type="button";remove.textContent="حذف شرط";remove.onclick=()=>{row.remove();form("choice-form").confirm.checked=false;};row.append(remove);$("choice-rows").append(row);
+ }
+ $("choice-read").onclick=()=>act(async()=>{const f=form("choice-form"),ed=await c.readChoices(f.instructor.value);for(const k of choiceFields)f.elements[k].value=ed.limits[k]??"";$("choice-rows").replaceChildren();for(const q of ed.limits.quotas)addChoiceRow(q);f.confirm.checked=false;}, "سبد استاد خوانده شد");
+ form("choice-form").instructor.onchange=()=>{const f=form("choice-form");for(const k of choiceFields)f.elements[k].value="";$("choice-rows").replaceChildren();f.confirm.checked=false;render();};
+ $("choice-add").onclick=()=>{addChoiceRow();form("choice-form").confirm.checked=false;};
+ submit("choice-form",(v,f)=>act(async()=>{if(!f.confirm.checked)throw Error("Confirm choice changes");const number=x=>String(x??"").trim()===""?null:bound(String(x),100),credit=x=>String(x??"").trim()===""?null:credits100(x);
+  const quotas=Array.from($("choice-rows").children,row=>{const get=k=>row.querySelector('[data-choice="'+k+'"]'),val=k=>get(k).value;return {label:val("label").trim(),selector:{total100:credit(val("total100")),theory100:credit(val("theory100")),practical100:credit(val("practical100")),kind:val("kind")||null,category:val("category")||null,members:Array.from(get("members").selectedOptions,o=>JSON.parse(o.value))},unit:val("unit"),min:number(val("min")),max:number(val("max")),advisory:val("advisory")==="yes"};});
+  const limits={...Object.fromEntries(choiceFields.map(k=>[k,number(v[k])])),quotas};const warnings=await c.saveChoices(v.instructor,limits);$("choice-status").textContent=warnings.length?"شرایط ذخیره شدند؛ "+warnings.length+" ناسازگاری احتمالی نیازمند بررسی است.":"سبد ذخیره شد.";
+ },"سبد تدریس ثبت شد",true));
  const showCommitment=()=>{const f=form("commitment-form"),ed=c.state().commitmentEditor,old=ed?.items.find(x=>JSON.stringify([x.courseFile,x.course])===f.course.value);f.count.value=old?.active?old.groupCount:1;f.fixed.value=(old?.fixedSlots||[]).map(x=>x.group+" "+x.day+" "+clock(x.startMinute)+" "+clock(x.endMinute)).join("\n");f.confirm.checked=false;$("commitment-release").disabled=!old?.active;};
  $("commitment-read").onclick=()=>act(async()=>{const f=form("commitment-form");await c.readCommitments(f.instructor.value);render();if(f.course.options.length>1)f.course.selectedIndex=1;showCommitment();},"تعهدات استاد خوانده شد");
  form("commitment-form").instructor.onchange=()=>{const f=form("commitment-form");f.course.replaceChildren(new Option("ابتدا تعهدات استاد را بخوانید",""));showCommitment();render();};

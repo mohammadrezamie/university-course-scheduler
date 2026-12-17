@@ -13,17 +13,19 @@ pub(super) struct Selector {
  pub theory100:Option<i64>,
  pub practical100:Option<i64>,
  pub kind:Option<String>,
+ #[serde(default)] pub category:Option<String>,
  #[serde(default)] pub members:BTreeSet<Course>,
 }
 impl Selector {
  fn valid(&self)->bool {
   [self.total100,self.theory100,self.practical100].into_iter().flatten().all(|v|(0..=2_000_000).contains(&v))
    && self.kind.as_deref().is_none_or(|k|matches!(k,"theory"|"practical"|"mixed"))
+   && self.category.as_deref().is_none_or(category_valid)
    && self.members.len()<=1000
-   && (self.total100.is_some()||self.theory100.is_some()||self.practical100.is_some()||self.kind.is_some()||!self.members.is_empty())
+   && (self.total100.is_some()||self.theory100.is_some()||self.practical100.is_some()||self.kind.is_some()||self.category.is_some()||!self.members.is_empty())
  }
- fn matches(&self,c:&Course,t:i64,p:i64)->bool {
-  (self.members.is_empty()||self.members.contains(c))&&self.total100.is_none_or(|v|v==t+p)&&self.theory100.is_none_or(|v|v==t)&&self.practical100.is_none_or(|v|v==p)
+ fn matches(&self,c:&Course,t:i64,p:i64,categories:&BTreeSet<String>)->bool {
+  (self.members.is_empty()||self.members.contains(c))&&self.category.as_ref().is_none_or(|v|categories.contains(v))&&self.total100.is_none_or(|v|v==t+p)&&self.theory100.is_none_or(|v|v==t)&&self.practical100.is_none_or(|v|v==p)
    && self.kind.as_deref().is_none_or(|k|match k{"theory"=>t>0&&p==0,"practical"=>p>0&&t==0,"mixed"=>t>0&&p>0,_=>false})
  }
 }
@@ -42,14 +44,15 @@ impl Quota {
  }
  fn penalty(&self,w:&Workload)->(usize,usize){let n=self.count(w);(n.saturating_sub(self.max.unwrap_or(usize::MAX)),self.min.unwrap_or(0).saturating_sub(n))}
 }
+pub(super) fn category_valid(s:&str)->bool{matches!(s,"laboratory"|"workshop"|"project"|"internship"|"seminar"|"fieldwork"|"other")}
 async fn resolve(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,limits:&mut Limits)->laravel::Result<()> {
  if limits.quotas.is_empty(){return Ok(())}
- let rows=tx.query("SELECT c.file,c.id,c.theory100,c.practical100 FROM scoped_courses c JOIN scoped_context_files f ON f.space=c.space AND f.term=c.term AND f.file=c.file WHERE c.space=? AND c.term=? AND f.context=? ORDER BY c.file,c.id LIMIT 10001").bind(space).bind(term).bind(context).select().await?;
+ let rows=tx.query("SELECT c.file,c.id,c.theory100,c.practical100,m.metadata FROM scoped_courses c LEFT JOIN scoped_course_meta m ON m.space=c.space AND m.term=c.term AND m.file=c.file AND m.course=c.id JOIN scoped_context_files f ON f.space=c.space AND f.term=c.term AND f.file=c.file WHERE c.space=? AND c.term=? AND f.context=? ORDER BY c.file,c.id LIMIT 10001").bind(space).bind(term).bind(context).select().await?;
  laravel::abort_unless(rows.len()<=10000,422)?;
- let mut all=BTreeMap::<Course,(i64,i64)>::new();for row in rows{all.insert((row.try_get("file")?,row.try_get("id")?),(row.try_get("theory100")?,row.try_get("practical100")?));}
+ let mut all=BTreeMap::<Course,(i64,i64,BTreeSet<String>)>::new();for row in rows{let categories=if let Some(raw)=row.try_get::<Option<String>>("metadata")?{let v:Value=serde_json::from_str(&raw)?;match v.get("teachingCategories"){Some(c)=>serde_json::from_value(c.clone())?,None=>BTreeSet::new()}}else{BTreeSet::new()};all.insert((row.try_get("file")?,row.try_get("id")?),(row.try_get("theory100")?,row.try_get("practical100")?,categories));}
  for q in &mut limits.quotas{
   laravel::abort_unless(q.selector.members.iter().all(|c|all.contains_key(c)),422)?;
-  q.resolved=all.iter().filter(|(c,(t,p))|q.selector.matches(c,*t,*p)).map(|(c,_)|c.clone()).collect();
+  q.resolved=all.iter().filter(|(c,(t,p,cats))|q.selector.matches(c,*t,*p,cats)).map(|(c,_)|c.clone()).collect();
  }
  Ok(())
 }
@@ -81,6 +84,20 @@ impl Limits {
   let (c,g)=Self::counts(w);let mut e=self.excess(c,g);let mut d=self.deficit(c)+self.min_groups.unwrap_or(0).saturating_sub(g);let mut soft=0;
   for q in &self.quotas{let (qe,qd)=q.penalty(w);if q.advisory{soft+=qe+qd}else{e+=qe;d+=qd}}
   (e,d,soft)
+ }
+ fn warnings(&self,eligible:&BTreeSet<Course>)->Vec<String>{
+  let mut out=Vec::new();
+  if self.min_courses.is_some_and(|n|n>eligible.len()){out.push("eligible-courses-below-minimum".into());}
+  for q in self.quotas.iter().filter(|q|!q.advisory){
+   let available=q.resolved.intersection(eligible).count();
+   if q.min.is_some_and(|n|n>0&&(available==0||(q.unit=="courses"&&available<n))){out.push(format!("eligible-courses-below-quota:{}",q.label));}
+   let global=if q.unit=="courses"{self.max_courses}else{self.max_groups};
+   if q.min.zip(global).is_some_and(|(min,max)|min>max){out.push(format!("quota-exceeds-global-maximum:{}",q.label));}
+   for other in self.quotas.iter().filter(|o|!o.advisory&&o.unit==q.unit){
+    if q.min.zip(other.max).is_some_and(|(min,max)|min>max)&&q.resolved.is_subset(&other.resolved){out.push(format!("quota-conflict:{}:{}",q.label,other.label));}
+   }
+  }
+  out.sort();out.dedup();out
  }
  pub fn review(&self,id:&str,w:&Workload)->Value{
   let (c,g)=Self::counts(w);let (e,d,soft)=self.evaluate(w);
@@ -128,7 +145,12 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
   laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
   identity(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor).await?;
   let (limits,choice_revision)=record(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor).await?;
-  Ok(json!({"revision":rev,"termRevision":tr,"choiceRevision":choice_revision,"limits":limits,"manualUpperBoundsEnforced":true,"publicationAllowed":false}))
+  let row=tx.query("SELECT eligible FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select_one().await?;
+  let eligible:BTreeSet<Course>=if let Some(row)=row{serde_json::from_str(&row.try_get::<String>("eligible")?)?}else{BTreeSet::new()};
+  let mut members=eligible.clone();for q in &limits.quotas{members.extend(q.selector.members.iter().cloned());}
+  let mut courses=Vec::new();for (file,course) in members{let row=tx.query("SELECT name FROM scoped_courses WHERE space=? AND term=? AND file=? AND id=?").bind(&input.space).bind(&input.term).bind(&file).bind(&course).select_one().await?;laravel::abort_unless(row.is_some(),409)?;courses.push(json!({"file":file,"course":course,"name":row.expect("course").try_get::<String>("name")?,"eligible":eligible.contains(&(file.clone(),course.clone()))}));}
+  let review=review_change(tx,&input.space,&input.term,&input.context,None).await?.into_iter().find(|v|v["instructor"].as_str()==Some(input.instructor.as_str()));
+  Ok(json!({"revision":rev,"termRevision":tr,"choiceRevision":choice_revision,"limits":limits,"courses":courses,"review":review,"manualUpperBoundsEnforced":true,"publicationAllowed":false}))
  }).await?;Ok(reply(value))
 }
 pub(super) async fn save(request:Request)->laravel::Result<Response>{
@@ -150,6 +172,15 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   laravel::abort_unless(prior==input.expected_choice_revision,409)?;
   laravel::abort_unless(old!=input.limits,422)?;
   let mut validated=input.limits.clone();resolve(tx,&input.space,&input.term,&input.context,&mut validated).await?;
+  let row=tx.query("SELECT eligible FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select_one().await?;
+  let eligible:BTreeSet<Course>=if let Some(row)=row{serde_json::from_str(&row.try_get::<String>("eligible")?)?}else{BTreeSet::new()};
+  let warnings=validated.warnings(&eligible);
+  let commitments=tx.query("SELECT course_file,course,group_count FROM scoped_teaching_commitments WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=? AND group_count>0").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select().await?;
+  let mut promised=BTreeSet::<Course>::new();for r in commitments{promised.insert((r.try_get("course_file")?,r.try_get("course")?));}
+  let mut warnings=warnings;
+  if validated.max_courses.is_some_and(|n|promised.len()>n){warnings.push("commitments-exceed-course-maximum".to_owned());}
+  for q in validated.quotas.iter().filter(|q|!q.advisory&&q.unit=="courses"){if q.max.is_some_and(|n|promised.intersection(&q.resolved).count()>n){warnings.push(format!("commitments-exceed-quota:{}",q.label));}}
+  // Preserve the confirmed intent for review rather than silently relaxing an infeasible request.
   let encoded=serde_json::to_string(&input.limits)?;
   if prior==0{
    tx.query("INSERT INTO scoped_teaching_choices(space,term,context,instructor_file,instructor,limits,revision) VALUES(?,?,?,?,?,?,1)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).bind(encoded).insert().await?;
@@ -160,7 +191,7 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;
   teaching::bump_files(tx,&input.space,&input.term,&files).await?;
   event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"saveTeachingChoice",&input.instructor,json!({"files":before,"limits":old,"choiceRevision":prior}),json!({"files":after,"limits":input.limits,"choiceRevision":prior+1})).await?;
-  Ok(json!({"revision":next,"termRevision":tr,"files":after,"limits":input.limits,"choiceRevision":prior+1,"manualUpperBoundsEnforced":true,"publicationAllowed":false}))
+  Ok(json!({"revision":next,"termRevision":tr,"files":after,"limits":input.limits,"choiceRevision":prior+1,"warnings":warnings,"manualUpperBoundsEnforced":true,"publicationAllowed":false}))
  }).await?;Ok(reply(value))
 }
 
@@ -222,7 +253,8 @@ mod tests{
   assert_eq!(Limits::counts(&w),(2,3));assert_eq!(limits.evaluate(&w),(0,0,1));
   w.insert((false,"g4".into()),BTreeSet::from([c]));assert_eq!(limits.evaluate(&w),(0,0,0));
   let s=Selector{total100:Some(150),kind:Some("mixed".into()),..Selector::default()};
-  assert!(s.matches(&("f".into(),"x".into()),100,50));assert!(!s.matches(&("f".into(),"x".into()),150,0));
+  assert!(s.matches(&("f".into(),"x".into()),100,50,&BTreeSet::new()));assert!(!s.matches(&("f".into(),"x".into()),150,0,&BTreeSet::new()));
+  let lab=Selector{category:Some("laboratory".into()),..Selector::default()};assert!(!lab.matches(&("f".into(),"x".into()),0,100,&BTreeSet::new()));assert!(lab.matches(&("f".into(),"x".into()),0,100,&BTreeSet::from(["laboratory".into()])));
  }
  #[test]
  fn optional_bounds_keep_distinct_units_and_zero(){

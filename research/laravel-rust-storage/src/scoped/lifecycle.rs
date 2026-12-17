@@ -50,7 +50,9 @@ pub(super) async fn change_session(request:Request)->laravel::Result<Response>{
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;teaching::bump_files(tx,&input.space,&input.term,&files).await?;
   let after=session_value(tx,&input.space,&input.term,&input.context,&input.id).await?;
   event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,op,&input.id,json!({"files":before_files,"session":before}),json!({"files":after_files,"session":after})).await?;
-  Ok(json!({"revision":next,"termRevision":tr,"files":after_files,"session":after}))
+  let choice_review=choices::review_change(tx,&input.space,&input.term,&input.context,None).await?;
+  let commitments=optimizer::current_commitments(tx,&input.space,&input.term,&input.context).await?;
+  Ok(json!({"revision":next,"termRevision":tr,"files":after_files,"session":after,"teachingChoiceReview":choice_review,"commitmentReview":commitments}))
  }).await?;Ok(reply(v))
 }
 pub(super) async fn cancel_offering(request:Request)->laravel::Result<Response>{
