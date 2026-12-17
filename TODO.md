@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**Pending validation —** PDF authorization race regression (VC-019, #152/#153): a separate validation lane based on #157 adds a deterministic HTTP test with a gated synthetic renderer for both audiences. It checks post-render logout/revocation/revision changes, cross-audience busy refusal, renderer failure, slot reuse, attachment headers and invalid formats. No actual PDF layout or production authorization is implied; hosted execution and integration with #159/#161 pending.
+
 ## V1 report priority (VC-019 direction, PR #156)
 
 - [ ] #157: qualify PDF downloads and inspect actual education/student print artifacts, dense/long-text and privacy cases; reconcile with live runtime #155.
