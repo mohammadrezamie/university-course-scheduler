@@ -60,16 +60,18 @@ fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target]
  if !t.known_appointment{return false}
  let target=&targets[c.target];
  if !clone_budget_available(c.target,n,targets){return false}
+ let gap=configured.map_or(0,|p|p.minimum_gap());
+ let near=|a:&Slot,b:&Slot|policy::intervals_conflict((a.day,a.start_minute,a.end_minute),(b.day,b.start_minute,b.end_minute),gap);
  let mut used=duration(&c.slot);
  for b in base{
   let same_teacher=b.instructor==c.instructor;
   if same_teacher{used+=duration(&b.slot);}
-  if overlap(&c.slot,&b.slot)&&(same_teacher||b.room==c.room||(!target.new_group&&b.offering==target.template)){return false}
+  if near(&c.slot,&b.slot)&&(same_teacher||b.room==c.room||(!target.new_group&&b.offering==target.template)){return false}
  }
  for b in &n.chosen{
   let same_teacher=b.instructor==c.instructor;
   if same_teacher{used+=duration(&b.slot);}
-  if overlap(&c.slot,&b.slot)&&(same_teacher||b.room==c.room||b.target==c.target){return false}
+  if near(&c.slot,&b.slot)&&(same_teacher||b.room==c.room||b.target==c.target){return false}
  }
  if used>t.cap{return false}
  if let Some(p)=configured{
@@ -78,12 +80,12 @@ fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target]
   for b in facts{
    if b.instructor==c.instructor{credits+=b.credits;}
    if !target.new_group&&b.offering==target.template&&task.source.as_deref()==Some(b.component.as_str()){return false}
-   if c.slot.day==b.day&&c.slot.start_minute<b.end&&b.start<c.slot.end_minute&&p.conflicts(&task.courses,&b.courses).0{return false}
+   if policy::intervals_conflict((c.slot.day,c.slot.start_minute,c.slot.end_minute),(b.day,b.start,b.end),gap)&&p.conflicts(&task.courses,&b.courses).0{return false}
   }
   for b in &n.chosen{
    let other=&targets[b.target].parts[b.part];
    if b.instructor==c.instructor{let Some((t,p))=other.signature else{return false};credits+=t+p;}
-   if overlap(&c.slot,&b.slot)&&p.conflicts(&task.courses,&other.courses).0{return false}
+   if near(&c.slot,&b.slot)&&p.conflicts(&task.courses,&other.courses).0{return false}
   }
   if !p.credit_cap_ok(t.credit_cap,credits){return false}
  }
