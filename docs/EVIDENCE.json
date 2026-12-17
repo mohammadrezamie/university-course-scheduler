@@ -18,7 +18,8 @@
     "VC-015",
     "VC-016",
     "VC-017",
-    "VC-018"
+    "VC-018",
+    "VC-019"
   ],
   "entries": [
     {
@@ -2630,6 +2631,29 @@
       "limitations": "No independent review or reviewed release artifact. Operator must enforce external journal rollback protection.",
       "next": "Enforce trusted checkpoint on private intake, verification and promotion, rerun exact CI.",
       "rollback": "Keep previous main and prior synthetic evidence. No live decisions or activation."
+    },
+    {
+      "id": "manual-v1-roadmap-first-ci",
+      "decision": "VC-019",
+      "pr": 156,
+      "head": "01fb78e5cd4b7bbe4df19ed7782d1b1054b3b6c7",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49955694386",
+          "outcome": "failed",
+          "scope": "Missing bounded governance issue link"
+        },
+        {
+          "id": "49955694408",
+          "outcome": "failed",
+          "scope": "Decision register/evidence list mismatch"
+        }
+      ],
+      "scope": "Roadmap documentation only.",
+      "limitations": "No application, real-data or deployment acceptance.",
+      "next": "Register decisions consistently, link actual governance issue, rerun exact-head checks.",
+      "rollback": "Revert documentation only; no runtime changes."
     }
   ]
 }
