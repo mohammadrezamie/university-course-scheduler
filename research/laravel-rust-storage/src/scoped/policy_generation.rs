@@ -156,9 +156,9 @@ pub(super) fn compile(g:&Generation,rt:i64,rp:i64)->laravel::Result<Vec<Template
 mod tests{
  use super::*;
  use serde_json::json;
- fn gen(v:serde_json::Value)->Generation{serde_json::from_value(v).unwrap()}
+ fn parse_generation(v:serde_json::Value)->Generation{serde_json::from_value(v).unwrap()}
  fn rule(t:i64,p:i64,mode:&str,behavior:&str)->serde_json::Value{json!({"theory100":t,"practical100":p,"theoryMinutes":null,"practicalMinutes":null,"mode":mode,"breakBehavior":behavior,"spacingMinutes":0,"days":[0],"starts":[],"excludedStarts":[],"pauses":[]})}
- fn sample(rules:Vec<serde_json::Value>)->Generation{gen(json!({"days":[{"day":0,"startMinute":480,"endMinute":1160,"breaks":[{"startMinute":730,"endMinute":760,"kind":"protected"}]}],"rules":rules}))}
+ fn sample(rules:Vec<serde_json::Value>)->Generation{parse_generation(json!({"days":[{"day":0,"startMinute":480,"endMinute":1160,"breaks":[{"startMinute":730,"endMinute":760,"kind":"protected"}]}],"rules":rules}))}
  fn pairs(templates:&[Template])->Vec<(i64,i64)>{templates.iter().map(|t|(t.start_minute,t.end_minute)).collect()}
  #[test]
  fn synthetic_sample_and_independent_standard_starts(){
@@ -187,7 +187,7 @@ mod tests{
  #[test]
  fn multiple_breaks_and_different_weekday_windows(){
   let mut r=rule(0,200,"manual","split");r["days"]=json!([0,2]);r["starts"]=json!([{"day":0,"minute":480},{"day":2,"minute":600}]);
-  let g=gen(json!({"days":[{"day":0,"startMinute":480,"endMinute":780,"breaks":[{"startMinute":530,"endMinute":545,"kind":"protected"},{"startMinute":600,"endMinute":620,"kind":"protected"}]},{"day":2,"startMinute":600,"endMinute":900,"breaks":[]}],"rules":[r]}));
+  let g=parse_generation(json!({"days":[{"day":0,"startMinute":480,"endMinute":780,"breaks":[{"startMinute":530,"endMinute":545,"kind":"protected"},{"startMinute":600,"endMinute":620,"kind":"protected"}]},{"day":2,"startMinute":600,"endMinute":900,"breaks":[]}],"rules":[r]}));
   let slots=compile(&g,50,100).unwrap();assert_eq!(pairs(&slots),vec![(480,715),(600,800)]);
   assert_eq!(slots[0].breaks.len(),2);assert!(slots[1].breaks.is_empty());
   assert!(slots.iter().all(|s|s.segments.iter().map(|x|x.end_minute-x.start_minute).sum::<i64>()==200));
@@ -205,9 +205,33 @@ mod tests{
   assert!(compile(&sample(vec![lab]),50,120).is_err());
  }
  #[test]
+ fn protected_and_prohibited_pause_boundaries_and_exact_fractional_minutes(){
+  let mut r=rule(100,0,"manual","split");
+  r["starts"]=json!([{"day":0,"minute":700}]);
+  r["pauses"]=json!([{"afterTeachingMinutes":30,"minutes":30}]);
+  let mut g=sample(vec![r]);
+  let slots=compile(&g,50,100).unwrap();
+  assert_eq!(pairs(&slots),vec![(700,780)]);
+  assert_eq!((slots[0].breaks[0].start_minute,slots[0].breaks[0].end_minute),(730,760));
+  // An internal pause cannot reserve a prohibited interval.
+  g.days[0].breaks[0].kind="prohibited".into();
+  assert!(compile(&g,50,100).is_err());
+  // Half-open boundary: ending at the prohibited start is allowed.
+  let mut boundary=rule(100,0,"manual","reject");
+  boundary["starts"]=json!([{"day":0,"minute":680}]);
+  g.rules=vec![serde_json::from_value(boundary).unwrap()];
+  assert_eq!(pairs(&compile(&g,50,100).unwrap()),vec![(680,730)]);
+  // Fractional credits with a nonintegral minute result need explicit approval.
+  let mut fraction=rule(25,0,"manual","split");
+  fraction["starts"]=json!([{"day":0,"minute":480}]);
+  assert!(compile(&sample(vec![fraction.clone()]),50,100).is_err());
+  fraction["theoryMinutes"]=json!(13);
+  assert_eq!(pairs(&compile(&sample(vec![fraction]),50,100).unwrap()),vec![(480,493)]);
+ }
+ #[test]
  fn independent_calendars_exclusions_overrides_and_rejection(){
   let mut r=rule(150,0,"mixed","reject");r["starts"]=json!([{"day":0,"minute":560}]);r["excludedStarts"]=json!([{"day":0,"minute":480}]);r["theoryMinutes"]=json!(65);r["spacingMinutes"]=json!(10);
-  let g=gen(json!({"days":[{"day":0,"startMinute":480,"endMinute":660,"breaks":[]}],"rules":[r]}));
+  let g=parse_generation(json!({"days":[{"day":0,"startMinute":480,"endMinute":660,"breaks":[]}],"rules":[r]}));
   assert_eq!(pairs(&compile(&g,60,120).unwrap()),vec![(555,620),(560,625)]);
   let mut bad=rule(100,0,"manual","reject");bad["starts"]=json!([{"day":0,"minute":700}]);assert!(compile(&sample(vec![bad]),50,100).is_err());
   let mut late=rule(400,0,"manual","split");late["starts"]=json!([{"day":0,"minute":1100}]);assert!(compile(&sample(vec![late]),50,100).is_err());

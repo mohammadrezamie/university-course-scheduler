@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — configurable policy CI repair
+
+- Exact predecessor `84de5fe` failed Rust qualification (50172923534), combined runtime (50172923824) and optimized qualification (50172923677): the test helper `gen` is a reserved Rust 2024 keyword, including when parsing a cfg-gated module. Rename it to `parse_generation`; add regressions for coincident internal/public breaks, prohibited occupancy, half-open boundaries and nonintegral credit minutes requiring explicit duration. Source correction only; successor CI and all outstanding #193 acceptance remain pending.
+
 ## Unreleased — configurable policy category and separation follow-up
 
 - Add independent catalog category timing rates and exact matching, reject ambiguous category links, protect active generated-policy timing from category edits. Add optional minimum independent gap for shared resources and hard cohorts, canonical reviewed digest confirmation and older-client downgrade refusal. Expand synthetic tests and browser preview journey source; exact CI and remaining hierarchical/lifecycle/parity acceptance pending.
