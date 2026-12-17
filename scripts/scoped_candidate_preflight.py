@@ -37,7 +37,7 @@ FILES = frozenset([
        "src/views.tsx", "src/theme.css", "dist/typed-views.js", "dist/typed-views.css",
        "typed-lock-inventory.json", "typed-runtime-notices.txt", "typed-commit.txt", "typed-build.sha256")),
     *("src/" + n for n in ("scoped-export-http.cjs", "scoped-student-png.cjs", "scoped-export-bridge.js",
-       "scoped-print-workbook.js", "education-report.js", "export-files.js")),
+       "scoped-print-workbook.js", "education-report.js", "export-files.js", "registration-rounds.js")),
 ])
 FULL = {ROOT + "/" + p for p in FILES | {MANIFEST}}
 DIRS = {str(d) for n in FULL for d in PurePosixPath(n).parents if str(d) != "."}
@@ -95,7 +95,7 @@ RUNTIME_FILES = frozenset({
     *(R + "browser/" + n for n in ("client.js", "ui.js", "index.html", "style.css")),
     *(T + n for n in ("dist/typed-views.js", "dist/typed-views.css", "typed-runtime-notices.txt")),
     *("src/" + n for n in ("scoped-export-http.cjs", "scoped-student-png.cjs", "scoped-export-bridge.js",
-       "scoped-print-workbook.js", "education-report.js", "export-files.js")),
+       "scoped-print-workbook.js", "education-report.js", "export-files.js", "registration-rounds.js")),
     "deploy/scoped/export-rehearsal.cjs", "deploy/scoped/check-health.cjs",
 })
 RUNTIME_RECEIPT = "runtime-receipt.json"
