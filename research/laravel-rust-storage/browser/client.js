@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/commitments/read","teaching/commitments/save","teaching/choices/read","teaching/choices/save","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/edit-preview","teaching/repair/preview","teaching/repair/apply","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","registration/read","registration/configure","registration/preview","registration/checkpoint","registration/history","registration/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/commitments/read","teaching/commitments/save","teaching/choices/read","teaching/choices/save","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/edit-preview","teaching/repair/preview","teaching/repair/apply","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -208,9 +208,10 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
+  let registrationPreview=null;
   let manualPage=null,groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[],moveReview=null,moveBoard=null,repairReview=null,repairSearch=null;
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,commitmentEditor=null,choiceEditor=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
-  const clearTransient=()=>{moveBoard=null;moveReview=null;repairReview=null;repairSearch=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;commitmentEditor=null;choiceEditor=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clearTransient=()=>{registrationPreview=null;moveBoard=null;moveReview=null;repairReview=null;repairSearch=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;commitmentEditor=null;choiceEditor=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -241,6 +242,29 @@
    received(rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"));
    received(v.termRevision===p.expectedTermRevision);const next=checkedFileCursor(v.cursor,p,rows,stack);
    files=rows;fileCursor=next;filePages=stack;clearFile();return copy(files);
+  }
+  // Enumerate the complete active term file set without mutating the visible page.
+  async function registrationPins(p){
+   let cursor=null;const stack=[null],seen=new Set(),pins=[];
+   for(let i=0;i<100;i++){
+    const v=pinned(await api("files",{...p,limit:LIMIT,cursor}),p),rows=page(v.files);
+    received(v.termRevision===p.expectedTermRevision&&rows.every(x=>rev(x.revision)&&typeof x.archived==="boolean"&&!seen.has(x.id)));
+    for(const x of rows){seen.add(x.id);if(!x.archived)pins.push({file:x.id,expectedFileRevision:x.revision});}
+    need(pins.length<=250,"Too many active files for one checkpoint");
+    cursor=checkedFileCursor(v.cursor,p,rows,stack);
+    if(!cursor){need(pins.length>0);return pins;}stack.push(cursor);
+   }
+   throw Error("File inventory exceeds checkpoint enumeration bound");
+  }
+  function checkedRegistrationPlan(v,p){
+   received(v.publicationAllowed===false&&v.termRevision===p.expectedTermRevision&&Number.isSafeInteger(v.planRevision)&&v.planRevision>=0&&Array.isArray(v.rounds)&&v.rounds.length<=1000);
+   received(v.rounds.every((x,i)=>typeof x.id==="string"&&x.id&&typeof x.label==="string"&&["main","supplementary","addDrop"].includes(x.phase)&&(x.date===null||typeof x.date==="string")&&v.rounds.findIndex(r=>r.id===x.id)===i));
+   if(Object.hasOwn(v,"latest"))received(v.latest===null||rev(v.latest.seq)&&rev(v.latest.edition)&&Number.isSafeInteger(v.latest.roundIndex)&&v.latest.roundIndex>=0&&v.latest.roundIndex<v.rounds.length);
+   return v;
+  }
+  function checkedRegistrationManifest(m,p){
+   received(m?.schema==="registration-checkpoint-v1"&&m.space===p.space&&m.term===p.term&&m.status==="internal-review-checkpoint"&&m.publicationAllowed===false&&rev(m.seq)&&rev(m.edition)&&rev(m.sourceRevision)&&rev(m.termRevision)&&rev(m.planRevision)&&m.round&&typeof m.round.label==="string"&&Array.isArray(m.files)&&m.files.length>=1&&m.files.length<=250);
+   received(new Set(m.files.map(f=>f.file)).size===m.files.length&&m.files.every(f=>typeof f.file==="string"&&rev(f.fileRevision)&&["student","education"].every(a=>/^[a-f0-9]{64}$/.test(f.digests?.[a]))));return m;
   }
   async function loadDetails(){clearTransient();const p=stamp();const [courses,instructors,demand,context,offerings]=await Promise.all([api("catalog/page",{stamp:p,kind:"course",limit:LIMIT,after:null}),api("catalog/page",{stamp:p,kind:"instructor",limit:LIMIT,after:null}),api("demand/page",{stamp:p,limit:LIMIT,after:null}),api("teaching/context/read",{stamp:p}),api("offering/page",{stamp:p,limit:LIMIT,after:null})]);for(const x of [courses,instructors,demand,context,offerings])pinned(x,p,true);const ctx=context.context;received(ctx===null||typeof ctx.id==="string"&&Array.isArray(ctx.files)&&ctx.files.some(x=>x.file===p.file&&x.revision===p.expectedFileRevision)&&Array.isArray(ctx.rooms));
    received(Array.isArray(offerings.items)&&offerings.items.length<=LIMIT&&offerings.items.every(x=>typeof x.id==="string"&&rev(x.revision)&&Array.isArray(x.courses)));
@@ -925,6 +949,37 @@
     const v=pinned(await api("history",{...p,limit:LIMIT,cursor}),p);return historyPageView(v,p,cursor);
    }),
    archiveFile:()=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"archive",name:null});received(v.file?.id===p.file&&v.file.archived===true&&v.file.revision===p.expectedFileRevision+1);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
+   registrationRead:()=>run(async()=>{registrationPreview=null;const p=base();return copy(checkedRegistrationPlan(pinned(await api("registration/read",p),p),p));}),
+   registrationConfigure:(rounds,expectedPlanRevision)=>run(async()=>{
+    const p=base();writable();need(Array.isArray(rounds)&&rounds.length>=1&&rounds.length<=1000&&Number.isSafeInteger(expectedPlanRevision)&&expectedPlanRevision>=0);
+    const v=checkedRegistrationPlan(await api("registration/configure",{scope:p,expectedPlanRevision,rounds}),p);
+    received(v.revision===p.expectedRevision+1&&v.planRevision===expectedPlanRevision+1);
+    return adopt({...v,fileRevision:file.revision},1,0);
+   }),
+   registrationPrepare:(planRevision,previous,roundId,correction)=>run(async()=>{
+    registrationPreview=null;const p=base();writable();need(rev(planRevision)&&Number.isSafeInteger(previous)&&previous>=0&&typeof roundId==="string"&&roundId&&typeof correction==="boolean");
+    const pins=await registrationPins(p),capture={scope:p,expectedPlanRevision:planRevision,expectedPrevious:previous,roundId,correction,files:pins};
+    const v=await api("registration/preview",capture),m=checkedRegistrationManifest(v.manifest,p);
+    received(v.publicationAllowed===false&&/^[a-f0-9]{64}$/.test(v.reviewDigest)&&m.sourceRevision===p.expectedRevision&&m.termRevision===p.expectedTermRevision&&m.planRevision===planRevision&&m.previous===previous&&m.seq===previous+1&&m.round.id===roundId&&m.correction===correction&&m.files.length===pins.length&&pins.every(x=>m.files.some(y=>y.file===x.file&&y.fileRevision===x.expectedFileRevision)));
+    registrationPreview={capture,reviewDigest:v.reviewDigest,manifest:m};return copy(v);
+   }),
+   registrationConfirm:()=>run(async()=>{
+    const p=base();writable();const x=registrationPreview;need(x&&JSON.stringify(x.capture.scope)===JSON.stringify(p),"Read exact checkpoint first");
+    const v=await api("registration/checkpoint",{capture:x.capture,reviewDigest:x.reviewDigest,confirmed:true}),m=checkedRegistrationManifest(v.manifest,p);
+    received(v.publicationAllowed===false&&v.revision===p.expectedRevision+1&&v.termRevision===p.expectedTermRevision&&v.reviewDigest===x.reviewDigest&&JSON.stringify(m)===JSON.stringify(x.manifest));
+    return adopt({...v,fileRevision:file.revision},1,0);
+   }),
+   registrationHistory:(before=null)=>run(async()=>{
+    const p=base();need(before===null||rev(before));const v=pinned(await api("registration/history",{scope:p,before,limit:20}),p);
+    received(v.publicationAllowed===false&&Array.isArray(v.items)&&v.items.length<=20&&v.items.every((x,i)=>rev(x.seq)&&x.seq===checkedRegistrationManifest(x.manifest,p).seq&&/^[a-f0-9]{64}$/.test(x.reviewDigest)&&typeof x.createdAt==="string"&&(i===0||v.items[i-1].seq>x.seq)));
+    received(v.nextBefore===null||v.nextBefore===v.items.at(-1)?.seq&&v.nextBefore!==before);return copy(v);
+   }),
+   registrationSnapshot:(seq,audience)=>run(async()=>{
+    const p=stamp();need(rev(seq)&&["education","student"].includes(audience));
+    const v=await api("registration/snapshot",{space:p.space,term:p.term,file:p.file,seq,audience}),m=checkedRegistrationManifest(v.manifest,p),b=v.snapshot;
+    received(v.publicationAllowed===false&&m.seq===seq&&/^[a-f0-9]{64}$/.test(v.reviewDigest)&&b?.schema==="scoped-report-v1"&&b.space===p.space&&b.term===p.term&&b.file===p.file&&b.audience===audience&&b.publicationAllowed===false&&b.revision===m.sourceRevision&&b.termRevision===m.termRevision&&m.files.some(f=>f.file===p.file&&f.fileRevision===b.fileRevision&&f.digests[audience]===v.snapshotDigest));
+    return copy(v);
+   }),
    readReportDetail:(kind,entity)=>run(async()=>{
     reportDetail=null;const p=stamp();need(details&&["header","offering","session","pending"].includes(kind));
     let equivalents=[];
