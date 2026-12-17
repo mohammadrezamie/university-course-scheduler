@@ -424,7 +424,7 @@
  }
  $("file-search").oninput=()=>renderFileFilter(c.state());
  function render(){const s=c.state(),d=s.details,scopeKey=s.session&&s.workspace?JSON.stringify([s.workspace.id,s.term?.id??null,s.file?.id??null]):null;
-  if(scopeKey!==previousScope||!s.session||s.stale){for(const id of ["new-file","rename-file","catalog-edit","new-course","new-teacher","demand","create-workspace","publish-term","invite-member","grant-existing",...planForms])$(id).reset();evalKey=null;ruleKey=null;editKey=null;sharedRuleKey=null;clearHistory();clearNav();$("headcount-preview-result").textContent="";$("semester-code-preview").textContent="";}previousScope=scopeKey;
+  if(scopeKey!==previousScope||!s.session||s.stale){for(const id of ["new-file","rename-file","catalog-edit","new-course","new-teacher","demand","create-workspace","publish-term","invite-member","grant-existing",...planForms])$(id).reset();evalKey=null;ruleKey=null;editKey=null;sharedRuleKey=null;clearHistory();clearNav();$("headcount-preview-result").textContent="";$("demand-unit-summary").textContent="";$("semester-code-preview").textContent="";}previousScope=scopeKey;
   const loginEntry=location.pathname==="/login";
   if(!s.session)$("signin").reset(); $("welcome").hidden=s.session;$("public-landing").hidden=s.session||loginEntry;$("login-panel").hidden=s.session||!loginEntry;$("signin").hidden=s.session||!loginEntry;
   $("public-nav").hidden=s.session||loginEntry;$("app-header").hidden=!s.session;$("mast-brand").href=s.session?"#main":"/";
@@ -436,7 +436,7 @@
   $("scope").textContent=s.file?[s.workspace.name,s.term.name,s.file.name,"نسخه "+s.workspace.revision+"/"+s.term.revision+"/"+s.file.revision,s.term.archived||s.file.archived?"بایگانی؛ فقط خواندن":"پیش‌نویس"].join(" · "):"";
   clearView($("courses"));clearView($("teachers"));$("report-summary").textContent="";clearAgenda();clearEducationReview();renderOverview(s);$("context").textContent=d?.context?.name||"";
   const demands=new Map((d?.demand||[]).map(x=>[x.id,x]));
-  tableRows("courses",(d?.courses||[]).map(x=>{const row=demands.get(x.id);return [x.code,x.name,x.theory100/100,x.practical100/100,row?(row.requested??"نامشخص"):"در صفحه تقاضا نیست",row?.draftGroups??"—"];}));
+  tableRows("courses",(d?.courses||[]).map(x=>{const row=demands.get(x.id);return [x.code,x.name,x.theory100/100,x.practical100/100,row?(row.mode==="students"?(row.requestedStudents==null?"نامشخص":row.requestedStudents)+" نفر":(row.requested??"نامشخص")):"در صفحه تقاضا نیست",row?.draftGroups??"—"];}));
   const groups=instructorGroups(d?.instructors||[]);
   if(window.VahedchiTypedViews)window.VahedchiTypedViews.faculty($("teachers"),groups);
   else for(const group of groups){
@@ -647,8 +647,10 @@
  submit("rename-file",v=>act(()=>c.renameFile(v.name),"نام پرونده اصلاح شد",true));
  submit("new-course",(v,form)=>act(async()=>{await c.createCourse(v.code,v.name,credits100(v.theory),credits100(v.practical));form.reset();},"درس ثبت شد",true));
  submit("new-teacher",(v,form)=>act(async()=>{await c.createInstructor(v.name,v.appointment,v.cap.trim()?credits100(v.cap):null,!!v.external,v.department.trim()||null);form.reset();},"استاد ثبت شد",true));
- $("demand").elements.course.onchange=e=>{const row=c.state().details?.demand.find(x=>x.id===e.target.value);$("demand").elements.requested.value=row?.requested??"";form("demand").headcountPreview.value="";$("headcount-preview-result").textContent="";};
- submit("demand",v=>act(()=>c.saveDemand(v.course,nullableInt(v.requested)),"تقاضا ثبت شد",true));
+ function demandUnitSummary(){const d=form("demand"),row=c.state().details?.demand.find(x=>x.id===d.course.value);$("demand-unit-summary").textContent=row?.mode==="students"?"ظرفیت تخصیص‌یافته معلوم: "+row.knownSeats+" نفر؛ گروه با ظرفیت نامشخص: "+row.unknownSeatGroups+(row.remainingStudents==null?"":"؛ نیاز باقی‌مانده: "+row.remainingStudents+" نفر"):"تقاضای گروه‌محور؛ تعداد گروه را وارد کنید.";}
+ $("demand").elements.course.onchange=e=>{const row=c.state().details?.demand.find(x=>x.id===e.target.value),d=form("demand");d.mode.value=row?.mode??"groups";d.requested.value=(d.mode.value==="students"?row?.requestedStudents:row?.requested)??"";d.confirmModeChange.checked=false;d.headcountPreview.value="";$("headcount-preview-result").textContent="";demandUnitSummary();};
+ form("demand").mode.onchange=()=>{const d=form("demand");d.requested.value="";d.confirmModeChange.checked=false;};
+ submit("demand",v=>act(()=>c.saveDemand(v.course,nullableInt(v.requested),v.mode,v.confirmModeChange==="yes"),"تقاضا ثبت شد",true));
  $("headcount-preview").onclick=()=>{const out=$("headcount-preview-result"),s=c.state();try{const n=nullableInt(form("demand").headcountPreview.value);if(n===null||!s.details||s.stale)throw Error("Missing input");const rooms=s.details.context?.rooms??[],caps=rooms.length?rooms.map(r=>r.capacity):Object.values(ROOM_CEILINGS),v=capacityDemandPreview(n,caps);out.textContent=(rooms.length?"بر اساس ظرفیت‌های ثبت‌شده، بدون بررسی زمان: ":"بر اساس سقف‌های فرضی ۳۰/۴۵/۵۵: ")+(v.groups===null?"ظرفیت معلوم و قابل استفاده نیست.":v.groups+" گروه؛ "+v.allocation.map(a=>a.groups+" گروه "+a.studentsPerGroup+" نفره (ظرفیت "+a.capacity+")").join("، "));}catch{out.textContent="تعداد معتبر دانشجو و پرونده جاری لازم است.";}};
  form("demand").headcountPreview.oninput=()=>{$("headcount-preview-result").textContent="";};
  form("evaluation").instructor.onchange=form("evaluation").course.onchange=()=>{evalKey=null;for(const k of scoreIds)form("evaluation")[k].value="";$("evaluation-result").textContent="";$("evaluation-save").disabled=true;};
