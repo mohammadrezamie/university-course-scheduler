@@ -2,8 +2,14 @@
 use super::*;
 use std::collections::{BTreeMap,BTreeSet};
 const MAX_FILES:usize=250;
-const MAX_CHECKPOINT_BYTES:usize=64*1024*1024;
-const MAX_TERM_BYTES:i64=512*1024*1024;
+const MAX_CHECKPOINT_BYTES:usize=super::file_recovery::MAX_DB;
+const MAX_TERM_BYTES:i64=super::file_recovery::MAX_DB as i64;
+// Never let this new feature produce a database the existing backup path refuses.
+async fn recoverable_size(tx:&mut db::Transaction<'_>)->laravel::Result<()>{
+ let pages=tx.query("PRAGMA page_count").scalar::<i64>().await?.unwrap_or(i64::MAX);
+ let size=tx.query("PRAGMA page_size").scalar::<i64>().await?.unwrap_or(i64::MAX);
+ laravel::abort_unless(pages>0&&size>0&&pages.checked_mul(size).is_some_and(|n|n<=MAX_TERM_BYTES),422)?;Ok(())
+}
 #[derive(Clone,Debug,PartialEq,Eq,Deserialize,Serialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Round{id:String,phase:String,label:String,date:Option<String>}
@@ -67,6 +73,7 @@ pub(super) async fn configure(request:Request)->laravel::Result<Response>{
   tx.query("INSERT INTO scoped_registration_plans(space,term,revision,rounds) VALUES(?,?,?,?) ON CONFLICT(space,term) DO UPDATE SET revision=excluded.revision,rounds=excluded.rounds").bind(&s.space).bind(&s.term).bind(prior+1).bind(serde_json::to_string(&input.rounds)?).insert().await?;
   let next=bump(tx,&s.space,rev,s.expected_revision).await?;
   event(tx,Some(&s.space),Some(&s.term),next,&actor,&role,"configureRegistrationRounds",&s.term,json!({"planRevision":prior,"rounds":old}),json!({"planRevision":prior+1,"rounds":input.rounds})).await?;
+  recoverable_size(tx).await?;
   Ok(json!({"revision":next,"termRevision":s.expected_term_revision,"planRevision":prior+1,"rounds":input.rounds,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
 }
@@ -116,6 +123,7 @@ pub(super) async fn checkpoint(request:Request)->laravel::Result<Response>{
   for b in &r.bodies{tx.query("INSERT INTO scoped_registration_snapshots VALUES(?,?,?,?,?,?,?)").bind(&s.space).bind(&s.term).bind(r.seq).bind(&b.file).bind(&b.audience).bind(&b.text).bind(&b.digest).insert().await?;}
   let next=bump(tx,&s.space,rev,s.expected_revision).await?;
   event(tx,Some(&s.space),Some(&s.term),next,&actor,&role,"captureRegistrationCheckpoint",&input.capture.round_id,Value::Null,json!({"seq":r.seq,"manifestDigest":r.digest,"roundIndex":r.index,"edition":r.edition})).await?;
+  recoverable_size(tx).await?;
   Ok(json!({"revision":next,"termRevision":s.expected_term_revision,"manifest":r.manifest,"reviewDigest":r.digest,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
 }
