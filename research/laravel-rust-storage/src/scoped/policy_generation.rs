@@ -185,6 +185,18 @@ mod tests{
   assert_eq!(slots[0].segments[0].kind,"theory");assert_eq!(slots[0].segments[1].kind,"practical");
  }
  #[test]
+ fn categorized_practical_rates_are_independent_and_explicit(){
+  let mut lab=rule(0,50,"manual","split");lab["category"]=json!("laboratory");lab["minutesPerPracticalCredit"]=json!(100);lab["starts"]=json!([{"day":0,"minute":480}]);
+  let mut workshop=lab.clone();workshop["category"]=json!("workshop");workshop["minutesPerPracticalCredit"]=json!(160);
+  let mut ordinary=lab.clone();ordinary.as_object_mut().unwrap().remove("category");ordinary.as_object_mut().unwrap().remove("minutesPerPracticalCredit");
+  let g=sample(vec![lab.clone(),workshop,ordinary]);
+  let slots=compile(&g,50,120).unwrap();
+  assert_eq!(pairs(&slots),vec![(480,530),(480,540),(480,560)]);
+  assert_eq!(slots[0].category.as_deref(),Some("laboratory"));assert_eq!(slots[1].category,None);assert_eq!(slots[2].category.as_deref(),Some("workshop"));
+  lab.as_object_mut().unwrap().remove("minutesPerPracticalCredit");
+  assert!(compile(&sample(vec![lab]),50,120).is_err());
+ }
+ #[test]
  fn independent_calendars_exclusions_overrides_and_rejection(){
   let mut r=rule(150,0,"mixed","reject");r["starts"]=json!([{"day":0,"minute":560}]);r["excludedStarts"]=json!([{"day":0,"minute":480}]);r["theoryMinutes"]=json!(65);r["spacingMinutes"]=json!(10);
   let g=gen(json!({"days":[{"day":0,"startMinute":480,"endMinute":660,"breaks":[]}],"rules":[r]}));
