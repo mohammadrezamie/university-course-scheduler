@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## Release blockers — student workbook identity
+
+- [x] Add the validated academic scope to the visible student XLSX worksheet; preserve the Vahedchi header mark and six partner footer marks, shift freeze/filter/print-title rows and add ZIP acceptance assertions.
+- [ ] Require fresh exact-head XLSX, report ZIP, renderer and full V1 CI to pass before treating the correction as qualified. Actual host/recovery and independent academic acceptance remain separate release gates.
+
+
 ## Main-target consolidation and release-only work
 
 - [x] Verify exact full-stack ancestry and seven stacked predecessor workflow sets; prepare the existing #167 as the sole main-target integration lane.

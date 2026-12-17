@@ -101,4 +101,4 @@ function studentModel(s){
  });
  return {term:stamp(s),scope:[text(s.header?.major),text(s.header?.degree),text(s.header?.track)].filter(Boolean).join(" · "),status:"پیش‌نویس",start,end,days};
 }
-module.exports={educationModel,studentModel,educationFiles:s=>exportEducationFiles(educationModel(s),scopedPrintWorkbook),studentFiles:s=>exportStudentFiles(studentModel(s),scopedStudentWorkbook)};
+module.exports={educationModel,studentModel,educationFiles:s=>exportEducationFiles(educationModel(s),scopedPrintWorkbook),studentFiles:s=>{const model=studentModel(s);return exportStudentFiles(model,(meta,rows,widths,name)=>scopedStudentWorkbook([...meta,["رشته / مقطع / گرایش",model.scope]],rows,widths,name));}};

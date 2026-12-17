@@ -31,7 +31,9 @@ function verifyBrandedWorkbook(bytes,expected,markCount){
  assert.deepEqual(anchors.map(a=>a.match(/<xdr:cNvPr id="\d+" name="([^"]+)"/)?.[1]),names.slice(0,markCount));
  assert.equal(anchors[0].match(/<xdr:row>(\d+)<\/xdr:row>/)?.[1],"0","product header");
  if(markCount===7){
-  const last=Number(model.get(sheetPath).match(/autoFilter ref="A4:M(\d+)"/)?.[1]);assert.ok(Number.isSafeInteger(last)&&last>=4);
+  assert.match(model.get(sheetPath),/رشته \/ مقطع \/ گرایش:/);
+  assert.match(model.get(sheetPath),/mergeCell ref="A3:M3"/);
+  const last=Number(model.get(sheetPath).match(/autoFilter ref="A5:M(\d+)"/)?.[1]);assert.ok(Number.isSafeInteger(last)&&last>=5);
   for(const [i,a] of anchors.slice(1).entries()){
    assert.equal(Number(a.match(/<xdr:row>(\d+)<\/xdr:row>/)?.[1]),last,"partner footer row");
    assert.equal(Number(a.match(/<xdr:col>(\d+)<\/xdr:col>/)?.[1]),2*i,"ordered partner columns");

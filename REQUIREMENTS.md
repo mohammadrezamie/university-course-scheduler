@@ -1,5 +1,10 @@
 # Product requirements
 
+## Student report identity requirements
+
+All student-facing output formats (XLSX, PNG and PDF) must display the academic identity available in the validated scoped projection: major, degree and track. The XLSX printable worksheet itself must display `رشته / مقطع / گرایش`; a hidden/removed metadata sheet is not sufficient. Keep the Vahedchi mark at the top and six muted partner marks in the footer, with bounded print range and repeated column headings.
+
+
 ## Single integration and review policy
 
 The full-stack V1 candidate targets main through #167. Preserve exact source ancestry and historic workflow evidence; do not merge stacked predecessors independently or interpret their closure as issue acceptance. Reconcile divergent lanes explicitly. Fresh full-head verification and independent institutional, security, licensing, recovery, host and owner acceptance remain required before release; no synthetic evidence or historical check substitutes for these gates.

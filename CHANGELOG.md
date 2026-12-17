@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — student XLSX identity header
+
+Expose the validated major/degree/track on the student workbook's printable worksheet, align frozen panes, filters and repeating print rows, preserve the seven branded marks, and strengthen synthetic workbook/ZIP assertions.
+
+
 ## Unreleased — main-target V1 integration
 
 Prepare the existing #167 as the full-stack candidate with exact ancestry preserved from #170 and #172–#177. Record qualified predecessor evidence and preserve #179 in-flight CI. No feature additions, delivery issue closure, main merge, host activation or release in this consolidation.
