@@ -887,6 +887,7 @@
   $("registration-snapshot").disabled=!regHistory?.items.some(x=>String(x.seq)===$("registration-history-choice").value&&x.manifest.files.some(f=>f.file===s.file?.id));
   const target=Number($("registration-history-choice").value);let baseline=null;try{baseline=nullableInt($("registration-baseline").value);}catch{}$("registration-compare").disabled=$("registration-snapshot").disabled||!Number.isSafeInteger(baseline)||baseline<1||baseline>=target;
   $("registration-xlsx").disabled=$("registration-pdf").disabled=!regSnapshot;$("registration-png").disabled=!regSnapshot||regSnapshot.snapshot.audience!=="student";
+  const withChanges=$("registration-include-changes");withChanges.disabled=!regSnapshot||!regComparison||regComparison.target.seq!==regSnapshot.manifest.seq||regComparison.delta.audience!==regSnapshot.snapshot.audience;if(withChanges.disabled)withChanges.checked=false;
  }
  function registrationEdited(){regReview=null;$("registration-preview").textContent="";registrationButtons(c.state());}
  function renderRegistration(s){
@@ -927,7 +928,7 @@
  $("registration-confirm").onclick=()=>{if(confirm("نسخه ثابت داخلی برای همه پرونده‌های فعال ذخیره شود؟ این عملیات انتشار رسمی نیست."))act(async()=>{await c.registrationConfirm();await loadRegistration();},"نسخه داخلی ذخیره شد",true);};
  $("registration-history-first").onclick=()=>act(async()=>{regHistory=await c.registrationHistory();regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";},"نسخه‌ها خوانده شدند");
  $("registration-history-more").onclick=()=>act(async()=>{regHistory=await c.registrationHistory(regHistory.nextBefore);regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";},"نسخه‌های قدیمی‌تر خوانده شدند");
- function clearRegistrationComparison(){regComparison=null;regComparisonPage=0;clearView($("registration-compare-rows"));$("registration-compare-status").textContent="";}
+ function clearRegistrationComparison(){regComparison=null;regComparisonPage=0;$("registration-include-changes").checked=false;clearView($("registration-compare-rows"));$("registration-compare-status").textContent="";}
  const regFields={groupNumber:"شماره گروه",participants:"درس‌های مرتبط",physicalCapacity:"ظرفیت فیزیکی",responsibleDepartment:"گروه مسئول",notes:"توضیحات",examDate:"تاریخ امتحان",examTime:"ساعت امتحان",registrationCodeSeries:"سری کد",registrationInstruction:"دستور اجرایی",equivalents:"معادل‌ها",components:"اجزای آموزشی",offering:"گروه",component:"جزء آموزشی",day:"روز",startMinute:"شروع",endMinute:"پایان",instructor:"استاد",room:"کلاس",courses:"درس‌ها",coverageUnknown:"پوشش نامشخص",teachingSegments:"بخش‌های تدریس",teachingMinutes:"دقایق تدریس",givenName:"نام",familyName:"نام خانوادگی",major:"رشته",degree:"مقطع",track:"گرایش",programCode:"کد رشته",headName:"مدیر گروه",requested:"تقاضای گروه",requestedStudents:"تقاضای نفر",knownSeats:"سهم معلوم",unknownSeatGroups:"گروه با سهم نامعلوم",mode:"نوع تقاضا",capacity:"ظرفیت",name:"نام درس",theory100:"واحد نظری",practical100:"واحد عملی",status:"وضعیت",direction:"جهت",reportedInstructor:"استاد گزارش‌شده",sourceDepartment:"گروه مبدأ",requestedSeats:"ظرفیت درخواستی",reservedSeats:"ظرفیت رزرو"};
  function regValue(k,v){
   if(v==null)return "نامشخص";if(k==="day"&&Number.isInteger(v))return days[v]??"—";if(["startMinute","endMinute"].includes(k)&&Number.isInteger(v))return clock(v);if(["theory100","practical100"].includes(k))return String(v/100);
@@ -972,9 +973,9 @@
   rows.push(["گروه‌های فیزیکی",v.groups],["گروه‌های با ظرفیت فیزیکی نامشخص",v.unknownPhysicalCapacity],["جلسات",v.sessions],["مشارکت‌های آموزشی",v.participants],["مشارکت‌های با ظرفیت نامشخص",v.unknownSeats],["گروه‌های بدون شماره رسمی",v.missingGroup],["گروه‌های با تاریخ یا زمان امتحان نامشخص",v.missingExam],["جلسات با نام رسمی ناقص استاد",v.missingInstructor],["گروه‌های بدون تعریف اجزا",v.unknownComponents],["اجزای بدون جلسه",v.unassignedComponents],["گروه‌های درخواستی تخصیص‌نیافته (شناخته‌شده)",v.unmet],["درس‌های با تقاضای نامشخص",v.unknownDemand],["درخواست‌های بیرونی (بدون رزرو محلی)",v.external]);
   tableRows("education-review-rows",rows);$("education-review").hidden=false;
  };
- const download=(kind,format,historical=null)=>act(async()=>{const result=await c.download(kind,format,historical),url=URL.createObjectURL(result.blob),a=document.createElement("a");a.href=url;a.download=result.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},"فایل دریافت شد");
+ const download=(kind,format,historical=null,baselineSeq=null)=>act(async()=>{const result=await c.download(kind,format,historical,baselineSeq),url=URL.createObjectURL(result.blob),a=document.createElement("a");a.href=url;a.download=result.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},"فایل دریافت شد");
  $("student-xlsx").onclick=()=>download("student","xlsx");
  $("student-pdf").onclick=()=>download("student","pdf");$("education-pdf").onclick=()=>download("education","pdf");
- for(const [id,format] of [["registration-xlsx","xlsx"],["registration-pdf","pdf"],["registration-png","weekly"]])$(id).onclick=()=>{if(regSnapshot)download(regSnapshot.snapshot.audience,format,regSnapshot);};
+ for(const [id,format] of [["registration-xlsx","xlsx"],["registration-pdf","pdf"],["registration-png","weekly"]])$(id).onclick=()=>{if(regSnapshot)download(regSnapshot.snapshot.audience,format,regSnapshot,$("registration-include-changes").checked&&!$("registration-include-changes").disabled?regComparison.baseline.seq:null);};
  $("png").onclick=()=>download("student");$("mobile-png").onclick=()=>download("student","mobile");$("xlsx").onclick=()=>download("education");render();$("login-panel").inert=false;
 })();
