@@ -31,7 +31,7 @@ module.exports=async function verifyReportClient(){
  const c=createScopedBrowserClient(fetcher);await c.login("x","y");await c.chooseWorkspace("w");await c.chooseTerm("t");await c.chooseFile("f");
  await c.readReportDetail("offering","o");let before=calls;await assert.rejects(c.saveReportDetail("offering","o",records.offering.fields));await assert.rejects(c.saveReportDetail("offering","o",{...records.offering.fields,equivalents:[]},true));assert.equal(calls,before);
  await c.saveReportDetail("offering","o",records.offering.fields,true);await c.loadDetails();await c.readReportDetail("pending","ca");await c.saveReportDetail("pending","ca",{notes:null,capacity:0});await c.loadDetails();await c.readReportDetail("header",null);broken=true;
- await assert.rejects(c.saveReportDetail("header",null,{major:null,degree:null,track:null,programCode:"0017",headName:null}),e=>e.transport===true);
+ await assert.rejects(c.saveReportDetail("header",null,{major:null,degree:null,track:null,programCode:"0017",headName:null,registrationCodeSeries:"00X-۰۱",registrationInstruction:"Synthetic operation"}),e=>e.transport===true);
  assert.equal(c.state().stale,true);assert.equal(c.state().reportDetail,null);
  const reopen=async()=>{await c.refresh();await c.chooseWorkspace("w");await c.chooseTerm("t");await c.chooseFile("f");};
  await reopen();for(const [kind,format,suffix] of [["student","weekly","png"],["student","mobile","zip"],["student","xlsx","xlsx"],["education","weekly","xlsx"],["education","pdf","pdf"],["student","pdf","pdf"]]){const result=await c.download(kind,format);assert.equal(result.name,"vahedchi-"+kind+"-r"+revision+"."+suffix);}
