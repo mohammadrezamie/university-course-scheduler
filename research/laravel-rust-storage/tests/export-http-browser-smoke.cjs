@@ -12,7 +12,7 @@ function storeParts(bytes){
  }
  assert.equal(bytes.readUInt32LE(i),0x02014b50);return parts;
 }
-module.exports=async function test({port,temp,username,password,otherUsername,otherPassword,stamp,expected,revokeManager}){
+module.exports=async function test({port,temp,username,password,otherUsername,otherPassword,stamp,expected,historical,revokeManager}){
  const key=path.join(temp,"export-browser.key"),cert=path.join(temp,"export-browser.crt");
  assert.equal(spawnSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=example.invalid","-addext","subjectAltName=DNS:example.invalid,DNS:other.invalid","-keyout",key,"-out",cert],{stdio:"ignore",timeout:20000}).status,0);
  let browser,proxy,renderer,interrupt,release;
@@ -73,6 +73,18 @@ module.exports=async function test({port,temp,username,password,otherUsername,ot
   const y=await download(student,{...stamp,format:"weekly"});assert.equal(y.meta.type,"image/png");assert.ok(pngSize(y.bytes).width>=800);
   const mobile=await download(student,{...stamp,format:"mobile"});assert.equal(mobile.meta.type,"application/zip");const parts=storeParts(mobile.bytes);assert.equal(parts.size,7);
   for(const [name,bytes] of parts){assert.match(name,/^mobile-day-[0-6]-part-1\.png$/);assert.equal(pngSize(bytes).width,840);}
+  if(historical){
+   const h={space:stamp.space,term:stamp.term,file:stamp.file,seq:1},m=historical.firstManifest;
+   const decorated=audience=>({...historical.first[audience].snapshot,registrationEdition:{seq:m.seq,edition:m.edition,roundLabel:m.round.label,phase:m.round.phase}});
+   const ex=await download(education,h);assert.equal(ex.name,"vahedchi-education-edition1-r"+m.sourceRevision+".xlsx");verifyBrandedWorkbook(ex.bytes,bridge.educationFiles(decorated("e")).xlsx(),1);
+   const st=await download(student,{...h,format:"xlsx"});assert.equal(st.name,"vahedchi-student-edition1-r"+m.sourceRevision+".xlsx");verifyBrandedWorkbook(st.bytes,bridge.studentFiles(decorated("s")).xlsx(),7);
+   for(const [route,audience] of [[education,"education"],[student,"student"]]){
+    const pdf=await download(route,{...h,format:"pdf"});assert.equal(pdf.name,"vahedchi-"+audience+"-edition1-r"+m.sourceRevision+".pdf");assert.equal(pdf.bytes.subarray(0,5).toString(),"%PDF-");assert.ok(pdf.bytes.subarray(-32).toString().includes("%%EOF"));
+    const v=await page.evaluate(async({route,h})=>{const r=await fetch(route,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...h,seq:2,baselineSeq:1,format:"changes"})});if(!r.ok)throw Error("Historical comparison refused "+r.status);return r.json();},{route,h});
+    assert.equal(v.baseline.seq,1);assert.equal(v.target.seq,2);assert.equal(v.delta.audience,audience);const header=v.delta.changes.find(x=>x.kind==="header");assert.equal(header.before.major,"Engineering");assert.equal(header.after.major,"Engineering revised");if(audience==="student")assert.ok(!JSON.stringify(v).includes("ADMIN_ROUND_CHANGE"));else assert.equal(header.after.registrationInstruction,"ADMIN_ROUND_CHANGE");
+   }
+   const png=await download(student,{...h,format:"weekly"});assert.equal(png.name,"vahedchi-student-edition1-r"+m.sourceRevision+".png");assert.ok(pngSize(png.bytes).width>=800);
+  }
   // Hold a real PNG render after its first authorized snapshot. Another request
   // is refused while the slot is occupied. Revoke the grant before rendering
   // continues; the second exact authorization must refuse the attachment.
