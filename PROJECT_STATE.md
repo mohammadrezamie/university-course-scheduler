@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**#168 composite workload source increment:** Extend optional course/group bounds with simultaneous quota selectors (exact hundredth-credit total/theory/practical, credit shape, explicit stable course membership, intersected predicates), per-quota course/group counts and hard/advisory bounds. Shared quota overlaps count independently but overall identities are deduplicated. Automatic search and manual create/edit/repair upper-bound source checks, revision-pinned schedule diagnostics, and pure tests added. No explicit catalog lab/workshop/project taxonomy or UI yet; custom membership is the safe current alternative. Cancellation response, commitment contradiction screening, authenticated tests, CI and recovery remain pending.
+
 **#168 flexible teaching choice — isolated draft source increment:** Added optional distinct-course minimum/maximum and independent physical-group maximum, context-scoped revisioned read/save endpoints, additive migration and bounded planner integration. Source only: compile/CI, manual and repair validation, advisory preferences, authenticated UI, candidate discovery diagnostics, commitment contradictions, migration/recovery and end-to-end acceptance remain pending. No closure, merge or release claim.
 
 ## Combined report fixture correction — current student sheet contract

@@ -241,23 +241,25 @@ fn faculty_assignments(n:&Node,teachers:&BTreeMap<String,Teacher>)->usize{
 }
 // Count stable academic identities and physical groups independently. Shared components
 // count each explicit participation; repeated sessions do not inflate either count.
-fn choice_counts(n:&Node,targets:&[Target],base:&[Occupied],teacher:&str)->(usize,usize){
- let mut courses=BTreeSet::<Course>::new();let mut groups=BTreeSet::<GroupKey>::new();
- for b in base.iter().filter(|b|b.instructor==teacher){courses.extend(b.courses.iter().cloned());groups.insert((false,b.offering.clone()));}
+fn choice_workload(n:&Node,targets:&[Target],base:&[Occupied],teacher:&str)->choices::Workload{
+ let mut w=choices::Workload::new();
+ for b in base.iter().filter(|b|b.instructor==teacher){w.entry((false,b.offering.clone())).or_default().extend(b.courses.iter().cloned());}
  for c in n.chosen.iter().filter(|c|c.instructor==teacher){
-  let t=&targets[c.target];courses.extend(t.parts[c.part].courses.iter().cloned());
-  groups.insert(if t.new_group{(true,c.target.to_string())}else{(false,t.template.clone())});
+  let t=&targets[c.target];let key=if t.new_group{(true,c.target.to_string())}else{(false,t.template.clone())};
+  w.entry(key).or_default().extend(t.parts[c.part].courses.iter().cloned());
  }
- (courses.len(),groups.len())
+ w
 }
-fn choice_penalty(n:&Node,targets:&[Target],base:&[Occupied],limits:&BTreeMap<String,choices::Limits>)->(usize,usize){
- limits.iter().fold((0,0),|(e,d),(id,l)|{let (c,g)=choice_counts(n,targets,base,id);(e+l.excess(c,g),d+l.deficit(c))})
+#[cfg(test)]
+fn choice_counts(n:&Node,targets:&[Target],base:&[Occupied],teacher:&str)->(usize,usize){choices::Limits::counts(&choice_workload(n,targets,base,teacher))}
+fn choice_penalty(n:&Node,targets:&[Target],base:&[Occupied],limits:&BTreeMap<String,choices::Limits>)->(usize,usize,usize){
+ limits.iter().fold((0,0,0),|(e,d,s),(id,l)|{let (ce,cd,cs)=l.evaluate(&choice_workload(n,targets,base,id));(e+ce,d+cd,s+cs)})
 }
 fn choice_review(n:&Node,targets:&[Target],base:&[Occupied],limits:&BTreeMap<String,choices::Limits>)->Vec<Value>{
- limits.iter().map(|(id,l)|{let (c,g)=choice_counts(n,targets,base,id);json!({"instructor":id,"limits":l,"assignedCourses":c,"assignedGroups":g,"excess":l.excess(c,g),"deficit":l.deficit(c),"satisfied":l.excess(c,g)==0&&l.deficit(c)==0})}).collect()
+ limits.iter().map(|(id,l)|l.review(id,&choice_workload(n,targets,base,id))).collect()
 }
 fn trim(nodes:&mut Vec<Node>,targets:&[Target],base:&[Occupied],teachers:&BTreeMap<String,Teacher>,quality:bool,pruned:&mut bool,commitments:&[Commitment],limits:&BTreeMap<String,choices::Limits>){
- nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,base,quality);let (excess,deficit)=commitment_penalty(n,targets,base,commitments);let (ce,cd)=choice_penalty(n,targets,base,limits);std::cmp::Reverse((-(excess as i64),-(ce as i64),-(deficit as i64),-(cd as i64),m[0],m[1],faculty_assignments(n,teachers),-n.soft_conflicts,m[2],m[3],m[4]))});
+ nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,base,quality);let (excess,deficit)=commitment_penalty(n,targets,base,commitments);let (ce,cd,cs)=choice_penalty(n,targets,base,limits);std::cmp::Reverse((-(excess as i64),-(ce as i64),-(deficit as i64),-(cd as i64),m[0],m[1],faculty_assignments(n,teachers),-n.soft_conflicts,-(cs as i64),m[2],m[3],m[4]))});
  if nodes.len()>WIDTH{*pruned=true;nodes.truncate(WIDTH);}
 }
 // Expose scarce courses before repeated parallel groups when quality is known.
@@ -298,7 +300,7 @@ fn beam_with_choices(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teacher
        }
       }
       v.chosen.push(candidate);
-      if let Some(l)=limits.get(&c.instructor){let (courses,groups)=choice_counts(&v,targets,base,&c.instructor);if l.excess(courses,groups)>0{continue}}
+      if let Some(l)=limits.get(&c.instructor){if l.evaluate(&choice_workload(&v,targets,base,&c.instructor)).0>0{continue}}
       next.push(v);
      }
     }
@@ -460,6 +462,7 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
   let same_teacher=x.instructor==y.instructor;
   laravel::abort_unless(!overlap(&x.slot,&y.slot)||(!same_teacher&&x.room!=y.room&&x.offering!=y.offering),409)?;
  }}
+ let limits=choices::load(tx,&p.space,&p.term,&p.context).await?;
  let mut candidates=Vec::new();let mut diagnostics=Vec::new();let mut quality_enabled=true;let mut quality_relevant=false;
  for b in &base{
   quality_relevant=true;
@@ -490,7 +493,9 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
         Some(p.evidence(t,teacher.credit_cap.is_some(),soft))
        }else{None};
        let c=Candidate{target:i,part,instructor_file:teacher.file.clone(),instructor:teacher.id.clone(),room:room.clone(),slot:slot.clone(),quality:quality.clone(),estimated:estimated.clone(),policy_timing:timing};
-       if compatible(&c,&Node::default(),teacher,&base,&targets,configured.as_ref(),&facts){quality_relevant=true;quality_enabled&=c.quality.iter().zip(&c.estimated).all(|(q,e)|q.is_some()&&!*e);list.push(c);}else{*rejected.entry("base-conflict-or-workload").or_default()+=1;}
+       if compatible(&c,&Node::default(),teacher,&base,&targets,configured.as_ref(),&facts){
+        if let Some(l)=limits.get(&c.instructor){let probe=Node{chosen:vec![c.clone()],soft_conflicts:0};if l.evaluate(&choice_workload(&probe,&targets,&base,&c.instructor)).0>0{*rejected.entry("teaching-choice-upper-bound").or_default()+=1;continue}}
+        quality_relevant=true;quality_enabled&=c.quality.iter().zip(&c.estimated).all(|(q,e)|q.is_some()&&!*e);list.push(c);}else{*rejected.entry("base-conflict-or-workload").or_default()+=1;}
       }
      }
     }
@@ -528,14 +533,13 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
  }
  quality_enabled&=quality_relevant;
  let commitments=load_commitments(tx,&p.space,&p.term,&p.context).await?;
- let limits=choices::load(tx,&p.space,&p.term,&p.context).await?;
  let (mut proposals,pruned,expansions)=beam_with_choices(&targets,&candidates,&teachers,&base,quality_enabled,configured.as_ref(),&facts,&commitments,&limits);
  let empty=Node::default();
  let review=commitment_review(proposals.first().unwrap_or(&empty),&targets,&base,&commitments);
  // An unsatisfied commitment never becomes an applicable automatic proposal.
  // Bounded search failure is not proof of mathematical infeasibility.
  let choice_review=choice_review(proposals.first().unwrap_or(&empty),&targets,&base,&limits);
- proposals.retain(|n|!n.chosen.is_empty()&&commitment_penalty(n,&targets,&base,&commitments)==(0,0)&&choice_penalty(n,&targets,&base,&limits)==(0,0));
+ proposals.retain(|n|!n.chosen.is_empty()&&commitment_penalty(n,&targets,&base,&commitments)==(0,0)&&{let (e,d,_)=choice_penalty(n,&targets,&base,&limits);e==0&&d==0});
  Ok(Search{targets,base,proposals,quality_enabled,pruned,expansions,diagnostics,commitment_review:review,choice_review})
 }
 fn proposal_value(p:&Plan,s:&Search,n:&Node)->laravel::Result<Value>{
@@ -1033,7 +1037,7 @@ fn flexible_choice_counts_distinct_courses_not_meetings_or_groups(){
  let occupied=|offering:&str,course:Course,start:i64|Occupied{offering:offering.into(),instructor:"t".into(),room:"r".into(),slot:Slot{day:0,start_minute:start,end_minute:start+30},courses:vec![course],quality:vec![None]};
  let base=vec![occupied("g1",course.clone(),480),occupied("g1",course.clone(),510),occupied("g2",course,540),occupied("g3",other,570)];
  assert_eq!(choice_counts(&Node::default(),&[],&base,"t"),(2,3));
- let limits=BTreeMap::from([("t".into(),choices::Limits{min_courses:Some(2),max_courses:Some(2),max_groups:None})]);
- assert_eq!(choice_penalty(&Node::default(),&[],&base,&limits),(0,0));
- assert_eq!(choice_penalty(&Node::default(),&[],&base[..3],&limits),(0,1));
+ let limits=BTreeMap::from([("t".into(),choices::Limits{min_courses:Some(2),max_courses:Some(2),max_groups:None,..choices::Limits::default()})]);
+ assert_eq!(choice_penalty(&Node::default(),&[],&base,&limits),(0,0,0));
+ assert_eq!(choice_penalty(&Node::default(),&[],&base[..3],&limits),(0,1,0));
 }

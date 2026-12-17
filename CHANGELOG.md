@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — composite teaching quotas (#168)
+
+- Draft source for multiple simultaneous credit/shape/explicit-membership course or group quotas, hard/advisory bounds, global group minimum, automatic and manual upper-bound checks, and scoped review. Tests authored, not executed; catalog taxonomy, UI and integrated qualification pending.
+
 ## Unreleased — flexible teaching choice (#168)
 
 - Draft backend source: optional distinct-course bounds and independent physical-group maximum, scoped audited revisioned storage, additive migration, and bounded automatic planner count/penalty and review. Manual enforcement, UI, advisory preferences, migration/recovery and CI pending; not release-ready.

@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#168 composite choice:** Quota source staged with explicit membership, exact credit/shape filters, hard/advisory quota counts, manual upper-bound checks and schedule review. Pending: catalog-managed academic categories, UI, cross-quota/commitment contradiction diagnostics, authenticated scenario and cancellation tests, CI and recovery. Keep draft.
+
 **#168 flexible choice follow-up:** Draft backend storage and bounded automatic search source staged on isolated branch. Before merge: add manual create/edit/cancel/repair enforcement, commitment/eligibility contradiction review, advisory desired-count mode and separate group range if required, Persian manager UI, candidate diagnostics, authenticated regression including 2-of-3 and 2–3-of-10, schema/backup/upgrade and exact-head CI. Do not close #168 on this increment.
 
 ## Release blockers — student export fixture

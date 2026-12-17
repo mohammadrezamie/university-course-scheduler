@@ -1,7 +1,58 @@
 //! Flexible teaching choices: separate course and physical-group bounds.
 use super::*;
 use std::collections::{BTreeMap,BTreeSet};
-use teaching::FileRevision;
+use teaching::{FileRevision,SessionCreate};
+
+pub(super) type Course=(String,String);
+pub(super) type Group=(bool,String);
+pub(super) type Workload=BTreeMap<Group,BTreeSet<Course>>;
+#[derive(Clone,Debug,Default,Deserialize,Serialize,PartialEq,Eq)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+pub(super) struct Selector {
+ pub total100:Option<i64>,
+ pub theory100:Option<i64>,
+ pub practical100:Option<i64>,
+ pub kind:Option<String>,
+ #[serde(default)] pub members:BTreeSet<Course>,
+}
+impl Selector {
+ fn valid(&self)->bool {
+  [self.total100,self.theory100,self.practical100].into_iter().flatten().all(|v|(0..=2_000_000).contains(&v))
+   && self.kind.as_deref().is_none_or(|k|matches!(k,"theory"|"practical"|"mixed"))
+   && self.members.len()<=1000
+   && (self.total100.is_some()||self.theory100.is_some()||self.practical100.is_some()||self.kind.is_some()||!self.members.is_empty())
+ }
+ fn matches(&self,c:&Course,t:i64,p:i64)->bool {
+  (self.members.is_empty()||self.members.contains(c))&&self.total100.is_none_or(|v|v==t+p)&&self.theory100.is_none_or(|v|v==t)&&self.practical100.is_none_or(|v|v==p)
+   && self.kind.as_deref().is_none_or(|k|match k{"theory"=>t>0&&p==0,"practical"=>p>0&&t==0,"mixed"=>t>0&&p>0,_=>false})
+ }
+}
+#[derive(Clone,Debug,Deserialize,Serialize,PartialEq,Eq)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+pub(super) struct Quota {
+ pub label:String,pub selector:Selector,pub unit:String,pub min:Option<usize>,pub max:Option<usize>,
+ #[serde(default)] pub advisory:bool,
+ #[serde(skip)] resolved:BTreeSet<Course>,
+}
+impl Quota {
+ fn valid(&self)->bool { !self.label.trim().is_empty()&&self.label.chars().count()<=120&&self.selector.valid()&&matches!(self.unit.as_str(),"courses"|"groups")&&(self.min.is_some()||self.max.is_some())&&[self.min,self.max].into_iter().flatten().all(|v|v<=100)&&self.min.unwrap_or(0)<=self.max.unwrap_or(100) }
+ fn count(&self,w:&Workload)->usize {
+  if self.unit=="groups"{w.values().filter(|cs|!cs.is_disjoint(&self.resolved)).count()}
+  else{w.values().flatten().filter(|c|self.resolved.contains(*c)).collect::<BTreeSet<_>>().len()}
+ }
+ fn penalty(&self,w:&Workload)->(usize,usize){let n=self.count(w);(n.saturating_sub(self.max.unwrap_or(usize::MAX)),self.min.unwrap_or(0).saturating_sub(n))}
+}
+async fn resolve(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,limits:&mut Limits)->laravel::Result<()> {
+ if limits.quotas.is_empty(){return Ok(())}
+ let rows=tx.query("SELECT c.file,c.id,c.theory100,c.practical100 FROM scoped_courses c JOIN scoped_context_files f ON f.space=c.space AND f.term=c.term AND f.file=c.file WHERE c.space=? AND c.term=? AND f.context=? ORDER BY c.file,c.id LIMIT 10001").bind(space).bind(term).bind(context).select().await?;
+ laravel::abort_unless(rows.len()<=10000,422)?;
+ let mut all=BTreeMap::<Course,(i64,i64)>::new();for row in rows{all.insert((row.try_get("file")?,row.try_get("id")?),(row.try_get("theory100")?,row.try_get("practical100")?));}
+ for q in &mut limits.quotas{
+  laravel::abort_unless(q.selector.members.iter().all(|c|all.contains_key(c)),422)?;
+  q.resolved=all.iter().filter(|(c,(t,p))|q.selector.matches(c,*t,*p)).map(|(c,_)|c.clone()).collect();
+ }
+ Ok(())
+}
 
 #[derive(Clone,Debug,Default,Deserialize,Serialize,PartialEq,Eq)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
@@ -9,17 +60,33 @@ pub(super) struct Limits {
  pub min_courses:Option<usize>,
  pub max_courses:Option<usize>,
  pub max_groups:Option<usize>,
+ #[serde(default)] pub min_groups:Option<usize>,
+ #[serde(default)] pub quotas:Vec<Quota>,
 }
 impl Limits {
  pub fn valid(&self)->bool {
-  [self.min_courses,self.max_courses,self.max_groups].into_iter().flatten().all(|v|v<=100)
+  [self.min_courses,self.max_courses,self.min_groups,self.max_groups].into_iter().flatten().all(|v|v<=100)
    && self.min_courses.unwrap_or(0)<=self.max_courses.unwrap_or(100)
+   && self.min_groups.unwrap_or(0)<=self.max_groups.unwrap_or(100)
+   && self.quotas.len()<=24&&self.quotas.iter().all(Quota::valid)
+   && self.quotas.iter().map(|q|q.label.trim()).collect::<BTreeSet<_>>().len()==self.quotas.len()
  }
  pub fn excess(&self,courses:usize,groups:usize)->usize {
   courses.saturating_sub(self.max_courses.unwrap_or(usize::MAX))
    +groups.saturating_sub(self.max_groups.unwrap_or(usize::MAX))
  }
  pub fn deficit(&self,courses:usize)->usize {self.min_courses.unwrap_or(0).saturating_sub(courses)}
+ pub fn counts(w:&Workload)->(usize,usize){(w.values().flatten().collect::<BTreeSet<_>>().len(),w.len())}
+ pub fn evaluate(&self,w:&Workload)->(usize,usize,usize){
+  let (c,g)=Self::counts(w);let mut e=self.excess(c,g);let mut d=self.deficit(c)+self.min_groups.unwrap_or(0).saturating_sub(g);let mut soft=0;
+  for q in &self.quotas{let (qe,qd)=q.penalty(w);if q.advisory{soft+=qe+qd}else{e+=qe;d+=qd}}
+  (e,d,soft)
+ }
+ pub fn review(&self,id:&str,w:&Workload)->Value{
+  let (c,g)=Self::counts(w);let (e,d,soft)=self.evaluate(w);
+  let quotas=self.quotas.iter().map(|q|{let (qe,qd)=q.penalty(w);json!({"label":q.label,"unit":q.unit,"assigned":q.count(w),"excess":qe,"deficit":qd,"advisory":q.advisory})}).collect::<Vec<_>>();
+  json!({"instructor":id,"limits":self,"assignedCourses":c,"assignedGroups":g,"excess":e,"deficit":d,"advisoryPenalty":soft,"quotas":quotas,"satisfied":e==0&&d==0})
+ }
 }
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
@@ -44,8 +111,9 @@ pub(super) async fn load(tx:&mut db::Transaction<'_>,space:&str,term:&str,contex
  let rows=tx.query("SELECT instructor,limits FROM scoped_teaching_choices WHERE space=? AND term=? AND context=? ORDER BY instructor").bind(space).bind(term).bind(context).select().await?;
  let mut out=BTreeMap::new();
  for row in rows {
-  let limits:Limits=serde_json::from_str(&row.try_get::<String>("limits")?)?;
+  let mut limits:Limits=serde_json::from_str(&row.try_get::<String>("limits")?)?;
   laravel::abort_unless(limits.valid(),409)?;
+  resolve(tx,space,term,context,&mut limits).await?;
   if limits!=Limits::default(){laravel::abort_unless(out.insert(row.try_get("instructor")?,limits).is_none(),409)?;}
  }
  Ok(out)
@@ -60,7 +128,7 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
   laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
   identity(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor).await?;
   let (limits,choice_revision)=record(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor).await?;
-  Ok(json!({"revision":rev,"termRevision":tr,"choiceRevision":choice_revision,"limits":limits,"manualEnforced":false,"publicationAllowed":false}))
+  Ok(json!({"revision":rev,"termRevision":tr,"choiceRevision":choice_revision,"limits":limits,"manualUpperBoundsEnforced":true,"publicationAllowed":false}))
  }).await?;Ok(reply(value))
 }
 pub(super) async fn save(request:Request)->laravel::Result<Response>{
@@ -81,6 +149,7 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   let (old,prior)=record(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor).await?;
   laravel::abort_unless(prior==input.expected_choice_revision,409)?;
   laravel::abort_unless(old!=input.limits,422)?;
+  let mut validated=input.limits.clone();resolve(tx,&input.space,&input.term,&input.context,&mut validated).await?;
   let encoded=serde_json::to_string(&input.limits)?;
   if prior==0{
    tx.query("INSERT INTO scoped_teaching_choices(space,term,context,instructor_file,instructor,limits,revision) VALUES(?,?,?,?,?,?,1)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).bind(encoded).insert().await?;
@@ -91,20 +160,78 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;
   teaching::bump_files(tx,&input.space,&input.term,&files).await?;
   event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"saveTeachingChoice",&input.instructor,json!({"files":before,"limits":old,"choiceRevision":prior}),json!({"files":after,"limits":input.limits,"choiceRevision":prior+1})).await?;
-  Ok(json!({"revision":next,"termRevision":tr,"files":after,"limits":input.limits,"choiceRevision":prior+1,"manualEnforced":false,"publicationAllowed":false}))
+  Ok(json!({"revision":next,"termRevision":tr,"files":after,"limits":input.limits,"choiceRevision":prior+1,"manualUpperBoundsEnforced":true,"publicationAllowed":false}))
  }).await?;Ok(reply(value))
 }
+
+async fn links(tx:&mut db::Transaction<'_>,space:&str,term:&str,offering:&str,component:Option<&str>)->laravel::Result<Vec<Course>>{
+ if let Some(c)=component{return policy::links(tx,space,term,offering,c).await}
+ let rows=tx.query("SELECT file,course FROM scoped_participations WHERE space=? AND term=? AND offering=? ORDER BY file,course").bind(space).bind(term).bind(offering).select().await?;
+ let mut out=Vec::new();for row in rows{out.push((row.try_get("file")?,row.try_get("course")?));}Ok(out)
+}
+async fn snapshot(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,limits:&BTreeMap<String,Limits>,edit:Option<(&str,&SessionCreate)>)->laravel::Result<BTreeMap<String,Workload>>{
+ let mut out=BTreeMap::<String,Workload>::new();
+ if limits.is_empty(){return Ok(out)}
+ let rows=tx.query("SELECT d.id,d.offering,d.instructor,c.component FROM scoped_draft_sessions d LEFT JOIN scoped_session_components c ON c.space=d.space AND c.term=d.term AND c.context=d.context AND c.session=d.id WHERE d.space=? AND d.term=? AND d.context=? AND d.cancelled=0 ORDER BY d.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
+ laravel::abort_unless(rows.len()<=1000,422)?;
+ for row in rows{
+  let id:String=row.try_get("id")?;
+  if edit.is_some_and(|(skip,_)|skip==id){continue}
+  let instructor:String=row.try_get("instructor")?;
+  if !limits.contains_key(&instructor){continue}
+  let offering:String=row.try_get("offering")?;let component:Option<String>=row.try_get("component")?;
+  let cs=links(tx,space,term,&offering,component.as_deref()).await?;
+  out.entry(instructor).or_default().entry((false,offering)).or_default().extend(cs);
+ }
+ if let Some((_,input))=edit{
+  if limits.contains_key(&input.instructor){
+   let cs=links(tx,space,term,&input.offering,input.component.as_deref()).await?;
+   out.entry(input.instructor.clone()).or_default().entry((false,input.offering.clone())).or_default().extend(cs);
+  }
+ }
+ Ok(out)
+}
+pub(super) async fn review_change(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,edit:Option<(&str,&SessionCreate)>)->laravel::Result<Vec<Value>>{
+ let limits=load(tx,space,term,context).await?;
+ let w=snapshot(tx,space,term,context,&limits,edit).await?;let empty=Workload::new();
+ Ok(limits.iter().map(|(id,l)|l.review(id,w.get(id).unwrap_or(&empty))).collect())
+}
+pub(super) fn worsens_upper(before:&[Value],after:&[Value])->bool{
+ after.iter().any(|a|{
+  let Some(b)=before.iter().find(|b|b["instructor"]==a["instructor"])else{return true};
+  a["excess"].as_u64().unwrap_or(0)>b["excess"].as_u64().unwrap_or(0)||
+  a["quotas"].as_array().into_iter().flatten().filter(|q|q["advisory"]==false).any(|q|{
+   let old=b["quotas"].as_array().into_iter().flatten().find(|old|old["label"]==q["label"]);
+   q["excess"].as_u64().unwrap_or(0)>old.and_then(|o|o["excess"].as_u64()).unwrap_or(0)
+  })||
+  ["maxCourses","maxGroups"].iter().zip(["assignedCourses","assignedGroups"]).any(|(k,count)|{
+    a["limits"][*k].as_u64().is_some_and(|max|a[count].as_u64().unwrap_or(0).saturating_sub(max)>b[count].as_u64().unwrap_or(0).saturating_sub(max))
+  })
+ })
+}
+
 #[cfg(test)]
 mod tests{
  use super::*;
  #[test]
+ fn overlapping_credit_and_explicit_lab_quotas_are_independent(){
+  let a=("f".into(),"a".into());let b=("f".into(),"b".into());let c=("f".into(),"c".into());
+  let q=|label:&str,cs:BTreeSet<Course>,unit:&str,min,max,advisory|Quota{label:label.into(),selector:Selector{members:cs.clone(),..Selector::default()},unit:unit.into(),min,max,advisory,resolved:cs};
+  let limits=Limits{quotas:vec![q("one-credit",BTreeSet::from([a.clone(),b.clone()]),"courses",Some(2),Some(2),false),q("lab",BTreeSet::from([b.clone()]),"groups",Some(2),Some(2),false),q("preferred",BTreeSet::from([c.clone()]),"courses",Some(1),None,true)],..Limits::default()};
+  let mut w=Workload::from([((false,"g1".into()),BTreeSet::from([a])),((false,"g2".into()),BTreeSet::from([b.clone()])),((false,"g3".into()),BTreeSet::from([b]))]);
+  assert_eq!(Limits::counts(&w),(2,3));assert_eq!(limits.evaluate(&w),(0,0,1));
+  w.insert((false,"g4".into()),BTreeSet::from([c]));assert_eq!(limits.evaluate(&w),(0,0,0));
+  let s=Selector{total100:Some(150),kind:Some("mixed".into()),..Selector::default()};
+  assert!(s.matches(&("f".into(),"x".into()),100,50));assert!(!s.matches(&("f".into(),"x".into()),150,0));
+ }
+ #[test]
  fn optional_bounds_keep_distinct_units_and_zero(){
-  let exact=Limits{min_courses:Some(2),max_courses:Some(2),max_groups:None};
+  let exact=Limits{min_courses:Some(2),max_courses:Some(2),max_groups:None,..Limits::default()};
   assert!(exact.valid());assert_eq!(exact.excess(2,3),0);assert_eq!(exact.deficit(1),1);assert_eq!(exact.excess(3,3),1);
-  let separate=Limits{min_courses:None,max_courses:Some(2),max_groups:Some(2)};
+  let separate=Limits{min_courses:None,max_courses:Some(2),max_groups:Some(2),..Limits::default()};
   assert_eq!(separate.excess(1,3),1);assert_eq!(separate.deficit(0),0);
   assert_eq!(Limits::default().excess(101,101),0);
   assert_eq!(Limits{max_courses:Some(0),..Limits::default()}.excess(1,1),1);
-  assert!(!Limits{min_courses:Some(3),max_courses:Some(2),max_groups:None}.valid());
+  assert!(!Limits{min_courses:Some(3),max_courses:Some(2),max_groups:None,..Limits::default()}.valid());
  }
 }

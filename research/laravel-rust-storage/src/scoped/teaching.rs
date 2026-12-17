@@ -291,10 +291,13 @@ async fn save_session_inner(tx:&mut db::Transaction<'_>,token:&str,input:&Sessio
   laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND day=? AND cancelled=0 AND id<>? AND start_minute<? AND end_minute>? AND (instructor=? OR room=? OR offering=?) LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).bind(input.day).bind(excluding).bind(input.end_minute).bind(input.start_minute).bind(&input.instructor).bind(&input.room).bind(&input.offering).select_one().await?.is_none(),409)?;
   let (rules_checked,limit_known)=teacher_checks(tx,input,excluding).await?;
   let policy_evidence=policy::check_session(tx,input,rules_checked,edit.map(|(id,_)|id)).await?;
+  let choice_before=choices::review_change(tx,&input.space,&input.term,&input.context,None).await?;
+  let choice_after=choices::review_change(tx,&input.space,&input.term,&input.context,Some((excluding,input))).await?;
+  laravel::abort_unless(staged||!choices::worsens_upper(&choice_before,&choice_after),409)?;
   if preview {
    let commitment_impact=if let Some((id,_))=edit{Some(optimizer::review_commitment_change(tx,&input.space,&input.term,&input.context,Some((id,input))).await?)}else{None};
    return Ok(json!({
-    "commitmentImpact":commitment_impact,
+    "commitmentImpact":commitment_impact,"teachingChoiceReview":choice_after,
     "revision":rev,"termRevision":tr,"publicationAllowed":false,"resourceBooking":false,
     "capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),
     "eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,
@@ -320,7 +323,7 @@ async fn save_session_inner(tx:&mut db::Transaction<'_>,token:&str,input:&Sessio
   bump_files(tx,&input.space,&input.term,&files).await?;
   let mut session=json!({"id":id,"context":input.context,"offering":input.offering,"component":input.component,"instructorFile":input.instructor_file,"instructor":input.instructor,"room":input.room,"day":input.day,"startMinute":input.start_minute,"endMinute":input.end_minute,"occupiedMinutes":input.end_minute-input.start_minute,"capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),"eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,"officialWorkloadChecked":false,"state":"draft","revision":session_revision,"locked":false,"publicationAllowed":false,"resourceBooking":false});
   session["policyTiming"]=policy_evidence.map(|(_,_,_,body)|body).unwrap_or(Value::Null);
-  event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,operation,&id,json!({"files":before,"session":prior}),json!({"files":after,"session":session})).await?;
+  event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,operation,&id,json!({"files":before,"session":prior}),json!({"files":after,"session":session,"teachingChoiceReview":choice_after})).await?;
   Ok(json!({"revision":next,"termRevision":tr,"files":after,"session":session}))
 
 }
@@ -360,6 +363,7 @@ async fn repair_batch(request:Request,preview:bool)->laravel::Result<Response>{
    snapshots.push(old);
   }
   let commitments_before=optimizer::current_commitments(tx,&input.space,&input.term,&input.context).await?;
+  let choices_before=choices::review_change(tx,&input.space,&input.term,&input.context,None).await?;
   if preview{tx.query("SAVEPOINT repair_preview").statement().await?;}
   // Stage all rows before validation so swaps do not collide with their own
   // old occupancy. All rows are restored or the entire transaction rolls back.
@@ -383,11 +387,13 @@ async fn repair_batch(request:Request,preview:bool)->laravel::Result<Response>{
    results.push(result["session"].clone());
   }
   let commitments_after=optimizer::current_commitments(tx,&input.space,&input.term,&input.context).await?;
+  let choices_after=choices::review_change(tx,&input.space,&input.term,&input.context,None).await?;
+  laravel::abort_unless(!choices::worsens_upper(&choices_before,&choices_after),409)?;
   let (worsens,improves)=optimizer::commitment_delta(&commitments_before,&commitments_after);
   laravel::abort_unless(!worsens,409)?;
   let files=pins.iter().map(|(file,revision)|json!({"file":file,"revision":revision})).collect::<Vec<_>>();
   if preview{tx.query("ROLLBACK TO SAVEPOINT repair_preview").statement().await?;tx.query("RELEASE SAVEPOINT repair_preview").statement().await?;}
-  Ok(json!({"revision":if preview{rev}else{next},"termRevision":tr,"preview":preview,"resultRevision":next,"resultFiles":files,"sessions":results,"commitmentImpact":{"before":commitments_before,"after":commitments_after,"worsens":false,"improves":improves},"publicationAllowed":false,"resourceBooking":false}))
+  Ok(json!({"revision":if preview{rev}else{next},"termRevision":tr,"preview":preview,"resultRevision":next,"resultFiles":files,"sessions":results,"teachingChoiceReview":choices_after,"commitmentImpact":{"before":commitments_before,"after":commitments_after,"worsens":false,"improves":improves},"publicationAllowed":false,"resourceBooking":false}))
  }).await?;Ok(reply(v))
 }
 // Recompute mutable teacher rules and policy against the entire active context,
@@ -466,8 +472,9 @@ pub(super) async fn sessions(request:Request)->laravel::Result<Response>{
   let total=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0").bind(&input.space).bind(&input.term).bind(&input.context).scalar::<i64>().await?.unwrap_or(0);
   let after=if more{items.last().expect("page")["id"].clone()}else{Value::Null};
   let commitments=if input.after.is_none(){Some(optimizer::current_commitments(tx,&input.space,&input.term,&input.context).await?)}else{None};
+  let choices=if input.after.is_none(){Some(choices::review_change(tx,&input.space,&input.term,&input.context,None).await?)}else{None};
   let review=if input.after.is_none(){Some(schedule_review(tx,&input.space,&input.term,&input.context).await?)}else{None};
-  Ok(json!({"revision":rev,"termRevision":tr,"context":input.context,"commitmentReview":commitments,"scheduleReview":review,"items":items,"nextAfter":after,"totalPhysicalOccupiedMinutes":total,"publicationAllowed":false,"resourceBooking":false}))
+  Ok(json!({"revision":rev,"termRevision":tr,"context":input.context,"commitmentReview":commitments,"teachingChoiceReview":choices,"scheduleReview":review,"items":items,"nextAfter":after,"totalPhysicalOccupiedMinutes":total,"publicationAllowed":false,"resourceBooking":false}))
  }).await?;Ok(reply(v))
 }
 
