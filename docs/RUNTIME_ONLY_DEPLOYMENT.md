@@ -1,5 +1,10 @@
 # Runtime-only deployment contract
 
+## Protected live loopback command (candidate only)
+
+A separate `live-serve` command accepts no extra arguments and refuses any synthetic-mode flag. The non-root service must have read-only custody access to `/etc/vahedchi-live/{scope.json,trusted.json,serve-request.json,review-evidence.json,activation.json}` under the same canonical root-owned file/ancestor policy. The canonical serving request field order is schema, scopeSha256, storeDir, port, reviewEvidenceSha256, decision, officialPublication; schema `vahedchi-live-serve-request-v1`, exact scope, absolute private store, port 18765, decision approved, officialPublication false. The evidence file is bounded to 1 MiB; its exact digest must match the permit and request. The process does not evaluate opaque evidence or replace independent review. Startup and each guarded request recheck original input identity and bytes plus permit validity. The listener remains loopback only; no public proxy or actual production renderer installation or activation. This is candidate source documentation, not a host runbook or release authorization.
+
+
 ## Live report attachment boundary (library only)
 
 The synthetic renderer remains synthetic-only. The separate live handler requires an explicit independently controlled custody callback and checks it before and after a bounded live-only backend health probe, both before rendering and immediately before attachment handoff after the second revision-pinned authenticated snapshot. Synthetic mode, non-no-store health, malformed health or custody denial latches this handler instance closed. Backend health is not proof of independent custody or runtime artifact verification. No new executable production renderer entrypoint, host unit or proxy activation is authorized by this library. Actual protected custody binding, exact verified artifacts and sandbox/host tests remain mandatory.

@@ -1,5 +1,10 @@
 # Product requirements
 
+## Protected live loopback dispatcher
+
+Require explicit `live-serve`, no extra arguments or synthetic mode flag, independently retained exact scope and trusted identities, fixed root-controlled serving request and review evidence whose digest matches the current permit. Bind the fixed loopback port, private stopped store and exact binary. Recheck pinned root inputs and permit on every guarded HTTP request, including startup session retirement; latch observed withdrawal. No public exposure, no automatic approval and no cancellation of already committed data. Actual host, renderer, proxy, independent review and recovery remain gates.
+
+
 ## Live attachment authorization
 
 Keep synthetic and live report handler selection distinct. Live rendering requires an independent pinned operator custody verifier, exact live backend mode and no-store health before and after rendering, in addition to the existing cookie, audience and equal revision-pinned projection checks. Refuse missing or withdrawn custody, synthetic backend or malformed health, and latch observed failure until a fresh independently reviewed instance. A health response is not independent custody or artifact authentication. No public report links or production release implied.

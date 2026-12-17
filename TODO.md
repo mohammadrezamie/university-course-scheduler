@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## Guarded loopback service successor
+
+- [x] Add protected live-serve dispatch and request/evidence binding, share pinned authorization across startup and HTTP gate, add negative request regression source.
+- [ ] Qualify exact integrated successor and independently verify actual host, renderer, proxy, runtime inventory, off-host custody/recovery and release decisions. No publication on source completion alone.
+
+
 ## Live report integration successor
 
 - [x] Implement separate live attachment boundary and synthetic negative/positive regression source, preserving the rehearsal entrypoint.

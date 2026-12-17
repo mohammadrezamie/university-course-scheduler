@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — protected live loopback service dispatcher
+
+Add fixed root-controlled serving request and permit-bound review evidence, exact binary/scope and pinned custody checks through session retirement and HTTP authorization. Fixed loopback port, no public proxy activation. Negative request tests added; exact native qualification pending.
+
+
 ## Unreleased — live report attachment boundary
 
 Add a distinct live-mode report handler requiring independent custody and live no-store backend checks before and after rendering; preserve two authenticated snapshots, audience and revision checks, and latch observed withdrawal. Add synthetic tests for missing custody, mode/cache mismatch and late refusal. Native and Node successor CI pending; no production entrypoint or release.

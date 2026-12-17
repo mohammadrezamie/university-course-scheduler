@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Protected loopback service command — prepared successor
+
+The existing candidate now has explicit `live-serve` dispatch, distinct from `live-offline` and the synthetic dispatcher. Requires fixed root-owned scope, trusted identities, serve request, review evidence and activation permit, pinned bytes/metadata and exact running binary. The review evidence digest must match the permit; request binds scope, digest, private store path and fixed loopback port 18765. Keep the same pinned permit identity and additional custody gate through startup transaction and every guarded HTTP request. No public proxy, renderer executable or actual host activation. Review evidence remains opaque to the process; independently verified approvals, runtime artifact checks and recovery are mandatory and not inferred from root custody. New negative request test source; exact successor native CI pending. Predecessor 7e5dc40 synthetic pilot Node 22/26 jobs succeeded; #179 7c6ce24 has docs, combined and optimized success, final native package job still in progress at inspection. No issue closure or release.
+
+
 ## Live report attachment boundary — prepared successor
 
 Exact #179 `7c6ce24b873cecd24bdc0164d40a36df4dd5bf41` now has green docs, combined runtime and optimized reproducible binary qualification; native storage workflow still in progress at inspection. The successor adds a distinct live-only attachment handler without altering synthetic entrypoint selection. It requires an independent operator-supplied custody verifier and live backend no-store health proof before and after rendering, alongside both revision-pinned authenticated snapshots. A synthetic backend at the same origin, invalid health response or custody withdrawal refuses attachment and latches denial for the handler instance. Tests exercise successful live-shaped synthetic fixture and early/late withdrawal, cache and mode mismatch, missing gate and refusal latch. No protected production renderer entrypoint or real host verification yet. Exact successor untested, no issue closure or deployment.
