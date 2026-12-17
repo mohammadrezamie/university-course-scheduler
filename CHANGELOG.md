@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — native seat-aware draft planning (#185)
+
+- Read persisted student/group demand directly in constrained native planner; share seat budgets across competing template clones, count physical participation once, rank complete headcount coverage and minimize surplus, preserve hard constraints and original group-only ranking. Add single-template automatic count with bounded preview and explicit apply, diagnostics and real HTTP regression. Pending successor CI and full heterogeneous capacity automation, room registry, registration edition lifecycle and release acceptance.
+
 ## Unreleased — durable demand modes (#185)
 
 - Add additive native migration and scoped demand mode persistence, explicit confirmed mode switch, exact null/zero handling, known-seat and unknown-allocation accounting, Persian form, education-only notice and audience delta fields. Add HTTP and export regression sources, preserve original group-mode and migration import. Native seat-aware optimizer and full recovery/acceptance remain pending.
