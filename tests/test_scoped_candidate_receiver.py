@@ -89,6 +89,7 @@ def repack(source, destination, mutate=None, extra=None, symlink=False):
                     info.uid = info.gid = info.mtime = 0
                     info.uname = info.gname = ""
                     output.addfile(info)
+    destination.chmod(0o600)
     return hashlib.sha256(destination.read_bytes()).hexdigest()
 
 

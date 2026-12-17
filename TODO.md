@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Receiver negative-test fidelity correction
+
+Repacked hostile test archives are now explicitly mode 0600 under the private root-owned incoming directory. This ensures tampered payload, unexpected/traversal paths and symlink cases reach the receiver's archive/parser/hash checks instead of being rejected earlier by the incoming-file permission gate. Local root-only receiver suite: 5/5 passed; exact-head hosted rerun pending.
+
+
 ## Root-only receiver CI interpreter correction
 
 The first exact-head receiver job exposed that `sudo` reset PATH and selected Ubuntu's system Python instead of the configured Actions Python. The off-host bundle hash now uses a bounded chunked SHA-256 loop (Python 3.10 compatible), and the root-only receiver test invokes the absolute interpreter selected by `actions/setup-python`. This is a CI harness portability correction, not a production/runtime change. Exact-head qualification after the correction is pending.

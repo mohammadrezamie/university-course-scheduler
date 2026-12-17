@@ -1,5 +1,10 @@
 # Changelog
 
+## Receiver negative-test fidelity correction
+
+Set repacked malicious test bundles to the exact private incoming-file mode so tampered payload, traversal, extra-entry and symlink tests exercise the receiver parser and digest checks rather than stopping at the file-permission guard. Local root-only suite 5/5 passed; hosted exact-head rerun pending.
+
+
 ## Root-only receiver CI interpreter correction
 
 Fix the root-only receiver test to invoke the interpreter selected by `actions/setup-python` rather than `sudo`'s reset system PATH. Remove the bundle builder's Python 3.11-only `hashlib.file_digest` dependency in favor of bounded streaming SHA-256, keeping the helper compatible with Ubuntu 22.04's Python 3.10. No runtime or server change; exact-head CI rerun pending.
