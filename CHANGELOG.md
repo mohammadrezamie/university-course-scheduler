@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — historical registration artifacts and comparison (#183)
+
+- Regenerate five historical report formats from authorized immutable internal snapshots; label phase/round/edition, preserve no-store and reauthorization. Add same-scope earlier-edition comparison via shared delta engine and Persian before/after paginated view. Include delta engine in candidate/runtime allowlists; add historical workbook/refusal and real HTTPS/restore regression source. These are not official publication or byte-archived artifacts; tags/removal notices within exports, rollback and finalization remain mandatory.
+
 ## Unreleased — durable registration checkpoints (#183)
 
 - Add ordered scoped registration round configuration, exact full-file dual-audience checkpoint review and atomic immutable capture, correction/next-round sequence, history and recovery digest checks. Add Persian editor and historical session viewer; preserve existing backup size limit. Native six-round test source added. Checkpoints remain internal, not official finalization; rollback, active-round enforcement, historical artifact download and tagged exports, dense encrypted recovery and CI acceptance remain mandatory.
