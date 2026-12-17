@@ -885,6 +885,7 @@
   $("registration-history-first").disabled=!loaded;$("registration-history-more").disabled=!regHistory?.nextBefore;
   $("registration-history-choice").disabled=!regHistory?.items.length;
   $("registration-snapshot").disabled=!regHistory?.items.some(x=>String(x.seq)===$("registration-history-choice").value&&x.manifest.files.some(f=>f.file===s.file?.id));
+  $("registration-xlsx").disabled=$("registration-pdf").disabled=!regSnapshot;$("registration-png").disabled=!regSnapshot||regSnapshot.snapshot.audience!=="student";
  }
  function registrationEdited(){regReview=null;$("registration-preview").textContent="";registrationButtons(c.state());}
  function renderRegistration(s){
@@ -947,8 +948,9 @@
   rows.push(["گروه‌های فیزیکی",v.groups],["گروه‌های با ظرفیت فیزیکی نامشخص",v.unknownPhysicalCapacity],["جلسات",v.sessions],["مشارکت‌های آموزشی",v.participants],["مشارکت‌های با ظرفیت نامشخص",v.unknownSeats],["گروه‌های بدون شماره رسمی",v.missingGroup],["گروه‌های با تاریخ یا زمان امتحان نامشخص",v.missingExam],["جلسات با نام رسمی ناقص استاد",v.missingInstructor],["گروه‌های بدون تعریف اجزا",v.unknownComponents],["اجزای بدون جلسه",v.unassignedComponents],["گروه‌های درخواستی تخصیص‌نیافته (شناخته‌شده)",v.unmet],["درس‌های با تقاضای نامشخص",v.unknownDemand],["درخواست‌های بیرونی (بدون رزرو محلی)",v.external]);
   tableRows("education-review-rows",rows);$("education-review").hidden=false;
  };
- const download=(kind,format)=>act(async()=>{const result=await c.download(kind,format),url=URL.createObjectURL(result.blob),a=document.createElement("a");a.href=url;a.download=result.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},"فایل دریافت شد");
+ const download=(kind,format,historical=null)=>act(async()=>{const result=await c.download(kind,format,historical),url=URL.createObjectURL(result.blob),a=document.createElement("a");a.href=url;a.download=result.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},"فایل دریافت شد");
  $("student-xlsx").onclick=()=>download("student","xlsx");
  $("student-pdf").onclick=()=>download("student","pdf");$("education-pdf").onclick=()=>download("education","pdf");
+ for(const [id,format] of [["registration-xlsx","xlsx"],["registration-pdf","pdf"],["registration-png","weekly"]])$(id).onclick=()=>{if(regSnapshot)download(regSnapshot.snapshot.audience,format,regSnapshot);};
  $("png").onclick=()=>download("student");$("mobile-png").onclick=()=>download("student","mobile");$("xlsx").onclick=()=>download("education");render();$("login-panel").inert=false;
 })();
