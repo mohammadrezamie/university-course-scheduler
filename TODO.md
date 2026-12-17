@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#193 follow-up:** category-specific native templates and rates, exact digest confirmation and optional independent resource/cohort spacing source added, plus native and browser regression source. Remaining hierarchy/authorized inheritance, multi-category component selection, room taxonomy, durable draft and safe active-schedule migration, legacy/downstream parity and hosted exact tests/recovery. No scope deferral.
+
 **P0 #193 / VC-023:** Native scoped explicit calendar compiler, optional duration overrides, break union, exact templates, authenticated preview and Persian editor source; tests authored. Verify exact CI; complete hierarchical authorized settings, course/component category-specific timing, independent hard spacing, server-enforced preview/activation and durable drafts, legacy/default removal and downstream parity, full browser/encrypted recovery and dense workload. No scope deferral or automatic activation.
 
 **#189 runtime follow-up:** exact `92192a9` failed receiver acceptance (50165980892) and combined renderer startup (50165980614); independent receiver and renderer still expected the old 28-file payload. Corrected both to the exact 29-file runtime allowlist; fresh qualification pending. No weakened checks or production activation.
