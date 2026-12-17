@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 RECOVERY = Path(__file__).resolve().parents[1] / "deploy/scoped/recovery.py"
+UPGRADE = Path(__file__).resolve().parents[1] / "scripts/scoped_upgrade_reconcile.py"
 
 
 def require(condition, message):
@@ -85,6 +86,9 @@ def exercise(binary, binary_sha256):
         require(recover("restore", store=restored, checksum=checksum) == checksum, "Restore receipt")
         require(database_counts(restored / "scope.sqlite") == counts, "Restored table counts")
         require(digest(restored / "scope.sqlite") == original, "Fresh synthetic database mismatch")
+        subprocess.run([sys.executable, str(UPGRADE), str(source / "scope.sqlite"),
+                        str(restored / "scope.sqlite"), "--isolated-stopped-copies"],
+                       check=True, timeout=90)
         recover("restore", store=restored, expected=1, checksum=checksum)
         require(digest(source / "scope.sqlite") == original, "Original database changed")
         require(digest(local) == digest(remote) == checksum, "Envelope changed")
@@ -96,4 +100,6 @@ if __name__ == "__main__":
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--binary-sha256", required=True)
     args = parser.parse_args()
+    subprocess.run([sys.executable, str(Path(__file__).with_name("test_scoped_upgrade_reconcile.py"))],
+                   check=True, timeout=90)
     exercise(args.binary, args.binary_sha256)
