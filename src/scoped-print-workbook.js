@@ -143,8 +143,7 @@ function brandWorkbook(original,audience,marks){
   }).replace('ySplit="1" topLeftCell="A2"','ySplit="3" topLeftCell="A4"').replace(/<autoFilter ref="A1:M\d+"\/>/,'<autoFilter ref="A3:M'+(oldLast+2)+'"/>');
   // OOXML requires autoFilter before mergeCells.
   sheet=sheet.replace(/(<mergeCells[\s\S]*?<\/mergeCells>)(<autoFilter[^>]*\/>)/,'$2$1');
-  book=book.replace(/\$A\$1:\$M\$\d+/,'$A$1:$M
-+footer).replace('$1:$1','$1:$3');
+  book=book.replace(/\$A\$1:\$M\$\d+/,()=>'$A$1:$M$'+footer).replace('$1:$1',()=>'$1:$3');
   parts.set("xl/workbook.xml",book);
  }
  const anchors=[],links=[];
