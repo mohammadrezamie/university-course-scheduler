@@ -28,7 +28,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: scoped-combined-runtime-${{ github.ref }}
+  group: scoped-combined-runtime-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   combined:

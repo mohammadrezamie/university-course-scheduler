@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## CI qualification event isolation — implementation added; exact-head CI pending
+
+The four long-running qualification workflows now include github.event_name as well as github.ref in their concurrency keys. This keeps push evidence runs independent from pull_request and workflow_dispatch runs, while still cancelling obsolete runs within the same event class. The runtime-only contract workflow now tests all four concurrency declarations and is triggered when any of those workflow files change. This prevents a cancelled push qualification from being mistaken for a passing release gate.
+
+On commit 5e7a2d0, runtime-only, TLS, renderer and synthetic-pilot push runs passed; combined and optimized push attempts were cancelled before qualification completed. PR-event runs are separate evidence and cannot substitute for required push runs. The event-isolation fix requires fresh exact-head push qualification; no release approval or production activation.
+
 ## Signed review-journal filesystem boundary — implementation added; hosted CI pending
 
 The off-host Ed25519 review journal now pins its canonical mode-0700 directory through an open directory descriptor and performs enumeration, no-follow reads, exclusive append and fsync through that descriptor. Its immediate parent must be owned by the operator and inaccessible to group/other users. Trust registries, incoming decisions and independently retained checkpoints must be single-link regular files with mode 0600 inside similarly private operator-owned directories. Reads recheck file identity and metadata; symlinked paths, unsafe parents, unexpected entries and noncanonical JSON fail closed.

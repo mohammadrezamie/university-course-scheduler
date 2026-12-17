@@ -1,5 +1,10 @@
 # Changelog
 
+## CI qualification event isolation
+
+Separate push, pull_request and workflow_dispatch concurrency groups for the four long-running V1 qualification workflows while retaining cancellation of obsolete runs within the same event class. Add a hosted regression contract and trigger it when any of those workflow files change. This prevents required push evidence from being cancelled by a separate PR validation. Exact-head CI pending.
+
+
 ## Signed review-journal filesystem boundary
 
 Pin the private journal directory with a no-follow directory descriptor; require an operator-owned mode-0700 journal under a private parent; read entries relative to the pinned descriptor; append exclusively and fsync both record and directory. Require trust, decision and checkpoint files to be private single-link regular files in private operator-owned directories, and verify metadata around reads. Add refusal coverage for exposed parents and symlinked journal paths. Local review, checkpoint, status-matrix and admission regressions pass; exact-head hosted CI pending. No live runtime or host operation.

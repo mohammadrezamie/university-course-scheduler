@@ -1,5 +1,9 @@
 # Vahedchi Version 1 release readiness
 
+## CI evidence integrity — push/PR event isolation
+
+Qualification workflows now separate concurrency by event name and ref; a PR replay must not cancel the required canonical push evidence. A hosted contract test guards all four long-running workflows. The cancelled combined and optimized push attempts for 5e7a2d0 are not qualification passes; fresh exact-head push runs are required after this fix.
+
 ## Review-journal custody hardening — local pass; hosted CI pending
 
 The signed review journal now uses a pinned directory descriptor, no-follow file opens, exclusive append and fsync, and refuses journals or private evidence files whose immediate parent is not operator-owned and private. Exact local regression coverage passed; the new commit must pass hosted exact-head qualification before this change is treated as release-qualified. This does not change the synthetic-only publication boundary or authorize production activation.

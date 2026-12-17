@@ -20,6 +20,11 @@ on:
       - 'tests/cd-admission-preflight.test.cjs'
       - 'tests/runtime-only-promotion.py'
       - 'tests/live-activation-scope.test.cjs'
+      - 'tests/workflow-concurrency.test.cjs'
+      - '.github/workflows/scoped-combined-runtime.yml'
+      - '.github/workflows/scoped-optimized-qualification.yml'
+      - '.github/workflows/scoped-renderer-runtime.yml'
+      - '.github/workflows/scoped-proxy-rehearsal.yml'
       - '.github/workflows/runtime-only-contract.yml'
 permissions:
   contents: read
@@ -42,3 +47,4 @@ jobs:
       - run: python3 tests/test_scoped_runtime_bundle.py
       - run: sudo env VAHEDCHI_TEST_RUNTIME_GID="$(id -g)" "$(command -v python3)" tests/test_scoped_candidate_receiver.py
       - run: node --test tests/live-activation-scope.test.cjs tests/cd-admission-preflight.test.cjs tests/cd-github-evidence.test.cjs
+      - run: node --test tests/workflow-concurrency.test.cjs

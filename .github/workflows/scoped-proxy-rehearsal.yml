@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: scoped-proxy-${{ github.ref }}
+  group: scoped-proxy-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   proxy:

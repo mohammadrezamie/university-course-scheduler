@@ -35,7 +35,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: scoped-optimized-${{ github.ref }}
+  group: scoped-optimized-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   optimized:
