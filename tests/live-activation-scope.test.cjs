@@ -2,7 +2,9 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
-const { validateLiveScope, identities } = require("../scripts/live-activation-scope.cjs");
+const fs = require("node:fs");
+const path = require("node:path");
+const { validateLiveScope, identities, fields } = require("../scripts/live-activation-scope.cjs");
 
 const scope = Object.freeze({
   schema: "vahedchi-activation-scope-v2", mode: "live", commit: "a".repeat(40),
@@ -57,4 +59,22 @@ test("reject duplicate fields, alternate ordering, whitespace, invalid UTF-8 and
   refused(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes(scope)]));
   refused(Buffer.from([0xff]));
   refused(Buffer.alloc(16385));
+});
+
+test("versioned JSON Schema stays aligned with the executable v2 contract", () => {
+  const schema = JSON.parse(fs.readFileSync(path.join(__dirname,
+    "../contracts/live-activation-scope/v2/schema.json"), "utf8"));
+  assert.equal(schema.$schema, "https://json-schema.org/draft/2020-12/schema");
+  assert.equal(schema.additionalProperties, false);
+  assert.deepEqual(schema.required, fields);
+  assert.deepEqual(Object.keys(schema.properties), fields);
+  assert.equal(schema.properties.schema.const, "vahedchi-activation-scope-v2");
+  assert.equal(schema.properties.mode.const, "live");
+  assert.equal(schema.properties.origin.const, "https://vahedchi.ir");
+  assert.equal(schema.properties.officialPublication.const, false);
+  for (const field of fields.filter(key => key.endsWith("Sha256")))
+    assert.deepEqual(schema.properties[field], { $ref: "#/$defs/digest" });
+  assert.equal(schema.properties.commit.pattern, "^[a-f0-9]{40}$");
+  assert.equal(schema.properties.storeId.pattern, "^(?!0{32}$)[a-f0-9]{32}$");
+  assert.equal(schema.$defs.digest.pattern, "^(?!0{64}$)[a-f0-9]{64}$");
 });

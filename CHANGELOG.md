@@ -2,7 +2,7 @@
 
 ## Live activation scope v2 identity binding
 
-Strengthen the off-host live activation scope to bind the runtime executable/manifest, renderer, proxy, service unit, TLS and host profile, fresh store schema, backup/recovery policy, real-intake scope, academic policy, migration and rollback identities to independently held digests. Reject legacy v1 and incomplete or substituted scopes. The validator continues to return `activationAllowed=false`; no live runtime, deployment or host behavior is enabled.
+Strengthen the off-host live activation scope with a versioned JSON Schema and executable drift check; bind the runtime executable/manifest, renderer, proxy, service unit, TLS and host profile, fresh store schema, backup/recovery policy, real-intake scope, academic policy, migration and rollback identities to independently held digests. Reject legacy v1 and incomplete or substituted scopes. The validator continues to return `activationAllowed=false`; no live runtime, deployment or host behavior is enabled.
 
 
 

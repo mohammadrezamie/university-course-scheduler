@@ -4,7 +4,7 @@
 
 The off-host live-scope contract now requires independent identities for the exact release archive, runtime executable and runtime manifest, renderer archive and manifest, proxy configuration, service unit, TLS policy, host security profile, store schema, backup policy, recovery plan, real-intake scope, academic policy, migration plan and rollback plan. The exact origin, store ID and source commit are also bound. Every identity must match a separately held trusted record, and the canonical scope digest is the value signed by the review authorities.
 
-The validator rejects the earlier v1 shape, missing/zero digests, synthetic mode, public publication, substituted runtime/renderer identities, noncanonical JSON and untrusted fields. It still returns `activationAllowed=false`: this is a stronger identity contract, not a live runtime, deployment receiver, startup guard or authorization. No production identities, keys, private decisions, host data or real records are present in GitHub. Local Node regression: 4/4 scope-contract suites passed; exact-head hosted qualification is pending.
+The validator rejects the earlier v1 shape, missing/zero digests, synthetic mode, public publication, substituted runtime/renderer identities, noncanonical JSON and untrusted fields. It still returns `activationAllowed=false`: this is a stronger identity contract, not a live runtime, deployment receiver, startup guard or authorization. No production identities, keys, private decisions, host data or real records are present in GitHub. Local Node regression: 5/5 scope-contract suites passed; the versioned JSON Schema is checked against the executable field contract.; exact-head hosted qualification is pending.
 
 
 

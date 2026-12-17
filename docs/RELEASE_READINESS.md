@@ -2,7 +2,7 @@
 
 ## Live activation scope v2 — code added; hosted qualification pending
 
-The off-host scope contract now binds all production components and policies by independently held digest: release, runtime binary/manifest, renderer, proxy, service unit, TLS, host security, fresh store/schema, backup/recovery, intake/academic policy, migration and rollback. It rejects legacy v1, incomplete and substituted scopes. Four local Node test groups pass.
+The off-host scope contract now binds all production components and policies by independently held digest: release, runtime binary/manifest, renderer, proxy, service unit, TLS, host security, fresh store/schema, backup/recovery, intake/academic policy, migration and rollback. It rejects legacy v1, incomplete and substituted scopes. Five local Node test groups pass, including the versioned JSON Schema drift check.
 
 **Release decision remains NOT APPROVED.** The validator returns `activationAllowed=false`. The real live runtime/store, production receiver, startup and ongoing revocation enforcement, host-specific identities, migration/backup/rollback acceptance, independent security/institutional/operator review, human license review and owner authorization remain outstanding. No production values or host actions are introduced by this change.
 

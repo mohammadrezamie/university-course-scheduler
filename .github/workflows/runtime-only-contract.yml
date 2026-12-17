@@ -28,6 +28,7 @@ on:
       - '.github/workflows/scoped-optimized-qualification.yml'
       - '.github/workflows/scoped-renderer-runtime.yml'
       - '.github/workflows/scoped-proxy-rehearsal.yml'
+      - 'contracts/live-activation-scope/**'
       - '.github/workflows/runtime-only-contract.yml'
 permissions:
   contents: read
