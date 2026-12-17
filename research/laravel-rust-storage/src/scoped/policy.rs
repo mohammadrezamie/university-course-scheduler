@@ -2,6 +2,8 @@
 use super::*;
 use std::collections::{BTreeMap,BTreeSet};
 use teaching::{FileRevision,SessionCreate};
+#[path="policy_generation.rs"]
+mod generation;
 pub(super) type Course=(String,String);
 #[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
@@ -21,7 +23,8 @@ struct Cohort{file:String,course:String,cohort:String,mode:String}
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Config{
  evidence_reference:String,minutes_per_theory_credit:i64,minutes_per_practical_credit:i64,
- require_known_credit_cap:bool,minimum_direct_quality:Option<i64>,templates:Vec<Template>,cohorts:Vec<Cohort>
+ require_known_credit_cap:bool,minimum_direct_quality:Option<i64>,templates:Vec<Template>,cohorts:Vec<Cohort>,
+ #[serde(default,skip_serializing_if="Option::is_none")] generation:Option<generation::Generation>
 }
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
@@ -45,12 +48,15 @@ fn valid_template(t:&Template,c:&Config)->bool{
   match s.kind.as_str(){"theory"=>theory+=s.end_minute-s.start_minute,"practical"=>practical+=s.end_minute-s.start_minute,_=>return false}
   at=s.end_minute;
  }
- t.segments[0].start_minute==t.start_minute&&at==t.end_minute&&gaps==t.breaks&&
- theory*100==t.theory100*c.minutes_per_theory_credit&&practical*100==t.practical100*c.minutes_per_practical_credit
+ let exact=if let Some(g)=&c.generation{g.useful_minutes(t.theory100,t.practical100,c.minutes_per_theory_credit,c.minutes_per_practical_credit)==Some((theory,practical))}else{
+  theory*100==t.theory100*c.minutes_per_theory_credit&&practical*100==t.practical100*c.minutes_per_practical_credit
+ };
+ t.segments[0].start_minute==t.start_minute&&at==t.end_minute&&gaps==t.breaks&&exact
 }
 fn validate(c:&Config)->laravel::Result<()>{
  label(&c.evidence_reference)?;
  laravel::abort_unless((1..=1440).contains(&c.minutes_per_theory_credit)&&(1..=1440).contains(&c.minutes_per_practical_credit)&&c.minimum_direct_quality.is_none_or(|q|(0..=100).contains(&q))&&(1..=200).contains(&c.templates.len())&&c.cohorts.len()<=1000,422)?;
+ if let Some(g)=&c.generation{laravel::abort_unless(generation::compile(g,c.minutes_per_theory_credit,c.minutes_per_practical_credit)?==c.templates,422)?;}
  let mut keys=BTreeSet::new();
  for t in &c.templates{laravel::abort_unless(valid_template(t,c)&&keys.insert((t.day,t.start_minute,t.end_minute,t.theory100,t.practical100)),422)?;}
  let mut keys=BTreeSet::new();
@@ -91,6 +97,39 @@ pub(super) async fn load(tx:&mut db::Transaction<'_>,space:&str,term:&str,contex
   let config:Config=serde_json::from_str(&row.try_get::<String>("body")?)?;validate(&config)?;
   Ok(Some(Policy::new(row.try_get("revision")?,config)))
  }else{Ok(None)}
+}
+// Same Save payload as the existing editor, but with generation and an empty
+// template array. Preview compiles a proposed policy, without creating a row.
+pub(super) async fn compile_preview(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let mut input:Save=request.parse()?;
+ laravel::abort_unless(input.policy.templates.is_empty()&&input.policy.generation.is_some(),422)?;
+ let files=teaching::revisions(&input.files)?;let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{
+  let (_,_,rev)=access(tx,&token,&input.space).await?;
+  teaching::context_exists(tx,&input.space,&input.term,&input.context).await?;
+  let tr=teaching::term_revision(tx,&input.term,false).await?;
+  laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
+  let rows=tx.query("SELECT file FROM scoped_context_files WHERE space=? AND term=? AND context=? ORDER BY file").bind(&input.space).bind(&input.term).bind(&input.context).select().await?;
+  let mut required=BTreeSet::new();for row in rows{required.insert(row.try_get::<String>("file")?);}
+  laravel::abort_unless(files.keys().eq(required.iter()),422)?;
+  teaching::check_files(tx,&input.space,&input.term,&files).await?;
+  for c in &input.policy.cohorts{
+   laravel::abort_unless(required.contains(&c.file)&&tx.query("SELECT id FROM scoped_courses WHERE space=? AND term=? AND file=? AND id=?").bind(&input.space).bind(&input.term).bind(&c.file).bind(&c.course).select_one().await?.is_some(),404)?;
+  }
+  let old=load(tx,&input.space,&input.term,&input.context).await?;
+  let rr=old.as_ref().map_or(0,|p|p.revision);
+  laravel::abort_unless(rr==input.expected_policy_revision,409)?;
+  input.policy.templates=generation::compile(input.policy.generation.as_ref().expect("checked"),input.policy.minutes_per_theory_credit,input.policy.minutes_per_practical_credit)?;
+  validate(&input.policy)?;
+  let blocked=tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0 LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).select_one().await?.is_some();
+  Ok(json!({"revision":rev,"termRevision":tr,"policyRevision":rr,"policy":input.policy,"activationBlocked":blocked,"publicationAllowed":false}))
+ }).await?;Ok(reply(v))
+}
+// Recovery checks every stored policy revision, not just the current template.
+pub(super) async fn validate_persisted(tx:&mut db::Transaction<'_>)->laravel::Result<()>{
+ let rows=tx.query("SELECT body FROM scoped_teaching_policies").select().await?;
+ for row in rows{let config:Config=serde_json::from_str(&row.try_get::<String>("body")?)?;validate(&config)?;}
+ Ok(())
 }
 pub(super) async fn save(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:Save=request.parse()?;validate(&input.policy)?;
