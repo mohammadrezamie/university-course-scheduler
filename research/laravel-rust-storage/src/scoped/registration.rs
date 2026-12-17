@@ -191,3 +191,62 @@ pub(super) async fn validate_persisted(tx:&mut db::Transaction<'_>)->laravel::Re
  }
  Ok(())
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn registration_checkpoint_preserves_two_audiences_and_prior_rounds()->laravel::Result<()>{
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
+ let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
+ macro_rules! post {($who:expr,$path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,$who).json($body).await};}
+ let a=post!(&root,"/scoped/v1/workspace/create",json!({"name":"A"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
+ let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
+ let t=post!(&root,"/scoped/v1/term/publish",json!({"name":"4051"}));t.assert_ok();let t=t.json()["id"].as_str().unwrap().to_owned();
+ let invite=post!(&root,"/scoped/v1/invite",json!({"space":b,"expectedRevision":1,"role":"manager","name":"Other"}));invite.assert_ok();let other=auth::fixture_accept_login(&app,&invite.json()).await;
+ let mut rev=1;let mut files=Vec::new();
+ for name in ["Program A","Program B"]{let v=post!(&root,"/scoped/v1/file/create",json!({"space":a,"term":t,"expectedRevision":rev,"expectedTermRevision":1,"name":name}));v.assert_ok();rev+=1;files.push(v.json()["file"]["id"].as_str().unwrap().to_owned());}
+ let scope=|r:i64|json!({"space":a,"term":t,"expectedRevision":r,"expectedTermRevision":1});
+ let stamp=|f:&str,r:i64,fr:i64|json!({"space":a,"term":t,"file":f,"expectedRevision":r,"expectedTermRevision":1,"expectedFileRevision":fr});
+ let rounds=json!([{"id":"m1","phase":"main","label":"Main 1","date":null},{"id":"m2","phase":"main","label":"Main 2","date":null},{"id":"s1","phase":"supplementary","label":"Supplementary 1","date":null},{"id":"s2","phase":"supplementary","label":"Supplementary 2","date":null},{"id":"a1","phase":"addDrop","label":"Add/drop 1","date":null},{"id":"a2","phase":"addDrop","label":"Add/drop 2","date":null}]);
+ let config=|r:i64,pr:i64,rounds:Value|json!({"scope":scope(r),"expectedPlanRevision":pr,"rounds":rounds});
+ post!(&other,"/scoped/v1/registration/configure",config(rev,0,rounds.clone())).assert_status(404);
+ let mut invalid=rounds.clone();invalid.as_array_mut().unwrap().swap(0,4);post!(&root,"/scoped/v1/registration/configure",config(rev,0,invalid)).assert_status(422);
+ post!(&root,"/scoped/v1/registration/configure",config(rev,0,rounds.clone())).assert_ok();rev+=1;
+ let fields=json!({"major":"Engineering","degree":"Bachelor","track":null,"programCode":"0017","headName":"Synthetic Head","registrationCodeSeries":"00X","registrationInstruction":"PRIVATE_TEST_MARKER"});
+ post!(&root,"/scoped/v1/report/details/save",json!({"stamp":stamp(&files[0],rev,1),"kind":"header","entity":null,"expectedRecordRevision":0,"fields":fields})).assert_ok();rev+=1;
+ let capture=|r:i64,previous:i64,round:&str,correction:bool,fr:i64|json!({"scope":scope(r),"expectedPlanRevision":1,"expectedPrevious":previous,"roundId":round,"correction":correction,"files":[{"file":files[0],"expectedFileRevision":fr},{"file":files[1],"expectedFileRevision":1}]});
+ let read=|seq:i64,aud:&str|json!({"space":a,"term":t,"seq":seq,"file":files[0],"audience":aud});
+ let first=capture(rev,0,"m1",false,2);
+ let mut missing=first.clone();missing["files"].as_array_mut().unwrap().pop();post!(&root,"/scoped/v1/registration/preview",missing).assert_status(409);
+ post!(&root,"/scoped/v1/registration/preview",capture(rev,0,"s1",false,2)).assert_status(409);
+ let p=post!(&root,"/scoped/v1/registration/preview",first.clone());p.assert_ok();let p=p.json();assert_eq!(p["manifest"]["files"].as_array().unwrap().len(),2);
+ let body=json!({"capture":first,"reviewDigest":p["reviewDigest"],"confirmed":true});
+ let mut forged=body.clone();forged["reviewDigest"]=json!("0".repeat(64));post!(&root,"/scoped/v1/registration/checkpoint",forged).assert_status(409);
+ let mut not_confirmed=body.clone();not_confirmed["confirmed"]=json!(false);post!(&root,"/scoped/v1/registration/checkpoint",not_confirmed).assert_status(422);
+ db.query("CREATE TRIGGER reject_checkpoint_audit BEFORE INSERT ON scope_events WHEN NEW.operation='captureRegistrationCheckpoint' BEGIN SELECT RAISE(ABORT,'synthetic'); END").statement().await?;
+ post!(&root,"/scoped/v1/registration/checkpoint",body.clone()).assert_status(500);
+ db.query("DROP TRIGGER reject_checkpoint_audit").statement().await?;
+ assert_eq!(db.query("SELECT count(*) FROM scoped_registration_snapshots").scalar::<i64>().await?,Some(0));
+ post!(&root,"/scoped/v1/registration/checkpoint",body.clone()).assert_ok();rev+=1;
+ post!(&root,"/scoped/v1/registration/checkpoint",body).assert_status(409);
+ post!(&other,"/scoped/v1/registration/snapshot",read(1,"student")).assert_status(404);
+ let e=post!(&root,"/scoped/v1/registration/snapshot",read(1,"education"));e.assert_ok();let e=e.json();assert_eq!(e["snapshot"]["header"]["registrationInstruction"],"PRIVATE_TEST_MARKER");
+ let s=post!(&root,"/scoped/v1/registration/snapshot",read(1,"student"));s.assert_ok();let s=s.json();assert!(!serde_json::to_string(&s)?.contains("PRIVATE_TEST_MARKER"));
+ let mut changed=rounds.clone();changed[0]["label"]=json!("Changed");post!(&root,"/scoped/v1/registration/configure",config(rev,1,changed)).assert_status(409);
+ let mut fields=fields;fields["registrationInstruction"]=json!("Synthetic correction");
+ post!(&root,"/scoped/v1/report/details/save",json!({"stamp":stamp(&files[0],rev,2),"kind":"header","entity":null,"expectedRecordRevision":1,"fields":fields})).assert_ok();rev+=1;
+ for (previous,round,correction) in [(1,"m1",true),(2,"m2",false),(3,"s1",false),(4,"s2",false),(5,"a1",false),(6,"a2",false)]{
+  let c=capture(rev,previous,round,correction,3);let p=post!(&root,"/scoped/v1/registration/preview",c.clone());p.assert_ok();
+  post!(&root,"/scoped/v1/registration/checkpoint",json!({"capture":c,"reviewDigest":p.json()["reviewDigest"],"confirmed":true})).assert_ok();rev+=1;
+ }
+ let e2=post!(&root,"/scoped/v1/registration/snapshot",read(1,"education"));e2.assert_ok();assert_eq!(e2.json(),e);
+ let latest=post!(&root,"/scoped/v1/registration/snapshot",read(7,"education"));latest.assert_ok();assert_eq!(latest.json()["snapshot"]["header"]["registrationInstruction"],"Synthetic correction");
+ let h=post!(&root,"/scoped/v1/registration/history",json!({"scope":scope(rev),"before":null,"limit":2}));h.assert_ok();assert_eq!(h.json()["nextBefore"],6);
+ assert_eq!(db.query("SELECT count(*) FROM scoped_registration_snapshots").scalar::<i64>().await?,Some(28));
+ assert!(db.query("UPDATE scoped_registration_snapshots SET body='{}'").update().await.is_err());
+ assert!(db.query("DELETE FROM scoped_registration_editions").delete().await.is_err());
+ db.transaction(async |tx|validate_persisted(tx).await).await?;
+ db.close().await;drop(app);
+ let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
+ let db=connection(&reopened).await?;db.transaction(async |tx|validate_persisted(tx).await).await?;
+ db.close().await;Ok(())
+}
