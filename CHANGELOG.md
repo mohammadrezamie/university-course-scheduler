@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — registration rounds and operational metadata (VC-021)
+
+- Add optional editable opaque registration series and operational instructions to existing authenticated audited metadata; file defaults, offering overrides, student privacy and education output notes. Add pure phase ordering and scoped audience delta module with synthetic regression source. Durable rounds, immutable finalization, correction/rollback, history and tagged exports are mandatory remaining V1 work; no verified release claim.
+
 ## Unreleased — teaching portfolio recovery safety
 
 - Validate persisted quota structure, explicit scoped identities and category metadata at startup/recovery; extend encrypted backup/restore regression source with authenticated portfolio creation/read, exact revisions and legitimate deficits. No live-data or release claim.
