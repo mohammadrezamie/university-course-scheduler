@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — optional examination metadata regression and runtime contract
+
+- Exercise missing and partial exam dates/times, preserve blank values and independent weekly reports, and test actual historical five-format downloads from a checkpoint before exam entry. Correct exact runtime-only allowlist and 29-file count for comparison module. CI pending. Record owner-approved post-V1 enhancements #190 (course exam defaults/exceptions and separate exam timetable) and #191 (building/room fields and separate location report); no prior V1 requirement deferred.
+
 ## Unreleased — historical registration artifacts and comparison (#183)
 
 - Regenerate five historical report formats from authorized immutable internal snapshots; label phase/round/edition, preserve no-store and reauthorization. Add same-scope earlier-edition comparison via shared delta engine and Persian before/after paginated view. Include delta engine in candidate/runtime allowlists; add historical workbook/refusal and real HTTPS/restore regression source. These are not official publication or byte-archived artifacts; tags/removal notices within exports, rollback and finalization remain mandatory.
