@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#185 native planning successor:** Unit-aware shared clone budgets, complete headcount coverage/surplus ranking and single-template auto-demand UI/API source, real HTTP regression authored. Qualify exact head and recovery. Still need fully automatic heterogeneous group capacity selection/creation independent of pre-existing templates, room category registry, explicit term metadata/exports, #183 durable rounds, tagged all-format outputs and private/host acceptance. Preserve manual/group mode and prior evidence; no scope deferral.
+
 **#185 durable demand source:** additive native migration, revision-pinned group/student demand API, exact seat-coverage read, explicit UI mode switch and education notice implemented; tests written. Pending exact CI, encrypted recovery and seat-aware native proposal/apply (student counts deliberately not passed as group counts), explicit room categories, structured term metadata and full scoped output acceptance. #183 remains P0. Parallel #182 print fix and all previous gates preserved.
 
 **P0 #185 / VC-022:** [Capacity/demand/semester and private references](docs/CAPACITY_DEMAND_SEMESTERS.md). Capacity-only preview and code normalization source/tests authored; not durable student-count demand or automatic scheduling. Complete native modes, capacity categories and seat-aware proposal, migration/recovery, structured term metadata, scope headers and exact all-format review; preserve #183 and all prior V1 gates. Correct predecessor #184 docs index mismatch without discarding failed evidence.
