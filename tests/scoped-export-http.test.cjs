@@ -17,6 +17,10 @@ assert.throws(()=>renderScopedPage(index.replace('<script defer src="/rehearsal/
 const stamp={space:"a".repeat(64),term:"b".repeat(64),file:"c".repeat(64),expectedRevision:12,expectedTermRevision:1,expectedFileRevision:8};
 const base={schema:"scoped-report-v1",space:stamp.space,term:stamp.term,file:stamp.file,revision:12,termRevision:1,fileRevision:8,termLabel:"Synthetic",fileLabel:"Synthetic file",archived:false,publicationAllowed:false,audience:"education",offerings:[],demand:[]};
 const cookie="__Host-vahedchi-research="+"d".repeat(64),route="/scoped/v1/download/education";
+const historicalQuery={space:stamp.space,term:stamp.term,file:stamp.file,seq:3};
+const historicalSnapshot={...base,revision:7,fileRevision:4};
+const historicalManifest={schema:"registration-checkpoint-v1",status:"internal-review-checkpoint",publicationAllowed:false,space:stamp.space,term:stamp.term,seq:3,previous:2,sourceRevision:7,termRevision:1,planRevision:1,roundIndex:2,edition:1,round:{id:"s1",phase:"supplementary",label:"Synthetic supplementary",date:null},files:[{file:stamp.file,fileRevision:4,digests:{education:"1".repeat(64),student:"2".repeat(64)}}]};
+const historical=(audience)=>({manifest:structuredClone(historicalManifest),reviewDigest:"3".repeat(64),snapshot:{...historicalSnapshot,audience},snapshotDigest:historicalManifest.files[0].digests[audience],publicationAllowed:false});
 async function listen(server){server.listen(0,"127.0.0.1");await once(server,"listening");return server.address().port;}
 async function close(server){if(server?.listening){server.closeAllConnections();await new Promise(ok=>server.close(ok));}}
 (async()=>{
@@ -30,8 +34,18 @@ async function close(server){if(server?.listening){server.closeAllConnections();
     const body=JSON.stringify({ok:true,syntheticOnly:healthMode==="synthetic",publicationAllowed:false});
     res.writeHead(200,{"content-type":"application/json","cache-control":healthMode==="cache"?"public":"no-store"}).end(body);return;
    }
-   assert.equal(req.url,"/scoped/v1/report/snapshot");assert.equal(req.headers.cookie,cookie);assert.equal(req.headers.origin,expectedOrigin);assert.equal(req.headers.host,new URL(expectedOrigin).host);
+   assert.ok(["/scoped/v1/report/snapshot","/scoped/v1/registration/snapshot"].includes(req.url));assert.equal(req.headers.cookie,cookie);assert.equal(req.headers.origin,expectedOrigin);assert.equal(req.headers.host,new URL(expectedOrigin).host);
    let text="";for await(const b of req)text+=b;
+   if(req.url==="/scoped/v1/registration/snapshot"){
+    const input=JSON.parse(text);assert.ok(["education","student"].includes(input.audience));assert.deepEqual(input,{...historicalQuery,audience:input.audience});calls++;
+    if(mode==="revoked"&&calls===2){res.writeHead(404).end();return;}
+    const v=historical(input.audience);
+    if(mode==="wrong-edition")v.manifest.seq=4;
+    if(mode==="wrong-digest")v.snapshotDigest="9".repeat(64);
+    if(mode==="wrong-audience")v.snapshot.audience="education";
+    if(mode==="changed"&&calls===2){v.manifest.round.label="Changed";}
+    res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"}).end(JSON.stringify(v));return;
+   }
    assert.deepEqual(JSON.parse(text),{...stamp,audience:"education"});calls++;
    if(mode==="revoked"&&calls===2){res.writeHead(404);res.end();return;}
    const fault=mode.startsWith("second-")?(calls===2?mode.slice(7):"ok"):mode;
@@ -64,6 +78,20 @@ async function close(server){if(server?.listening){server.closeAllConnections();
    mode=next;calls=0;const x=await post();assert.equal(x.status,status);assert.equal(calls,count);assert.equal(x.headers["content-disposition"],undefined);assert.equal(x.headers["cache-control"],"no-store");
   }
   mode="ok";calls=0;
+  for(const audience of ["education","student"]){
+   calls=0;const path="/scoped/v1/download/"+audience;
+   const body={...historicalQuery,format:"xlsx"},out=await post(body,{},path);
+   assert.equal(out.status,200);assert.equal(calls,2);assert.equal(out.headers["content-disposition"],'attachment; filename="vahedchi-'+audience+'-edition3-r7.xlsx"');
+   const model={...historicalSnapshot,audience,registrationEdition:{seq:3,edition:1,roundLabel:"Synthetic supplementary",phase:"supplementary"}};
+   const report=audience==="education"?bridge.educationFiles(model):bridge.studentFiles(model);
+   assert.deepEqual(out.bytes,zipScopedParts(brandWorkbook(report.workbookParts(),audience,[fixturePng])));
+   const meta=audience==="education"?bridge.educationModel(model).metadata.term:bridge.studentModel(model).term;
+   assert.match(meta,/نسخه داخلی تاریخی 3/);assert.match(meta,/انتشار رسمی نشده/);
+  }
+  for(const [next,status,count] of [["wrong-edition",502,1],["wrong-digest",502,1],["wrong-audience",502,1],["changed",409,2],["revoked",404,2]]){
+   mode=next;calls=0;const x=await post({...historicalQuery,format:"xlsx"},{},"/scoped/v1/download/student");assert.equal(x.status,status);assert.equal(calls,count);assert.equal(x.headers["content-disposition"],undefined);
+  }
+  mode="ok";calls=0;assert.equal((await post({...historicalQuery,expectedRevision:12})).status,422);assert.equal(calls,0);
   assert.equal((await post()).status,200,"Export slot released after malformed upstream responses");
   assert.equal(calls,2);
   expectedOrigin="https://vahedchi.ir";
