@@ -1,5 +1,9 @@
 # Product requirements
 
+## V1 workbook requirements
+
+Education single worksheet keeps all administrative review metadata on the same editable sheet; student workbook day-banded table preserves existing projected fields and printable headers. Source changes in #157 do not imply actual print acceptance.
+
 ## V1 printable outputs (VC-019 roadmap PR #156)
 
 Education and student PDF downloads are first-release requirements, from the same authorized revision as XLSX/PNG. Dense schedules must remain legible with pagination and repeated headers; preserve all classes, privacy and local brand assets. Candidate #157 is source-only pending acceptance.

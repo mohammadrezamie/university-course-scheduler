@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## V1 report work — #157
+
+Single-sheet education/student XLSX source and synthetic contract checks added; qualify exact new head and inspect office/print files. Embedded Excel marks and final private approval still pending. Reconcile with #155, do not restart architecture work.
+
 ## V1 report priority (VC-019 direction, PR #156)
 
 - [ ] #157: qualify PDF downloads and inspect actual education/student print artifacts, dense/long-text and privacy cases; reconcile with live runtime #155.

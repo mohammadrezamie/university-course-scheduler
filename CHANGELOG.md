@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — printable workbook update
+
+Education XLSX now uses one editable sheet with review metadata below the official print area; student XLSX uses day-banded, wrapped, filtered RTL table and print titles. Source/tests pending exact CI; embedded XLSX marks remain outstanding.
+
 ## Unreleased — printable PDF candidate (#157)
 
 Added education/student PDF format selection, local branded print rendering and browser download buttons; added synthetic attachment and client regression cases. Exact CI and visual/print inspection pending. No schema or deployment changes.

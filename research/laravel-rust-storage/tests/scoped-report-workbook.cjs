@@ -24,7 +24,7 @@ function verifyEducationDownload(bytes,expected){
  const parts=workbookEntries(bytes),model=workbookEntries(Buffer.from(expected));
  assert.deepEqual(parts,model,"Downloaded workbook must equal independently generated pinned report parts");
  const sheet=parts.get("xl/worksheets/sheet2.xml"),book=parts.get("xl/workbook.xml");
- assert.ok(sheet&&book);assert.match(sheet,/rightToLeft="1"/);assert.match(sheet,/mergeCell ref="H6:I6"/);assert.match(sheet,/paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/);assert.match(sheet,/<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس<\/oddFooter>/);assert.match(book,/_xlnm.Print_Titles/);assert.match(book,/_xlnm.Print_Area/);
+ assert.ok(sheet&&book);assert.equal([...book.matchAll(/<sheet /g)].length,1);assert.ok(!parts.has("xl/worksheets/sheet1.xml"));assert.match(book,/localSheetId="0"/);assert.match(sheet,/rightToLeft="1"/);assert.match(sheet,/mergeCell ref="H6:I6"/);assert.match(sheet,/paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/);assert.match(sheet,/<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس<\/oddFooter>/);assert.match(book,/_xlnm.Print_Titles/);assert.match(book,/_xlnm.Print_Area/);
  assert.ok(![...parts.values()].some(s=>/<f(?:\s|>)/.test(s)||s.includes("PRIVATE_APPROVAL")||s.includes("PRIVATE_EVIDENCE")));
  return sheet;
 }

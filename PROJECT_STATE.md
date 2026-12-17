@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Printable workbook update — #157
+
+Previous exact head b7cdb8a passed eight PR workflows including actual PDF attachments; #155 head 0850829 passed eight workflows after Rust fix. This successor adds single-sheet education and day-banded student XLSX with safe editable cells, repeated print headers and retained review metadata. Exact successor CI and actual office/print inspection pending. Embedded XLSX marks and private acceptance remain open. No schema or host changes.
+
 ## Printable report candidate — PR #157
 
 Stacked on frozen #143. Added authenticated education and student PDF downloads with local assets, isolated browser, same pinned projection and reauthorization before delivery. Student PDF uses grouped day tables with repeating headers; existing weekly PNG stays unchanged. Source and regression cases committed; exact CI and actual PDF multi-page/private reference inspection pending. #152/#153/#112/#117 remain open. No live release or database change.

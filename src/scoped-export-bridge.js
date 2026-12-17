@@ -2,7 +2,7 @@
 "use strict";
 const {exportEducationFiles}=require("./education-report");
 const {exportStudentFiles}=require("./export-files");
-const {scopedPrintWorkbook}=require("./scoped-print-workbook");
+const {scopedPrintWorkbook,scopedStudentWorkbook}=require("./scoped-print-workbook");
 const DAYS=["Saturday","Sunday","Monday","Tuesday","Wednesday","Thursday","Friday"],LABELS=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
 const text=v=>typeof v==="string"?v:"";
 const validInt=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -101,4 +101,4 @@ function studentModel(s){
  });
  return {term:stamp(s),scope:[text(s.header?.major),text(s.header?.degree),text(s.header?.track)].filter(Boolean).join(" · "),status:"پیش‌نویس",start,end,days};
 }
-module.exports={educationModel,studentModel,educationFiles:s=>exportEducationFiles(educationModel(s),scopedPrintWorkbook),studentFiles:s=>exportStudentFiles(studentModel(s))};
+module.exports={educationModel,studentModel,educationFiles:s=>exportEducationFiles(educationModel(s),scopedPrintWorkbook),studentFiles:s=>exportStudentFiles(studentModel(s),scopedStudentWorkbook)};

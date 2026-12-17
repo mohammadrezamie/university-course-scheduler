@@ -88,7 +88,7 @@ module.exports=async function combinedReports({backend,gateway,candidate,secret,
   const y=await download(student,{...stamp(),format:"xlsx"});
   assert.equal(y.headers["content-type"],x.headers["content-type"]);
   const studentParts=parts(y.bytes);
-  assert.ok(studentParts.has("xl/workbook.xml"));
+  assert.ok(studentParts.has("xl/workbook.xml"));assert.ok(!studentParts.has("xl/worksheets/sheet1.xml"));assert.match(studentParts.get("xl/worksheets/sheet2.xml").toString(),/autoFilter ref="A4:M/);
   for(const [name,bytes] of studentParts)if(name.endsWith(".xml"))assert.ok(!bytes.includes(Buffer.from("ADMIN_NOTES")));
   for(const [route,kind] of [[edu,"education"],[student,"student"]]){
    const pdf=await download(route,{...stamp(),format:"pdf"});
