@@ -26,7 +26,7 @@ function materializeSynthetic(db,stage,workspace,accounts,request,options){
    for(const f of plan.files){db.prepare("INSERT INTO scope_files(space,term,id,name,revision,archived) VALUES(?,?,?,?,1,0)").run(f.space,f.term,f.file,f.name);event(f.space,f.term,bump(f.space),"migrationCreateFile",f.file,f);}
    for(const c of plan.courses){db.prepare("INSERT INTO scoped_courses VALUES(?,?,?,?,?,?,?,?)").run(c.space,c.term,c.file,c.id,c.code,c.name,c.theory100,c.practical100);event(c.space,c.term,bump(c.space),"migrationCatalogCourse",c.id,c);}
    for(const i of plan.instructors){db.prepare("INSERT INTO scoped_instructors VALUES(?,?,?,?,?,?,?,?,?)").run(i.space,i.term,i.file,i.id,i.name,i.appointment,i.department,Number(i.external),i.max100);event(i.space,i.term,bump(i.space),"migrationCatalogInstructor",i.id,i);}
-   for(const d of plan.demand){if(d.requested===null)continue;db.prepare("INSERT INTO scoped_course_demand VALUES(?,?,?,?,?,1)").run(d.space,d.term,d.file,d.course,d.requested);event(d.space,d.term,bump(d.space),"migrationCatalogDemand",d.course,d);}
+   for(const d of plan.demand){if(d.requested===null)continue;db.prepare("INSERT INTO scoped_course_demand(space,term,file,course,requested,revision) VALUES(?,?,?,?,?,1)").run(d.space,d.term,d.file,d.course,d.requested);event(d.space,d.term,bump(d.space),"migrationCatalogDemand",d.course,d);}
    for(const c of teaching.contexts){
     db.prepare("INSERT INTO scoped_teaching_contexts VALUES(?,?,?,?)").run(c.space,c.term,c.id,c.name);
     db.prepare("INSERT INTO scoped_context_files VALUES(?,?,?,?)").run(c.space,c.term,c.id,c.file);
