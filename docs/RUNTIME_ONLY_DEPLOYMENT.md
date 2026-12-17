@@ -1,5 +1,10 @@
 # Runtime-only deployment contract
 
+## Live report attachment boundary (library only)
+
+The synthetic renderer remains synthetic-only. The separate live handler requires an explicit independently controlled custody callback and checks it before and after a bounded live-only backend health probe, both before rendering and immediately before attachment handoff after the second revision-pinned authenticated snapshot. Synthetic mode, non-no-store health, malformed health or custody denial latches this handler instance closed. Backend health is not proof of independent custody or runtime artifact verification. No new executable production renderer entrypoint, host unit or proxy activation is authorized by this library. Actual protected custody binding, exact verified artifacts and sandbox/host tests remain mandatory.
+
+
 ## Protected inactive provisioning extension (candidate only)
 
 The same canonical offline request now also supports `initialize` and `bootstrap-root` with only storeDir populated. Bootstrap additionally reads `/etc/vahedchi-live/root-bootstrap.secret`, exactly 64 lowercase nonzero hexadecimal bytes, mode 0640 and the same root-owned custody constraints. This is an independently generated 256-bit credential; it is not returned, logged or copied into the live data directory. The operator must retire the input through separately approved secure custody after successful bootstrap; the service cannot delete the root-owned file. Initialization and bootstrap recheck protected inputs and permit before and inside transactions and before commit, before receipt, and after sync. Revocation before commit rolls back; already consumed reservations/attempts cannot be reused. A late refusal may leave committed data or a non-activating receipt; independent reconciliation is mandatory. This is a candidate source contract, not production instructions. Live listening remains unavailable from this command.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — live report attachment boundary
+
+Add a distinct live-mode report handler requiring independent custody and live no-store backend checks before and after rendering; preserve two authenticated snapshots, audience and revision checks, and latch observed withdrawal. Add synthetic tests for missing custody, mode/cache mismatch and late refusal. Native and Node successor CI pending; no production entrypoint or release.
+
+
 ## Unreleased — guarded inactive provisioning
 
 Extend the fixed offline operator with explicit fresh initialization and one-shot root bootstrap, protected generated credential input, precommit authorization and rollback/consumed-attempt negative regressions. Native and integrated qualification pending; no listener, host action or release.

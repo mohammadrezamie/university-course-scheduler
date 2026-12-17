@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Live report attachment boundary — prepared successor
+
+Exact #179 `7c6ce24b873cecd24bdc0164d40a36df4dd5bf41` now has green docs, combined runtime and optimized reproducible binary qualification; native storage workflow still in progress at inspection. The successor adds a distinct live-only attachment handler without altering synthetic entrypoint selection. It requires an independent operator-supplied custody verifier and live backend no-store health proof before and after rendering, alongside both revision-pinned authenticated snapshots. A synthetic backend at the same origin, invalid health response or custody withdrawal refuses attachment and latches denial for the handler instance. Tests exercise successful live-shaped synthetic fixture and early/late withdrawal, cache and mode mismatch, missing gate and refusal latch. No protected production renderer entrypoint or real host verification yet. Exact successor untested, no issue closure or deployment.
+
+
 ## Protected inactive initialization and bootstrap — prepared successor
 
 The existing offline operator now additionally supports explicit `initialize` and `bootstrap-root` under the fixed root-controlled request, exact scope/binary and manual permit. Fresh store reservation and one-shot bootstrap retain pre-transaction and precommit authorization checks; a withdrawn decision rolls back the schema or root account transaction and consumes the attempt without a completion receipt. Recheck before receipt and after durable sync; after-commit withdrawal is a refusal, not a rollback. Bootstrap accepts only a protected root-owned 64-byte generated lowercase hexadecimal secret; never writes it to the store or stdout. Tests add revoked initialization/bootstrapping and action-shape cases. No new PR or production action. Exact #179 CI remains in flight; this successor is uncompiled. The operator-controlled secret must be retired under independent custody, and live serving, renderer/proxy, off-host custody, capacity, private review and release gates remain outstanding.

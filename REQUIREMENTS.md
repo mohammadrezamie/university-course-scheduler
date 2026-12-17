@@ -1,5 +1,10 @@
 # Product requirements
 
+## Live attachment authorization
+
+Keep synthetic and live report handler selection distinct. Live rendering requires an independent pinned operator custody verifier, exact live backend mode and no-store health before and after rendering, in addition to the existing cookie, audience and equal revision-pinned projection checks. Refuse missing or withdrawn custody, synthetic backend or malformed health, and latch observed failure until a fresh independently reviewed instance. A health response is not independent custody or artifact authentication. No public report links or production release implied.
+
+
 ## Protected inactive provisioning
 
 The offline operator may initialize only a fresh inactive store and bootstrap its root exactly once, under independently controlled canonical action request, exact binary/scope and current permit. Recheck authorization inside each transaction before commit and before completion receipt. Precommit withdrawal rolls back data changes, consumes reserved attempt, and refuses retry in place. Postcommit withdrawal does not undo committed data. Root credential is independently generated and retained through protected custody, never returned or written to the data directory. Neither operation activates a listener or approves publication.

@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## Live report integration successor
+
+- [x] Implement separate live attachment boundary and synthetic negative/positive regression source, preserving the rehearsal entrypoint.
+- [ ] Qualify exact integrated successor, wire protected live renderer/service entrypoint with independently pinned runtime identity and custody, verify actual sandbox, proxy, host and off-host recovery; no activation from the library alone.
+
+
 ## Inactive provisioning successor
 
 - [x] Wire protected initialize and bootstrap-root actions, precommit guard checks and rollback regression source.
