@@ -1,0 +1,28 @@
+"use strict";
+const assert=require("node:assert/strict"),{registrationRounds,nextRegistrationRound,compareRegistrationSnapshots:diff}=require("../src/registration-rounds");
+const rounds=["main","main","supplementary","supplementary","addDrop","addDrop"].map((phase,i)=>({id:"round"+i,phase,label:"Synthetic "+i}));
+assert.deepEqual(registrationRounds(rounds).map(r=>r.ordinal),[1,2,1,2,1,2]);
+assert.equal(nextRegistrationRound(rounds,"round1").id,"round2");
+assert.equal(nextRegistrationRound(rounds,"round5"),null);
+assert.throws(()=>registrationRounds([rounds[2],rounds[0]]));
+assert.throws(()=>registrationRounds([rounds[0],rounds[0]]));
+assert.throws(()=>nextRegistrationRound(rounds,"other"));
+const part=(id="c")=>({file:"f",course:id,name:"Synthetic "+id,theory100:150,practical100:50,cohortLabel:"1405"});
+const group=(id="o",course="c",session="s")=>({id,groupNumber:"007",participants:[part(course)],sessions:[{id:session,day:4,startMinute:810,endMinute:900,instructor:"Synthetic teacher",room:"A",courses:[{file:"f",course}],coverageUnknown:false}]});
+const snap=()=>({schema:"scoped-report-v1",audience:"student",space:"w",term:"t",file:"f",termLabel:"T",fileLabel:"F",revision:1,termRevision:1,fileRevision:1,publicationAllowed:false,offerings:[group()],demand:[],header:{major:"Synthetic"},externalDeliveries:[]});
+let a=snap(),b=structuredClone(a);b.revision=2;b.fileRevision=2;
+assert.deepEqual(diff(a,b).changes,[]);
+b.offerings[0].sessions[0].day=5;b.offerings[0].sessions[0].room="B";b.offerings.push(group("o2","c2","s2"));
+let d=diff(a,b);assert.equal(d.changes.find(x=>x.id==="s").type,"moved");assert.deepEqual(d.changes.find(x=>x.id==="s").changedFields,["day","room"]);
+assert.equal(d.changes.find(x=>x.id==="o2").type,"added");assert.equal(d.changes.find(x=>x.id==="s2").type,"added");
+let c=structuredClone(b);c.revision=3;c.offerings.shift();d=diff(b,c);assert.equal(d.changes.find(x=>x.id==="s").type,"removed");assert.equal(d.changes.find(x=>x.id==="s").before.day,5);assert.equal(d.changes.find(x=>x.id==="s").after,null);
+assert.equal(diff(c,b).changes.find(x=>x.id==="s").type,"added"); // comparison, not a rollback mutation
+let reversed=structuredClone(b);reversed.offerings.reverse();assert.deepEqual(diff(b,reversed).changes,[]);
+let foreign=structuredClone(a);foreign.space="other";assert.throws(()=>diff(a,foreign),/Cross-scope/);
+let privateOnly=structuredClone(a);privateOnly.header.registrationInstruction="PRIVATE_MARKER";privateOnly.offerings[0].details={notes:"PRIVATE_MARKER"};privateOnly.offerings[0].sessions[0].details={notes:"PRIVATE_MARKER"};assert.deepEqual(diff(a,privateOnly).changes,[]);assert.ok(!JSON.stringify(diff(null,privateOnly)).includes("PRIVATE_MARKER"));
+let duplicate=structuredClone(a);duplicate.offerings.push(duplicate.offerings[0]);assert.throws(()=>diff(a,duplicate));
+const education=structuredClone(a);education.audience="education";education.offerings[0].participants[0].kind="main";education.offerings[0].participants[0].seats=0;education.offerings[0].components=[];education.offerings[0].physicalCapacity=20;education.header.registrationCodeSeries="00X";
+const updated=structuredClone(education);updated.revision=2;updated.offerings[0].physicalCapacity=25;updated.header.registrationCodeSeries="00Y";updated.offerings[0].details={registrationInstruction:"Synthetic instructions"};
+d=diff(education,updated);assert.equal(d.changes.find(x=>x.kind==="offering").before.physicalCapacity,20);assert.equal(d.changes.find(x=>x.kind==="offering").after.registrationCodeSeries,"00Y");
+assert.throws(()=>diff(a,education),/Cross-scope/);
+console.log("Registration phase ordering and audience-specific stable-identity delta fixtures passed.");
