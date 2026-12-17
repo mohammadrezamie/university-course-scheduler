@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**P0 #185 / VC-022:** [Capacity/demand/semester and private references](docs/CAPACITY_DEMAND_SEMESTERS.md). Capacity-only preview and code normalization source/tests authored; not durable student-count demand or automatic scheduling. Complete native modes, capacity categories and seat-aware proposal, migration/recovery, structured term metadata, scope headers and exact all-format review; preserve #183 and all prior V1 gates. Correct predecessor #184 docs index mismatch without discarding failed evidence.
+
 **P0 #183 / VC-021:** [Registration rounds](docs/REGISTRATION_ROUNDS.md). Initial opaque registration metadata/editor/export integration and pure comparison source plus regression tests authored. Pending native durable phase/edition model, transactional finalization, historical projections and authorized rollback, shared-file consistency, migration/encrypted recovery, round/history UI, accessible all-format change tags/removal notices and actual acceptance. Do not close or defer before V1. Preserve #167 and #182 exact-head qualification.
 
 **#168 recovery follow-up:** Added startup integrity guard and authenticated encrypted round-trip fixture for fractional classified course, flexible advisory range and hard lab quota; malformed bounds refusal. Verify actual exact-head Rust/HTTP/storage CI and independent real host recovery; no closure.
