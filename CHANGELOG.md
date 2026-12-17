@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — owner direction VC-019 (2026-12-17)
+
+- Added [manual-first V1 and DarsChin convergence roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md). Prioritized professional education and student reports (#152/#153) for V1.0.0; manual runtime-only deployment with preserved security and recovery gates; safe versioned upgrades; incremental convergence with DarsChin. Documentation only; no code, tests, deployment or release claims.
+
 **VC-018 — owner-authorized Codex implementation-only mission.** When explicitly asked to execute this mission, follow [docs/CODEX_V1_IMPLEMENTATION.md](docs/CODEX_V1_IMPLEMENTATION.md). Complete all approved V1 source and test-source work in one continuous mission on a dedicated GitHub branch; do not execute tests, builds, lint, type checks, audits, CI or the application; do not merge, close issues, deploy or publish. Write truthful pending evidence and a single exact-head handoff. This is a phase-specific exception to instructions to execute checks, not a waiver of acceptance/security/release gates. The later validation mission must execute all required checks. Use supported CI skip directives without weakening workflow protections. See the mission for branch reconciliation and completion criteria.
 
 ## Current verified delivery — #115 closed
