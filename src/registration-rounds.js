@@ -83,7 +83,7 @@ function entities(s){
   for(const x of o.sessions)add("session",x.id,sessionData(x,o,education));
  }
  for(const e of s.externalDeliveries??[])add("external",e.id,externalData(e,education));
- if(education)for(const d of s.demand)add("demand",d.course,{name:text(d.name),theory100:number(d.theory100),practical100:number(d.practical100),requested:number(d.requested),notes:text(d.details?.notes),capacity:number(d.details?.capacity)});
+ if(education)for(const d of s.demand)add("demand",d.course,{name:text(d.name),theory100:number(d.theory100),practical100:number(d.practical100),requested:number(d.requested),mode:text(d.mode)??"groups",requestedStudents:number(d.requestedStudents),knownSeats:number(d.knownSeats),unknownSeatGroups:number(d.unknownSeatGroups),notes:text(d.details?.notes),capacity:number(d.details?.capacity)});
  return out;
 }
 function compareRegistrationSnapshots(before,after){
