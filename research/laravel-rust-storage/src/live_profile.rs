@@ -457,7 +457,7 @@ pub struct LiveStartupInspection {
     activation_allowed:bool,
     official_publication:bool,
 }
-pub async fn inspect_live_startup(dir:&Path,scope:&MatchedScope)->laravel::Result<LiveStartupInspection> {
+fn lock_initialized_live_store(dir:&Path,scope:&MatchedScope)->io::Result<File> {
     verify_running_binary(scope)?;
     let meta=fs::symlink_metadata(dir)?;
     require(dir.is_absolute() && dir.canonicalize()?==dir && meta.is_dir()
@@ -489,13 +489,9 @@ pub async fn inspect_live_startup(dir:&Path,scope:&MatchedScope)->laravel::Resul
     let root_bytes=receipt_bytes(&root)?;
     exact_private_receipt(&dir.join("live-root-bootstrap-attempt.json"),&root_bytes)?;
     exact_private_receipt(&dir.join("live-root-initialized.json"),&root_bytes)?;
-    let db_path=dir.join("live.sqlite");
-    let original=private_regular(&db_path)?;
-    require(original.len()>100)?;
-    let app=offline_live_app(dir,true);app.boot().await?;
-    let conn=crate::connection(&app).await?;
-    let result=conn.transaction(async |tx|{
-        laravel::abort_unless(tx.query("PRAGMA query_only").scalar::<i64>().await?==Some(1),409)?;
+    Ok(lock)
+}
+async fn check_live_startup_tx(tx:&mut laravel::db::Transaction<'_>,scope:&MatchedScope)->laravel::Result<i64> {
         verify_live_store_tx(tx,scope).await?;
         laravel::abort_unless(tx.query("PRAGMA user_version").scalar::<i64>().await?==Some(LIVE_SCHEMA_VERSION),409)?;
         let rows=tx.query("SELECT migration,batch FROM migrations ORDER BY migration").select().await?;
@@ -507,6 +503,19 @@ pub async fn inspect_live_startup(dir:&Path,scope:&MatchedScope)->laravel::Resul
         laravel::abort_unless(root.is_some_and(|v|v.len()==60 && v.starts_with("$2y$12$") && v[7..].bytes().all(|b|b.is_ascii_alphanumeric()||b==b'.'||b==b'/')),409)?;
         let count=tx.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?.ok_or_else(refused)?;
         laravel::abort_unless((0..=500).contains(&count),409)?;
+        Ok(count)
+}
+
+pub async fn inspect_live_startup(dir:&Path,scope:&MatchedScope)->laravel::Result<LiveStartupInspection> {
+    let _lock=lock_initialized_live_store(dir,scope)?;
+    let db_path=dir.join("live.sqlite");
+    let original=private_regular(&db_path)?;
+    require(original.len()>100)?;
+    let app=offline_live_app(dir,true);app.boot().await?;
+    let conn=crate::connection(&app).await?;
+    let result=conn.transaction(async |tx|{
+        laravel::abort_unless(tx.query("PRAGMA query_only").scalar::<i64>().await?==Some(1),409)?;
+        let count=check_live_startup_tx(tx,scope).await?;
         Ok(LiveStartupInspection{schema:"vahedchi-live-startup-inspection-v1",schema_version:LIVE_SCHEMA_VERSION,
             session_count:count,activation_allowed:false,official_publication:false})
     }).await;
@@ -519,6 +528,127 @@ pub async fn inspect_live_startup(dir:&Path,scope:&MatchedScope)->laravel::Resul
         match fs::symlink_metadata(dir.join(name)) {Err(e) if e.kind()==io::ErrorKind::NotFound=>{},_=>return Err(refused().into())}
     }
     result
+}
+
+// Manual-first release authorization. Root custody is the independent trust
+// boundary here; matching a scope or creating a receipt never grants permission.
+// The operator must retain the reviewed evidence outside the runtime store.
+const MANUAL_PERMIT_PATH:&str="/etc/vahedchi-live/activation.json";
+const MAX_PERMIT:u64=4096;
+const MAX_PERMIT_SECONDS:u64=86400;
+#[derive(Deserialize,Serialize)]
+#[serde(rename_all="camelCase",deny_unknown_fields)]
+struct ManualPermit {
+    schema:String, scope_sha256:String, commit:String, store_id:String,
+    runtime_binary_sha256:String, review_evidence_sha256:String,
+    issued_at:u64, expires_at:u64, decision:String, official_publication:bool,
+}
+fn validate_manual_permit(raw:&[u8],scope:&MatchedScope,now:u64)->io::Result<()> {
+    require(!raw.is_empty() && raw.len() as u64<=MAX_PERMIT)?;
+    let permit:ManualPermit=serde_json::from_slice(raw).map_err(|_|refused())?;
+    require(raw==receipt_bytes(&permit)?.as_slice())?;
+    require(permit.schema=="vahedchi-manual-activation-v1" && permit.decision=="approved"
+        && !permit.official_publication && permit.scope_sha256==scope.scope_sha256()
+        && permit.commit==scope.commit() && permit.store_id==scope.store_id()
+        && permit.runtime_binary_sha256==scope.runtime_binary_sha256()
+        && nonzero_hex(&permit.review_evidence_sha256,64)
+        && permit.issued_at>0 && permit.issued_at<=now && now<permit.expires_at
+        && permit.expires_at.saturating_sub(permit.issued_at)<=MAX_PERMIT_SECONDS)
+}
+fn read_protected_permit(path:&Path,uid:u32)->io::Result<Vec<u8>> {
+    let before=fs::symlink_metadata(path)?;
+    require(before.is_file() && before.nlink()==1 && before.uid()==uid
+        && before.mode() & 0o7777==0o640 && before.len()>0 && before.len()<=MAX_PERMIT)?;
+    let mut file=File::open(path)?;
+    let opened=file.metadata()?;
+    require(opened.dev()==before.dev() && opened.ino()==before.ino())?;
+    let mut raw=Vec::new();
+    (&mut file).take(MAX_PERMIT+1).read_to_end(&mut raw)?;
+    let after=file.metadata()?;
+    let current=fs::symlink_metadata(path)?;
+    require(raw.len() as u64==before.len() && after.len()==before.len()
+        && after.dev()==before.dev() && after.ino()==before.ino()
+        && after.uid()==before.uid() && after.mode()==before.mode() && after.nlink()==1
+        && after.mtime()==before.mtime() && after.mtime_nsec()==before.mtime_nsec()
+        && after.ctime()==before.ctime() && after.ctime_nsec()==before.ctime_nsec()
+        && current.dev()==after.dev() && current.ino()==after.ino())?;
+    Ok(raw)
+}
+fn read_manual_permit()->io::Result<Vec<u8>> {
+    // A root process is not an acceptable runtime identity. The service UID
+    // cannot replace the operator-owned approval or any ancestor directory.
+    require(fs::metadata("/proc/self")?.uid()!=0)?;
+    let path=Path::new(MANUAL_PERMIT_PATH);
+    require(path.canonicalize()?==path)?;
+    for parent in path.ancestors().skip(1) {
+        let meta=fs::symlink_metadata(parent)?;
+        require(meta.is_dir() && meta.uid()==0 && meta.mode() & 0o022==0)?;
+    }
+    read_protected_permit(path,0)
+}
+fn unix_seconds()->io::Result<u64> {
+    Ok(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_|refused())?.as_secs())
+}
+
+/// Immutable pin; re-read the root-owned file on every authorization check.
+/// Removal, replacement (even by another valid permit), expiry or withdrawal
+/// denies new operations. In-flight HTTP cancellation is not implemented here.
+pub struct ManualActivationGuard {
+    permit_sha256:String,
+}
+impl ManualActivationGuard {
+    pub fn acquire(scope:&MatchedScope)->io::Result<Self> {
+        let raw=read_manual_permit()?;
+        validate_manual_permit(&raw,scope,unix_seconds()?)?;
+        Ok(Self{permit_sha256:digest(&raw)})
+    }
+    pub fn check(&self,scope:&MatchedScope)->io::Result<()> {
+        let raw=read_manual_permit()?;
+        require(digest(&raw)==self.permit_sha256)?;
+        validate_manual_permit(&raw,scope,unix_seconds()?)
+    }
+}
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+pub struct LiveStartupPreparation {
+    schema:&'static str,
+    retired_sessions:i64,
+    activation_allowed:bool,
+    official_publication:bool,
+}
+/// A stopped-store session retirement foundation, not a listener or service
+/// activation. A root-owned current manual review permit is required.
+pub async fn prepare_live_startup(dir:&Path,scope:&MatchedScope,guard:&ManualActivationGuard)->laravel::Result<LiveStartupPreparation> {
+    prepare_live_startup_inner(dir,scope,||guard.check(scope)).await
+}
+async fn prepare_live_startup_inner(dir:&Path,scope:&MatchedScope,mut check:impl FnMut()->io::Result<()>)->laravel::Result<LiveStartupPreparation> {
+    check()?;
+    let _lock=lock_initialized_live_store(dir,scope)?;
+    check()?;
+    let db_path=dir.join("live.sqlite");
+    let original=private_regular(&db_path)?;
+    let app=inactive_live_app(dir);app.boot().await?;
+    let conn=crate::connection(&app).await?;
+    let result=conn.transaction(async |tx|{
+        let count=check_live_startup_tx(tx,scope).await?;
+        check()?;
+        tx.query("DELETE FROM auth_sessions").delete().await?;
+        laravel::abort_unless(tx.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?==Some(0),409)?;
+        // Revocation before this point rolls back session retirement.
+        check()?;
+        Ok(LiveStartupPreparation{schema:"vahedchi-live-startup-preparation-v1",retired_sessions:count,
+            activation_allowed:false,official_publication:false})
+    }).await;
+    conn.close().await;drop(app);
+    let after=private_regular(&db_path)?;
+    require(after.dev()==original.dev() && after.ino()==original.ino())?;
+    File::open(&db_path)?.sync_all()?;
+    File::open(dir)?.sync_all()?;
+    let preparation=result?;
+    // A withdrawal after commit still denies preparation; retired sessions
+    // stay retired. A future listener must hold the lock and check again.
+    check()?;
+    Ok(preparation)
 }
 
 /// Header discrimination only; not a full SQLite integrity check.
@@ -816,6 +946,17 @@ mod tests {
         let before=fs::read(dir.join("live.sqlite"))?;
         assert_eq!(inspect_live_startup(&dir,&bound).await?.session_count,1);
         assert_eq!(fs::read(dir.join("live.sqlite"))?,before);
+        // The internal test seam models authorization withdrawal during
+        // preparation; the public API always uses root-owned permit custody.
+        let mut calls=0;
+        assert!(prepare_live_startup_inner(&dir,&bound,||{
+            calls+=1;require(calls<4)
+        }).await.is_err());
+        assert_eq!(calls,4);
+        assert_eq!(inspect_live_startup(&dir,&bound).await?.session_count,1);
+        let prepared=prepare_live_startup_inner(&dir,&bound,||Ok(())).await?;
+        assert_eq!(prepared.retired_sessions,1);assert!(!prepared.activation_allowed);
+        assert_eq!(inspect_live_startup(&dir,&bound).await?.session_count,0);
         // Wrong expected schema must roll back every migration and marker,
         // and the consumed reservation must never be reused.
         spec.store_schema_sha256="9".repeat(64);trusted.store_schema_sha256=spec.store_schema_sha256.clone();
@@ -830,6 +971,40 @@ mod tests {
         assert_eq!(conn.query("SELECT count(*) FROM sqlite_schema").scalar::<i64>().await?,Some(0));
         assert_eq!(conn.query("PRAGMA application_id").scalar::<i64>().await?,Some(0));
         conn.close().await;drop(app);
+        Ok(())
+    }
+    #[test]
+    fn manual_permit_is_exact_bounded_and_privately_owned() -> laravel::Result<()> {
+        let (raw,trusted)=fixture();
+        let scope=validate_scope(&raw,&trusted)?;
+        let permit=ManualPermit{schema:"vahedchi-manual-activation-v1".into(),scope_sha256:scope.scope_sha256().into(),
+            commit:scope.commit().into(),store_id:scope.store_id().into(),runtime_binary_sha256:scope.runtime_binary_sha256().into(),
+            review_evidence_sha256:"a".repeat(64),issued_at:100,expires_at:200,decision:"approved".into(),official_publication:false};
+        let bytes=receipt_bytes(&permit)?;
+        validate_manual_permit(&bytes,&scope,150)?;
+        for now in [0,99,200,201] {assert!(validate_manual_permit(&bytes,&scope,now).is_err());}
+        let original=String::from_utf8(bytes.clone()).unwrap();
+        for (old,new) in [
+            ("\"approved\"","\"withdrawn\""),
+            ("\"officialPublication\":false","\"officialPublication\":true"),
+            ("\"expiresAt\":200","\"expiresAt\":999999"),
+            ("\"schema\":","\"schema\": "),
+        ] {assert!(validate_manual_permit(original.replace(old,new).as_bytes(),&scope,150).is_err());}
+        let mut altered:ManualPermit=serde_json::from_slice(&bytes).unwrap();
+        altered.scope_sha256="f".repeat(64);
+        assert!(validate_manual_permit(&receipt_bytes(&altered)?,&scope,150).is_err());
+        let dir=tempfile::tempdir()?;
+        let path=dir.path().join("permit");
+        write_new(&path,&bytes)?;
+        let uid=fs::metadata("/proc/self")?.uid();
+        assert!(read_protected_permit(&path,uid).is_err());
+        fs::set_permissions(&path,std::os::unix::fs::PermissionsExt::from_mode(0o640))?;
+        assert_eq!(read_protected_permit(&path,uid)?,bytes);
+        assert!(read_protected_permit(&path,uid^1).is_err());
+        let link=dir.path().join("link");std::os::unix::fs::symlink(&path,&link)?;
+        assert!(read_protected_permit(&link,uid).is_err());
+        let hard=dir.path().join("hard");fs::hard_link(&path,&hard)?;
+        assert!(read_protected_permit(&path,uid).is_err());
         Ok(())
     }
     #[tokio::test]

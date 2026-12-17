@@ -1,5 +1,9 @@
 # Runtime-only deployment contract
 
+## Manual permit and stopped session retirement foundation
+
+For the manual-first path, a separately reviewed root-owned `/etc/vahedchi-live/activation.json` (0640, canonical root-controlled non-writable ancestors, dedicated service read group) binds exact scope, commit, binary, store, independently retained review evidence and an approval window of at most 24 hours. No permit has been created. The library refuses root runtime identity, malformed/noncanonical/expired/withdrawn permit and changes to the pinned bytes. Stopped-store preparation rechecks the permit under the existing writer lock and before committing session retirement; it returns no activation permission. After-commit withdrawal still denies continuation without reviving retired sessions. This is not a host procedure or proof of independent reviews; request-level guard enforcement, held lock across listener lifetime, protected input, live renderer/proxy and recovery remain required. Native CI pending.
+
 ## Live startup inspection and complete report admission
 
 The offline inspection API requires the same initial matched scope and exact private receipts, locks the stopped store, opens read-only with query_only, validates the binary, application/schema identity, journal, active bcrypt root and shared relational invariants, and reports session count without changing the database. It checks unchanged file metadata and refuses extra files/sidecars. It does not authorize startup or replace the forthcoming protected live listener/session-retirement/ongoing revocation gate. Protected off-host admission now requires both combined runtime and dense PDF job/artifact pairs, exact current attempts and verified archive bytes; manually reviewed release evidence must cover both. No server change.

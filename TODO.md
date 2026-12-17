@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Live runtime authorization preparation
+
+- [x] Exact #174, #175 and #176 prior heads fully green (4/4, 4/4, 6/6).
+- [ ] Qualify successor manual permit and locked session retirement tests. Implement protected operator input, live listener with held lock and ongoing request gating, renderer/proxy and recovery; independent approvals and host rehearsal remain open. Do not activate from preparation receipt.
+
 ## Startup inspection and dense release evidence
 
 - [ ] Qualify read-only live startup inspection and shared invariants, receipt/version refusals, unchanged database and retained sessions. Wire separately authorized live listener, session retirement, ongoing revocation, renderer/proxy and recovery after review.

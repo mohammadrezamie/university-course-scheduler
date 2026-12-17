@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — manual permit pin and stopped session retirement
+
+Add fixed root-owned bounded manual permit and exact pin revalidation; share stopped-store checks with transactional session retirement and deny on revocation. Native negative and rollback test source added. Prior three exact heads fully green; successor CI pending. No CLI, listener or production activation.
+
 ## Unreleased — startup inspection and dense admission evidence
 
 Added read-only live-store startup inspection with exact receipt, schema, journal, root and shared domain checks; no writes, session retirement or permission to start. Updated protected release admission to require dense print job and exact attempt-bound byte-verified artifact. Negative test source added; exact native/Node CI pending.
