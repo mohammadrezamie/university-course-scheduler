@@ -29,7 +29,7 @@ struct Rule{
  mode:String,break_behavior:String,spacing_minutes:i64,
  days:Vec<i64>,starts:Vec<Start>,excluded_starts:Vec<Start>,pauses:Vec<Pause>
 }
-fn ensure(ok:bool)->laravel::Result<()>{laravel::abort_unless(ok,422)}
+fn ensure(ok:bool)->laravel::Result<()>{laravel::abort_unless(ok,422)?;Ok(())}
 fn interval(start:i64,end:i64)->bool{0<=start&&start<end&&end<=1440}
 fn useful(credit:i64,rate:i64,override_minutes:Option<i64>)->Option<i64>{
  if !(0..=1_000_000).contains(&credit)||!(1..=1440).contains(&rate){return None}
