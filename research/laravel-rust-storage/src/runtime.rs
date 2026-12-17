@@ -90,6 +90,7 @@ pub(super) async fn schema(conn:&db::Connection)->laravel::Result<()> {
   let expected=[("space",1),("term",2),("context",3),("session",4),("evidence_revision",5),("policy_revision",0),("theory100",0),("practical100",0),("body",0)];
   laravel::abort_unless(actual.iter().map(|(n,p)|(n.as_str(),*p)).eq(expected),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM sqlite_master WHERE type='trigger' AND tbl_name='scoped_session_policy' AND name IN ('scoped_session_policy_no_update','scoped_session_policy_no_delete')").scalar::<i64>().await?==Some(2),409)?;
+  laravel::abort_unless(tx.query("SELECT count(*) FROM sqlite_master WHERE type='trigger' AND ((tbl_name='scoped_registration_editions' AND name IN ('scoped_registration_editions_no_update','scoped_registration_editions_no_delete')) OR (tbl_name='scoped_registration_snapshots' AND name IN ('scoped_registration_snapshots_no_update','scoped_registration_snapshots_no_delete')))").scalar::<i64>().await?==Some(4),409)?;
   Ok(())
  }).await
 }
