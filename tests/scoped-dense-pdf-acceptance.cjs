@@ -7,15 +7,15 @@ const {execFileSync}=require("node:child_process"),crypto=require("node:crypto")
 const {scopedPdf}=require("../src/scoped-student-png.cjs");
 const {educationModel,studentModel}=require("../src/scoped-export-bridge");
 const playwright=require(path.resolve(__dirname,"../deploy/renderer-lock/node_modules/playwright"));
-const marker=i=>"COURSE"+String(i).padStart(3,"0");
-const privateMarker="ADMINPRIVATEONLY";
+const marker=i=>"CSE"+String(i).padStart(3,"0");
+const privateMarker="PRIVATENOTE";
 const base={schema:"scoped-report-v1",space:"synthetic-space",term:"synthetic-term",termLabel:"Synthetic term",file:"synthetic-file",fileLabel:"Synthetic program",revision:12,termRevision:2,fileRevision:8,archived:false,publicationAllowed:false,demand:[]};
 function fixture(audience){
  const education=audience==="education";
  return {...base,audience,header:{major:"مهندسی آزمایشی",degree:"کارشناسی",track:"آزمایشی",...(education?{programCode:"0017",headName:"Synthetic head"}:{})},
   offerings:Array.from({length:54},(_,i)=>{
    const p={file:base.file,course:"c"+i,name:marker(i)+" درس آزمایشی با عنوان فارسی برای بررسی خوانایی",theory100:150,practical100:50,cohortLabel:"1405",...(education?{kind:"main",seats:i===0?0:30}:{})};
-   const x={id:"session"+i,day:i<50?0:i<52?2:6,startMinute:480+(i%5)*30,endMinute:600+(i%5)*30,instructor:"TEACHER"+String(i).padStart(3,"0")+" استاد آزمایشی",room:i===0?"":"ROOM"+String(i).padStart(3,"0"),courses:[{file:p.file,course:p.course}],coverageUnknown:false};
+   const x={id:"session"+i,day:i<50?0:i<52?2:6,startMinute:480+(i%5)*30,endMinute:600+(i%5)*30,instructor:"TCH"+String(i).padStart(3,"0")+" استاد آزمایشی",room:i===0?"":"ROOM"+String(i).padStart(3,"0"),courses:[{file:p.file,course:p.course}],coverageUnknown:false};
    return {id:"group"+i,groupNumber:String(i+1).padStart(3,"0"),participants:[p],sessions:[x],...(education?{physicalCapacity:30,components:[{id:"component"+i,activeDraftSessions:1}],details:{notes:i===0?privateMarker:"",examDate:"1405/01/01",examTime:"09:30"}}:{})};
   })};
 }
@@ -30,7 +30,7 @@ function inspect(file,audience){
  for(const [,w,h] of dimensions)assert.ok(Math.abs(+w-841.89)<4&&Math.abs(+h-595.28)<4,"expected A4 landscape");
  const text=command("pdftotext",["-layout",file,"-"]);
  for(let i=0;i<54;i++)assert.ok(text.includes(marker(i)),audience+" missing course "+marker(i));
- for(let i=0;i<54;i++)assert.ok(text.includes("TEACHER"+String(i).padStart(3,"0")),audience+" missing instructor "+i);
+ for(let i=0;i<54;i++)assert.ok(text.includes("TCH"+String(i).padStart(3,"0")),audience+" missing instructor "+i);
  assert.equal(text.includes(privateMarker),audience==="education","audience-specific private marker");
  const boxes=command("pdftotext",["-bbox",file,"-"]);
  let seen=0;
@@ -38,7 +38,7 @@ function inspect(file,audience){
   const [,width,height,body]=page;
   for(const word of body.matchAll(/<word xMin="([-\d.]+)" yMin="([-\d.]+)" xMax="([-\d.]+)" yMax="([-\d.]+)">([^<]*)<\/word>/g)){
    const [,x0,y0,x1,y1,label]=word;
-   if(!/^(?:COURSE|TEACHER)\d{3}$/.test(label))continue;
+   if(!/^(?:CSE|TCH)\d{3}$/.test(label))continue;
    seen++;
    assert.ok(+x0>=-0.5&&+y0>=-0.5&&+x1<=+width+0.5&&+y1<=+height+0.5,"marker outside page: "+label);
   }
