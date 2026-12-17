@@ -1,5 +1,9 @@
 # Product requirements
 
+## Complete dense-print evidence
+
+Qualification must attempt both synthetic report audiences and retain separate diagnostics even when one fails. The aggregate job must fail unless both pass every existing geometry, class, privacy and embedded-font check. Partial artifacts do not authorize delivery.
+
 ## PDF font qualification
 
 Both dense print audiences must contain genuine embedded Estedad subset resources with Unicode mappings. Type3 glyph programs count as embedded only when the PDF contains their nonempty drawing streams; other font types require an embedded font stream. Keep page geometry, complete class coverage and audience privacy checks. Test parser is not a runtime dependency.

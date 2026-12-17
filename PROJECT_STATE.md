@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Dense print CI execution correction
+
+Exact #161 head `5ba4d28d578505aee6c304bd577b494bfe6f070a` had only synthetic pilot push run 50082386093, no dense-print pull-request workflow returned by GitHub. Add the existing dense acceptance branch to the workflow push trigger; retain all prior checks. Independently rechecked the historical education artifact SHA-256, CRC, 12 A4 landscape pages and 50 genuine Estedad subset glyph resources locally. Both audiences now render and inspect independently even on first failure; aggregate failure remains nonzero and partial evidence is explicitly not acceptance. New exact-head hosted evidence and private print approval pending. No renderer, runtime, font or release changes.
+
 ## Dense education PDF artifact diagnosis
 
 Native artifact 17073641566 from exact #161 head `57bce6bbe0f010e576c0480a59c747a3fc6ef2b8` was downloaded and ZIP CRC/SHA-256 verified (`103c8705a2b5130f0de105f307bf458b7bf353a69d8c64d48efcfe2e20b4cafc`). It contains 12-page A4 landscape education PDF only; local Poppler 25.06.0 reports 50 embedded subset Estedad Type3 resources, and pypdf 5.9.0 directly verified all 50 glyph-program/Unicode-map resources. First page visually inspected. The original hosted font assertion failed; exact environmental cause is not established. Add direct PDF-object verification and retain Poppler output for diagnosis, without weakening font, class, page or privacy gates. Test-only pinned parser, no runtime dependency. Fresh hosted student and education print qualification and private print acceptance pending.

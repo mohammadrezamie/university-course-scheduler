@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — dense print evidence execution
+
+Enable the existing dense acceptance branch push trigger and retain independent education/student failure diagnostics while requiring both outputs to pass. Historical education artifact reverified locally; successor CI pending. No runtime behavior or acceptance threshold change.
+
 ## Unreleased — PDF font evidence portability
 
 Inspect actual PDF subset descriptors, Unicode maps and embedded glyph streams using a pinned test-only parser, retaining Poppler diagnostics. Predecessor artifact education PDF independently verified 50 Estedad resources; hosted failure cause not proven. Fresh exact-head acceptance pending; no renderer or runtime dependency changes.

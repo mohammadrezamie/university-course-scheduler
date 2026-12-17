@@ -5,6 +5,7 @@ on:
       - validation/v1-combined-runtime
       - validation/v1-combined-reports
       - validation/v1-combined-tls
+      - validation/vc019-dense-pdf-acceptance
   pull_request:
     paths:
       - '.github/workflows/scoped-combined-runtime.yml'

@@ -63,14 +63,23 @@ async function main(){
  assert.equal(educationModel(education).rows.length,54);
  const browser=await playwright.chromium.launch({headless:true,chromiumSandbox:true});
  try{
-  const result={syntheticOnly:true,publicationAllowed:false,chromium:browser.version()};
+  const result={syntheticOnly:true,publicationAllowed:false,chromium:browser.version(),failures:[]};
+  // Preserve evidence for both audiences even if the first fails. No partial
+  // success is accepted as a green qualification.
   for(const [audience,snapshot] of [["education",education],["student",student]]){
    const file=path.join(dir,audience+".pdf");
-   const bytes=await scopedPdf(browser,snapshot,{audience,signal:AbortSignal.timeout(60000)});
-   fs.writeFileSync(file,bytes);result[audience]=inspect(file,audience);
+   try{
+    const bytes=await scopedPdf(browser,snapshot,{audience,signal:AbortSignal.timeout(60000)});
+    fs.writeFileSync(file,bytes);result[audience]=inspect(file,audience);
+   }catch(error){
+    result.failures.push({audience,message:String(error.message).slice(0,500)});
+    console.error(audience+" print qualification failed:",error);
+   }
   }
   fs.writeFileSync(path.join(dir,"print-evidence.json"),JSON.stringify(result,null,2)+"\n");
   console.log(JSON.stringify(result));
+  assert.equal(result.failures.length,0,"Both print audiences must pass");
+  assert.ok(result.education&&result.student,"Missing complete print evidence");
  }finally{await browser.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

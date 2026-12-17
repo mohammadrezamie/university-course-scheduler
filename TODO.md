@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Dense print execution follow-up
+
+- [ ] Verify the exact successor push triggers the existing combined and dense-print workflow; inspect both PDF artifacts and require successful aggregate evidence. Preserve #172 ongoing qualification and #171 optional framework probe. Reconcile successful print changes with the integrated V1 candidate before release.
+
 ## Dense print qualification follow-up
 
 - [ ] Run exact-head dense education and student PDF acceptance with direct embedded glyph-program checks and Poppler diagnostics; independently inspect both complete artifacts. Original education artifact verified locally; original student PDF was not produced. Reconcile with #167 and #159 before issue closure.
