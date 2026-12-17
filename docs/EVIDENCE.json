@@ -20,7 +20,9 @@
     "VC-017",
     "VC-018",
     "VC-019",
-    "VC-020"
+    "VC-020",
+    "VC-021",
+    "VC-022"
   ],
   "entries": [
     {
@@ -2754,6 +2756,59 @@
       "limitations": "Synthetic only; no live listener/store or production authorization.",
       "next": "Qualify combined source and finish live runtime.",
       "rollback": "Preserve original candidate and no host changes."
+    },
+    {
+      "id": "vc021-registration-foundation-184",
+      "decision": "VC-021",
+      "pr": 184,
+      "head": "374096b0333bfce3cd24e87732d54895c3517b44",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "50154005929",
+          "outcome": "failed",
+          "scope": "Decision/evidence consistency: new VC-021 missing from decisions index"
+        },
+        {
+          "id": "50154005861",
+          "outcome": "passed",
+          "scope": "Synthetic pilot including registration delta fixture"
+        },
+        {
+          "id": "50154005988",
+          "outcome": "passed",
+          "scope": "Native storage and browser qualification"
+        },
+        {
+          "id": "50154005877",
+          "outcome": "passed",
+          "scope": "Combined synthetic runtime"
+        },
+        {
+          "id": "50154005990",
+          "outcome": "passed",
+          "scope": "Optimized binary"
+        },
+        {
+          "id": "50154005890",
+          "outcome": "passed",
+          "scope": "Public shell"
+        },
+        {
+          "id": "50154005938",
+          "outcome": "passed",
+          "scope": "Migration inventory"
+        },
+        {
+          "id": "50154006174",
+          "outcome": "passed",
+          "scope": "Shared education header"
+        }
+      ],
+      "scope": "Exact #184 source qualification, seven successful workflows and one documentation failure.",
+      "limitations": "Pure delta foundation and report metadata only; no durable rounds, finalization, rollback, private acceptance or live authorization.",
+      "next": "Repair decision index on successor; rerun exact head and complete mandatory registration lifecycle.",
+      "rollback": "Keep #167 and #184 ancestry and exact historic results; no live changes."
     }
   ]
 }
