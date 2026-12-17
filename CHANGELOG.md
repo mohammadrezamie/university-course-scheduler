@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — configurable teaching-time policy compiler (VC-023)
+
+- Audit current scoped policy architecture and reference paths. Add optional explicit weekday calendar and exact signature rule compiler into existing immutable policy; auto/manual/mixed starts, exclusions, protected/optional/prohibited breaks, internal pause union and duration overrides. Add authenticated preview, Persian editor and native regression source; no schema rewrite, operational defaults or historical change. Full category/hierarchy/lifecycle/downstream parity and exact qualification remain mandatory.
+
 ## Unreleased — runtime contract follow-up
 
 - Synchronize independent receiver allowlist and renderer receipt cardinality with the required registration delta runtime module (29 files). Preserve exact checks and previous failure evidence; fresh CI required.
