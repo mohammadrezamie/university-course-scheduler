@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — generated output parity
+
+Synchronize the checked-in pilot demo and Apps Script bundles with the student SVG academic-scope header. Previous Node 22/26 tests and demo build passed; rerun Apps Script bundle parity and full candidate CI.
+
+
 ## Unreleased — generated demo parity
 
 Synchronize the checked-in pilot demo with the student SVG academic-scope header. Exact previous Node 22/26 test suites passed; rerun generated-artifact parity and full candidate CI.

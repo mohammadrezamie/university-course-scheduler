@@ -2,6 +2,12 @@
 
 ## Release blockers — generated output parity
 
+- [x] Synchronize `examples/pilot-demo.html` and `deployment/Code.gs` with the academic-scope student SVG header emitted by `src/export-files.js`; exact prior `npm test` passed on Node 22/26 and demo build parity passed.
+- [ ] Fresh exact-head CI must pass both generated-artifact parity checks and all remaining V1 workflows. Actual host/recovery and independent academic acceptance remain separate release gates.
+
+
+## Release blockers — generated output parity
+
 - [x] Synchronize `examples/pilot-demo.html` with the academic-scope student SVG header emitted by `src/export-files.js`; exact prior `npm test` passed on Node 22/26.
 - [ ] Fresh exact-head full CI must pass clean generated-artifact checks and all remaining V1 workflows. Actual host/recovery and independent academic acceptance remain separate release gates.
 

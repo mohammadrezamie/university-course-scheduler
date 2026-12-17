@@ -2,6 +2,11 @@
 
 ## Generated output parity
 
+The committed demo and Apps Script artifacts must exactly match their respective build generators. Student academic scope must be present in the source SVG renderer and every checked-in generated copy (`examples/pilot-demo.html`, `deployment/Code.gs`). CI runs both generators and requires a clean diff. Do not publish a candidate with stale generated output.
+
+
+## Generated output parity
+
 The committed demo and Apps Script artifacts must exactly match their respective build generators. Any source-level student export header change must be reflected in `examples/pilot-demo.html`; CI runs both generators and requires a clean diff. Do not publish a candidate with stale generated output.
 
 
