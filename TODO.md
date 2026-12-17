@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## VC-019 — branded workbook print and artifact verification
+
+VC-019 workbook print/QA increment (#152/#153): repeat the student term, scope and draft status on the printable sheet itself using the already-escaped metadata, with a merged wrapped metadata row and unchanged safe class rows. Added fast independent drawing-anchor, print range/filter, empty schedule, wrong/missing PNG and source immutability tests; authenticated checks independently inspect drawing and media relationships. The actual Chromium report artifact job now emits branded education.xlsx and two branded student workbooks rather than only an unbranded education sample. Predecessor fb93436704562c6ab2d1364ebe811619b323cd36 passed Node 22/26 pilot push and PR (49959107082, 49959113196), docs, shared header and public shell; combined/storage/optimized were in progress when observed. New exact-head CI and actual Excel/print visual review remain required. No issue closure or deployment.
+
 Exact predecessor 5b9ed54229884d22bb4132cb5d2dbca93655f16c Node 22/26 pilot [49958937421](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49958937421) failed on a malformed student print-range string in scoped-print-workbook.js; correct it using literal replacement callbacks. Earlier PNG/compile repair head 347750cc2847ba693e4ab293cb5b8c84393d923c passed combined runtime 49958227128 and pilot/docs; its optimized/storage runs were cancelled when superseded, not passed. New exact-head CI pending.
 
 ## VC-019 — embedded workbook brand images

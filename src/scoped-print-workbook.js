@@ -137,9 +137,20 @@ function brandWorkbook(original,audience,marks){
   if(!area)throw Error("Missing student print range");
   const oldLast=Number(area[1]);if(oldLast<1||oldLast>3001)throw Error("Invalid student print range");
   footer=oldLast+3;
+  // Reuse already escaped metadata cells; the printed sheet must identify its
+  // own term and scope even when the recipient never opens the metadata tab.
+  const meta=parts.get("xl/worksheets/sheet1.xml");
+  const value=n=>{
+   const match=meta.match(new RegExp('<c r="B'+n+'"[^>]*><is><t xml:space="preserve">([^<]*)</t></is></c>'));
+   if(!match)throw Error("Missing student print metadata");
+   return match[1];
+  };
+  const printMeta="نیمسال: "+value(2)+" | "+value(6)+" | "+value(3);
+  const metaHeight=Math.max(32,Math.min(400,Math.ceil([...printMeta].length/120)*16+14));
+  const metaRow='<row r="2" ht="'+metaHeight+'" customHeight="1"><c r="A2" s="3" t="inlineStr"><is><t xml:space="preserve">'+printMeta+'</t></is></c></row>';
   sheet=sheet.replace(/<sheetData>([\s\S]*?)<\/sheetData>/,(_,body)=>{
    const moved=body.replace(/(<row r=")(\d+)"/g,(_,p,n)=>p+(Number(n)+2)+'"').replace(/(<c r="[A-M])(\d+)"/g,(_,p,n)=>p+(Number(n)+2)+'"');
-   return '<sheetData>'+row(["واحدچی | برنامه هفتگی دروس",...Array(12).fill("")],1,2,58)+row(["",...Array(12).fill("")],2,0,8)+moved+row(Array(13).fill(""),footer,0,65)+'</sheetData><mergeCells count="1"><mergeCell ref="A1:K1"/></mergeCells>';
+   return '<sheetData>'+row(["واحدچی | برنامه هفتگی دروس",...Array(12).fill("")],1,2,58)+metaRow+moved+row(Array(13).fill(""),footer,0,65)+'</sheetData><mergeCells count="2"><mergeCell ref="A1:K1"/><mergeCell ref="A2:M2"/></mergeCells>';
   }).replace('ySplit="1" topLeftCell="A2"','ySplit="3" topLeftCell="A4"').replace(/<autoFilter ref="A1:M\d+"\/>/,'<autoFilter ref="A3:M'+(oldLast+2)+'"/>');
   // OOXML requires autoFilter before mergeCells.
   sheet=sheet.replace(/(<mergeCells[\s\S]*?<\/mergeCells>)(<autoFilter[^>]*\/>)/,'$2$1');

@@ -114,3 +114,40 @@ assert.ok(sheet.includes("<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rوا
  const empty=bridge.studentFiles({...student,offerings:[],externalDeliveries:[]}).workbookParts();
  assert.match(empty.get("xl/workbook.xml"),/\$A\$1:\$M\$1/);
 }
+
+
+// Native drawing structure, independently checked on a tiny synthetic image.
+// No browser or real academic data required for these fast regression cases.
+{
+ const {brandWorkbook,BRAND_NAMES,zipScopedParts}=require("../src/scoped-print-workbook");
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=","base64");
+ const marks=BRAND_NAMES.map(name=>({name,bytes:png}));
+ const files=bridge.studentFiles(student),base=files.workbookParts();
+ const branded=brandWorkbook(base,"student",marks),sheet=branded.get("xl/worksheets/sheet2.xml"),book=branded.get("xl/workbook.xml");
+ assert.match(sheet,/mergeCell ref="A2:M2"/);assert.match(sheet,/نیمسال: /);
+ assert.match(sheet,/ySplit="3" topLeftCell="A4"/);
+ const dataRows=bridge.studentModel(student).days.flatMap(d=>d.classes).length;
+ assert.match(book,new RegExp("\\$A\\$1:\\$M\\$"+(dataRows+4)+"<"));
+ assert.match(book,/\$1:\$3/);
+ assert.match(sheet,new RegExp('autoFilter ref="A3:M'+(dataRows+3)+'"'));
+ assert.ok(sheet.indexOf("<autoFilter")<sheet.indexOf("<mergeCells"));
+ const drawing=branded.get("xl/drawings/drawing1.xml"),anchors=[...drawing.matchAll(/<xdr:oneCellAnchor>([\s\S]*?)<\/xdr:oneCellAnchor>/g)];
+ assert.equal(anchors.length,7);
+ for(const [i,anchor] of anchors.entries()){
+  assert.match(anchor[1],new RegExp("<xdr:row>"+(i?dataRows+3:0)+"</xdr:row>"));
+  assert.ok(anchor[1].includes('name="'+BRAND_NAMES[i]+'"'));
+  assert.ok(branded.get("xl/media/brand-"+BRAND_NAMES[i]+".png").equals(png));
+ }
+ assert.doesNotMatch(sheet,/<f(?:\s|>)/);
+ assert.ok(!base.has("xl/drawings/drawing1.xml"),"Branding must not mutate the source workbook");
+ assert.throws(()=>brandWorkbook(base,"student",marks.slice(1)),/Incomplete workbook brand/);
+ assert.throws(()=>brandWorkbook(base,"student",marks.map((m,i)=>i===1?{...m,bytes:Buffer.alloc(40)}:m)),/Invalid brand PNG/);
+ const educationParts=brandWorkbook(edu.workbookParts(),"education",marks.slice(0,1));
+ assert.equal([...educationParts.get("xl/drawings/drawing1.xml").matchAll(/<xdr:oneCellAnchor>/g)].length,1);
+ assert.match(educationParts.get("xl/worksheets/sheet2.xml"),/mergeCell ref="A1:M1"/);
+ assert.equal(educationParts.get("xl/workbook.xml"),edu.workbookParts().get("xl/workbook.xml"));
+ assert.deepEqual([...zipScopedParts(branded).subarray(0,4)],[80,75,3,4]);
+ const empty=brandWorkbook(bridge.studentFiles({...student,offerings:[],externalDeliveries:[]}).workbookParts(),"student",marks);
+ assert.match(empty.get("xl/workbook.xml"),/\$A\$1:\$M\$4/);
+ assert.equal([...empty.get("xl/drawings/drawing1.xml").matchAll(/<xdr:oneCellAnchor>/g)].length,7);
+}

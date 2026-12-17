@@ -29,7 +29,20 @@ function verifyBrandedDownload(bytes,expected,audience){
   return {name,bytes:b};
  });
  const drawing=actual.get("xl/drawings/drawing1.xml");
- assert.equal([...drawing.matchAll(/<xdr:oneCellAnchor>/g)].length,names.length);
+ const anchors=[...drawing.matchAll(/<xdr:oneCellAnchor>([\s\S]*?)<\/xdr:oneCellAnchor>/g)];
+ assert.equal(anchors.length,names.length);
+ const sheet=actual.get("xl/worksheets/sheet2.xml"),book=actual.get("xl/workbook.xml");
+ const last=Number(book.match(audience==="education"?/\$O\$(\d+)/:/\$M\$(\d+)/)[1]);
+ for(const [i,anchor] of anchors.entries()){
+  assert.match(anchor[1],new RegExp("<xdr:row>"+(i?last-1:0)+"</xdr:row>"));
+  assert.ok(anchor[1].includes('name="'+names[i]+'"'));
+  assert.ok(anchor[1].includes('r:embed="rId'+(i+1)+'"'));
+ }
+ assert.match(sheet,/<drawing xmlns:r="[^"]+" r:id="rId1"\/>/);
+ assert.match(actual.get("xl/worksheets/_rels/sheet2.xml.rels"),/Target="\.\.\/drawings\/drawing1\.xml"/);
+ const relations=actual.get("xl/drawings/_rels/drawing1.xml.rels");
+ for(const name of names)assert.ok(relations.includes('Target="../media/brand-'+name+'.png"'));
+ if(audience==="student"){assert.match(sheet,/mergeCell ref="A2:M2"/);assert.match(sheet,/نیمسال: /);assert.match(book,/\$1:\$3/);}
  assert.deepEqual(actual,brandWorkbook(base,audience,marks),"Branded download must preserve exact pinned report parts and expected drawing package");
  return workbookEntries(bytes);
 }
