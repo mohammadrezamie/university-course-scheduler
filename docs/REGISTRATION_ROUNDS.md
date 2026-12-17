@@ -1,5 +1,7 @@
 # Registration rounds, editions and operational releases (VC-021)
 
+**Native checkpoint successor:** Migration 000021 and native APIs store scoped ordered rounds and immutable internal editions, with full active workspace/term file pins (up to 250), exact education/student snapshot bodies, manifest digest review and explicit confirmation. Used round prefix frozen; next round or same-round correction only. Historical reads remain authenticated, immutable and audience-specific. Recovery verifies sequence, audit and body hashes; current 8 MiB database backup ceiling is enforced on checkpoint/configure writes, so dense multi-edition storage capacity needs qualification and redesign if required. Persian editor, preview confirmation and historical session viewer source added. Six-round native regression source covers correction, missing/stale pins, privacy, audit rollback and restart. Still not official publication, rollback to an older live schedule, active-round enforcement or historical five-format export; all remain V1 blockers. Full exact-head CI and actual browser/recovery acceptance pending.
+
 Owner clarification, 2026-12-18. Mandatory V1.0.0 release blocker [#183](https://github.com/mohammadrezamie/university-course-scheduler/issues/183). This is cumulative with VC-019, VC-020 and all earlier accepted V1 functionality. The private education reference was re-read without changing or publishing it. Do not put institutional source content, real people, codes, links or records into GitHub.
 
 ## Product contract
