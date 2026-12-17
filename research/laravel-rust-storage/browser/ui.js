@@ -346,7 +346,7 @@
   $("policy-result").textContent=d?.policy?"نسخه الگو "+d.policy.revision+"؛ بدون تأیید رسمی":"الگوی صریح ثبت نشده";
   tableRows("sessions",(d?.sessions||[]).map(x=>[days[x.day],clock(x.startMinute)+" – "+clock(x.endMinute),d.instructors.find(t=>t.id===x.instructor)?.name||"استاد پرونده دیگر",d.context.rooms.find(r=>r.id===x.room)?.name||"—",x.state==="cancelled"?"لغوشده":x.locked?"قفل":"پیش‌نویس"]));
   opts(form("edit-session").id,(d?.sessions||[]).filter(x=>x.state==="draft").map(x=>({id:x.id,name:days[x.day]+" "+clock(x.startMinute)+" · "+x.id.slice(0,8)})));sessionButtons();renderMoveBoard(s);renderRepair(s);
-  opts($("proposals"),(s.preview?.proposals||[]).map((x,i)=>({id:x.proposal,name:"پیشنهاد "+(i+1)+" · "+x.assignments.length+" جلسه"})));$("plan-diagnostics").textContent=s.preview?(s.preview.searchPruned?"جست‌وجو محدود شده است؛ ":"")+"پیشنهادها پیش‌نویس هستند؛ نتیجه بررسی و تخصیص‌های انجام‌نشده را قبل از ثبت بخوانید.":"";showProposal();
+  opts($("proposals"),(s.preview?.proposals||[]).map((x,i)=>({id:x.proposal,name:"پیشنهاد "+(i+1)+" · "+x.assignments.length+" جلسه"+(x.studentCoverage>0?" · پوشش "+x.studentCoverage+" نفر":"")})));$("plan-diagnostics").textContent=s.preview?(s.preview.searchPruned?"جست‌وجو محدود شده است؛ ":"")+"پیشنهادها پیش‌نویس هستند؛ نتیجه بررسی و تخصیص‌های انجام‌نشده را قبل از ثبت بخوانید.":"";showProposal();
   $("archive").disabled=!ok;
  }
  const reportKeys={header:[["major","رشته"],["degree","مقطع"],["track","گرایش"],["programCode","کد رشته / گروه"],["headName","نام کامل مدیر گروه"],["registrationCodeSeries","سری / پیشوند کد ثبت در سامانه (پیش‌فرض)"],["registrationInstruction","دستور اجرایی ثبت در سامانه (پیش‌فرض)"]],offering:[["notes","توضیحات"],["examDate","تاریخ امتحان"],["examTime","زمان امتحان (HH:MM)"],["groupNumber","شماره گروه"],["registrationCodeSeries","سری / پیشوند کد ویژه این گروه (خالی = پیش‌فرض)"],["registrationInstruction","دستور اجرایی ویژه این گروه (خالی = پیش‌فرض)"]],session:[["givenName","نام استاد"],["familyName","نام خانوادگی استاد"]],pending:[["notes","توضیحات"],["capacity","ظرفیت (خالی = نامشخص)"]]};
@@ -757,7 +757,7 @@
    "existing-demand-excess":"گروه بیشتر از تقاضا","no-feasible-candidate":"گزینه مجاز پیدا نشد"};
   const reasons=Object.entries(page.diagnostic.components[0]?.rejectedAtStage||{}).map(([k,n])=>(labels[k]||"رد در بررسی")+" "+n);
   const demand=page.demand.map(x=>(o.participants.find(p=>p.file===x.file&&p.course===x.course)?.name||"درس")+
-   " · باقی‌مانده "+(x.remaining??"نامشخص")+" · مازاد "+(x.excess??"نامشخص"));
+   " · باقی‌مانده "+(x.remaining??"نامشخص")+(x.mode==="students"?" نفر":" گروه")+" · مازاد "+(x.excess??"نامشخص"));
   feedback.textContent=[page.total+" گزینه با شرایط ثبت‌شده",...demand,
    page.diagnostic.reason?(labels[page.diagnostic.reason]||"نیازمند بازبینی گروه"):"",
    "اتاق با ظرفیت نامشخص "+page.unknownRoomCapacity,"استاد با سقف زمانی نامشخص "+page.unknownTimeLimit,
@@ -793,11 +793,11 @@
  };
  submit("manual-session",v=>act(()=>c.createSession(c.state().selectedOffering.id,v.component,v.instructor,v.room,v.day,v.start,v.end),"جلسه ثبت شد",true));
  const selectedSlots=()=>[...$("planning-slots").selectedOptions].map(x=>Number(x.value));
- submit("auto-plan",v=>act(()=>c.previewPlan(c.state().selectedOffering.id,nullableInt(v.newGroups),selectedSlots()),"پیشنهاد آماده است"));
+ submit("auto-plan",v=>act(()=>c.previewPlan(c.state().selectedOffering.id,v.autoDemand==="yes"?12:nullableInt(v.newGroups),selectedSlots(),v.autoDemand==="yes"),"پیشنهاد آماده است"));
  submit("batch-plan",(v,f)=>act(()=>c.previewBatch([...f.elements.targets.selectedOptions].map(x=>({offering:x.value,newGroups:nullableInt(v.newGroups)})),selectedSlots()),"پیشنهاد آماده است"));
  const invalidatePlan=()=>{if(!running){c.clearPreview();$("proposals").replaceChildren(new Option("انتخاب کنید",""));$("plan-diagnostics").textContent="";showProposal();}};
  $("planning-slots").onchange=()=>{invalidatePlan();resetOptions();};
- form("auto-plan").newGroups.oninput=invalidatePlan;form("batch-plan").newGroups.oninput=invalidatePlan;form("batch-plan").targets.onchange=invalidatePlan;
+ form("auto-plan").newGroups.oninput=invalidatePlan;form("auto-plan").autoDemand.onchange=invalidatePlan;form("batch-plan").newGroups.oninput=invalidatePlan;form("batch-plan").targets.onchange=invalidatePlan;
  $("proposals").onchange=showProposal;$("apply-plan").onclick=()=>act(()=>c.applyPlan($("proposals").value),"پیشنهاد ثبت شد",true);
  form("edit-session").id.onchange=()=>{const x=sessionChoice(),e=form("edit-session");if(x){
   opts(e.instructor,c.state().details.instructors);
