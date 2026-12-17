@@ -46,7 +46,14 @@ function teachingSegments(x){
  let at=x.startMinute,total=0;const segments=x.teachingSegments.map(s=>{if(!validInt(s.startMinute,at,x.endMinute-1)||!validInt(s.endMinute,s.startMinute+1,x.endMinute)||!["theory","practical"].includes(s.kind))throw Error("Invalid teaching segment");at=s.endMinute;total+=s.endMinute-s.startMinute;return [clock(s.startMinute),clock(s.endMinute)];});
  if(x.teachingSegments[0].startMinute!==x.startMinute||at!==x.endMinute||total!==x.teachingMinutes)throw Error("Invalid teaching totals");return segments;
 }
-function stamp(s){return text(s.termLabel)+" · "+text(s.fileLabel)+" · نسخه "+s.revision+"/"+s.termRevision+"/"+s.fileRevision+(s.archived?" · بایگانی":"");}
+function stamp(s){
+ const e=s.registrationEdition;let history="";
+ if(e!==undefined){
+  if(!validInt(e.seq,1,Number.MAX_SAFE_INTEGER)||!validInt(e.edition,1,Number.MAX_SAFE_INTEGER)||!["main","supplementary","addDrop"].includes(e.phase)||typeof e.roundLabel!=="string"||!e.roundLabel.trim()||e.roundLabel.length>120)throw Error("Invalid historical edition");
+  history=" · نسخه داخلی تاریخی "+e.seq+" · "+({main:"انتخاب واحد اصلی",supplementary:"تکمیلی",addDrop:"حذف و اضافه"}[e.phase])+" · "+e.roundLabel+" · ویرایش "+e.edition+" · انتشار رسمی نشده";
+ }
+ return text(s.termLabel)+" · "+text(s.fileLabel)+" · نسخه "+s.revision+"/"+s.termRevision+"/"+s.fileRevision+(s.archived?" · بایگانی":"")+history;
+}
 function educationModel(s){
  validate(s,"education");
  const rows=[],counts=new Map();let physical=0;
