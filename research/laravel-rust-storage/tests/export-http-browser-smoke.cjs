@@ -75,6 +75,8 @@ module.exports=async function test({port,temp,username,password,otherUsername,ot
   for(const [name,bytes] of parts){assert.match(name,/^mobile-day-[0-6]-part-1\.png$/);assert.equal(pngSize(bytes).width,840);}
   if(historical){
    const h={space:stamp.space,term:stamp.term,file:stamp.file,seq:1},m=historical.firstManifest;
+   assert.equal(bridge.educationModel(historical.first.e.snapshot).rows[0].offerings[0].examDate,"");assert.equal(bridge.educationModel(historical.first.e.snapshot).rows[0].offerings[0].examTime,"");
+   assert.equal(bridge.educationModel(historical.second.e.snapshot).rows[0].offerings[0].examTime,"09:30");
    const decorated=audience=>({...historical.first[audience].snapshot,registrationEdition:{seq:m.seq,edition:m.edition,roundLabel:m.round.label,phase:m.round.phase}});
    const ex=await download(education,h);assert.equal(ex.name,"vahedchi-education-edition1-r"+m.sourceRevision+".xlsx");verifyBrandedWorkbook(ex.bytes,bridge.educationFiles(decorated("e")).xlsx(),1);
    const st=await download(student,{...h,format:"xlsx"});assert.equal(st.name,"vahedchi-student-edition1-r"+m.sourceRevision+".xlsx");verifyBrandedWorkbook(st.bytes,bridge.studentFiles(decorated("s")).xlsx(),7);
