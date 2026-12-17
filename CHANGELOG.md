@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — portfolio request validation correction
+
+- Correct Laravel Rust nested validation incompatibility using validated JSON input and strict typed decoding. Extend existing authenticated planner fixture with choice save, stale write and quota preview assertions. Fresh CI pending.
+
 ## Unreleased — course taxonomy and portfolio editor (#168)
 
 - Draft explicit category metadata, category quota resolution, authenticated Persian editor, cancellation review, conservative contradiction warnings. No verified runtime or release claim.

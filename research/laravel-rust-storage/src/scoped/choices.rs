@@ -110,7 +110,7 @@ impl Limits {
 struct Read{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,instructor_file:String,instructor:String}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct Save{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,files:Vec<FileRevision>,instructor_file:String,instructor:String,expected_choice_revision:i64,limits:Limits}
+struct Save{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,files:Vec<FileRevision>,instructor_file:String,instructor:String,expected_choice_revision:i64,limits:Value}
 
 async fn identity(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,file:&str,id:&str)->laravel::Result<()>{
  laravel::abort_unless(tx.query("SELECT i.id FROM scoped_instructors i JOIN scoped_context_files f ON f.space=i.space AND f.term=i.term AND f.file=i.file WHERE i.space=? AND i.term=? AND f.context=? AND i.file=? AND i.id=?").bind(space).bind(term).bind(context).bind(file).bind(id).select_one().await?.is_some(),404)?;
@@ -155,7 +155,8 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
 }
 pub(super) async fn save(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:Save=request.parse()?;
- laravel::abort_unless(input.limits.valid()&&(0..MAX_REV).contains(&input.expected_choice_revision),422)?;
+ let parsed=serde_json::from_value::<Limits>(input.limits.clone());laravel::abort_unless(parsed.is_ok(),422)?;let limits=parsed.expect("validated limits");
+ laravel::abort_unless(limits.valid()&&(0..MAX_REV).contains(&input.expected_choice_revision),422)?;
  let files=teaching::revisions(&input.files)?;let conn=db::default_connection()?;
  let value=conn.transaction(async |tx|{
   writer(tx).await?;let (actor,role,rev)=access(tx,&token,&input.space).await?;
@@ -170,8 +171,8 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   let (before,after)=teaching::check_files(tx,&input.space,&input.term,&files).await?;
   let (old,prior)=record(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor).await?;
   laravel::abort_unless(prior==input.expected_choice_revision,409)?;
-  laravel::abort_unless(old!=input.limits,422)?;
-  let mut validated=input.limits.clone();resolve(tx,&input.space,&input.term,&input.context,&mut validated).await?;
+  laravel::abort_unless(old!=limits,422)?;
+  let mut validated=limits.clone();resolve(tx,&input.space,&input.term,&input.context,&mut validated).await?;
   let row=tx.query("SELECT eligible FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select_one().await?;
   let eligible:BTreeSet<Course>=if let Some(row)=row{serde_json::from_str(&row.try_get::<String>("eligible")?)?}else{BTreeSet::new()};
   let warnings=validated.warnings(&eligible);
@@ -181,7 +182,7 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   if validated.max_courses.is_some_and(|n|promised.len()>n){warnings.push("commitments-exceed-course-maximum".to_owned());}
   for q in validated.quotas.iter().filter(|q|!q.advisory&&q.unit=="courses"){if q.max.is_some_and(|n|promised.intersection(&q.resolved).count()>n){warnings.push(format!("commitments-exceed-quota:{}",q.label));}}
   // Preserve the confirmed intent for review rather than silently relaxing an infeasible request.
-  let encoded=serde_json::to_string(&input.limits)?;
+  let encoded=serde_json::to_string(&limits)?;
   if prior==0{
    tx.query("INSERT INTO scoped_teaching_choices(space,term,context,instructor_file,instructor,limits,revision) VALUES(?,?,?,?,?,?,1)").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).bind(encoded).insert().await?;
   }else{
@@ -190,8 +191,8 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   }
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;
   teaching::bump_files(tx,&input.space,&input.term,&files).await?;
-  event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"saveTeachingChoice",&input.instructor,json!({"files":before,"limits":old,"choiceRevision":prior}),json!({"files":after,"limits":input.limits,"choiceRevision":prior+1})).await?;
-  Ok(json!({"revision":next,"termRevision":tr,"files":after,"limits":input.limits,"choiceRevision":prior+1,"warnings":warnings,"manualUpperBoundsEnforced":true,"publicationAllowed":false}))
+  event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"saveTeachingChoice",&input.instructor,json!({"files":before,"limits":old,"choiceRevision":prior}),json!({"files":after,"limits":limits,"choiceRevision":prior+1})).await?;
+  Ok(json!({"revision":next,"termRevision":tr,"files":after,"limits":limits,"choiceRevision":prior+1,"warnings":warnings,"manualUpperBoundsEnforced":true,"publicationAllowed":false}))
  }).await?;Ok(reply(value))
 }
 

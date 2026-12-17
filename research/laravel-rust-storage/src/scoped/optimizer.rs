@@ -942,10 +942,15 @@ async fn competing_templates_reserve_only_selected_physical_groups()->laravel::R
  }
  let ctx=post!("/scoped/v1/teaching/context/create",json!({"space":space,"term":term,"expectedRevision":rev,"expectedTermRevision":1,"name":"Synthetic context","files":pins(fr),"rooms":[{"name":"Room","capacity":20}]}));ctx.assert_ok();let context=ctx.json()["context"]["id"].as_str().unwrap().to_owned();rev+=1;fr+=1;
  post!("/scoped/v1/teaching/rules/create",json!({"space":space,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":pins(fr),"instructorFile":file,"instructor":teacher,"eligible":[{"file":file,"course":course}],"availability":[{"day":0,"startMinute":480,"endMinute":660}],"maxOccupiedMinutes":150})).assert_ok();rev+=1;fr+=1;
+ let read=post!("/scoped/v1/teaching/choices/read",json!({"space":space,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"instructorFile":file,"instructor":teacher}));read.assert_ok();assert_eq!(read.json()["choiceRevision"],0);
+ let body=json!({"space":space,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":pins(fr),"instructorFile":file,"instructor":teacher,"expectedChoiceRevision":0,"limits":{"minCourses":1,"maxCourses":1,"minGroups":1,"maxGroups":1,"quotas":[{"label":"one credit","selector":{"total100":100},"unit":"courses","min":1,"max":1,"advisory":false}]}});
+ let saved=post!("/scoped/v1/teaching/choices/save",body.clone());saved.assert_ok();assert_eq!(saved.json()["choiceRevision"],1);rev+=1;fr+=1;
+ post!("/scoped/v1/teaching/choices/save",body).assert_status(409);
  let plan=json!({"space":space,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":pins(fr),"targets":templates.iter().map(|o|json!({"offering":o,"newGroups":1})).collect::<Vec<_>>(),"slots":[{"day":0,"startMinute":480,"endMinute":530},{"day":0,"startMinute":540,"endMinute":590}]});
  let preview=post!("/scoped/v1/plan/preview",plan.clone());preview.assert_ok();let preview=preview.json();
  assert_eq!(preview["targets"][0]["reason"],"no-feasible-candidate");
  assert!(preview["targets"][1]["candidates"].as_u64().unwrap()>0);assert!(preview["targets"][2]["candidates"].as_u64().unwrap()>0);
+ assert_eq!(preview["teachingChoicesSatisfied"],true);assert_eq!(preview["teachingChoices"][0]["quotas"][0]["assigned"],1);
  let proposals=preview["proposals"].as_array().unwrap();assert!(!proposals.is_empty());
  for p in proposals{assert_eq!(p["rank"][0],1);assert_eq!(p["assignments"].as_array().unwrap().len(),1);assert_ne!(p["assignments"][0]["template"],templates[0]);}
  let outcomes=preview["bestProposalOutcomes"].as_array().unwrap();

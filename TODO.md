@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#168 CI:** predecessor compile error E0277 corrected at JSON request boundary; added authenticated read/save/stale and quota preview test source. Do not claim green until exact successor CI completes.
+
 **#168 follow-up:** Taxonomy and Persian portfolio editor source staged, plus cancellation review and conservative save warnings. Remaining: exact build/CI, migration inventory reconciliation, end-to-end browser/HTTP regression, full constraint infeasibility diagnostics, UI polish and integration. Keep open.
 
 **#168 composite choice:** Quota source staged with explicit membership, exact credit/shape filters, hard/advisory quota counts, manual upper-bound checks and schedule review. Pending: catalog-managed academic categories, UI, cross-quota/commitment contradiction diagnostics, authenticated scenario and cancellation tests, CI and recovery. Keep draft.
