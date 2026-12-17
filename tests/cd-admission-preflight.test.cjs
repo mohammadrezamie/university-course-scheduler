@@ -26,9 +26,10 @@ const ciEvidence = requiredWorkflowPaths.map((workflow, i) => {
   return { repository: repo, head_repository: repo, head_sha: scope.commit, head_branch: "main",
     event: "push", status: "completed", conclusion: "success", path: workflow, id, run_attempt: 1,
     qualifiedJobs: [...workflowContracts[workflow].jobs],
-    artifactEvidence: expectedArtifacts(workflow, 1).map(name => ({
-      name, digest: "sha256:" + "a".repeat(64), sizeInBytes: 10, expired: false,
-      workflowRunId: id, headSha: scope.commit, headBranch: "main",
+    artifactEvidence: expectedArtifacts(workflow, 1).map((name, index) => ({
+      artifactId: id * 100 + index + 1, name, digest: "sha256:" + "a".repeat(64),
+      sizeInBytes: 10, expired: false, workflowRunId: id, headSha: scope.commit,
+      headBranch: "main", downloadedBytes: 10, bytesSha256: "a".repeat(64), bytesVerified: true,
     })) };
 });
 const policy = { schema: "vahedchi-cd-preflight-policy-v1", enabled: true, requiredWorkflows: [...requiredWorkflowPaths] };
@@ -99,6 +100,14 @@ test("missing required jobs or evidence artifacts refuse admission", t => {
   const noArtifacts = ciEvidence.map((run,i) => i === 1 ? { ...run, artifactEvidence: [] } : run);
   const badDigest = ciEvidence.map((run,i) => i === 1 ? { ...run,
     artifactEvidence: run.artifactEvidence.map(item => ({ ...item, digest: "bad" })) } : run);
-  for (const evidence of [noJobs, noArtifacts, badDigest])
+  const missingByteProof = ciEvidence.map((run,i) => i === 1 ? { ...run,
+    artifactEvidence: run.artifactEvidence.map(({ bytesVerified, downloadedBytes, bytesSha256, ...item }) => item) } : run);
+  const wrongByteHash = ciEvidence.map((run,i) => i === 1 ? { ...run,
+    artifactEvidence: run.artifactEvidence.map(item => ({ ...item, bytesSha256: "f".repeat(64) })) } : run);
+  const wrongByteCount = ciEvidence.map((run,i) => i === 1 ? { ...run,
+    artifactEvidence: run.artifactEvidence.map(item => ({ ...item, downloadedBytes: 9 })) } : run);
+  const duplicateArtifact = ciEvidence.map((run,i) => i === 2 ? { ...run,
+    artifactEvidence: run.artifactEvidence.map(item => ({ ...item, artifactId: ciEvidence[1].artifactEvidence[0].artifactId })) } : run);
+  for (const evidence of [noJobs, noArtifacts, badDigest, missingByteProof, wrongByteHash, wrongByteCount, duplicateArtifact])
     assert.throws(() => checkAdmission({ ...f.args(), ciEvidence: evidence }));
 });

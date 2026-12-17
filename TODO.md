@@ -1,5 +1,12 @@
 # Roadmap — active work only
 
+## Raw GitHub artifact-byte verification — #119 / #154
+
+The isolated \`validation/v1-live-profile\` lane now verifies the bytes behind every selected exact-attempt qualification artifact, not only GitHub metadata. The off-host collector requests each artifact ZIP through the canonical API, accepts only a bounded HTTPS redirect to GitHub/Actions/Azure artifact hosts, never forwards the API token to the signed storage URL, streams SHA-256 without persisting archives, and matches both raw byte count and GitHub's \`sha256:\` digest. Per-artifact and aggregate download ceilings prevent unbounded transfer; the collector rechecks all workflow/run/artifact metadata and current \`main\` after the byte reads. Admission refuses missing byte proof, mismatched digest/size, duplicate artifact IDs, stale attempts and changed evidence.
+
+This is byte-level transport integrity, not semantic approval of artifact contents, deployment permission, package transfer to a server or activation. Exact-head hosted regression and protected read-only GitHub API integration remain pending; frozen PR #143 and its qualification evidence are unchanged. No server, DNS/CDN, real-data, credential or owner action was performed.
+
+
 ## Ubuntu 24.04 renderer sandbox and runtime-size gate
 
 At exact code commit `69a834eae9fa4514d97887b74a1c0e1772f78bdf`, all five required qualification workflows passed: runtime/CD contract 49934847470, combined runtime 49934847594, renderer 49934847520, TLS proxy 49934847448, optimized workload/rebuild 49934847504. Independent Rust builds matched exactly: binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1` (41,206,440 bytes), draft archive SHA-256 `19816834a33c2d3d97a1cc82f9f1137dbfd40718ccdf7fdc905425fa3e3911ed`; comparison artifact 17062778561 says allMatch=true, zero differing ELF sections, syntheticOnly=true, publicationAllowed=false. Full-term synthetic workload: 205 files, 5 editors, 18 contexts, 210 sessions; 204 new sessions across 17 independent contexts, 204 courses/instructors and 34 rooms. Rust HTTP preview p95 40.97 ms, CPU 660 ms, peak RSS 39,680 KiB; Node HTTP p95 290.66 ms, CPU 3,851 ms, peak RSS 268,000 KiB. Measurement boundaries differ (long-lived Rust service vs fresh Node child); do not generalize as universal speedup. All 204 groups completed, measured quality minimum/mean 80 and spread 0. Encrypted backup restore verified; 40,214,552-byte envelope, backup 491 ms, verify 249 ms, restore 283 ms, exact report readback.

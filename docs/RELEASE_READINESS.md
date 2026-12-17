@@ -1,5 +1,12 @@
 # Vahedchi Version 1 release readiness
 
+## Raw qualification artifact-byte verification — #119 / #154
+
+The protected off-host GitHub Actions evidence collector now downloads every selected artifact ZIP for the exact latest attempt, streams its raw SHA-256 and byte count, and requires both to match GitHub's artifact metadata. The API token is sent only to the canonical GitHub API request; the 302 destination must be HTTPS and on the explicit GitHub/Actions/Azure artifact-host allowlist, and the token is never forwarded. Downloads are bounded to 768 MiB per artifact and 2 GiB aggregate and are not written to disk. After downloading, the collector re-reads all workflow, run, job and artifact metadata and confirms \`main\` still points to the exact candidate SHA.
+
+This verifies archive-byte integrity only; it does not inspect or approve the contents, authorize transfer/activation, or replace independent security, academic, license and host review. Exact-head hosted CI and a protected read-only GitHub API integration remain pending.
+
+
 ## Exact-head acceptance packet — #105 / #109 / #111 / #112 / #116 / #117 / #118 / #119
 
 All nine main-target CI categories at `1a3a8abe0ea5c6073e98851c37e94bc217b53e32` passed, including required encrypted recovery 8/8 and six fixed-viewport profiles meeting lab targets. Independently rehashed the fresh main-target debug and report ZIPs (17005296947 and 17004767353), checked CRC, exact inner archive receipt, 46 manifest payload entries, decoded 77 PNGs and opened three A4 landscape XLSX reports with 15 columns, repeated rows and distinct footers. Add [V1_ACCEPTANCE_PACKET.md](V1_ACCEPTANCE_PACKET.md) as a concise cross-issue acceptance/evidence index; documentation only, staged on the parallel branch to preserve the green PR head. No independent review, legal or institutional approval, live host action, merge or issue closure. 17/25 closed by count.

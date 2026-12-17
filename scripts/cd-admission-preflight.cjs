@@ -33,19 +33,22 @@ const workflowContracts = Object.freeze({
 });
 const requiredWorkflowPaths = Object.freeze(Object.keys(workflowContracts));
 const hex = /^[a-f0-9]{64}$/;
+const MAX_ARTIFACT_BYTES = 768 * 1024 * 1024;
+const MAX_TOTAL_ARTIFACT_BYTES = 2 * 1024 * 1024 * 1024;
 
 function expectedArtifacts(workflow, attempt) {
   assert.ok(workflowContracts[workflow] && Number.isSafeInteger(attempt) && attempt > 0);
   return workflowContracts[workflow].artifactBases.map(name => name + "-" + attempt).sort();
 }
 
-function verifyCiEvidence(commit, evidence, requiredPaths) {
+function verifyCiEvidence(commit, evidence, requiredPaths, requireBytes = true) {
   assert.match(commit, /^[a-f0-9]{40}$/);
   assert.ok(Array.isArray(requiredPaths));
   assert.deepEqual([...requiredPaths].sort(), [...requiredWorkflowPaths].sort());
   assert.equal(new Set(requiredPaths).size, requiredPaths.length);
   assert.ok(Array.isArray(evidence) && evidence.length === requiredPaths.length);
-  const seen = new Set(), runIds = new Set();
+  const seen = new Set(), runIds = new Set(), artifactIds = new Set();
+  let totalArtifactBytes = 0;
   for (const run of evidence) {
     assert.equal(run.repository?.full_name, repository);
     assert.equal(run.head_repository?.full_name, repository);
@@ -63,12 +66,22 @@ function verifyCiEvidence(commit, evidence, requiredPaths) {
     const expected = expectedArtifacts(run.path, run.run_attempt);
     assert.deepEqual(run.artifactEvidence.map(item => item.name).sort(), expected);
     for (const item of run.artifactEvidence) {
+      assert.ok(Number.isSafeInteger(item.artifactId) && item.artifactId > 0 && !artifactIds.has(item.artifactId));
       assert.equal(item.workflowRunId, run.id);
       assert.equal(item.headSha, commit);
       assert.equal(item.headBranch, "main");
       assert.equal(item.expired, false);
-      assert.ok(Number.isSafeInteger(item.sizeInBytes) && item.sizeInBytes > 0);
+      assert.ok(Number.isSafeInteger(item.sizeInBytes) && item.sizeInBytes > 0 &&
+        item.sizeInBytes <= MAX_ARTIFACT_BYTES);
       assert.match(item.digest, /^sha256:[a-f0-9]{64}$/);
+      totalArtifactBytes += item.sizeInBytes;
+      assert.ok(totalArtifactBytes <= MAX_TOTAL_ARTIFACT_BYTES);
+      if (requireBytes) {
+        assert.equal(item.bytesVerified, true);
+        assert.equal(item.downloadedBytes, item.sizeInBytes);
+        assert.equal(item.bytesSha256, item.digest.slice("sha256:".length));
+      }
+      artifactIds.add(item.artifactId);
     }
     seen.add(run.path);
     runIds.add(run.id);
@@ -76,7 +89,6 @@ function verifyCiEvidence(commit, evidence, requiredPaths) {
   assert.equal(seen.size, requiredPaths.length);
   return [...runIds].sort((a, b) => a - b);
 }
-
 function checkAdmission({ rawScope, trustedScope, trust, decisions, checkpoint,
   ciEvidence, policy, now = Math.floor(Date.now() / 1000) }) {
   assert.ok(Number.isSafeInteger(now) && now > 0);

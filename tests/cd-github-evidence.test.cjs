@@ -1,5 +1,6 @@
 "use strict";
 const { test } = require("node:test");
+const crypto = require("node:crypto");
 const assert = require("node:assert/strict");
 const { collectCiEvidence, githubReader } = require("../scripts/cd-github-evidence.cjs");
 const { requiredWorkflowPaths, workflowContracts, expectedArtifacts } = require("../scripts/cd-admission-preflight.cjs");
@@ -31,21 +32,25 @@ function fixture(mutate = value => value, attempt = 1, includePrevious = false) 
       conclusion: "success", run_attempt: attempt,
     })),
   }]));
+  const artifactBytes = new Map();
   const artifacts = new Map(runs.map(run => {
     const names = includePrevious
       ? [...expectedArtifacts(run.path, 1), ...expectedArtifacts(run.path, attempt)]
       : expectedArtifacts(run.path, attempt);
     return [run.id, {
       total_count: names.length,
-      artifacts: names.map((name,i) => ({
-        id: run.id * 1000 + i + 1, name, size_in_bytes: 100, expired: false,
-        digest: "sha256:" + String(i+1).padStart(64,"a"),
-        workflow_run: { id: run.id, repository_id: 1, head_repository_id: 1,
-          head_branch: "main", head_sha: commit },
-      })),
+      artifacts: names.map((name,i) => {
+        const id = run.id * 1000 + i + 1;
+        const bytes = Buffer.alloc(100, i + 1);
+        artifactBytes.set(id, bytes);
+        return { id, name, size_in_bytes: bytes.length, expired: false,
+          digest: "sha256:" + crypto.createHash("sha256").update(bytes).digest("hex"),
+          workflow_run: { id: run.id, repository_id: 1, head_repository_id: 1,
+            head_branch: "main", head_sha: commit } };
+      }),
     }];
   }));
-  return async endpoint => {
+  const read = async endpoint => {
     calls++;
     let result, detailCount;
     if (endpoint === "/git/ref/heads/main") result = { ref:"refs/heads/main", object:{type:"commit",sha:commit} };
@@ -74,6 +79,12 @@ function fixture(mutate = value => value, attempt = 1, includePrevious = false) 
     }
     return mutate(structuredClone(result), endpoint, calls, detailCount);
   };
+  read.downloadArtifact = async artifact => {
+    const bytes = artifactBytes.get(artifact.artifactId);
+    assert.ok(bytes);
+    return { bytes: bytes.length, sha256: crypto.createHash("sha256").update(bytes).digest("hex") };
+  };
+  return read;
 }
 const collect = read => collectCiEvidence({commit,requiredPaths:paths,read});
 
@@ -84,6 +95,8 @@ test("collect exact current main runs, required jobs and digest-bound artifacts"
   for (const run of result) {
     assert.deepEqual(run.qualifiedJobs, [...workflowContracts[run.path].jobs].sort());
     assert.deepEqual(run.artifactEvidence.map(x=>x.name), expectedArtifacts(run.path,1));
+    assert.ok(run.artifactEvidence.every(x => x.bytesVerified === true &&
+      x.downloadedBytes === x.sizeInBytes && x.bytesSha256 === x.digest.slice("sha256:".length)));
   }
   assert.equal(Object.hasOwn(result[0],"updated_at"),false);
 });
@@ -130,6 +143,44 @@ test("reject rerun, failed latest run, wrong repo or changed listing", async()=>
     (v,p)=>p.includes("/runs?")?{...v,workflow_runs:v.workflow_runs.map(r=>({...r,conclusion:"failure"}))}:p.match(/^\/actions\/runs\/[0-9]+$/)?{...v,conclusion:"failure"}:v,
     (v,p,n,detailCount)=>p.match(/^\/actions\/runs\/[0-9]+$/)&&detailCount>1?{...v,updated_at:"later"}:v,
   ]) await assert.rejects(collect(fixture(mutation)));
+});
+
+test("refuse missing byte downloader and mismatched or truncated artifact bytes", async () => {
+  const missing = fixture();
+  delete missing.downloadArtifact;
+  await assert.rejects(collect(missing));
+  const mismatch = fixture();
+  mismatch.downloadArtifact = async artifact => ({ bytes: artifact.sizeInBytes, sha256: "f".repeat(64) });
+  await assert.rejects(collect(mismatch));
+  const truncated = fixture();
+  truncated.downloadArtifact = async artifact => ({ bytes: artifact.sizeInBytes - 1,
+    sha256: artifact.digest.slice("sha256:".length) });
+  await assert.rejects(collect(truncated));
+});
+
+test("artifact ZIP bytes are streamed, digest checked and fetched only through an allowlisted signed redirect", async () => {
+  const bytes = Buffer.from("synthetic artifact zip bytes");
+  const sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
+  const signedUrl = "https://productionresultssa0.blob.core.windows.net/actions-results/test.zip?sig=synthetic";
+  const read = await githubReader("test-token", async (url, options) => {
+    if (url === "https://api.github.com/repos/" + repo.full_name + "/actions/artifacts/42/zip") {
+      assert.equal(options.redirect, "manual");
+      assert.equal(options.headers.Authorization, "Bearer test-token");
+      return new Response(null, { status: 302, headers: { location: signedUrl } });
+    }
+    assert.equal(url, signedUrl);
+    assert.equal(options.redirect, "error");
+    assert.equal(options.headers.Authorization, undefined);
+    return new Response(bytes, { status: 200, headers: {
+      "content-type": "application/zip", "content-length": String(bytes.length),
+    } });
+  });
+  assert.deepEqual(await read.downloadArtifact({ artifactId: 42, digest: "sha256:" + sha256,
+    sizeInBytes: bytes.length }), { bytes: bytes.length, sha256 });
+  const denied = await githubReader("test-token", async () =>
+    new Response(null, { status: 302, headers: { location: "https://evil.invalid/artifact.zip" } }));
+  await assert.rejects(denied.downloadArtifact({ artifactId: 42, digest: "sha256:" + sha256,
+    sizeInBytes: bytes.length }));
 });
 
 test("read-only API uses fixed HTTPS host and refuses HTTP errors or redirects", async()=>{
