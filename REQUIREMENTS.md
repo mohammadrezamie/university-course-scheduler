@@ -1,5 +1,13 @@
 # Product requirements
 
+## Consolidated stopped live backup staging
+
+Keep the stopped writer lock and manual guard through authenticated capture, fresh private staging, exact readback and file/directory fsync. Never overwrite a backup, stage inside the live store, or reuse a failed directory. Staging receipt binds scope/store and both digests; offHostVerified, activationAllowed and officialPublication are false. Independent off-host custody and production capacity remain mandatory.
+## Stopped live recovery
+
+Capture only stopped, locked exact-scope live stores, check domain/schema integrity and unchanged bytes, encrypt with authenticated separate key, verify round-trip. Authenticate before creating a fresh isolated recovery directory; verify actual restored database, never overwrite or issue startup receipts. Production capacity, durable encrypted off-host publication, promotion/reconciliation and operator approval remain separate. Existing bounded rehearsal format is not a production capacity claim.
+
+
 ## Live permit file identity
 
 The running guard must pin file identity and metadata in addition to canonical content digest; an atomically replaced byte-identical permit must not silently resume an existing instance. Metadata drift or observed withdrawal fails closed; fresh independently reviewed startup is required. This is not continuous monitoring or rollback of already committed requests.

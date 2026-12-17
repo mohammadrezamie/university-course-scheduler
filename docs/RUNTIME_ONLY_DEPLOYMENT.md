@@ -1,5 +1,13 @@
 # Runtime-only deployment contract
 
+## Durable encrypted backup staging (consolidated live foundation)
+
+The library stages an authenticated stopped-store envelope in an exclusively created private directory outside the live store while retaining its writer lock. It verifies stable encrypted readback and decoded database digest, syncs the file and both directories, and records scope/store plus envelope digest/length in a non-activating receipt. Existing and nested destinations are refused. Failure consumes the fresh path; a partial stage has no authorization and must not be retried in place. A local stage, even on an operator-selected mounted path, does not establish independent off-host custody. Production sizing, protected key input and independent off-host verification remain outstanding.
+## Stopped live backup and isolated recovery inspection
+
+The library captures only the locked stopped live store under a current manual guard. It validates actual schema/journal/domain state read-only, compares stable private bytes, encrypts and verifies the round-trip before returning only the encrypted envelope. Recovery authenticates first and writes exclusively to a fresh private inspection directory, reopens read-only and checks exact internal identity/schema/invariants and byte equality. No existing directory is overwritten; the recovery receipt cannot activate a service, and no startup receipts are recreated. A partial recovery directory is not reusable. The current 8 MiB source limit is a rehearsal bound; independently qualify real-data capacity and durable encrypted off-host publication, key custody, promotion/reconciliation and operator approval before actual recovery. No production operation has occurred.
+
+
 ## Permit custody identity
 
 A running instance pins the permit's stable device/inode, ownership, mode, link count, length, mtime and ctime as well as its digest. A byte-identical replacement is not accepted by the existing guard. Every read checks the metadata before open, on the opened descriptor, after reading and at the current path. Observed denial latches the HTTP request gate; a new instance requires independent operator custody. This does not provide continuous monitoring or undo in-flight commits.

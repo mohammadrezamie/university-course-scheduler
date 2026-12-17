@@ -1,5 +1,16 @@
 # Roadmap — active work only
 
+## Integrated live foundation and durable backup staging
+
+- [x] Reconcile #178 recovery source and tests into existing #179 (retain both exact parents).
+- [x] Implement exclusive durable encrypted staging and positive/negative regression source.
+- [ ] Qualify the new integrated head; verify actual off-host custody, protected operator adapter, production capacity and recovery promotion/reconciliation; no release or closure from staging alone.
+## Live recovery parallel lane
+
+- [ ] Qualify stopped encrypted capture and isolated recovery inspection against exact #176 successor; merge deliberately with #177 only after both qualify.
+- [ ] Finish protected key/command input, durable encrypted publication, production capacity and authorized recovery promotion/reconciliation; no in-place overwrite or activation.
+
+
 ## Permit custody regression
 
 - [x] Implement content plus file-identity pin and byte-identical replacement regression source.

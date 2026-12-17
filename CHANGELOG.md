@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — integrated live security and durable encrypted backup staging
+
+Reconcile guarded HTTP/permit identity and stopped recovery lanes without discarding exact predecessor histories. Add locked encrypted-only staging, digest receipt, authenticated readback, sync, duplicate/nested-destination/revocation/partial-stage regressions. Exact integrated CI pending; off-host custody and release remain unverified.
+## Unreleased — stopped live backup and isolated recovery inspection
+
+Add guarded stopped-store encrypted capture and fresh isolated restore inspection with exact byte readback and internal schema/domain checks. No overwrite or startup receipts. Existing rehearsal size cap preserved; native CI pending.
+
+
 ## Unreleased — live permit custody hardening
 
 Pin the verified permit file identity and metadata along with its digest, deny byte-identical replacement in an existing guard, and add synthetic replacement/fresh-pin/expiry regression. Exact-head native qualification pending.
