@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Report delivery — #157
+
+- Qualify embedded workbook marks and corrected long-row regression; inspect actual workbook and PDF print output including dense schedules. No issue closure on source-only changes.
+
 ## V1 report work — #157
 
 Single-sheet education/student XLSX source and synthetic contract checks added; qualify exact new head and inspect office/print files. Embedded Excel marks and final private approval still pending. Reconcile with #155, do not restart architecture work.

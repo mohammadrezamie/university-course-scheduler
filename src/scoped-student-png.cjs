@@ -144,4 +144,24 @@ async function scopedPdf(browser,snapshot,{audience,signal}={}){
   return bytes;
  }finally{signal?.removeEventListener("abort",abort);await context.close();}
 }
-module.exports={studentPng,pngSize,verifyPixels,batchBudget,scopedPdf,studentPrintHtml,educationPrintHtml};
+// Render only checked-in assets; no user-controlled HTML or network.
+async function workbookMarks(browser,audience,signal){
+ if(!["education","student"].includes(audience))throw Error("Invalid mark audience");
+ signal?.throwIfAborted();const context=await browser.newContext({javaScriptEnabled:true});
+ const abort=()=>{void context.close().catch(()=>{});};signal?.addEventListener("abort",abort,{once:true});
+ try{
+  signal?.throwIfAborted();const page=await context.newPage();await page.route("**/*",route=>route.abort());
+  const urls=[data("branding/vahedchi-icon.svg","image/svg+xml"),...(audience==="student"?MARKS.map(m=>data("branding/"+m+".webp","image/webp")):[])];
+  await page.setContent('<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; img-src data:">'+urls.map(u=>'<img src="'+u+'">').join(""),{waitUntil:"load",timeout:10000});
+  const encoded=await page.evaluate(async()=>Promise.all([...document.images].map(async(img,i)=>{
+   await img.decode();if(!img.naturalWidth||!img.naturalHeight)throw Error("Brand image invalid");
+   const canvas=document.createElement("canvas");canvas.width=i===0?132:180;canvas.height=i===0?132:120;
+   const ctx=canvas.getContext("2d"),scale=Math.min(canvas.width/img.naturalWidth,canvas.height/img.naturalHeight);
+   const w=img.naturalWidth*scale,h=img.naturalHeight*scale;ctx.drawImage(img,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+   return canvas.toDataURL("image/png").slice("data:image/png;base64,".length);
+  })));
+  signal?.throwIfAborted();if(!Array.isArray(encoded)||encoded.length!==urls.length)throw Error("Brand image count");
+  return encoded.map(v=>{if(typeof v!=="string"||v.length>700000||!/^[A-Za-z0-9+/=]+$/.test(v))throw Error("Brand PNG invalid");const b=Buffer.from(v,"base64"),size=pngSize(b);if(size.width<1||size.height<1||size.width>192||size.height>192||b.length>512000)throw Error("Brand PNG bounds");return b;});
+ }finally{signal?.removeEventListener("abort",abort);await context.close();}
+}
+module.exports={studentPng,pngSize,verifyPixels,batchBudget,scopedPdf,studentPrintHtml,educationPrintHtml,workbookMarks};

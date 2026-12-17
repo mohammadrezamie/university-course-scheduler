@@ -83,7 +83,7 @@ assert.ok(sheet.includes("<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rوا
  const {scopedStudentWorkbook}=require("../src/scoped-print-workbook");
  const label="دَرس آزمایشی ".repeat(110),heading=Array(13).fill("عنوان"),line=["شنبه",label,"استاد","007","", "08:00","10:00",1.5,0,"","","","پیش‌نویس"];
  const parts=scopedStudentWorkbook([["ترم","آزمایشی"],["تعداد کلاس",1]],[heading,line],Array(13).fill(20),"کلاس‌ها").workbookParts(),xml=parts.get("xl/worksheets/sheet2.xml");
- const chunks=[...xml.matchAll(/<c r="B(\d+)" s="3" t="inlineStr"><is><t xml:space="preserve">([^<]*)<\/t>/g)];
+ const chunks=[...xml.matchAll(/<c r="B(\d+)" s="3" t="inlineStr"><is><t xml:space="preserve">([^<]*)<\/t>/g)].filter(m=>Number(m[1])>=5);
  assert.equal(chunks.map(x=>x[2]).join(""),label);assert.ok(chunks.length>1);
  for(const [,n] of chunks)assert.ok(xml.includes('<c r="A'+n+'" s="3" t="inlineStr"><is><t xml:space="preserve">شنبه</t>'));
  assert.equal([...xml.matchAll(/r="H\d+" s="3"><v>1\.5<\/v>/g)].length,1);

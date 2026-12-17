@@ -83,11 +83,12 @@ module.exports=async function combinedReports({backend,gateway,candidate,secret,
   const download=async(route,body,cookie=manager,status=200,o=origin)=>inspect(await postRequest(gateway,route,body,cookie,o),status,route);
   const x=await download(edu,stamp());
   assert.equal(x.headers["content-type"],"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  assert.deepEqual(x.bytes,Buffer.from(bridge.educationFiles(e).xlsx()));
+  const {verifyBrandedWorkbook}=require("../research/laravel-rust-storage/tests/scoped-report-workbook.cjs");
+  verifyBrandedWorkbook(x.bytes,bridge.educationFiles(e).xlsx(),1);
   assert.match(x.headers["content-disposition"],/\.xlsx"$/);
   const y=await download(student,{...stamp(),format:"xlsx"});
   assert.equal(y.headers["content-type"],x.headers["content-type"]);
-  const studentParts=parts(y.bytes);
+  const studentParts=parts(y.bytes);verifyBrandedWorkbook(y.bytes,bridge.studentFiles(st).xlsx(),7);
   assert.ok(studentParts.has("xl/workbook.xml"));assert.ok(!studentParts.has("xl/worksheets/sheet1.xml"));assert.match(studentParts.get("xl/worksheets/sheet2.xml").toString(),/autoFilter ref="A4:M/);
   for(const [name,bytes] of studentParts)if(name.endsWith(".xml"))assert.ok(!bytes.includes(Buffer.from("ADMIN_NOTES")));
   for(const [route,kind] of [[edu,"education"],[student,"student"]]){

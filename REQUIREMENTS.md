@@ -1,5 +1,9 @@
 # Product requirements
 
+## V1 report branding
+
+Authenticated education XLSX includes product mark; student XLSX includes product and six approved partner marks as embedded local PNGs, not external links. Source/test additions pending exact-head qualification and office visual review.
+
 ## V1 workbook requirements
 
 Education single worksheet keeps all administrative review metadata on the same editable sheet; student workbook day-banded table preserves existing projected fields and printable headers. Source changes in #157 do not imply actual print acceptance.

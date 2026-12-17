@@ -1,7 +1,7 @@
 "use strict";
 // Explicit synthetic-only HTTP attachment boundary; the Rust service owns all
 // authorization and projections. No public student URL or arbitrary input HTML.
-const http=require("node:http"),{educationFiles,studentFiles}=require("./scoped-export-bridge"),{studentPng,scopedPdf}=require("./scoped-student-png.cjs"),{zipScopedParts}=require("./scoped-print-workbook");
+const http=require("node:http"),{educationFiles,studentFiles}=require("./scoped-export-bridge"),{studentPng,scopedPdf,workbookMarks}=require("./scoped-student-png.cjs"),{zipScopedParts,brandWorkbook}=require("./scoped-print-workbook");
 const ORIGIN="https://example.invalid",COOKIE="__Host-vahedchi-research",MAX_REQUEST=4096,MAX_SNAPSHOT=8*1024*1024,MAX_OUTPUT=64*1024*1024+64*512;
 const ROUTES=new Map([["/scoped/v1/download/education","education"],["/scoped/v1/download/student","student"]]);
 class HttpError extends Error{constructor(status){super("Synthetic export refused");this.status=status;}}
@@ -47,11 +47,10 @@ function snapshot(port,host,origin,cookie,query,signal){
   });req.on("error",()=>reject(new HttpError(502)));req.end(data);
  });
 }
-function attachment(audience,body,rev){
- if(audience==="education"){
-  const bytes=educationFiles(body).xlsx();return {bytes:Buffer.from(bytes),type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",name:"vahedchi-education-r"+rev+".xlsx"};
- }
- throw new Error("Unsupported synchronous attachment");
+async function attachment(browser,audience,body,rev,signal){
+ const report=audience==="education"?educationFiles(body):studentFiles(body);
+ const marks=await workbookMarks(browser,audience,signal);
+ return {bytes:zipScopedParts(brandWorkbook(report.workbookParts(),audience,marks)),type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",name:"vahedchi-"+audience+"-r"+rev+".xlsx"};
 }
 function createScopedExportHandler({backendPort,browser,syntheticOnly,origin=ORIGIN}){
  if(syntheticOnly!==true||!Number.isInteger(backendPort)||backendPort<1024||backendPort>65535||!browser)throw Error("Explicit disposable export boundary required");
@@ -81,12 +80,8 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly,origin=ORI
    const first=await snapshot(backendPort,host,origin,cookies[0],query,controller.signal);
    let out;
    if(format==="pdf")out={bytes:await scopedPdf(browser,first,{audience,signal:controller.signal}),type:"application/pdf",name:"vahedchi-"+audience+"-r"+query.expectedRevision+".pdf"};
-   else if(audience==="education")out=attachment(audience,first,query.expectedRevision);
-   else if(format==="xlsx"){
-    const parts=studentFiles(first).workbookParts();
-    out={bytes:zipScopedParts(parts),type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-     name:"vahedchi-student-r"+query.expectedRevision+".xlsx"};
-   }else{
+   else if(audience==="education"||format==="xlsx")out=await attachment(browser,audience,first,query.expectedRevision,controller.signal);
+   else{
     const result=await studentPng(browser,first,{format,signal:controller.signal});
     if(result.files.length===1)out={bytes:result.files[0].bytes,type:"image/png",name:"vahedchi-student-r"+query.expectedRevision+".png"};
     else{

@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Embedded workbook marks — #157
+
+Fixed the long-row regression assertion to exclude non-class metadata rows (prior Node 22/26 failures). Added local PNG rasterization and embedded DrawingML: education header product mark, student header product plus six partner marks in reserved printable footer. Authenticated downloads preserve exact base worksheet cells and revision/authorization checks. New CI, actual workbook opening/printing and visual acceptance pending; no deployment or schema changes.
+
 ## Printable workbook update — #157
 
 Previous exact head b7cdb8a passed eight PR workflows including actual PDF attachments; #155 head 0850829 passed eight workflows after Rust fix. This successor adds single-sheet education and day-banded student XLSX with safe editable cells, repeated print headers and retained review metadata. Exact successor CI and actual office/print inspection pending. Embedded XLSX marks and private acceptance remain open. No schema or host changes.

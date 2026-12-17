@@ -112,10 +112,37 @@ function scopedStudentWorkbook(meta,rows,widths,name){
   if(number+count>3004)throw Error("Student printable row limit");
   for(let i=0;i<count;i++){const line=chunks.map(c=>c[i]??"");if(i){line[0]=day;line[12]="ادامه ردیف "+(number-i+1)+(line[12]?" | "+line[12]:"");}body+=row(line,++number,band?3:4,height(line,cols));}
  }
- const last=number,parts=singleSheet(createScheduleWorkbook(meta,rows,widths,name).workbookParts()),quoted="'"+String(name).replace(/'/g,"''")+"'";
+ const last=number,footer=last+1;body+=merged("",footer,0,52);
+ const parts=singleSheet(createScheduleWorkbook(meta,rows,widths,name).workbookParts()),quoted="'"+String(name).replace(/'/g,"''")+"'";
  parts.set("xl/styles.xml",styles());
- parts.set("xl/worksheets/sheet2.xml",XML+'<worksheet xmlns="'+NS+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:M'+last+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="1" showGridLines="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="30"/><cols>'+cols.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A4:M'+last+'"/><mergeCells count="3"><mergeCell ref="A1:M1"/><mergeCell ref="A2:M2"/><mergeCell ref="A3:M3"/></mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.22" right="0.22" top="0.35" bottom="0.35" header="0.12" footer="0.12"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس</oddFooter></headerFooter></worksheet>');
- parts.set("xl/workbook.xml",parts.get("xl/workbook.xml").replace("</sheets>",'</sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'+x(quoted+"!$A$1:$M$"+last)+'</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'+x(quoted+"!$1:$4")+'</definedName></definedNames>'));
+ parts.set("xl/worksheets/sheet2.xml",XML+'<worksheet xmlns="'+NS+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:M'+footer+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="1" showGridLines="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="30"/><cols>'+cols.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A4:M'+last+'"/><mergeCells count="4"><mergeCell ref="A1:M1"/><mergeCell ref="A2:M2"/><mergeCell ref="A3:M3"/><mergeCell ref="A'+footer+':M'+footer+'"/></mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.22" right="0.22" top="0.35" bottom="0.35" header="0.12" footer="0.12"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس</oddFooter></headerFooter></worksheet>');
+ parts.set("xl/workbook.xml",parts.get("xl/workbook.xml").replace("</sheets>",'</sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'+x(quoted+"!$A$1:$M$"+footer)+'</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'+x(quoted+"!$1:$4")+'</definedName></definedNames>'));
  return {workbookParts:()=>new Map(parts),xlsx:()=>zip(parts)};
 }
-module.exports={scopedPrintWorkbook,scopedStudentWorkbook,zipScopedParts:zip};
+// Static local marks are rasterized in the isolated renderer, then embedded as
+// ordinary PNG DrawingML parts for Excel/LibreOffice interoperability.
+function brandWorkbook(source,audience,marks){
+ const student=audience==="student";
+ if(!student&&audience!=="education"||!Array.isArray(marks)||marks.length!==(student?7:1))throw Error("Invalid workbook branding");
+ const parts=new Map(source),sheetPath="xl/worksheets/sheet2.xml",sheet=parts.get(sheetPath);
+ if(typeof sheet!=="string"||sheet.includes("<drawing")||parts.has("xl/worksheets/_rels/sheet2.xml.rels"))throw Error("Invalid worksheet");
+ const footer=student?Number(sheet.match(/autoFilter ref="A4:M(\d+)"/)?.[1]):0;
+ if(student&&(!Number.isSafeInteger(footer)||footer<4||footer>3004))throw Error("Invalid student footer");
+ const names=["واحدچی","aidarc","azad-university","science-research-branch","takin","takinpro","takintech"];
+ const R="http://schemas.openxmlformats.org/officeDocument/2006/relationships",P="http://schemas.openxmlformats.org/package/2006/relationships",D="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing",A="http://schemas.openxmlformats.org/drawingml/2006/main";
+ const anchors=[],links=[];
+ for(const [i,png] of marks.entries()){
+  if(!Buffer.isBuffer(png)||png.length<33||png.length>512000||!png.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||png.readUInt32BE(16)<1||png.readUInt32BE(16)>192||png.readUInt32BE(20)<1||png.readUInt32BE(20)>192)throw Error("Invalid workbook mark");
+  const id=i+1,c=i===0?(student?0:1):(i-1)*2,row=i===0?0:footer,cx=(i===0?44:66)*9525,cy=(i===0?44:44)*9525;
+  parts.set("xl/media/mark-"+id+".png",png);
+  links.push('<Relationship Id="rId'+id+'" Type="'+R+'/image" Target="../media/mark-'+id+'.png"/>');
+  anchors.push('<xdr:oneCellAnchor><xdr:from><xdr:col>'+c+'</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>'+row+'</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="'+cx+'" cy="'+cy+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+id+'" name="'+x(names[i])+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId'+id+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>');
+ }
+ parts.set(sheetPath,sheet.replace("<worksheet xmlns=", '<worksheet xmlns:r="'+R+'" xmlns=').replace("</worksheet>",'<drawing r:id="rId1"/></worksheet>'));
+ parts.set("xl/worksheets/_rels/sheet2.xml.rels",XML+'<Relationships xmlns="'+P+'"><Relationship Id="rId1" Type="'+R+'/drawing" Target="../drawings/drawing1.xml"/></Relationships>');
+ parts.set("xl/drawings/drawing1.xml",XML+'<xdr:wsDr xmlns:xdr="'+D+'" xmlns:a="'+A+'" xmlns:r="'+R+'">'+anchors.join("")+'</xdr:wsDr>');
+ parts.set("xl/drawings/_rels/drawing1.xml.rels",XML+'<Relationships xmlns="'+P+'">'+links.join("")+'</Relationships>');
+ parts.set("[Content_Types].xml",parts.get("[Content_Types].xml").replace("</Types>",'<Default Extension="png" ContentType="image/png"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>'));
+ return parts;
+}
+module.exports={scopedPrintWorkbook,scopedStudentWorkbook,brandWorkbook,zipScopedParts:zip};

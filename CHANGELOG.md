@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — workbook branding
+
+Added embedded local product/partner marks to authenticated XLSX downloads with a reserved student footer and package parity tests; corrected long-row test selection. Pending exact CI and actual office/print inspection.
+
 ## Unreleased — printable workbook update
 
 Education XLSX now uses one editable sheet with review metadata below the official print area; student XLSX uses day-banded, wrapped, filtered RTL table and print titles. Source/tests pending exact CI; embedded XLSX marks remain outstanding.
