@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## VC-020 release gate — unresolved appointment
+
+- [x] Prevent unknown appointment from entering automatic candidates; return explicit `appointment-unresolved` reason and render a Persian diagnostic. Add missing-rating regression while retaining priority/commitment tests.
+- [ ] Pass fresh exact optimized Rust, browser and integrated V1 CI; complete remaining full edit/cancel/reassignment revalidation and private academic acceptance before closing #168.
+
+
 ## Release blockers — integration reconciliation
 
 - [x] Reconcile all 123 files in #166 against #167; no unique source paths remain. Retain its review journal, notice evidence, runtime-only controls, teaching/optimizer/migration work and acceptance coverage; restore its exact missing historical evidence record.

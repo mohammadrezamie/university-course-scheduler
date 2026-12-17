@@ -21,7 +21,7 @@ struct Apply{plan:Plan,proposal:String}
 struct ComponentTask{source:Option<String>,courses:Vec<Course>,signature:Option<(i64,i64)>}
 #[derive(Clone)]
 struct Target{template:String,new_group:bool,capacity:Option<i64>,courses:Vec<Course>,files:BTreeSet<String>,clone_limits:BTreeMap<Course,i64>,blocked:Option<&'static str>,coverage_pending:bool,component_count:i64,parts:Vec<ComponentTask>}
-struct Teacher{file:String,id:String,faculty:bool,eligible:BTreeSet<Course>,windows:Vec<(i64,i64,i64)>,cap:i64,credit_cap:Option<i64>,direct:BTreeMap<String,i64>,overall:Option<i64>}
+struct Teacher{file:String,id:String,faculty:bool,known_appointment:bool,eligible:BTreeSet<Course>,windows:Vec<(i64,i64,i64)>,cap:i64,credit_cap:Option<i64>,direct:BTreeMap<String,i64>,overall:Option<i64>}
 #[derive(Clone,Serialize)]
 #[serde(rename_all="camelCase")]
 struct Candidate{target:usize,part:usize,instructor_file:String,instructor:String,room:String,slot:Slot,quality:Vec<Option<i64>>,estimated:Vec<bool>,#[serde(skip_serializing_if="Option::is_none")] policy_timing:Option<Value>}
@@ -44,6 +44,7 @@ fn clone_budget_available(index:usize,n:&Node,targets:&[Target])->bool{
  })
 }
 fn compatible(c:&Candidate,n:&Node,t:&Teacher,base:&[Occupied],targets:&[Target],configured:Option<&policy::Policy>,facts:&[policy::Fact])->bool{
+ if !t.known_appointment{return false}
  let target=&targets[c.target];
  if !clone_budget_available(c.target,n,targets){return false}
  let mut used=duration(&c.slot);
@@ -404,9 +405,11 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
   let file:String=row.try_get("instructor_file")?;let id:String=row.try_get("instructor")?;
   let eligible:BTreeSet<Course>=serde_json::from_str(&row.try_get::<String>("eligible")?)?;
   let windows:Vec<(i64,i64,i64)>=serde_json::from_str(&row.try_get::<String>("availability")?)?;
+  let appointment:String=row.try_get("appointment")?;
+  let known_appointment=matches!(appointment.as_str(),"faculty"|"visiting"|"assistant");
   let direct=direct_scores(tx,&p.space,&p.term,&file,&id).await?;
   let overall=if direct.is_empty(){None}else{Some(direct.values().sum::<i64>()/direct.len() as i64)};
-  teachers.insert(id.clone(),Teacher{file,id,faculty:row.try_get::<String>("appointment")?=="faculty",eligible,windows,cap,credit_cap:row.try_get("max100")?,direct,overall});
+  teachers.insert(id.clone(),Teacher{file,id,faculty:appointment=="faculty",known_appointment,eligible,windows,cap,credit_cap:row.try_get("max100")?,direct,overall});
  }
  let rows=tx.query("SELECT d.offering,d.instructor_file,d.instructor,d.room,d.day,d.start_minute,d.end_minute,c.component FROM scoped_draft_sessions d LEFT JOIN scoped_session_components c ON c.space=d.space AND c.term=d.term AND c.context=d.context AND c.session=d.id WHERE d.space=? AND d.term=? AND d.context=? AND d.cancelled=0 ORDER BY d.id LIMIT 1001").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
  laravel::abort_unless(rows.len()<=1000,422)?;
@@ -448,6 +451,7 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
    let mut rejected=BTreeMap::<&str,usize>::new();
    if t.blocked.is_none(){
     for teacher in teachers.values(){
+     if !teacher.known_appointment{*rejected.entry("appointment-unresolved").or_default()+=1;continue}
      if !task.courses.iter().all(|c|teacher.eligible.contains(c)){*rejected.entry("teacher-ineligible").or_default()+=1;continue}
      let mut quality=Vec::new();let mut estimated=Vec::new();
      for (f,c) in &task.courses{
@@ -821,7 +825,7 @@ fn quality_search_reserves_strong_teacher_for_scarce_course(){
  let a:Course=("f".into(),"a".into());let b:Course=("f".into(),"b".into());
  let slots=(0..6).map(|i|Slot{day:i/3,start_minute:480+(i%3)*60,end_minute:530+(i%3)*60}).collect::<Vec<_>>();
  let base=vec![Occupied{offering:"existing-a".into(),instructor:"high".into(),room:"r1".into(),slot:slots[0].clone(),courses:vec![a.clone()],quality:vec![Some(66_000)]}];
- let teachers=["high","low"].into_iter().map(|id|(id.to_owned(),Teacher{file:"f".into(),id:id.into(),faculty:true,eligible:[a.clone(),b.clone()].into_iter().collect(),windows:vec![],cap:150,credit_cap:None,direct:BTreeMap::new(),overall:None})).collect::<BTreeMap<_,_>>();
+ let teachers=["high","low"].into_iter().map(|id|(id.to_owned(),Teacher{file:"f".into(),id:id.into(),faculty:true,known_appointment:true,eligible:[a.clone(),b.clone()].into_iter().collect(),windows:vec![],cap:150,credit_cap:None,direct:BTreeMap::new(),overall:None})).collect::<BTreeMap<_,_>>();
  for courses in [vec![a.clone(),a.clone(),a.clone(),a.clone(),b.clone()],vec![b.clone(),a.clone(),a.clone(),a.clone(),a.clone()]]{
   let targets=courses.iter().map(|course|Target{template:course.1.clone(),new_group:true,capacity:Some(20),courses:vec![course.clone()],files:["f".to_owned()].into_iter().collect(),clone_limits:[(course.clone(),if course==&a{4}else{1})].into_iter().collect(),blocked:None,coverage_pending:true,component_count:1,parts:vec![ComponentTask{source:Some("component".into()),courses:vec![course.clone()],signature:Some((100,0))}]}).collect::<Vec<_>>();
   let mut candidates=Vec::new();
@@ -939,7 +943,7 @@ fn discretionary_appointment_priority_preserves_quality_and_hard_constraints(){
  let slot=Slot{day:0,start_minute:480,end_minute:530};
  let mut teachers=BTreeMap::new();let mut choices=Vec::new();
  for (id,faculty,score) in [("faculty75",true,75_000),("faculty90",true,90_000),("visiting95",false,95_000),("assistant85",false,85_000)]{
-  teachers.insert(id.to_owned(),Teacher{file:"f".into(),id:id.into(),faculty,eligible:[course.clone()].into_iter().collect(),windows:vec![(0,480,530)],cap:50,credit_cap:None,direct:BTreeMap::new(),overall:None});
+  teachers.insert(id.to_owned(),Teacher{file:"f".into(),id:id.into(),faculty,known_appointment:true,eligible:[course.clone()].into_iter().collect(),windows:vec![(0,480,530)],cap:50,credit_cap:None,direct:BTreeMap::new(),overall:None});
   choices.push(Candidate{target:0,part:0,instructor_file:"f".into(),instructor:id.into(),room:"room".into(),slot:slot.clone(),quality:vec![Some(score)],estimated:vec![false],policy_timing:None});
  }
  let pick=|options:Vec<Candidate>,pool:&BTreeMap<String,Teacher>,quality|beam(&targets,&[vec![options]],pool,&[],quality,None,&[],&[]).0[0].chosen[0].instructor.clone();
@@ -947,8 +951,20 @@ fn discretionary_appointment_priority_preserves_quality_and_hard_constraints(){
  assert_eq!(pick(vec![choices[0].clone(),choices[2].clone()],&teachers,true),"faculty75");
  assert_eq!(pick(choices[2..].to_vec(),&teachers,true),"visiting95");
  assert_eq!(pick(vec![choices[0].clone(),choices[2].clone()],&teachers,false),"faculty75");
+ let mut missing=vec![choices[0].clone(),choices[2].clone()];for c in &mut missing{c.quality=vec![None];c.estimated=vec![false];}
+ assert_eq!(pick(missing,&teachers,false),"faculty75","missing ratings must not fabricate a visiting advantage");
  teachers.get_mut("faculty75").unwrap().cap=0;teachers.get_mut("faculty90").unwrap().cap=0;
  assert_eq!(pick(choices,&teachers,true),"visiting95");
+}
+
+#[cfg(test)]
+#[test]
+fn unresolved_appointment_is_visible_but_never_automatically_assignable(){
+ let course:Course=("f".into(),"course".into());
+ let target=Target{template:"course".into(),new_group:true,capacity:Some(20),courses:vec![course.clone()],files:["f".to_owned()].into_iter().collect(),clone_limits:[(course.clone(),1)].into_iter().collect(),blocked:None,coverage_pending:true,component_count:1,parts:vec![ComponentTask{source:Some("component".into()),courses:vec![course.clone()],signature:Some((100,0))}]};
+ let teacher=Teacher{file:"f".into(),id:"unknown".into(),faculty:false,known_appointment:false,eligible:[course.clone()].into_iter().collect(),windows:vec![(0,480,540)],cap:60,credit_cap:None,direct:BTreeMap::new(),overall:None};
+ let candidate=Candidate{target:0,part:0,instructor_file:"f".into(),instructor:"unknown".into(),room:"room".into(),slot:Slot{day:0,start_minute:480,end_minute:530},quality:vec![None],estimated:vec![false],policy_timing:None};
+ assert!(!compatible(&candidate,&Node::default(),&teacher,&[],&[target],None,&[]));
 }
 
 #[cfg(test)]
@@ -972,7 +988,7 @@ fn three_confirmed_visiting_groups_precede_faculty_and_respect_fixed_time(){
  let course:Course=("f".into(),"course".into());
  let slots=(0..4).map(|i|Slot{day:0,start_minute:480+60*i,end_minute:530+60*i}).collect::<Vec<_>>();
  let targets=(0..4).map(|_|Target{template:"course".into(),new_group:true,capacity:Some(20),courses:vec![course.clone()],files:["f".to_owned()].into_iter().collect(),clone_limits:[(course.clone(),4)].into_iter().collect(),blocked:None,coverage_pending:true,component_count:1,parts:vec![ComponentTask{source:Some("component".into()),courses:vec![course.clone()],signature:Some((100,0))}]}).collect::<Vec<_>>();
- let teachers=[("faculty",true),("visiting",false)].into_iter().map(|(id,faculty)|(id.to_owned(),Teacher{file:"f".into(),id:id.into(),faculty,eligible:[course.clone()].into_iter().collect(),windows:vec![(0,480,800)],cap:200,credit_cap:None,direct:BTreeMap::new(),overall:None})).collect::<BTreeMap<_,_>>();
+ let teachers=[("faculty",true),("visiting",false)].into_iter().map(|(id,faculty)|(id.to_owned(),Teacher{file:"f".into(),id:id.into(),faculty,known_appointment:true,eligible:[course.clone()].into_iter().collect(),windows:vec![(0,480,800)],cap:200,credit_cap:None,direct:BTreeMap::new(),overall:None})).collect::<BTreeMap<_,_>>();
  let candidates=(0..targets.len()).map(|i|vec![["faculty","visiting"].into_iter().flat_map(|id|slots.iter().map(move |slot|Candidate{target:i,part:0,instructor_file:"f".into(),instructor:id.into(),room:"room".into(),slot:slot.clone(),quality:vec![Some(if id=="faculty"{95_000}else{75_000})],estimated:vec![false],policy_timing:None})).collect::<Vec<_>>()]).collect::<Vec<_>>();
  let commitments=[Commitment{instructor:"visiting".into(),course:course.clone(),required:3,fixed:[(1,[slots[0].clone()].into_iter().collect())].into_iter().collect()}];
  let (plans,_,_)=beam(&targets,&candidates,&teachers,&[],true,None,&[],&commitments);

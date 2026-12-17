@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — appointment priority safety
+
+Keep unknown appointment out of automatic candidate generation with an explicit visible diagnostic until authorized correction. Add regression for missing scores so incomplete evidence cannot favor visiting/assistant over faculty.
+
+
 ## Unreleased — full V1 integration reconciliation
 
 Reconcile the complete #166 source patch and restore the one missing historical upgrade evidence record without changing its scope. Close the superseded review lane while retaining all delivery issues and release gates.

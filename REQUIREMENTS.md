@@ -1,5 +1,10 @@
 # Product requirements
 
+## Appointment resolution and ranking requirement
+
+Automatic proposals must distinguish faculty, visiting and assistant explicitly. Faculty is the higher discretionary tier; visiting and assistant share the next tier, with comparable course rating used within each tier. Missing rating must never be fabricated or create an advantage. `unknown` appointment is unresolved and must not be automatically assigned; expose a diagnostic and require authorized correction before it becomes a candidate.
+
+
 ## V1 integration and historical evidence requirements
 
 Before retiring an integration PR, compare its full patch, not only selected source files. Preserve all unique source/tests, exact decision register, evidence IDs and historical limitations. A superseding implementation may tighten runtime size/security or change interfaces, but must retain the user-facing capability and its acceptance tests. Duplicate PR closure is not delivery issue closure.

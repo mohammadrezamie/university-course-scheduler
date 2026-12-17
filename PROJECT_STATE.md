@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## VC-020 unresolved appointment guard — candidate successor
+
+The optimizer previously collapsed appointment into a boolean `faculty`, so `unknown` could be considered in the visiting/assistant tier. Added an explicit `known_appointment` flag: only faculty, visiting and assistant may enter automatic candidate generation; unknown is rejected with `appointment-unresolved`, displayed in Persian plan diagnostics, and must be corrected by an authorized manager. Added Rust regression for hard refusal and a missing-rating comparison proving absent scores do not create a visiting advantage. Existing tests continue to cover faculty 75 vs visiting 95, faculty 75 vs faculty 90, visiting vs assistant rating, exact visiting commitments and fixed-group deficits. Exact Rust/browser/full candidate CI pending; no issue closure or production data.
+
+
 ## PR #166 full reconciliation complete
 
 Compared its full 123-file patch against the main-target V1 candidate. It contributes no unique file paths. All added paths and the significant source/tests are retained: candidate preflight, notice collection and candidate texts, review journal, runtime-only release tooling, teaching/optimizer/migration policy, typed UI, rebuild/ELF checks, report/export routes, and browser/host fixtures. Historical decision records were all preserved; the one missing exact entry `vc019-offline-upgrade-162` is restored in `docs/EVIDENCE.json` with its original scope and limitations. Where the current implementation differs, the changes are intentional hardening: descriptor-pinned journal reads, a smaller headless-shell-only renderer inventory (5,000 entries/768 MiB), explicit runtime-only vs review-only promotion, and stronger branded XLSX/PNG/PDF acceptance. Third-party notice candidates, manifest, release schemas, renderer lock, and history packet match exactly. #166 is superseded as a review lane only; no issue closure, independent acceptance or release.
