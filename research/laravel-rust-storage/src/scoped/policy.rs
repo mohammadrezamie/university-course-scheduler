@@ -83,7 +83,7 @@ impl Policy{
   for (file,course) in courses{
    let row=tx.query("SELECT c.practical100,m.metadata FROM scoped_courses c LEFT JOIN scoped_course_meta m ON m.space=c.space AND m.term=c.term AND m.file=c.file AND m.course=c.id WHERE c.space=? AND c.term=? AND c.file=? AND c.id=?").bind(space).bind(term).bind(file).bind(course).select_one().await?;
    laravel::abort_unless(row.is_some(),409)?;let row=row.expect("course");
-   let category=if signature.1==0&&row.try_get::<i64>("practical100")?>0{None}else if let Some(raw)=row.try_get::<Option<String>>("metadata")?{
+   let category=if signature.1==0&&row.try_get::<i64>("practical100")? > 0{None}else if let Some(raw)=row.try_get::<Option<String>>("metadata")?{
     let meta:Value=serde_json::from_str(&raw)?;
     let tags:Vec<String>=match meta.get("teachingCategories"){Some(v)=>serde_json::from_value(v.clone())?,None=>Vec::new()};
     laravel::abort_unless(tags.len()<=1&&tags.iter().all(|c|choices::category_valid(c)),422)?;tags.into_iter().next()
