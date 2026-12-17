@@ -1,5 +1,14 @@
 # Product requirements
 
+## Signed review-journal regressions wired into hosted CI — exact-head qualification pending
+
+The Runtime-only contract workflow now runs the three dedicated off-host review-journal suites on the pinned Node 26.15.0 runner: `tests/review-gates.test.cjs`, `tests/checkpoint-cli.test.cjs`, and `tests/review-status-matrix.test.cjs`. Their paths are also included in the pull-request trigger filter, so a change to any suite cannot silently skip this required gate. The existing CI command already runs the admission-preflight and workflow-concurrency contracts.
+
+The suites cover the signed Ed25519 journal, descriptor-pinned private filesystem access, independently retained checkpoint, append/revocation behavior, and the 66-case status matrix (522 assertions) plus the checkpoint CLI (34 checks). Local evidence was recorded as 8/8 Node test cases; this is not hosted qualification. The new exact-head commit must pass the Runtime-only workflow and all five required synthetic qualification gates before the hardening is considered CI-qualified.
+
+No production data, host, SSH, transfer, DNS/CDN, live store or activation change. PR #143 remains untouched. Synthetic evidence remains publication-disabled.
+
+
 ## CI qualification event isolation — implementation added; exact-head CI pending
 
 The four long-running qualification workflows now include github.event_name as well as github.ref in their concurrency keys. This keeps push evidence runs independent from pull_request and workflow_dispatch runs, while still cancelling obsolete runs within the same event class. The runtime-only contract workflow now tests all four concurrency declarations and is triggered when any of those workflow files change. This prevents a cancelled push qualification from being mistaken for a passing release gate.

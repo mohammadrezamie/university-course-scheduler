@@ -1,5 +1,10 @@
 # Changelog
 
+## Signed review-journal regressions enforced in Runtime-only CI
+
+Run the Ed25519 journal, checkpoint CLI and review-status matrix regression suites in the pinned Runtime-only hosted workflow; trigger the workflow when any suite changes. This closes the missing CI wiring only after exact-head hosted qualification passes. No runtime payload or production deployment behavior changes.
+
+
 ## CI qualification event isolation
 
 Separate push, pull_request and workflow_dispatch concurrency groups for the four long-running V1 qualification workflows while retaining cancellation of obsolete runs within the same event class. Add a hosted regression contract and trigger it when any of those workflow files change. This prevents required push evidence from being cancelled by a separate PR validation. Exact-head CI pending.
