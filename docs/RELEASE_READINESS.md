@@ -1,5 +1,13 @@
 # Vahedchi Version 1 release readiness
 
+## Live activation scope v2 — code added; hosted qualification pending
+
+The off-host scope contract now binds all production components and policies by independently held digest: release, runtime binary/manifest, renderer, proxy, service unit, TLS, host security, fresh store/schema, backup/recovery, intake/academic policy, migration and rollback. It rejects legacy v1, incomplete and substituted scopes. Four local Node test groups pass.
+
+**Release decision remains NOT APPROVED.** The validator returns `activationAllowed=false`. The real live runtime/store, production receiver, startup and ongoing revocation enforcement, host-specific identities, migration/backup/rollback acceptance, independent security/institutional/operator review, human license review and owner authorization remain outstanding. No production values or host actions are introduced by this change.
+
+
+
 ## Signed review-journal regressions wired into hosted CI — exact-head qualification pending
 
 The Runtime-only contract workflow now runs the three dedicated off-host review-journal suites on the pinned Node 26.15.0 runner: `tests/review-gates.test.cjs`, `tests/checkpoint-cli.test.cjs`, and `tests/review-status-matrix.test.cjs`. Their paths are also included in the pull-request trigger filter, so a change to any suite cannot silently skip this required gate. The existing CI command already runs the admission-preflight and workflow-concurrency contracts.
