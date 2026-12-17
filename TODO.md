@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**P0 #193 / VC-023:** Native scoped explicit calendar compiler, optional duration overrides, break union, exact templates, authenticated preview and Persian editor source; tests authored. Verify exact CI; complete hierarchical authorized settings, course/component category-specific timing, independent hard spacing, server-enforced preview/activation and durable drafts, legacy/default removal and downstream parity, full browser/encrypted recovery and dense workload. No scope deferral or automatic activation.
+
 **#189 runtime follow-up:** exact `92192a9` failed receiver acceptance (50165980892) and combined renderer startup (50165980614); independent receiver and renderer still expected the old 28-file payload. Corrected both to the exact 29-file runtime allowlist; fresh qualification pending. No weakened checks or production activation.
 
 **V1 regression:** qualify blank and partial exam metadata across existing outputs, including historical first edition with blank date/time, then later entry and immutable restore. Resolve #189 runtime-only inventory failure (required comparison dependency raises exact payload count to 29). **Post-V1 backlog, explicitly owner-deferred only:** [#190](https://github.com/mohammadrezamie/university-course-scheduler/issues/190) course-level exams, scoped exceptions, separate exam schedule; [#191](https://github.com/mohammadrezamie/university-course-scheduler/issues/191) optional building/room number and separate location schedule. Neither is a new V1 gate; all prior mandatory V1 scope remains.
