@@ -1,6 +1,6 @@
 # Roadmap — active work only
 
-**VC-019 #152/#153 print qualification:** [ ] Run `tests/scoped-dense-pdf-acceptance.cjs` in its dedicated hosted workflow; inspect synthetic education/student PDF pages, fix failures, repeat on the integrated exact head. Retain the separate private Word/Excel/print review, required branding, weekly-grid/dense fallback acceptance and authentication tests. No issue closure on fixture alone.
+**VC-019 #152/#153 print qualification:** [ ] Run `tests/scoped-dense-pdf-acceptance.cjs` in the separate print job of the existing combined runtime workflow; inspect synthetic education/student PDF pages, fix failures, repeat on the integrated exact head. Retain the separate private Word/Excel/print review, required branding, weekly-grid/dense fallback acceptance and authentication tests. No issue closure on fixture alone.
 
 ## V1 report priority (VC-019 direction, PR #156)
 
