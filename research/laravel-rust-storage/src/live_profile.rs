@@ -1,4 +1,4 @@
-//! Native inactive live-profile foundations; no CLI, listener or authorization.
+//! Native inactive live-profile foundations and fresh offline initialization; no CLI, listener or authorization.
 use crate::{Cipher, Encrypter};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -12,6 +12,7 @@ const MAX_SCOPE: usize = 16_384;
 const MAX_DB: usize = 8 * 1024 * 1024;
 const MAX_ENVELOPE: usize = 64 * 1024 * 1024;
 const MAX_RUNTIME_BINARY: u64 = 512 * 1024 * 1024;
+const LIVE_SCHEMA_VERSION: i64 = 1;
 const BACKUP_FORMAT: &str = "vahedchi-live-sqlite-v1";
 fn refused() -> io::Error { io::Error::other("live profile precondition failed") }
 fn require(valid: bool) -> io::Result<()> { if valid { Ok(()) } else { Err(refused()) } }
@@ -188,6 +189,130 @@ pub fn reserve_fresh_store(dir: &Path, scope: &MatchedScope) -> io::Result<()> {
     File::open(parent)?.sync_all()
 }
 
+// Offline application has one dedicated database connection and no routes,
+// HTTP listener, framework migration commands or automatic store creation.
+fn inactive_live_app(dir: &Path) -> laravel::Application {
+    let base = dir.to_owned();
+    laravel::Application::configure()
+        .replace_env(crate::Env::from_iter([("APP_ENV","local"),("APP_DEBUG","false")]))
+        .with_config(move |config, _| {
+            config.app.base_path = base.clone();
+            config.app.debug = false;
+            config.app.url = "https://vahedchi.ir".to_owned();
+            config.app.key = Some(Encrypter::generate_key(Cipher::Aes256Cbc));
+            config.database.default = "primary".into();
+            let mut connection = crate::ConnectionConfig::new("sqlite://live.sqlite?mode=rw&journal_mode=delete&synchronous=full&busy_timeout=5000")
+                .initialize("PRAGMA foreign_keys=ON");
+            connection.max_connections = 1;
+            config.database.connections.insert("primary".into(), connection);
+        }).create()
+}
+
+async fn schema_digest(tx: &mut laravel::db::Transaction<'_>) -> laravel::Result<String> {
+        let rows = tx.query("SELECT type AS object_type, name AS object_name, tbl_name AS table_name, COALESCE(sql, '') AS definition FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type COLLATE BINARY, name COLLATE BINARY LIMIT 4097").select().await?;
+        laravel::abort_unless(!rows.is_empty() && rows.len() <= 4096, 409)?;
+        let mut objects = Vec::with_capacity(rows.len());
+        let mut size = 0usize;
+        for row in rows {
+            let item = [row.try_get::<String>("object_type")?, row.try_get::<String>("object_name")?, row.try_get::<String>("table_name")?, row.try_get::<String>("definition")?];
+            size = size.saturating_add(item.iter().map(String::len).sum::<usize>());
+            laravel::abort_unless(size <= 4 * 1024 * 1024, 409)?;
+            objects.push(item);
+        }
+        let bytes = serde_json::to_vec(&objects).map_err(|_| refused())?;
+        Ok(digest(&bytes))
+}
+
+async fn create_live_schema(tx: &mut laravel::db::Transaction<'_>, store_id: &str) -> laravel::Result<String> {
+    laravel::abort_unless(nonzero_hex(store_id,32),409)?;
+    laravel::abort_unless(tx.query("PRAGMA application_id").scalar::<i64>().await?==Some(0)
+        && tx.query("PRAGMA user_version").scalar::<i64>().await?==Some(0)
+        && tx.query("PRAGMA foreign_keys").scalar::<i64>().await?==Some(1)
+        && tx.query("SELECT count(*) FROM sqlite_schema").scalar::<i64>().await?==Some(0),409)?;
+    crate::scoped_migrations::initialize_live_domain(tx).await?;
+    tx.query("CREATE TABLE live_store_identity (id INTEGER PRIMARY KEY CHECK(id=1), store_id TEXT NOT NULL UNIQUE CHECK(length(store_id)=32 AND store_id NOT GLOB '*[^0-9a-f]*')) STRICT").statement().await?;
+    tx.query("INSERT INTO live_store_identity(id,store_id) VALUES(1,?)").bind(store_id).insert().await?;
+    tx.query("CREATE TRIGGER live_store_identity_no_update BEFORE UPDATE ON live_store_identity BEGIN SELECT RAISE(ABORT,'immutable live store identity'); END").statement().await?;
+    tx.query("CREATE TRIGGER live_store_identity_no_delete BEFORE DELETE ON live_store_identity BEGIN SELECT RAISE(ABORT,'immutable live store identity'); END").statement().await?;
+    tx.query("PRAGMA application_id = 1447249996").statement().await?;
+    tx.query("PRAGMA user_version = 1").statement().await?;
+    let rows=tx.query("SELECT migration,batch FROM migrations ORDER BY migration").select().await?;
+    let names=rows.iter().map(|r|r.try_get::<String>("migration")).collect::<Result<Vec<_>,_>>()?;
+    laravel::abort_unless(names.iter().map(String::as_str).eq(crate::scoped_migrations::NAMES.iter().copied()),409)?;
+    for row in rows { laravel::abort_unless(row.try_get::<i64>("batch")?==1,409)?; }
+    for sql in ["SELECT count(*) FROM auth_accounts","SELECT count(*) FROM members","SELECT count(*) FROM auth_sessions","SELECT count(*) FROM scope_spaces","SELECT count(*) FROM scope_terms","SELECT count(*) FROM scope_files"] {
+        laravel::abort_unless(tx.query(sql).scalar::<i64>().await?==Some(0),409)?;
+    }
+    laravel::abort_unless(tx.query("PRAGMA application_id").scalar::<i64>().await?==Some(LIVE_APPLICATION_ID)
+        && tx.query("PRAGMA user_version").scalar::<i64>().await?==Some(LIVE_SCHEMA_VERSION)
+        && tx.query("PRAGMA quick_check").scalar::<String>().await?.as_deref()==Some("ok")
+        && tx.query("PRAGMA foreign_key_check").select_one().await?.is_none(),409)?;
+    schema_digest(tx).await
+}
+
+fn private_regular(path: &Path) -> io::Result<fs::Metadata> {
+    let metadata = fs::symlink_metadata(path)?;
+    require(metadata.is_file() && metadata.nlink()==1 && metadata.uid()==fs::metadata("/proc/self")?.uid()
+        && metadata.mode() & 0o7777==0o600)?;
+    Ok(metadata)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+struct InitializationReceipt<'a> {
+    schema: &'static str, store_id: &'a str, scope_sha256: &'a str,
+    store_schema_sha256: &'a str, schema_version: i64,
+    initialized: bool, activation_allowed: bool, official_publication: bool,
+}
+
+/// Create only a new, inactive live-domain store. The independently supplied
+/// scope binds the executable and exact schema digest. All domain migrations,
+/// journal entries and identity are in one transaction. Any failure consumes
+/// the reservation; no retry, implicit upgrade, or ready marker is permitted.
+/// Does not bootstrap credentials, expose a CLI, or authorize a listener.
+pub async fn initialize_fresh_inactive_store(dir: &Path, scope: &MatchedScope) -> laravel::Result<()> {
+    verify_running_binary(scope)?;
+    reserve_fresh_store(dir,scope)?;
+    let db_path=dir.join("live.sqlite");
+    let lock_path=dir.join("writer.lock");
+    let before=private_regular(&db_path)?;
+    require(before.len()==0)?;
+    let lock_metadata=private_regular(&lock_path)?;
+    let lock=OpenOptions::new().read(true).write(true).open(&lock_path)?;
+    let opened=lock.metadata()?;
+    require(opened.dev()==lock_metadata.dev() && opened.ino()==lock_metadata.ino())?;
+    lock.try_lock().map_err(io::Error::other)?;
+    let app=inactive_live_app(dir);
+    app.boot().await?;
+    let conn=crate::connection(&app).await?;
+    let result=conn.transaction(async |tx| {
+        let actual=create_live_schema(tx,scope.store_id()).await?;
+        laravel::abort_unless(actual==scope.scope.store_schema_sha256,409)?;
+        Ok(())
+    }).await;
+    if let Err(e)=result {conn.close().await;return Err(e);}
+    let verified=verify_live_store(&conn,scope).await;
+    conn.close().await;
+    drop(app);
+    verified?;
+    let after=private_regular(&db_path)?;
+    require(after.dev()==before.dev() && after.ino()==before.ino() && after.len()>100)?;
+    for name in ["live.sqlite-wal","live.sqlite-shm","live.sqlite-journal","scope.sqlite","candidate.marker","root-credential"] {
+        match fs::symlink_metadata(dir.join(name)) {
+            Err(e) if e.kind()==io::ErrorKind::NotFound => {},
+            _=>return Err(refused().into()),
+        }
+    }
+    File::open(&db_path)?.sync_all()?;
+    let receipt=InitializationReceipt {schema:"vahedchi-inactive-live-initialization-v1",store_id:scope.store_id(),scope_sha256:scope.scope_sha256(),
+        store_schema_sha256:&scope.scope.store_schema_sha256,schema_version:LIVE_SCHEMA_VERSION,initialized:true,activation_allowed:false,official_publication:false};
+    let mut bytes=serde_json::to_vec(&receipt).map_err(|_|refused())?;bytes.push(b'\n');
+    write_new(&dir.join("live-initialized.json"),&bytes)?;
+    File::open(dir)?.sync_all()?;
+    File::open(dir.parent().ok_or_else(refused)?)?.sync_all()?;
+    Ok(())
+}
+
 /// Validate the actual internal identity and schema in a single read transaction.
 /// This never initializes a store, migrates, grants authorization or opens a listener.
 /// Schema digest: UTF-8 compact JSON array of [type,name,table,sql] rows from
@@ -204,18 +329,7 @@ pub async fn verify_live_store(conn: &laravel::db::Connection, scope: &MatchedSc
         let id = rows[0].try_get::<i64>("id")?;
         let store_id = rows[0].try_get::<String>("store_id")?;
         laravel::abort_unless(id == 1 && store_id == scope.store_id(), 409)?;
-        let rows = tx.query("SELECT type AS object_type, name AS object_name, tbl_name AS table_name, COALESCE(sql, '') AS definition FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type COLLATE BINARY, name COLLATE BINARY LIMIT 4097").select().await?;
-        laravel::abort_unless(!rows.is_empty() && rows.len() <= 4096, 409)?;
-        let mut objects = Vec::with_capacity(rows.len());
-        let mut size = 0usize;
-        for row in rows {
-            let item = [row.try_get::<String>("object_type")?, row.try_get::<String>("object_name")?, row.try_get::<String>("table_name")?, row.try_get::<String>("definition")?];
-            size = size.saturating_add(item.iter().map(String::len).sum::<usize>());
-            laravel::abort_unless(size <= 4 * 1024 * 1024, 409)?;
-            objects.push(item);
-        }
-        let bytes = serde_json::to_vec(&objects).map_err(|_| refused())?;
-        laravel::abort_unless(digest(&bytes) == scope.scope.store_schema_sha256, 409)?;
+        laravel::abort_unless(schema_digest(tx).await? == scope.scope.store_schema_sha256, 409)?;
         Ok(())
     }).await
 }
@@ -425,6 +539,60 @@ mod tests {
         db.query("DROP TABLE unexpected_live_schema").statement().await?;
         verify_live_store(&db, &matched).await?;
         db.close().await;
+        Ok(())
+    }
+    #[tokio::test]
+    async fn fresh_inactive_live_initializer_is_atomic_and_separate() -> laravel::Result<()> {
+        // Derive the expected schema on a disposable offline fixture; in a
+        // deployment this must come from separately reviewed scope evidence.
+        let (raw, mut trusted)=fixture();
+        let mut spec: Scope=serde_json::from_slice(&raw).unwrap();
+        spec.runtime_binary_sha256=digest(&fs::read("/proc/self/exe")?);
+        trusted.runtime_binary_sha256=spec.runtime_binary_sha256.clone();
+        let parent=tempfile::tempdir()?;
+        fs::set_permissions(parent.path(),std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
+        let model=parent.path().join("schema-model");
+        let mut initial=serde_json::to_vec(&spec).unwrap();initial.push(10);
+        trusted.scope_sha256=digest(&initial);
+        let scope=validate_scope(&initial,&trusted)?;
+        reserve_fresh_store(&model,&scope)?;
+        let app=inactive_live_app(&model);app.boot().await?;
+        let conn=crate::connection(&app).await?;
+        let expected=conn.transaction(async |tx|create_live_schema(tx,scope.store_id()).await).await?;
+        conn.close().await;drop(app);
+        spec.store_schema_sha256=expected.clone();trusted.store_schema_sha256=expected;
+        let mut canonical=serde_json::to_vec(&spec).unwrap();canonical.push(10);trusted.scope_sha256=digest(&canonical);
+        let bound=validate_scope(&canonical,&trusted)?;
+        let dir=parent.path().join("fresh");
+        initialize_fresh_inactive_store(&dir,&bound).await?;
+        assert!(initialize_fresh_inactive_store(&dir,&bound).await.is_err());
+        let receipt: serde_json::Value=serde_json::from_slice(&fs::read(dir.join("live-initialized.json"))?).unwrap();
+        assert_eq!(receipt["activationAllowed"],json!(false));assert_eq!(receipt["officialPublication"],json!(false));assert_eq!(receipt["schemaVersion"],json!(1));
+        assert!(has_live_database_header(&fs::read(dir.join("live.sqlite"))?));
+        assert!(!dir.join("scope.sqlite").exists());assert!(!dir.join("root-credential").exists());
+        let app=inactive_live_app(&dir);app.boot().await?;
+        let conn=crate::connection(&app).await?;
+        verify_live_store(&conn,&bound).await?;
+        assert!(runtime::schema(&conn).await.is_err());
+        assert_eq!(conn.query("SELECT count(*) FROM migrations").scalar::<i64>().await?,Some(crate::scoped_migrations::NAMES.len() as i64));
+        assert_eq!(conn.query("SELECT count(*) FROM auth_accounts").scalar::<i64>().await?,Some(0));
+        assert!(conn.query("UPDATE live_store_identity SET store_id='ffffffffffffffffffffffffffffffff'").statement().await.is_err());
+        assert!(conn.query("DELETE FROM live_store_identity").statement().await.is_err());
+        conn.close().await;drop(app);
+        // Wrong expected schema must roll back every migration and marker,
+        // and the consumed reservation must never be reused.
+        spec.store_schema_sha256="9".repeat(64);trusted.store_schema_sha256=spec.store_schema_sha256.clone();
+        let mut wrong=serde_json::to_vec(&spec).unwrap();wrong.push(10);trusted.scope_sha256=digest(&wrong);
+        let denied=validate_scope(&wrong,&trusted)?;
+        let failed=parent.path().join("failed");
+        assert!(initialize_fresh_inactive_store(&failed,&denied).await.is_err());
+        assert!(!failed.join("live-initialized.json").exists());
+        assert!(initialize_fresh_inactive_store(&failed,&bound).await.is_err());
+        let app=inactive_live_app(&failed);app.boot().await?;
+        let conn=crate::connection(&app).await?;
+        assert_eq!(conn.query("SELECT count(*) FROM sqlite_schema").scalar::<i64>().await?,Some(0));
+        assert_eq!(conn.query("PRAGMA application_id").scalar::<i64>().await?,Some(0));
+        conn.close().await;drop(app);
         Ok(())
     }
     #[tokio::test]

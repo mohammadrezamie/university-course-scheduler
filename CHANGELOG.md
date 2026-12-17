@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — fresh inactive live-store initialization
+
+Added dedicated offline native live-store initialization using the existing deterministic migration registry, atomic journal and identity creation, exact bound schema/executable validation, rollback and inactive receipt. No listener, CLI, credentials or synthetic conversion. Native test source added; hosted qualification pending.
+
 ## Unreleased — suggested swap negative regression
 
 Add six mocked-client scenarios for bounded search, ranking, cancellation, no solution, stale/denied/malformed response and explicit apply. Direct isolated execution passed; exact hosted CI pending.

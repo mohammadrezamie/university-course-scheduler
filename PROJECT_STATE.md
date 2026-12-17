@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Inactive live-store initialization increment
+
+The existing #173 exact head `6976dfb8a96c630e9005587bceffd533b259fb6d` has successful combined runtime, dense PDF, client contract and visual/docs checks; native and optimized workflows were still running at inspection. Keep that branch stable. New successor implements a separate fresh-only offline live database initialization API: same deterministic 19 migration functions, one transaction including journal, immutable store ID, application/schema versions, empty-account checks, integrity and exact trusted schema fingerprint. Refuses wrong executable, existing directories and mismatched digest; failed reservation cannot be reused. Dedicated connection points only to `live.sqlite`; receipt explicitly denies activation/publication, no CLI, routes, credential bootstrap, deployment or real intake. Tests cover successful initial schema, reopen, synthetic rejection, immutable identity and rollback on wrong scope. Cargo unavailable locally; exact native CI required. Refs #105 #118 #119.
+
 ## Suggested swap client regression
 
 Six synthetic mocked-client modes exercised directly using the actual browser client source in the JavaScript tool isolate (JSON structuredClone shim, assertion adapter): ranking and eight-request cap, no feasible result, stale final scope, malformed revision acknowledgement, denied authorization, explicit apply. Native/browser CI remains mandatory. New test is hooked into the existing scoped-rule-client suite. The exact green #172 predecessor remains frozen; successor PR creation previously failed.

@@ -39,6 +39,16 @@ macro_rules! registry {
         $(#[path = $path] mod $module;)+
         pub(crate) const NAMES: &[&str] = &[$($name),+];
         const BUILD: u64 = fingerprint(&[$(($name, include_bytes!($path))),+]);
+        /// Fresh offline live-store transaction only. This is not an upgrade,
+        /// framework CLI migration, or synthetic-store conversion path.
+        pub(crate) async fn initialize_live_domain(tx: &mut db::Transaction<'_>) -> laravel::Result<()> {
+            tx.query("CREATE TABLE migrations (id INTEGER PRIMARY KEY, migration TEXT NOT NULL UNIQUE, batch INTEGER NOT NULL CHECK(batch>=1)) STRICT").statement().await?;
+            $(
+                $module::migrate(tx).await?;
+                tx.query("INSERT INTO migrations(migration,batch) VALUES (?,1)").bind($name).insert().await?;
+            )+
+            Ok(())
+        }
         pub(crate) fn load() -> db::Migrations {
             let migrations = vec![$({
                 fn apply<'a, 'b>(tx: &'a mut db::Transaction<'b>) -> db::__StepFuture<'a> {

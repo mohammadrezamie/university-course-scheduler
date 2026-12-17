@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Live-store implementation successor
+
+- [ ] Run exact native CI for fresh-only inactive live initialization (transactional schema/journal, scope binding, rollback, immutable identity, reopen and synthetic separation). Preserve in-flight #173 and green #172.
+- [ ] Independently review initial schema fingerprint, protected bootstrap, live startup and ongoing revocation enforcement, production renderer/proxy, safe upgrade/restore and controlled host rehearsal. No activation from inactive receipt.
+
 ## Swap client qualification
 
 - [x] Six mocked-client modes exercised against actual source in an isolated JavaScript harness; source added to existing test suite.

@@ -1,5 +1,9 @@
 # Runtime-only deployment contract
 
+## Fresh inactive live database initialization (native foundation)
+
+`initialize_fresh_inactive_store` is an offline library API, not an exposed command or host procedure. It requires a matched independently reviewed live scope and exact running binary, exclusively reserves a new private directory, uses a dedicated `live.sqlite` connection with rollback journal and FULL synchronous mode, applies all 19 deterministic domain migrations in one transaction, records the versioned journal and immutable identity, validates empty initial state and integrity, and compares the exact schema digest before committing. A second verification and file/directory fsync precede an exclusive `live-initialized.json` receipt; `activationAllowed=false` and `officialPublication=false`. A failed or partial reservation is not reusable. No synthetic DB conversion, automatic upgrade, bootstrap account, CLI, listener, service or host change. The initial schema digest must be independently derived/reviewed; the new source tests use disposable synthetic data. Native exact-head CI remains required; future live bootstrap/startup/revocation and backup/restore adapters remain blockers.
+
 ## Deterministic runtime-only transfer bundle (off-host)
 
 `scripts/scoped_runtime_bundle.py` packages only a previously verified private runtime projection, `runtime-receipt.json`, and required directories into a reproducible USTAR/GZIP archive. It requires the exact source commit, full source archive SHA-256 and independently retained receipt SHA-256; re-runs `verify_runtime` before and after; hashes every file while streaming and compares against the receipt; and refuses symlinks, changed files, wrong modes, extra/missing paths or an existing destination.

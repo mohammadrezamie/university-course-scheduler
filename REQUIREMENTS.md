@@ -1,5 +1,9 @@
 # Product requirements
 
+## Fresh inactive live store
+
+An independently reviewed scope must bind the exact executable and initial schema fingerprint before creating an exclusive private new live store. Use all deterministic approved domain migrations and a transactionally recorded journal, distinct application/schema IDs, immutable store ID, zero accounts/sessions/workspaces, integrity and foreign-key verification. Fail closed on existing/partial reservation, schema mismatch or unsafe path; never convert synthetic data. Inactive initialization receipt is not a startup permit; no credentials, routes, publication or activation are implied. Future approved bootstrap/startup/ongoing revocation remain separate.
+
 ## Suggested swap negative cases
 
 Require explicit tests for bounded scan, deterministic ranking, no feasible result, stale revision, malformed acknowledgement, authorization denial, cancellation and exact explicit apply. Mock evidence does not replace actual HTTPS or native acceptance.
