@@ -41,3 +41,8 @@ The scoped Persian browser editor reads the selected instructor's eligible and p
 ## Targeted time-repair increment
 
 The existing read-only edit preview now simulates the proposed replacement for one active session against all current commitments. The browser excludes recommendations that worsen any individual remaining/excess count or fixed ordinal match and prioritizes improvements within each bounded page. Existing scoped revisions, lock refusal, resource constraints and explicit confirmation remain. This is not a global repair solver; direct manual edits are still draft operations and review after refresh remains essential. Exact CI and actual fixed-slot HTTP/browser regression pending.
+
+
+## Continuous schedule review increment
+
+The first session response now includes a context-wide review of current teaching eligibility, availability, occupied minutes, physical overlaps and (when evidence is current) credit, direct-quality and cohort policy. Missing rules/limits or stale policy evidence are explicitly reported; the entire policy review is incomplete if any active evidence is stale. No automatic changes are made. The Persian UI displays affected sessions after normal refresh. Exact CI, further repair and recovery acceptance remain open.

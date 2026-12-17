@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — automatic current-schedule review
+
+Added context-wide read-only current teaching rule, workload, physical overlap and policy review on the first schedule page with localized affected-session warnings; incomplete evidence is explicit. Added synthetic HTTP assertion; exact CI pending.
+
 ## Unreleased — commitment-aware time repair
 
 Added read-only per-obligation impact to edit preview, filtered worsening time-move suggestions and ranked improving options; added regression for tradeoffs between obligations. No automatic application or production changes. Exact CI pending.

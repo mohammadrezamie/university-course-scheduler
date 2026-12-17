@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-020 continuous schedule review
+
+First session page now automatically recomputes context-wide current teacher eligibility, availability, occupied workload and physical overlaps, and reuses policy review for current credit/quality/cohort constraints where all policy evidence is current. Missing/stale evidence is explicitly incomplete, not valid. Persian UI displays affected sessions after ordinary reloads. Bounded to 1000 active sessions; no full multi-session repair, no final publication, exact CI pending.
+
 ## VC-020 targeted time-repair preview
 
 Existing revision-pinned single-session move validator now simulates exact commitment effects without writes, compares each obligation before/after, and excludes worsening moves from browser recommendations. Improvements rank first within each bounded page. Locked/unrelated sessions remain untouched; explicit confirmation and existing hard validation remain. Manual direct edits may still produce visibly invalid drafts. New synthetic delta regression; actual browser/HTTP and exact CI pending. No global repair or release claim.

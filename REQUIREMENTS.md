@@ -1,5 +1,9 @@
 # Product requirements
 
+## Continuous draft review
+
+Recompute current teaching rules and policy evidence on the first schedule response, across the entire context regardless of pagination. Flag affected session IDs and reasons; missing rules, unknown caps or stale policy evidence must not imply a valid schedule. Keep the existing write gates, locks and history unchanged.
+
 ## Commitment-aware repair options
 
 Single-session time-move previews expose per-obligation before/after counts and worsening/improvement. Recommendations must not worsen any existing commitment even if another improves; rank improvements ahead of neutral choices within the examined page. Existing revision/lock and hard constraints apply. Full multi-session repair, other mutation checks and final acceptance remain required.

@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## #168 automatic current-schedule review
+
+- [ ] Qualify context-wide review of current teaching rules, overlaps and policy evidence; actual browser warning and affected-session tests.
+- [ ] Complete targeted instructor/room and multi-session repair, academic shared-group semantics, upgrade and recovery qualification.
+
 ## #168 targeted repair increment
 
 - [ ] Qualify per-commitment time-move simulation, browser filtering and explicit apply; test fixed-slot loss and stale preview in actual HTTP.
