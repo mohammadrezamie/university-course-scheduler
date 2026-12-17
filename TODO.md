@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**Exact full integration checks:** 13/13 applicable main-target workflows passed on `81dbd25`; freeze this evidence. Print-only successor: verify the widened exam-date column and larger fully opaque partner marks via the dense A4 geometry/actual PDF checks and visual inspection. Do not treat this as closure of #152/#153. No scope reductions or deferrals; independent academic/security/license/Office/host/recovery and owner gates remain.
+
 **#168 recovery follow-up:** Added startup integrity guard and authenticated encrypted round-trip fixture for fractional classified course, flexible advisory range and hard lab quota; malformed bounds refusal. Verify actual exact-head Rust/HTTP/storage CI and independent real host recovery; no closure.
 
 **#168 quality tests:** Added two-of-three actual beam regression and eight-title composite workload regression, global advisory checks and additional provable contradiction warnings. Exact successor CI, full HTTP/browser, private academic and deployment acceptance remain required.
