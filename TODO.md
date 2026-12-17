@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#182 follow-up:** Fixed date wrapping and synchronized generated source bundles; dense PDF passed on intermediate `c931c67`, but pilot failed before bundle sync. Qualify final head, reconcile with #183/#185, retain actual artifact visual/private print/Office acceptance.
+
 **Exact full integration checks:** 13/13 applicable main-target workflows passed on `81dbd25`; freeze this evidence. Print-only successor: verify the widened exam-date column and larger fully opaque partner marks via the dense A4 geometry/actual PDF checks and visual inspection. Do not treat this as closure of #152/#153. No scope reductions or deferrals; independent academic/security/license/Office/host/recovery and owner gates remain.
 
 **#168 recovery follow-up:** Added startup integrity guard and authenticated encrypted round-trip fixture for fractional classified course, flexible advisory range and hard lab quota; malformed bounds refusal. Verify actual exact-head Rust/HTTP/storage CI and independent real host recovery; no closure.
