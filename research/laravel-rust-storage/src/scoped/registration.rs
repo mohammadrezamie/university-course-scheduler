@@ -4,7 +4,7 @@ use std::collections::{BTreeMap,BTreeSet};
 const MAX_FILES:usize=250;
 const MAX_CHECKPOINT_BYTES:usize=64*1024*1024;
 const MAX_TERM_BYTES:i64=512*1024*1024;
-#[derive(Clone,Debug,PartialEq,Eq,Deserialize,Serialize)]
+#[derive(Clone,Debug,PartialEq,Eq,Deserialize,Serialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Round{id:String,phase:String,label:String,date:Option<String>}
 #[derive(Deserialize,laravel::validation::Validate)]
@@ -145,4 +145,49 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
   laravel::abort_unless(m["files"].as_array().is_some_and(|files|files.iter().any(|f|f["file"]==input.file.as_str()&&f["digests"][input.audience.as_str()]==hash.as_str()&&f["fileRevision"]==b["fileRevision"]))&&b["space"]==input.space.as_str()&&b["term"]==input.term.as_str()&&b["file"]==input.file.as_str()&&b["audience"]==input.audience.as_str()&&b["publicationAllowed"]==false,409)?;
   Ok(json!({"manifest":m,"reviewDigest":mh,"snapshot":b,"snapshotDigest":hash,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
+}
+
+// Recovery validates the immutable chain, manifest membership and exact body hashes.
+// Load one body at a time; historical snapshots never become live schedules here.
+pub(super) async fn validate_persisted(tx:&mut db::Transaction<'_>)->laravel::Result<()>{
+ let plans=tx.query("SELECT space,term,revision,rounds FROM scoped_registration_plans ORDER BY space,term").select().await?;
+ for p in plans{
+  let space:String=p.try_get("space")?;let term:String=p.try_get("term")?;let pr:i64=p.try_get("revision")?;
+  let rounds:Vec<Round>=serde_json::from_str(&p.try_get::<String>("rounds")?)?;laravel::abort_unless(rounds_valid(&rounds),409)?;
+  let mut previous=0;let mut index=0;let mut edition=0;let mut bytes=0i64;let mut source=0;
+  loop{
+   let rows=tx.query("SELECT seq,round_id,round_index,edition,source_revision,term_revision,plan_revision,manifest,manifest_digest,actor FROM scoped_registration_editions WHERE space=? AND term=? AND seq>? ORDER BY seq LIMIT 20").bind(&space).bind(&term).bind(previous).select().await?;
+   if rows.is_empty(){break}
+   for row in rows{
+    let seq:i64=row.try_get("seq")?;let ri:i64=row.try_get("round_index")?;let ed:i64=row.try_get("edition")?;let rid:String=row.try_get("round_id")?;
+    let sr:i64=row.try_get("source_revision")?;let tr:i64=row.try_get("term_revision")?;let epr:i64=row.try_get("plan_revision")?;
+    let manifest:String=row.try_get("manifest")?;let mh:String=row.try_get("manifest_digest")?;let actor:String=row.try_get("actor")?;
+    laravel::abort_unless(seq==previous+1&&sr>source&&(1..=pr).contains(&epr)&&tr>0&&digest(&manifest)==mh,409)?;
+    let correction=previous>0&&ri==index;
+    laravel::abort_unless((previous==0&&ri==0&&ed==1)||(previous>0&&((correction&&ed==edition+1)||(ri==index+1&&ed==1))),409)?;
+    let round=rounds.get(ri as usize);laravel::abort_unless(round.is_some_and(|r|r.id==rid),409)?;
+    let m:Value=serde_json::from_str(&manifest)?;
+    laravel::abort_unless(m["schema"]=="registration-checkpoint-v1"&&m["space"]==space.as_str()&&m["term"]==term.as_str()&&m["seq"]==seq&&m["previous"]==previous&&m["roundIndex"]==ri&&m["edition"]==ed&&m["sourceRevision"]==sr&&m["termRevision"]==tr&&m["planRevision"]==epr&&m["correction"]==correction&&m["round"]==serde_json::to_value(round.expect("round"))?&&m["status"]=="internal-review-checkpoint"&&m["publicationAllowed"]==false,409)?;
+    let files=m["files"].as_array();laravel::abort_unless(files.is_some_and(|f|!f.is_empty()&&f.len()<=MAX_FILES),409)?;let files=files.expect("files");
+    let count=tx.query("SELECT count(*) FROM scoped_registration_snapshots WHERE space=? AND term=? AND seq=?").bind(&space).bind(&term).bind(seq).scalar::<i64>().await?;
+    laravel::abort_unless(count==Some((files.len()*2) as i64),409)?;
+    let mut seen=BTreeSet::new();let mut edition_bytes=0usize;
+    for f in files{
+     let file=f["file"].as_str();laravel::abort_unless(file.is_some_and(|id|!id.is_empty()&&seen.insert(id)),409)?;let file=file.expect("file");
+     for audience in ["education","student"]{
+      let row=tx.query("SELECT body,body_digest FROM scoped_registration_snapshots WHERE space=? AND term=? AND seq=? AND file=? AND audience=?").bind(&space).bind(&term).bind(seq).bind(file).bind(audience).select_one().await?;
+      laravel::abort_unless(row.is_some(),409)?;let row=row.expect("body");let body:String=row.try_get("body")?;let hash:String=row.try_get("body_digest")?;
+      edition_bytes+=body.len();laravel::abort_unless(edition_bytes<=MAX_CHECKPOINT_BYTES&&body.len()<=4*1024*1024&&digest(&body)==hash&&f["digests"][audience]==hash.as_str(),409)?;
+      let b:Value=serde_json::from_str(&body)?;
+      laravel::abort_unless(b["schema"]=="scoped-report-v1"&&b["space"]==space.as_str()&&b["term"]==term.as_str()&&b["file"]==file&&b["audience"]==audience&&b["revision"]==sr&&b["termRevision"]==tr&&b["fileRevision"]==f["fileRevision"]&&b["archived"]==false&&b["publicationAllowed"]==false,409)?;
+     }
+    }
+    bytes+=edition_bytes as i64;laravel::abort_unless(bytes<=MAX_TERM_BYTES,409)?;
+    let audit=tx.query("SELECT id FROM scope_events WHERE space=? AND term=? AND revision=? AND actor=? AND operation='captureRegistrationCheckpoint' AND json_extract(after_value,'$.seq')=? AND json_extract(after_value,'$.manifestDigest')=?").bind(&space).bind(&term).bind(sr+1).bind(&actor).bind(seq).bind(&mh).select_one().await?;
+    laravel::abort_unless(audit.is_some(),409)?;
+    previous=seq;index=ri;edition=ed;source=sr;
+   }
+  }
+ }
+ Ok(())
 }
