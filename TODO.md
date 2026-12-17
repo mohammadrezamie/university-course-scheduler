@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## Release blockers — generated output parity
+
+- [x] Synchronize `examples/pilot-demo.html` with the academic-scope student SVG header emitted by `src/export-files.js`; exact prior `npm test` passed on Node 22/26.
+- [ ] Fresh exact-head full CI must pass clean generated-artifact checks and all remaining V1 workflows. Actual host/recovery and independent academic acceptance remain separate release gates.
+
+
 ## Release blockers — student workbook identity
 
 - [x] Add the validated academic scope to the visible student XLSX worksheet and SVG header; PNG/PDF shell already renders it. Preserve the Vahedchi header mark and six partner footer marks, shift freeze/filter/print-title rows and add ZIP acceptance assertions.

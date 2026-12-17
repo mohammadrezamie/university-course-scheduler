@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — generated demo parity
+
+Synchronize the checked-in pilot demo with the student SVG academic-scope header. Exact previous Node 22/26 test suites passed; rerun generated-artifact parity and full candidate CI.
+
+
 ## Unreleased — student report identity header
 
 Expose the validated major/degree/track on the student workbook's printable worksheet and standalone SVG header, align frozen panes, filters and repeating print rows, preserve the seven branded marks, and strengthen synthetic workbook/ZIP assertions. First exact-head CI exposed the SVG omission; successor fixes it and requires fresh qualification.

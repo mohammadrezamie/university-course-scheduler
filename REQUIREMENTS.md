@@ -1,5 +1,10 @@
 # Product requirements
 
+## Generated output parity
+
+The committed demo and Apps Script artifacts must exactly match their respective build generators. Any source-level student export header change must be reflected in `examples/pilot-demo.html`; CI runs both generators and requires a clean diff. Do not publish a candidate with stale generated output.
+
+
 ## Student report identity requirements
 
 All student-facing output formats (XLSX, SVG/PNG and PDF) must display the academic identity available in the validated scoped projection: major, degree and track. The XLSX printable worksheet itself must display `رشته / مقطع / گرایش`; a hidden/removed metadata sheet is not sufficient. Keep the Vahedchi mark at the top and six muted partner marks in the footer, with bounded print range and repeated column headings.

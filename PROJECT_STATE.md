@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Generated demo bundle parity — release candidate
+
+The exact `485ec251c07b4a8d050dc2fbf2fcac9c859205de` CI completed the full `npm test` chain successfully on Node 22.24 and 26.15, including scoped export tests, storage checks, PDF authorization races and brand checks. `npm run build:demo` succeeded, but its required clean-tree parity check found the generated `examples/pilot-demo.html` copy had not received the source SVG academic-scope header. Updated the checked-in generated copy to match the source. This successor needs a fresh full CI run. It is not a test failure in the XLSX implementation; the previous SVG assertion was corrected in `485ec25`. No host activation or release.
+
+
 ## Exact-head CI correction — scope across every student visual
 
 The first #167 CI attempt on `8d9671c31952e498672e670a9ef11b1dea2b3acd` caught an SVG header assertion: the standalone SVG path also omitted `model.scope`, despite the PNG/PDF shell already showing it. Added the same validated scope line to the SVG header. Both Node 22.24 and 26.15 reached the scoped bridge test and failed at that assertion; preceding tests passed. New successor reruns all workflows from scratch. Do not mark XLSX/SVG acceptance complete until fresh exact-head CI is green.
