@@ -28,7 +28,7 @@ struct Config{
 }
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct Save{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,expected_policy_revision:i64,files:Vec<FileRevision>,policy:Config}
+struct Save{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,expected_policy_revision:i64,files:Vec<FileRevision>,policy:Config,#[serde(default)] review_digest:Option<String>,#[serde(default)] confirmed:bool}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Read{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64}
@@ -98,11 +98,16 @@ pub(super) async fn load(tx:&mut db::Transaction<'_>,space:&str,term:&str,contex
   Ok(Some(Policy::new(row.try_get("revision")?,config)))
  }else{Ok(None)}
 }
+// Bind the reviewed canonical proposal to its exact scoped revision and pins.
+fn review_digest(input:&Save,files:&BTreeMap<String,i64>)->laravel::Result<String>{
+ let canonical=json!({"schema":"teaching-policy-review-v1","space":input.space,"term":input.term,"context":input.context,"revision":input.expected_revision,"termRevision":input.expected_term_revision,"policyRevision":input.expected_policy_revision,"files":files,"policy":input.policy});
+ Ok(digest(&serde_json::to_string(&canonical)?))
+}
 // Same Save payload as the existing editor, but with generation and an empty
 // template array. Preview compiles a proposed policy, without creating a row.
 pub(super) async fn compile_preview(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let mut input:Save=request.parse()?;
- laravel::abort_unless(input.policy.templates.is_empty()&&input.policy.generation.is_some(),422)?;
+ laravel::abort_unless(input.policy.templates.is_empty()&&input.policy.generation.is_some()&&input.review_digest.is_none()&&!input.confirmed,422)?;
  let files=teaching::revisions(&input.files)?;let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
   let (_,_,rev)=access(tx,&token,&input.space).await?;
@@ -122,7 +127,8 @@ pub(super) async fn compile_preview(request:Request)->laravel::Result<Response>{
   input.policy.templates=generation::compile(input.policy.generation.as_ref().expect("checked"),input.policy.minutes_per_theory_credit,input.policy.minutes_per_practical_credit)?;
   validate(&input.policy)?;
   let blocked=tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0 LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).select_one().await?.is_some();
-  Ok(json!({"revision":rev,"termRevision":tr,"policyRevision":rr,"policy":input.policy,"activationBlocked":blocked,"publicationAllowed":false}))
+  let review=review_digest(&input,&files)?;
+  Ok(json!({"revision":rev,"termRevision":tr,"policyRevision":rr,"policy":input.policy,"reviewDigest":review,"activationBlocked":blocked,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
 }
 // Recovery checks every stored policy revision, not just the current template.
@@ -149,6 +155,13 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   let old=load(tx,&input.space,&input.term,&input.context).await?;let rr=old.as_ref().map_or(0,|p|p.revision);
   laravel::abort_unless(rr==input.expected_policy_revision&&rr<MAX_REV,409)?;
   laravel::abort_unless(old.as_ref().is_none_or(|p|p.config!=input.policy),422)?;
+  // Never let an older client silently erase a configured calendar. Changes
+  // to generated timing require explicit confirmation of the reviewed body.
+  laravel::abort_unless(old.as_ref().is_none_or(|p|p.config.generation.is_none()||input.policy.generation.is_some()),409)?;
+  let timing_changed=old.as_ref().is_none_or(|p|p.config.generation!=input.policy.generation||p.config.templates!=input.policy.templates||p.config.minutes_per_theory_credit!=input.policy.minutes_per_theory_credit||p.config.minutes_per_practical_credit!=input.policy.minutes_per_practical_credit);
+  if input.policy.generation.is_some()&&timing_changed{
+   laravel::abort_unless(input.confirmed&&input.review_digest.as_deref()==Some(review_digest(&input,&files)?.as_str()),409)?;
+  }
   // Never retroactively certify or silently reinterpret active historical drafts.
   laravel::abort_unless(tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0 LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).select_one().await?.is_none(),409)?;
   tx.query("INSERT INTO scoped_teaching_policies VALUES(?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&input.context).bind(rr+1).bind(serde_json::to_string(&input.policy)?).insert().await?;
@@ -311,6 +324,10 @@ async fn generated_policy_preview_is_scoped_read_only_and_exact()->laravel::Resu
  let mut invalid=body.clone();invalid["policy"]=preview["policy"].clone();invalid["policy"]["templates"][0]["endMinute"]=json!(686);
  post!(&root,"/scoped/v1/teaching/policy/save",invalid).assert_status(422);
  let mut save=body.clone();save["policy"]=preview["policy"].clone();
+ post!(&root,"/scoped/v1/teaching/policy/save",save.clone()).assert_status(409);
+ save["confirmed"]=json!(true);save["reviewDigest"]=json!("0".repeat(64));
+ post!(&root,"/scoped/v1/teaching/policy/save",save.clone()).assert_status(409);
+ save["reviewDigest"]=preview["reviewDigest"].clone();
  post!(&root,"/scoped/v1/teaching/policy/save",save.clone()).assert_ok();
  post!(&root,"/scoped/v1/teaching/policy/save",save).assert_status(409);
  let read=post!(&root,"/scoped/v1/teaching/policy/read",json!({"space":a,"term":t,"context":ctx,"expectedRevision":4,"expectedTermRevision":1}));read.assert_ok();assert_eq!(read.json()["record"]["policy"],preview["policy"]);
