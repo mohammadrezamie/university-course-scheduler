@@ -107,11 +107,11 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  }
  post!(&root,"/scoped/v1/teaching/session/change",json!({"space":a,"term":t,"context":cid,"id":cancelled,"expectedRevision":rev,"expectedTermRevision":1,"expectedSessionRevision":1,"files":pins(fr1,fr2),"operation":"cancel"})).assert_ok();rev+=1;fr1+=1;fr2+=1;
  let meta=|kind:&str,entity:Value,fields:Value,rev:i64,fr:i64,rr:i64|json!({"stamp":stamp(f1,rev,fr),"kind":kind,"entity":entity,"fields":fields,"expectedRecordRevision":rr});
- let header=json!({"major":"Engineering","degree":"Bachelor","track":"Systems","programCode":"0017","headName":"Synthetic Head"});
+ let header=json!({"major":"Engineering","degree":"Bachelor","track":"Systems","programCode":"0017","headName":"Synthetic Head","registrationCodeSeries":"00X-۰۱","registrationInstruction":"Synthetic series instruction"});
  post!(&other,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_status(404);
  post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
  post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_status(409);
- let group=json!({"notes":"Synthetic administrative note","examDate":"1405/10/20","examTime":"09:30","groupNumber":"007","equivalents":[{"file":f2,"course":cb,"type":"Theory","programCode":"0009"}]});
+ let group=json!({"notes":"Synthetic administrative note","examDate":"1405/10/20","examTime":"09:30","groupNumber":"007","registrationCodeSeries":"00Y","registrationInstruction":null,"equivalents":[{"file":f2,"course":cb,"type":"Theory","programCode":"0009"}]});
  let mut bad=group.clone();bad["examTime"]=json!("25:00");post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(422);
  let mut bad=group.clone();bad["equivalents"][0]["course"]=json!(ca);post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(404);
  post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),group,rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
@@ -137,7 +137,7 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  assert!(s["offerings"][0]["participants"][0].get("seats").is_none());
  for v in [&e,&s,&s2]{let text=serde_json::to_string(v)?;assert!(!text.contains("PRIVATE_")&&!text.contains(&cancelled));}
  assert!(!serde_json::to_string(&s)?.contains("Equivalent course"));
- assert_eq!(e["header"]["programCode"],"0017");assert_eq!(e["offerings"][0]["sessions"][0]["details"]["familyName"],"Synthetic Family");assert!(e["offerings"][0]["sessions"][1]["details"].is_null());assert_eq!(e["demand"][0]["details"]["capacity"],0);assert_eq!(s["offerings"][0]["groupNumber"],"007");assert!(s["header"].get("headName").is_none());assert!(s["offerings"][0].get("details").is_none());assert!(s["offerings"][0]["sessions"][0].get("details").is_none());assert!(!serde_json::to_string(&s)?.contains("Synthetic administrative note"));
+ assert_eq!(e["header"]["registrationCodeSeries"],"00X-۰۱");assert_eq!(e["offerings"][0]["details"]["registrationCodeSeries"],"00Y");assert!(s["header"].get("registrationCodeSeries").is_none());assert!(!serde_json::to_string(&s)?.contains("Synthetic series instruction"));assert_eq!(e["header"]["programCode"],"0017");assert_eq!(e["offerings"][0]["sessions"][0]["details"]["familyName"],"Synthetic Family");assert!(e["offerings"][0]["sessions"][1]["details"].is_null());assert_eq!(e["demand"][0]["details"]["capacity"],0);assert_eq!(s["offerings"][0]["groupNumber"],"007");assert!(s["header"].get("headName").is_none());assert!(s["offerings"][0].get("details").is_none());assert!(s["offerings"][0]["sessions"][0].get("details").is_none());assert!(!serde_json::to_string(&s)?.contains("Synthetic administrative note"));
  post!(&root,"/scoped/v1/term/archive",json!({"term":t,"expectedRevision":1})).assert_ok();
  let archived=post!(&root,"/scoped/v1/report/snapshot",req(f1,fr1,2,"student"));archived.assert_ok();assert_eq!(archived.json()["archived"],true);
  let mut archive_write=meta("header",Value::Null,header,rev,fr1,1);archive_write["stamp"]["expectedTermRevision"]=json!(2);post!(&root,"/scoped/v1/report/details/save",archive_write).assert_status(403);
