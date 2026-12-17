@@ -980,6 +980,14 @@
     received(v.publicationAllowed===false&&m.seq===seq&&/^[a-f0-9]{64}$/.test(v.reviewDigest)&&b?.schema==="scoped-report-v1"&&b.space===p.space&&b.term===p.term&&b.file===p.file&&b.audience===audience&&b.publicationAllowed===false&&b.revision===m.sourceRevision&&b.termRevision===m.termRevision&&m.files.some(f=>f.file===p.file&&f.fileRevision===b.fileRevision&&f.digests[audience]===v.snapshotDigest));
     return copy(v);
    }),
+   registrationCompare:(baselineSeq,seq,audience)=>run(async()=>{
+    const p=stamp();need(rev(baselineSeq)&&rev(seq)&&baselineSeq<seq&&["education","student"].includes(audience));
+    const v=await send("/scoped/v1/download/"+audience,{space:p.space,term:p.term,file:p.file,baselineSeq,seq,format:"changes"});
+    const baseline=checkedRegistrationManifest(v.baseline,p),target=checkedRegistrationManifest(v.target,p),d=v.delta;
+    received(v.schema==="registration-comparison-v1"&&v.publicationAllowed===false&&baseline.seq===baselineSeq&&target.seq===seq&&[baseline,target].every(m=>m.files.some(x=>x.file===p.file))&&d?.schema==="registration-delta-v1"&&d.space===p.space&&d.term===p.term&&d.file===p.file&&d.audience===audience&&d.baselineRevision===baseline.sourceRevision&&d.targetRevision===target.sourceRevision&&Array.isArray(d.changes)&&d.changes.length<=16002);
+    received(d.changes.every(x=>typeof x.id==="string"&&["header","offering","session","external","demand"].includes(x.kind)&&["added","removed","changed","moved"].includes(x.type)&&Array.isArray(x.changedFields)&&x.changedFields.every(k=>typeof k==="string")&&(x.before===null||typeof x.before==="object")&&(x.after===null||typeof x.after==="object")));
+    if(audience==="student")received(d.changes.every(x=>x.kind!=="demand"));return copy(v);
+   }),
    readReportDetail:(kind,entity)=>run(async()=>{
     reportDetail=null;const p=stamp();need(details&&["header","offering","session","pending"].includes(kind));
     let equivalents=[];
