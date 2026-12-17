@@ -45,7 +45,7 @@ impl PinnedInput {
 }
 #[derive(Clone,Copy,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(rename_all="kebab-case")]
-enum Action { Inspect, StageBackup, InspectRecovery }
+enum Action { Initialize, BootstrapRoot, Inspect, StageBackup, InspectRecovery }
 
 #[derive(Serialize,Deserialize)]
 #[serde(rename_all="camelCase",deny_unknown_fields)]
@@ -71,7 +71,7 @@ fn parse_request(raw:&[u8],scope_hash:&str)->io::Result<OperatorRequest> {
         require(absolute_path(path))?;
     }
     match request.action {
-        Action::Inspect=>require(request.store_dir.is_some() && request.destination.is_none()
+        Action::Initialize|Action::BootstrapRoot|Action::Inspect=>require(request.store_dir.is_some() && request.destination.is_none()
             && request.envelope.is_none() && request.envelope_sha256.is_none())?,
         Action::StageBackup=>require(request.store_dir.as_ref().zip(request.destination.as_ref())
             .is_some_and(|(a,b)|separate(a,b)) && request.envelope.is_none()
@@ -109,14 +109,28 @@ pub(crate) async fn run_offline()->io::Result<String> {
     verify_running_binary(&scope)?;
     let request=parse_request(&request_input.bytes,scope.scope_sha256())?;
     let guard=ManualActivationGuard::acquire(&scope)?;
-    let key_input=if request.action==Action::Inspect {None}else{Some(PinnedInput::load("backup.key",32)?)};
+    let key_input=if matches!(request.action,Action::StageBackup|Action::InspectRecovery) {Some(PinnedInput::load("backup.key",32)?)}else{None};
+    let root_input=if request.action==Action::BootstrapRoot {Some(PinnedInput::load("root-bootstrap.secret",64)?)}else{None};
     let check=||->io::Result<()>{
         scope_input.check()?;trusted_input.check()?;request_input.check()?;
         if let Some(key)=&key_input {key.check()?;}
+        if let Some(secret)=&root_input {secret.check()?;}
         guard.check(&scope)
     };
     check()?;
     let output=match request.action {
+        Action::Initialize=>{
+            initialize_fresh_inactive_store_inner(required_path(&request.store_dir)?,&scope,&check).await.map_err(|_|refused())?;
+            serde_json::to_string(&serde_json::json!({"schema":"vahedchi-live-offline-result-v1","action":"initialize","scopeSha256":scope.scope_sha256(),"activationAllowed":false,"officialPublication":false}))
+        },
+        Action::BootstrapRoot=>{
+            let raw=&root_input.as_ref().ok_or_else(refused)?.bytes;
+            let value=std::str::from_utf8(raw).map_err(|_|refused())?;
+            require(nonzero_hex(value,64))?;
+            let secret=laravel::hash::Password::from(value.to_owned());
+            bootstrap_inactive_live_root_inner(required_path(&request.store_dir)?,&scope,&secret,&check).await.map_err(|_|refused())?;
+            serde_json::to_string(&serde_json::json!({"schema":"vahedchi-live-offline-result-v1","action":"bootstrap-root","scopeSha256":scope.scope_sha256(),"activationAllowed":false,"officialPublication":false}))
+        },
         Action::Inspect=>{
             let receipt=inspect_live_startup(required_path(&request.store_dir)?,&scope).await.map_err(|_|refused())?;
             serde_json::to_string(&receipt)
@@ -150,6 +164,14 @@ mod tests {
     fn exact_request_and_action_shapes()->io::Result<()> {
         let mut r=request();let hash="a".repeat(64);
         assert!(parse_request(&receipt_bytes(&r)?,&hash).is_ok());
+        for action in [Action::Initialize,Action::BootstrapRoot] {
+            r.action=action;
+            assert!(parse_request(&receipt_bytes(&r)?,&hash).is_ok());
+            r.destination=Some("/private/extra".into());
+            assert!(parse_request(&receipt_bytes(&r)?,&hash).is_err());
+            r.destination=None;
+        }
+        r.action=Action::Inspect;
         assert!(parse_request(&receipt_bytes(&r)?,&"b".repeat(64)).is_err());
         let mut extra=receipt_bytes(&r)?;extra.push(b' ');
         assert!(parse_request(&extra,&hash).is_err());

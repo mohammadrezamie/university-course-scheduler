@@ -277,7 +277,12 @@ struct InitializationReceipt<'a> {
 /// the reservation; no retry, implicit upgrade, or ready marker is permitted.
 /// Does not bootstrap credentials, expose a CLI, or authorize a listener.
 pub async fn initialize_fresh_inactive_store(dir: &Path, scope: &MatchedScope) -> laravel::Result<()> {
+    initialize_fresh_inactive_store_inner(dir,scope,||Ok(())).await
+}
+async fn initialize_fresh_inactive_store_inner(dir:&Path,scope:&MatchedScope,mut check:impl FnMut()->io::Result<()>)->laravel::Result<()> {
+    check()?;
     verify_running_binary(scope)?;
+    check()?;
     reserve_fresh_store(dir,scope)?;
     let db_path=dir.join("live.sqlite");
     let lock_path=dir.join("writer.lock");
@@ -292,8 +297,10 @@ pub async fn initialize_fresh_inactive_store(dir: &Path, scope: &MatchedScope) -
     app.boot().await?;
     let conn=crate::connection(&app).await?;
     let result=conn.transaction(async |tx| {
+        check()?;
         let actual=create_live_schema(tx,scope.store_id()).await?;
         laravel::abort_unless(actual==scope.scope.store_schema_sha256,409)?;
+        check()?;
         Ok(())
     }).await;
     if let Err(e)=result {conn.close().await;return Err(e);}
@@ -313,9 +320,11 @@ pub async fn initialize_fresh_inactive_store(dir: &Path, scope: &MatchedScope) -
     let receipt=InitializationReceipt {schema:"vahedchi-inactive-live-initialization-v1",store_id:scope.store_id(),scope_sha256:scope.scope_sha256(),
         store_schema_sha256:&scope.scope.store_schema_sha256,schema_version:LIVE_SCHEMA_VERSION,initialized:true,activation_allowed:false,official_publication:false};
     let mut bytes=serde_json::to_vec(&receipt).map_err(|_|refused())?;bytes.push(b'\n');
+    check()?;
     write_new(&dir.join("live-initialized.json"),&bytes)?;
     File::open(dir)?.sync_all()?;
     File::open(dir.parent().ok_or_else(refused)?)?.sync_all()?;
+    check()?;
     Ok(())
 }
 
@@ -347,6 +356,10 @@ struct BootstrapReceipt<'a> {
 /// before calling. MatchedScope is not itself an authorization token.
 /// No CLI, HTTP route, session, plaintext credential file or startup permission.
 pub async fn bootstrap_inactive_live_root(dir: &Path, scope: &MatchedScope, secret: &laravel::hash::Password) -> laravel::Result<()> {
+    bootstrap_inactive_live_root_inner(dir,scope,secret,||Ok(())).await
+}
+async fn bootstrap_inactive_live_root_inner(dir:&Path,scope:&MatchedScope,secret:&laravel::hash::Password,mut check:impl FnMut()->io::Result<()>)->laravel::Result<()> {
+    check()?;
     require(nonzero_hex(secret.as_str(),64))?;
     verify_running_binary(scope)?;
     let meta=fs::symlink_metadata(dir)?;
@@ -389,9 +402,11 @@ pub async fn bootstrap_inactive_live_root(dir: &Path, scope: &MatchedScope, secr
             activation_allowed:false,official_publication:false};
         // Consume the attempt before any account write. A crash or failure
         // cannot be retried as a fresh bootstrap. Recovery is a separate gate.
+        check()?;
         write_new(&dir.join("live-root-bootstrap-attempt.json"),&receipt_bytes(&receipt)?)?;
         File::open(dir)?.sync_all()?;
         conn.transaction(async |tx| {
+            check()?;
             laravel::abort_unless(tx.query("PRAGMA application_id").scalar::<i64>().await?==Some(LIVE_APPLICATION_ID)
                 && tx.query("PRAGMA user_version").scalar::<i64>().await?==Some(LIVE_SCHEMA_VERSION)
                 && schema_digest(tx).await?==scope.scope.store_schema_sha256,409)?;
@@ -407,6 +422,7 @@ pub async fn bootstrap_inactive_live_root(dir: &Path, scope: &MatchedScope, secr
             tx.query("INSERT INTO members(id,token_digest,active) VALUES(?,?,1)").bind(&id).bind(hash.as_str()).insert().await?;
             tx.query("INSERT INTO auth_accounts(id,username,role,salt,generation) VALUES(?,'root','root',?,1)").bind(&id).bind(&salt).insert().await?;
             laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND a.username='root' AND a.generation=1 AND m.active=1").scalar::<i64>().await?==Some(1),409)?;
+            check()?;
             Ok(())
         }).await?;
         Ok::<_,laravel::Error>(receipt)
@@ -419,8 +435,10 @@ pub async fn bootstrap_inactive_live_root(dir: &Path, scope: &MatchedScope, secr
         match fs::symlink_metadata(dir.join(name)) {Err(e) if e.kind()==io::ErrorKind::NotFound=>{},_=>return Err(refused().into())}
     }
     File::open(&db_path)?.sync_all()?;
+    check()?;
     write_new(&dir.join("live-root-initialized.json"),&receipt_bytes(&receipt)?)?;
     File::open(dir)?.sync_all()?;
+    check()?;
     Ok(())
 }
 
@@ -1151,6 +1169,16 @@ mod tests {
         let mut canonical=serde_json::to_vec(&spec).unwrap();canonical.push(10);trusted.scope_sha256=digest(&canonical);
         let bound=validate_scope(&canonical,&trusted)?;
         let dir=parent.path().join("fresh");
+        let revoked_init=parent.path().join("revoked-init");
+        let mut checks=0;
+        assert!(initialize_fresh_inactive_store_inner(&revoked_init,&bound,||{checks+=1;require(checks<4)}).await.is_err());
+        assert!(revoked_init.join("live-reservation.json").is_file());
+        assert!(!revoked_init.join("live-initialized.json").exists());
+        assert!(initialize_fresh_inactive_store(&revoked_init,&bound).await.is_err());
+        let app=inactive_live_app(&revoked_init);app.boot().await?;
+        let conn=crate::connection(&app).await?;
+        assert_eq!(conn.query("SELECT count(*) FROM sqlite_schema").scalar::<i64>().await?,Some(0));
+        conn.close().await;drop(app);
         initialize_fresh_inactive_store(&dir,&bound).await?;
         assert!(initialize_fresh_inactive_store(&dir,&bound).await.is_err());
         let receipt: serde_json::Value=serde_json::from_slice(&fs::read(dir.join("live-initialized.json"))?).unwrap();
@@ -1180,6 +1208,17 @@ mod tests {
         assert!(bootstrap_inactive_live_root(&dir,&bound,&secret).await.is_err());
         drop(busy);
         assert!(!dir.join("live-root-bootstrap-attempt.json").exists());
+        let revoked_bootstrap=parent.path().join("revoked-bootstrap");
+        initialize_fresh_inactive_store(&revoked_bootstrap,&bound).await?;
+        let mut checks=0;
+        assert!(bootstrap_inactive_live_root_inner(&revoked_bootstrap,&bound,&secret,||{checks+=1;require(checks<4)}).await.is_err());
+        assert!(revoked_bootstrap.join("live-root-bootstrap-attempt.json").is_file());
+        assert!(!revoked_bootstrap.join("live-root-initialized.json").exists());
+        assert!(bootstrap_inactive_live_root(&revoked_bootstrap,&bound,&secret).await.is_err());
+        let app=inactive_live_app(&revoked_bootstrap);app.boot().await?;
+        let conn=crate::connection(&app).await?;
+        assert_eq!(conn.query("SELECT count(*) FROM auth_accounts").scalar::<i64>().await?,Some(0));
+        conn.close().await;drop(app);
         bootstrap_inactive_live_root(&dir,&bound,&secret).await?;
         assert!(bootstrap_inactive_live_root(&dir,&bound,&secret).await.is_err());
         let receipt:serde_json::Value=serde_json::from_slice(&fs::read(dir.join("live-root-initialized.json"))?).unwrap();
