@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Permit custody regression
+
+- [x] Implement content plus file-identity pin and byte-identical replacement regression source.
+- [ ] Run exact-head native and integrated qualification; reconcile with #178 and review before admission. No acceptance closure from source alone.
+
 ## Release critical path (no optional expansion)
 
 - [ ] Requalify #177 after E0373 inner route callback ownership fix. Previous native builds failed before HTTP tests; no success claim.

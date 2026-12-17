@@ -1,5 +1,9 @@
 # Runtime-only deployment contract
 
+## Permit custody identity
+
+A running instance pins the permit's stable device/inode, ownership, mode, link count, length, mtime and ctime as well as its digest. A byte-identical replacement is not accepted by the existing guard. Every read checks the metadata before open, on the opened descriptor, after reading and at the current path. Observed denial latches the HTTP request gate; a new instance requires independent operator custody. This does not provide continuous monitoring or undo in-flight commits.
+
 ## Guarded live HTTP library foundation
 
 The library listener binds only 127.0.0.1, requires exact independently controlled manual permit and verified stopped live store, retains exclusive writer lock through serving, uses rw-only live.sqlite with DELETE/FULL journaling and no migration registry, and retires existing sessions transactionally. Global middleware rechecks the pinned permit before and after handlers and latches observed revocation. Requests already executing may have committed; denying a later response does not undo them. The service must not be exposed via the CLI or host unit before protected adapter, renderer/proxy, recovery and independent approvals are qualified. Tests use disposable data and private in-process gate seam only. No actual host change.

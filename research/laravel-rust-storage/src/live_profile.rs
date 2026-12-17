@@ -555,7 +555,19 @@ fn validate_manual_permit(raw:&[u8],scope:&MatchedScope,now:u64)->io::Result<()>
         && permit.issued_at>0 && permit.issued_at<=now && now<permit.expires_at
         && permit.expires_at.saturating_sub(permit.issued_at)<=MAX_PERMIT_SECONDS)
 }
-fn read_protected_permit(path:&Path,uid:u32)->io::Result<Vec<u8>> {
+#[derive(Debug,PartialEq,Eq)]
+struct PermitIdentity {
+    dev:u64, ino:u64, uid:u32, gid:u32, mode:u32, nlink:u64, len:u64,
+    mtime:i64, mtime_nsec:i64, ctime:i64, ctime_nsec:i64,
+}
+impl PermitIdentity {
+    fn from_metadata(meta:&fs::Metadata)->Self {
+        Self{dev:meta.dev(),ino:meta.ino(),uid:meta.uid(),gid:meta.gid(),
+            mode:meta.mode(),nlink:meta.nlink(),len:meta.len(),mtime:meta.mtime(),
+            mtime_nsec:meta.mtime_nsec(),ctime:meta.ctime(),ctime_nsec:meta.ctime_nsec()}
+    }
+}
+fn read_protected_permit(path:&Path,uid:u32)->io::Result<(Vec<u8>,PermitIdentity)> {
     let before=fs::symlink_metadata(path)?;
     require(before.is_file() && before.nlink()==1 && before.uid()==uid
         && before.mode() & 0o7777==0o640 && before.len()>0 && before.len()<=MAX_PERMIT)?;
@@ -566,15 +578,14 @@ fn read_protected_permit(path:&Path,uid:u32)->io::Result<Vec<u8>> {
     (&mut file).take(MAX_PERMIT+1).read_to_end(&mut raw)?;
     let after=file.metadata()?;
     let current=fs::symlink_metadata(path)?;
-    require(raw.len() as u64==before.len() && after.len()==before.len()
-        && after.dev()==before.dev() && after.ino()==before.ino()
-        && after.uid()==before.uid() && after.mode()==before.mode() && after.nlink()==1
-        && after.mtime()==before.mtime() && after.mtime_nsec()==before.mtime_nsec()
-        && after.ctime()==before.ctime() && after.ctime_nsec()==before.ctime_nsec()
-        && current.dev()==after.dev() && current.ino()==after.ino())?;
-    Ok(raw)
+    let identity=PermitIdentity::from_metadata(&before);
+    require(raw.len() as u64==before.len()
+        && PermitIdentity::from_metadata(&opened)==identity
+        && PermitIdentity::from_metadata(&after)==identity
+        && PermitIdentity::from_metadata(&current)==identity)?;
+    Ok((raw,identity))
 }
-fn read_manual_permit()->io::Result<Vec<u8>> {
+fn read_manual_permit()->io::Result<(Vec<u8>,PermitIdentity)> {
     // A root process is not an acceptable runtime identity. The service UID
     // cannot replace the operator-owned approval or any ancestor directory.
     require(fs::metadata("/proc/self")?.uid()!=0)?;
@@ -590,22 +601,29 @@ fn unix_seconds()->io::Result<u64> {
     Ok(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|_|refused())?.as_secs())
 }
 
-/// Immutable pin; re-read the root-owned file on every authorization check.
+/// Immutable content and file-identity pin; re-read the root-owned file on every authorization check.
 /// Removal, replacement (even by another valid permit), expiry or withdrawal
 /// denies new operations. In-flight HTTP cancellation is not implemented here.
 pub struct ManualActivationGuard {
     permit_sha256:String,
+    identity:PermitIdentity,
 }
 impl ManualActivationGuard {
+    fn pin(raw:&[u8],identity:PermitIdentity,scope:&MatchedScope,now:u64)->io::Result<Self> {
+        validate_manual_permit(raw,scope,now)?;
+        Ok(Self{permit_sha256:digest(raw),identity})
+    }
+    fn check_snapshot(&self,raw:&[u8],identity:&PermitIdentity,scope:&MatchedScope,now:u64)->io::Result<()> {
+        require(identity==&self.identity && digest(raw)==self.permit_sha256)?;
+        validate_manual_permit(raw,scope,now)
+    }
     pub fn acquire(scope:&MatchedScope)->io::Result<Self> {
-        let raw=read_manual_permit()?;
-        validate_manual_permit(&raw,scope,unix_seconds()?)?;
-        Ok(Self{permit_sha256:digest(&raw)})
+        let (raw,identity)=read_manual_permit()?;
+        Self::pin(&raw,identity,scope,unix_seconds()?)
     }
     pub fn check(&self,scope:&MatchedScope)->io::Result<()> {
-        let raw=read_manual_permit()?;
-        require(digest(&raw)==self.permit_sha256)?;
-        validate_manual_permit(&raw,scope,unix_seconds()?)
+        let (raw,identity)=read_manual_permit()?;
+        self.check_snapshot(&raw,&identity,scope,unix_seconds()?)
     }
 }
 #[derive(Serialize)]
@@ -1100,7 +1118,25 @@ mod tests {
         let uid=fs::metadata("/proc/self")?.uid();
         assert!(read_protected_permit(&path,uid).is_err());
         fs::set_permissions(&path,std::os::unix::fs::PermissionsExt::from_mode(0o640))?;
-        assert_eq!(read_protected_permit(&path,uid)?,bytes);
+        let (read,identity)=read_protected_permit(&path,uid)?;
+        assert_eq!(read,bytes);
+        let guard=ManualActivationGuard::pin(&read,identity,&scope,150)?;
+        let (read,identity)=read_protected_permit(&path,uid)?;
+        guard.check_snapshot(&read,&identity,&scope,150)?;
+        assert!(guard.check_snapshot(&read,&identity,&scope,200).is_err());
+        // Replace the permit atomically with identical valid bytes and mode.
+        // The replacement is created before renaming, so it has a distinct inode.
+        let replacement=dir.path().join("replacement");
+        write_new(&replacement,&bytes)?;
+        fs::set_permissions(&replacement,std::os::unix::fs::PermissionsExt::from_mode(0o640))?;
+        fs::rename(&replacement,&path)?;
+        let (read,identity)=read_protected_permit(&path,uid)?;
+        assert_eq!(read,bytes);
+        validate_manual_permit(&read,&scope,150)?;
+        assert!(guard.check_snapshot(&read,&identity,&scope,150).is_err());
+        let fresh=ManualActivationGuard::pin(&read,identity,&scope,150)?;
+        let (read,identity)=read_protected_permit(&path,uid)?;
+        fresh.check_snapshot(&read,&identity,&scope,150)?;
         assert!(read_protected_permit(&path,uid^1).is_err());
         let link=dir.path().join("link");std::os::unix::fs::symlink(&path,&link)?;
         assert!(read_protected_permit(&link,uid).is_err());

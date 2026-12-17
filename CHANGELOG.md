@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — live permit custody hardening
+
+Pin the verified permit file identity and metadata along with its digest, deny byte-identical replacement in an existing guard, and add synthetic replacement/fresh-pin/expiry regression. Exact-head native qualification pending.
+
 ## Unreleased — static live routing callback correction
 
 Capture immutable live mode by value in Laravel's inner static routes callback (E0373). Preserve all routes and guards. Exact successor CI pending. Release-critical work remains protected operator, recovery, renderer/proxy and independent acceptance; no optional expansion.

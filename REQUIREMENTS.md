@@ -1,5 +1,9 @@
 # Product requirements
 
+## Live permit file identity
+
+The running guard must pin file identity and metadata in addition to canonical content digest; an atomically replaced byte-identical permit must not silently resume an existing instance. Metadata drift or observed withdrawal fails closed; fresh independently reviewed startup is required. This is not continuous monitoring or rollback of already committed requests.
+
 ## Guarded HTTP routing registration
 
 The live/synthetic selection is immutable application configuration and must be captured by value in the static route-registration callback. Keep the same route set, pre/post authorization middleware and exact mode-specific health response. Preserve manual-first VC-019 release scope; no optional 0.4 framework migration or full automatic CD as prerequisites.

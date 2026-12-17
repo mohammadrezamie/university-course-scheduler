@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Live permit identity hardening — pending exact-head qualification
+
+Stacked on #177 exact `1516cfa75d94d83b9a7527b1fe6ca39f62b9e28f` (four successful workflow runs). A digest-only pin could accept a byte-identical replacement between checks. Pin the stable device/inode, ownership, mode, link count, size and modification/change timestamps as well as the digest; require identical snapshots before/open/after/current. The synthetic regression replaces the permit atomically with identical valid bytes and verifies denial by the old guard, acceptance by a freshly acquired guard and expiry denial. Native CI and independent review pending. No merge, activation, publication or issue closure. Reconcile with parallel #178 without overwriting its recovery work.
+
 ## Guarded HTTP routing ownership correction and V1 critical path
 
 Exact #177 `2fb4ba43767aa3e10576cd342ed954097c80573a` passed docs, typed UI, browser contract, notices and dense PDF jobs, but all three native workflows failed with E0373: the inner routing callback borrowed the local `live` boolean although Laravel requires a static callback. Compiler diagnostic confirmed the precise location. Capture the boolean by value with `move`; preserve exact route graph, origin, middleware and authorization. No evidence of executed live HTTP tests on this predecessor. New exact CI pending. Previously qualified #176 f9989cd remains green. VC-019 release critical path: qualify live HTTP; wire protected operator entrypoint, live recovery and production renderer/proxy; consolidate exact tested candidate and manual runtime-only package; independently accept academic/print/device/security/notices and controlled host/recovery rehearsal; owner approval and release. No optional framework upgrade, speculative UI or automatic CD is required for V1. No date promise, main merge, deployment or issue closure.
