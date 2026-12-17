@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — print legibility follow-up
+
+- Widen the education PDF exam-date column while preserving the 15-column layout; enlarge six partner marks for PDF print and remove their partial opacity without changing source assets, XLSX or PNG. Add print-media A4 geometry assertions for date layout and all six partner marks. Exact predecessor full integration CI passed; successor CI and actual visual acceptance pending.
+
 ## Unreleased — teaching portfolio recovery safety
 
 - Validate persisted quota structure, explicit scoped identities and category metadata at startup/recovery; extend encrypted backup/restore regression source with authenticated portfolio creation/read, exact revisions and legitimate deficits. No live-data or release claim.
