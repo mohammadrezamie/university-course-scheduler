@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — full V1 integration reconciliation
+
+Reconcile the complete #166 source patch and restore the one missing historical upgrade evidence record without changing its scope. Close the superseded review lane while retaining all delivery issues and release gates.
+
+
 ## Unreleased — professional report and brand requirement reconciliation
 
 Restore the owner-directed student/education export-brand requirement and document why the older #159 workbook/test implementation is superseded by the current single-sheet, visible-scope and independently verified branded export path.

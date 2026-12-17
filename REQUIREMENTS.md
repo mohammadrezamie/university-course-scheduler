@@ -1,5 +1,10 @@
 # Product requirements
 
+## V1 integration and historical evidence requirements
+
+Before retiring an integration PR, compare its full patch, not only selected source files. Preserve all unique source/tests, exact decision register, evidence IDs and historical limitations. A superseding implementation may tighten runtime size/security or change interfaces, but must retain the user-facing capability and its acceptance tests. Duplicate PR closure is not delivery issue closure.
+
+
 ## Student and education export-brand requirements
 
 Honor the full owner clarification in [BRAND_DESIGN.md](BRAND_DESIGN.md): students receive XLSX, PNG and PDF with the exact product mark above and all six partner marks below, including dense/mobile/print; education receives editable single-sheet XLSX and directly downloadable PDF from the same authorized snapshot, with product mark mandatory and six partner marks optional only when clarity is preserved. Export-only partner treatment must preserve assets and rights.

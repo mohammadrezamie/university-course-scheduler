@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## Release blockers — integration reconciliation
+
+- [x] Reconcile all 123 files in #166 against #167; no unique source paths remain. Retain its review journal, notice evidence, runtime-only controls, teaching/optimizer/migration work and acceptance coverage; restore its exact missing historical evidence record.
+- [ ] Fresh exact-head CI, independent security/license/institutional review, actual host/receiver/recovery and owner go/no-go remain required.
+
+
 ## Release blockers — report and branding reconciliation
 
 - [x] Reconcile #159 report, branding and browser implementation with the current refactored single-sheet workbook, branded ZIP acceptance and current XLSX/PNG/PDF routes; restore the owner clarification in `docs/BRAND_DESIGN.md`. #159 is superseded as a review lane, not an issue-acceptance signal.

@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## PR #166 full reconciliation complete
+
+Compared its full 123-file patch against the main-target V1 candidate. It contributes no unique file paths. All added paths and the significant source/tests are retained: candidate preflight, notice collection and candidate texts, review journal, runtime-only release tooling, teaching/optimizer/migration policy, typed UI, rebuild/ELF checks, report/export routes, and browser/host fixtures. Historical decision records were all preserved; the one missing exact entry `vc019-offline-upgrade-162` is restored in `docs/EVIDENCE.json` with its original scope and limitations. Where the current implementation differs, the changes are intentional hardening: descriptor-pinned journal reads, a smaller headless-shell-only renderer inventory (5,000 entries/768 MiB), explicit runtime-only vs review-only promotion, and stronger branded XLSX/PNG/PDF acceptance. Third-party notice candidates, manifest, release schemas, renderer lock, and history packet match exactly. #166 is superseded as a review lane only; no issue closure, independent acceptance or release.
+
+
 ## Professional report PR reconciliation
 
 The remaining #159 professional-report lane was reviewed file-by-file against this full-stack candidate. Its branding assets, demo/App Script copies, browser client, UI, live profile, education renderer, scoped report client and current HTTP routes are present. The older workbook metadata-sheet/brand implementation and `verifyBrandedDownload` test were superseded by the single-sheet scoped workbook, visible student scope header, actual local PNG mark rasterization, and independent `verifyBrandedWorkbook` ZIP/drawing/relationship checks. Current combined HTTP and browser fixtures assert branded education/student XLSX, weekly/mobile PNG and both PDFs. Restored the one owner export-brand clarification to `docs/BRAND_DESIGN.md`. #159 may close as superseded only; no delivery issue or release acceptance.
