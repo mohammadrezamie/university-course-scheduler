@@ -1,5 +1,12 @@
 # Changelog
 
+## Deterministic runtime-only transfer bundle
+
+Add an off-host deterministic USTAR/GZIP builder for a previously verified private runtime projection. The builder revalidates the canonical receipt, source archive and commit identities, hashes every file while streaming, rejects source changes, symlinks, extra/missing files and wrong modes, and writes an exclusive mode-0600 bundle under a private mode-0700 parent. The archive contains only the runtime allowlist, receipt and required directories; compressed size is capped at 160 MiB.
+
+Add exact membership, deterministic output, no-overwrite and negative source-integrity tests to the runtime-only contract workflow. No transfer, server file, receiver, activation, service or symlink change. Candidate remains synthetic-only and publication-disabled; hosted exact-head CI pending.
+
+
 ## Raw GitHub artifact-byte verification — #119 / #154
 
 The isolated \`validation/v1-live-profile\` lane now verifies the bytes behind every selected exact-attempt qualification artifact, not only GitHub metadata. The off-host collector requests each artifact ZIP through the canonical API, accepts only a bounded HTTPS redirect to GitHub/Actions/Azure artifact hosts, never forwards the API token to the signed storage URL, streams SHA-256 without persisting archives, and matches both raw byte count and GitHub's \`sha256:\` digest. Per-artifact and aggregate download ceilings prevent unbounded transfer; the collector rechecks all workflow/run/artifact metadata and current \`main\` after the byte reads. Admission refuses missing byte proof, mismatched digest/size, duplicate artifact IDs, stale attempts and changed evidence.

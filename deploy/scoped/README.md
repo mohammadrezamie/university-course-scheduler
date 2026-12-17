@@ -1,5 +1,22 @@
 # Scoped ArvanCloud rehearsal
 
+## Off-host runtime-only transfer bundle
+
+After `scoped_release.py promote --runtime-only` has produced a private projection and `verify-runtime` has passed, create a deterministic transfer archive off-host:
+
+```sh
+python3 scripts/scoped_runtime_bundle.py /absolute/private/vahedchi-scoped-candidate \
+  --commit "$REVIEWED_COMMIT" \
+  --source-archive-sha256 "$REVIEWED_ARCHIVE_SHA" \
+  --receipt-sha256 "$TRUSTED_RUNTIME_RECEIPT_SHA" \
+  --destination /absolute/private-transfer/vahedchi-runtime.tar.gz
+```
+
+The destination parent must be a canonical builder-owned directory with mode 0700; the bundle is created exclusively with mode 0600. The command prints the transfer-bundle SHA-256. Independently retain that digest together with the source archive, receipt and commit identities.
+
+The archive contains only the verified runtime allowlist, its receipt and required directories. It is reproducible and capped at 160 MiB compressed. It is still synthetic-only and publication-disabled. This step does not upload or install the bundle; the authenticated receiver and inactive immutable installation are not yet implemented. Never run this builder on the production server.
+
+
 ## Ubuntu 24.04 renderer sandbox and runtime-size gate
 
 At exact code commit `69a834eae9fa4514d97887b74a1c0e1772f78bdf`, all five required qualification workflows passed: runtime/CD contract 49934847470, combined runtime 49934847594, renderer 49934847520, TLS proxy 49934847448, optimized workload/rebuild 49934847504. Independent Rust builds matched exactly: binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1` (41,206,440 bytes), draft archive SHA-256 `19816834a33c2d3d97a1cc82f9f1137dbfd40718ccdf7fdc905425fa3e3911ed`; comparison artifact 17062778561 says allMatch=true, zero differing ELF sections, syntheticOnly=true, publicationAllowed=false. Full-term synthetic workload: 205 files, 5 editors, 18 contexts, 210 sessions; 204 new sessions across 17 independent contexts, 204 courses/instructors and 34 rooms. Rust HTTP preview p95 40.97 ms, CPU 660 ms, peak RSS 39,680 KiB; Node HTTP p95 290.66 ms, CPU 3,851 ms, peak RSS 268,000 KiB. Measurement boundaries differ (long-lived Rust service vs fresh Node child); do not generalize as universal speedup. All 204 groups completed, measured quality minimum/mean 80 and spread 0. Encrypted backup restore verified; 40,214,552-byte envelope, backup 491 ms, verify 249 ms, restore 283 ms, exact report readback.

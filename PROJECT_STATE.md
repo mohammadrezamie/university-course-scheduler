@@ -1,5 +1,14 @@
 # Project state — current authoritative handoff
 
+## Deterministic runtime-only transfer bundle — implementation added
+
+Add `scripts/scoped_runtime_bundle.py` as an off-host packager for a previously verified private runtime projection. It first re-runs the canonical `verify_runtime` contract against the independently supplied source archive SHA-256, commit and receipt SHA-256; reads the receipt through a no-follow file descriptor; streams every allowlisted runtime file while hashing it against the receipt; checks file identity/size/timestamps before and after; and re-verifies the complete source tree after packaging.
+
+The output is a deterministic USTAR/GZIP archive containing only the runtime projection, its `runtime-receipt.json`, and required directories. It excludes source checkout metadata, documentation, tests, lockfiles, compiler/toolchains and build evidence. Output is created exclusively as mode 0600 under an operator-owned mode-0700 directory, bounded to 160 MiB compressed, fsynced and accompanied by its SHA-256 on stdout. The receipt still marks the candidate `syntheticOnly=true` and `publicationAllowed=false`.
+
+This is a transfer-package builder only. It does not upload, persist anything on a server, install a receiver, change a symlink, start a service, migrate a store or authorize activation. The authenticated receiver, immutable inactive installation, live runtime/store and rollback remain open. Exact-head hosted qualification for this change is pending.
+
+
 ## Raw GitHub artifact-byte verification — #119 / #154
 
 The isolated \`validation/v1-live-profile\` lane now verifies the bytes behind every selected exact-attempt qualification artifact, not only GitHub metadata. The off-host collector requests each artifact ZIP through the canonical API, accepts only a bounded HTTPS redirect to GitHub/Actions/Azure artifact hosts, never forwards the API token to the signed storage URL, streams SHA-256 without persisting archives, and matches both raw byte count and GitHub's \`sha256:\` digest. Per-artifact and aggregate download ceilings prevent unbounded transfer; the collector rechecks all workflow/run/artifact metadata and current \`main\` after the byte reads. Admission refuses missing byte proof, mismatched digest/size, duplicate artifact IDs, stale attempts and changed evidence.

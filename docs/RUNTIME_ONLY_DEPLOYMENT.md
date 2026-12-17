@@ -1,5 +1,22 @@
 # Runtime-only deployment contract
 
+## Deterministic runtime-only transfer bundle (off-host)
+
+`scripts/scoped_runtime_bundle.py` packages only a previously verified private runtime projection, `runtime-receipt.json`, and required directories into a reproducible USTAR/GZIP archive. It requires the exact source commit, full source archive SHA-256 and independently retained receipt SHA-256; re-runs `verify_runtime` before and after; hashes every file while streaming and compares against the receipt; and refuses symlinks, changed files, wrong modes, extra/missing paths or an existing destination.
+
+Run only on the disposable off-host builder. The output parent must be an existing canonical directory owned by the builder with mode 0700. The output is created exclusively with mode 0600, bounded to 160 MiB compressed, fsynced and its SHA-256 is printed:
+
+```sh
+python3 scripts/scoped_runtime_bundle.py /absolute/private/vahedchi-scoped-candidate \
+  --commit "$REVIEWED_COMMIT" \
+  --source-archive-sha256 "$REVIEWED_ARCHIVE_SHA" \
+  --receipt-sha256 "$TRUSTED_RUNTIME_RECEIPT_SHA" \
+  --destination /absolute/private-transfer/vahedchi-runtime.tar.gz
+```
+
+The archive contains only the allowlisted runtime files, receipt and required directories; no Git checkout, docs, tests, lockfiles, compiler or build tools. It remains `syntheticOnly=true` and `publicationAllowed=false`. This builder does not upload, persist, install or execute anything on a server. An authenticated receiver, inactive immutable installation, live runtime/store, atomic activation and rollback are still separate blockers.
+
+
 ## Ubuntu 24.04 renderer sandbox and runtime-size gate
 
 At exact code commit `69a834eae9fa4514d97887b74a1c0e1772f78bdf`, all five required qualification workflows passed: runtime/CD contract 49934847470, combined runtime 49934847594, renderer 49934847520, TLS proxy 49934847448, optimized workload/rebuild 49934847504. Independent Rust builds matched exactly: binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1` (41,206,440 bytes), draft archive SHA-256 `19816834a33c2d3d97a1cc82f9f1137dbfd40718ccdf7fdc905425fa3e3911ed`; comparison artifact 17062778561 says allMatch=true, zero differing ELF sections, syntheticOnly=true, publicationAllowed=false. Full-term synthetic workload: 205 files, 5 editors, 18 contexts, 210 sessions; 204 new sessions across 17 independent contexts, 204 courses/instructors and 34 rooms. Rust HTTP preview p95 40.97 ms, CPU 660 ms, peak RSS 39,680 KiB; Node HTTP p95 290.66 ms, CPU 3,851 ms, peak RSS 268,000 KiB. Measurement boundaries differ (long-lived Rust service vs fresh Node child); do not generalize as universal speedup. All 204 groups completed, measured quality minimum/mean 80 and spread 0. Encrypted backup restore verified; 40,214,552-byte envelope, backup 491 ms, verify 249 ms, restore 283 ms, exact report readback.

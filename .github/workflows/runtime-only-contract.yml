@@ -8,6 +8,8 @@ on:
     paths:
       - 'scripts/scoped_release.py'
       - 'scripts/scoped_candidate_preflight.py'
+      - 'scripts/scoped_runtime_bundle.py'
+      - 'tests/test_scoped_runtime_bundle.py'
       - 'scripts/live-activation-scope.cjs'
       - 'scripts/cd-admission-preflight.cjs'
       - 'scripts/cd-github-evidence.cjs'
@@ -35,4 +37,5 @@ jobs:
         with:
           node-version: '26.15.0'
       - run: python3 tests/runtime-only-promotion.py
+      - run: python3 tests/test_scoped_runtime_bundle.py
       - run: node --test tests/live-activation-scope.test.cjs tests/cd-admission-preflight.test.cjs tests/cd-github-evidence.test.cjs

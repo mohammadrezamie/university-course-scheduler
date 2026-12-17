@@ -1,5 +1,14 @@
 # Roadmap — active work only
 
+## Deterministic runtime-only transfer bundle — implementation added; hosted CI pending
+
+`scripts/scoped_runtime_bundle.py` packages only the previously verified 28-file runtime projection, its receipt and required directories into a reproducible USTAR/GZIP bundle. It rechecks commit/source-archive/receipt identities, streams each source file with no-follow semantics and receipt-bound SHA-256, verifies source metadata did not change, revalidates the full projection after packaging, and creates a 0600 output exclusively in a private 0700 directory. The compressed output is bounded to 160 MiB. No docs, tests, source checkout, lockfiles or toolchains enter the transfer bundle.
+
+The new regression checks deterministic output, exact file/directory membership and modes, exclusive output, wrong identities, changed trees, symlinks and missing files. The hosted runtime-only contract workflow now runs this test against the canonical `scoped_candidate_preflight.py`; exact-head CI is pending.
+
+Next: implement a minimal authenticated receiver that stages only into an inactive immutable candidate root with no-replace atomic rename and no current-symlink/service action. Keep the receiver separate from the runtime projection and do not deploy it to the shared host. Live runtime/store, approval enforcement and compatible rollback remain separate blockers.
+
+
 ## Raw GitHub artifact-byte verification — #119 / #154
 
 The isolated \`validation/v1-live-profile\` lane now verifies the bytes behind every selected exact-attempt qualification artifact, not only GitHub metadata. The off-host collector requests each artifact ZIP through the canonical API, accepts only a bounded HTTPS redirect to GitHub/Actions/Azure artifact hosts, never forwards the API token to the signed storage URL, streams SHA-256 without persisting archives, and matches both raw byte count and GitHub's \`sha256:\` digest. Per-artifact and aggregate download ceilings prevent unbounded transfer; the collector rechecks all workflow/run/artifact metadata and current \`main\` after the byte reads. Admission refuses missing byte proof, mismatched digest/size, duplicate artifact IDs, stale attempts and changed evidence.
