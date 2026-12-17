@@ -327,7 +327,7 @@
   }
   async function previewTargets(requested,indices){
    preview=null;const at=fullContext(),pins=fullPins();need(details.policy&&Array.isArray(requested)&&requested.length>=1&&requested.length<=12);
-   need(new Set(requested.map(t=>t.offering)).size===requested.length&&requested.every(t=>typeof t.offering==="string"&&Number.isSafeInteger(t.newGroups)&&t.newGroups>=0&&t.newGroups<=12));
+   need(new Set(requested.map(t=>t.offering)).size===requested.length&&requested.every(t=>typeof t.offering==="string"&&Number.isSafeInteger(t.newGroups)&&t.newGroups>=0&&t.newGroups<=12&&(t.autoDemand===undefined||typeof t.autoDemand==="boolean")&&(!t.autoDemand||requested.length===1&&t.newGroups>0)));
    const targets=[];
    for(const t of requested){
     const picked=batchPicks.find(x=>x.id===t.offering);
@@ -338,7 +338,7 @@
     need(o.components.length>0,"Configure delivery components first");targets.push({...t,files:ids});
    }
    const slots=policySlots(indices);
-   const plan={...at,files:pins,targets:requested.map(({offering,newGroups})=>({offering,newGroups})),slots};
+   const plan={...at,files:pins,targets:requested.map(({offering,newGroups,autoDemand})=>({offering,newGroups,...(autoDemand?{autoDemand:true}:{})})),slots};
    const value=pinned(await api("plan/preview",plan),plan);received(value.publicationAllowed===false&&Array.isArray(value.proposals));
    for(const candidate of value.proposals){received(typeof candidate.proposal==="string"&&Array.isArray(candidate.assignments));if(candidate.assignments.length)planDeltas(pins,targets,candidate.assignments);}
    preview={plan,value,targets};return copy(value);
@@ -888,7 +888,7 @@
    }),
    editSession:(id,instructor,room,day,start,end)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&!x.locked);await getOffering(x.offering);const input=sessionInput(x.offering,x.component,instructor,room,slot(day,start,end),x);return adoptMany(await api("teaching/session/edit",{id,expectedSessionRevision:x.revision,session:input}),input.files);}),
    changeSession:(id,operation)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&["lock","unlock","cancel"].includes(operation));const o=await getOffering(x.offering),pins=contextPins([x.instructorFile,...o.participants.map(p=>p.file)]);return adoptMany(await api("teaching/session/change",{...base(),context:details.context.id,files:pins,id,expectedSessionRevision:x.revision,operation}),pins);}),
-   previewPlan:(offering,newGroups,indices)=>run(()=>previewTargets([{offering,newGroups}],indices)),
+   previewPlan:(offering,newGroups,indices,autoDemand=false)=>run(()=>previewTargets([{offering,newGroups,...(autoDemand?{autoDemand:true}:{})}],indices)),
    batchOfferings:(sourceFile,next=false)=>run(async()=>{
     const pin=fullPins().find(x=>x.file===sourceFile);
     need(pin);
