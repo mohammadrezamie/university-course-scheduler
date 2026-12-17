@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — exact 0.4.0 comparison and supply-chain probe
+
+Initial 0.4.0 synthetic compatibility passed. Verified actual lock artifact and pinned its manifest/lock fingerprints. Added sequential same-run optimized workload comparison with objective parity, exact binary identity, latency/CPU/RSS and recovery metrics, plus candidate-only RustSec and license inventory. Runtime and release gate unchanged; fresh CI pending.
+
+## Unreleased — optional Laravel Rust 0.4.0 research probe
+
+Added an isolated read-only-permission CI lane that resolves 0.4.0 in the runner and qualifies native, authenticated process and recovery journeys using synthetic data. Keeps committed 0.3.0 manifest, lock, runtime and release gates unchanged. Candidate evidence pending; no upgrade or deployment claim.
+
 ## Unreleased — integrate repair and PDF race coverage
 
 Reconciled four exact #169 source/specification blobs and #164 controlled PDF authorization race regression. Root-rotation fixture observes persistent quota headroom read-only and waits for natural expiry only if necessary; no runtime security change. #169 passed four exact workflows; #170 predecessor optimized lane b failed at HTTP 429. Fresh integrated evidence pending.

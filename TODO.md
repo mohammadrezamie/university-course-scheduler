@@ -1,5 +1,14 @@
 # Roadmap — active work only
 
+## 0.4.0 optimized and dependency follow-up
+
+- [x] Verify initial synthetic compatibility and independently validate artifact hashes and reversible lock diff (975823f, runs 50087016670/50087015690).
+- [ ] Qualify exact pinned candidate optimized comparison and RustSec/declared licenses. Review resource impact and changed crypto dependencies, then decide whether to promote a committed lock or defer without blocking V1. #172 remains separate.
+
+## Optional 0.4.0 compatibility probe (non-blocking)
+
+- [ ] Resolve exact candidate lock, run unchanged native and real synthetic process/recovery tests; inspect all failures and dependency changes. Preserve current V1 lane; promote only after exact committed lock, updated reviewed fingerprints, independent security/license evidence and optimized resource comparisons. If not quickly feasible, defer the upgrade instead of delaying V1.
+
 ## Integrated qualification continuation
 
 - [ ] Qualify exact combined candidate with #169 batch transactions and #164 PDF race checks registered in npm test; repeat both optimized builds and root recovery assertions with the unmodified persistent rate limiter. Preserve #169 green predecessor and #161 print lane; complete browser batch UI, real print and academic acceptance before closure.
