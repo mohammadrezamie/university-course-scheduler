@@ -1,5 +1,10 @@
 # Product requirements
 
+## Protected live renderer
+
+Explicit live entrypoint only, with fixed root-owned non-writable-ancestor inputs, independently trusted scope and matching current permit/review evidence. Bind exact runtime receipt and renderer manifest digests and verify mapped tree files and directories before use. Pin metadata and refuse on changes or expiry. Fixed loopback ports, sandboxed Chromium, no database/key access by design of the forthcoming service isolation. Maintain separate synthetic entrypoint and revision-pinned authenticated report boundary. Root custody and synthetic inventories do not establish production approval.
+
+
 ## Protected live loopback dispatcher
 
 Require explicit `live-serve`, no extra arguments or synthetic mode flag, independently retained exact scope and trusted identities, fixed root-controlled serving request and review evidence whose digest matches the current permit. Bind the fixed loopback port, private stopped store and exact binary. Recheck pinned root inputs and permit on every guarded HTTP request, including startup session retirement; latch observed withdrawal. No public exposure, no automatic approval and no cancellation of already committed data. Actual host, renderer, proxy, independent review and recovery remain gates.

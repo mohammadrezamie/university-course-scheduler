@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — protected live renderer entrypoint
+
+Wire an explicit guarded live renderer startup using root-protected scope and evidence, exact runtime/renderer inventories, bounded byte and metadata verification, loopback-only sandboxed rendering, and fail-closed custody. Add negative request tests; keep synthetic startup separate. Exact successor CI pending; no host deployment.
+
+
 ## Unreleased — protected live loopback service dispatcher
 
 Add fixed root-controlled serving request and permit-bound review evidence, exact binary/scope and pinned custody checks through session retirement and HTTP authorization. Fixed loopback port, no public proxy activation. Negative request tests added; exact native qualification pending.

@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## Live renderer integration successor
+
+- [x] Connect protected live entrypoint to reviewed scope/permit, pinned mapped runtime and renderer inventory, and live report handler; add request denial test source.
+- [ ] Run exact Node and integrated process qualification, including mapped-tree negative cases, live receiver and isolated host units/proxy; verify independent off-host recovery and acceptance. Preserve ongoing #179 qualification before advancing its branch.
+
+
 ## Guarded loopback service successor
 
 - [x] Add protected live-serve dispatch and request/evidence binding, share pinned authorization across startup and HTTP gate, add negative request regression source.
