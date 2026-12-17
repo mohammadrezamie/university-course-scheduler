@@ -6,6 +6,7 @@ mod offering_review;
 mod components;
 mod teaching;
 mod commitments;
+mod choices;
 mod policy;
 mod optimizer;
 mod lifecycle;
@@ -381,6 +382,8 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
             route.post("/scoped/v1/teaching/rules/read",teaching::read_rules);
             route.post("/scoped/v1/teaching/commitments/read",commitments::read);
             route.post("/scoped/v1/teaching/commitments/save",commitments::save);
+            route.post("/scoped/v1/teaching/choices/read",choices::read);
+            route.post("/scoped/v1/teaching/choices/save",choices::save);
             route.post("/scoped/v1/teaching/rules/change",teaching::change_rules);
             route.post("/scoped/v1/teaching/policy/save",policy::save);
             route.post("/scoped/v1/teaching/policy/read",policy::read);

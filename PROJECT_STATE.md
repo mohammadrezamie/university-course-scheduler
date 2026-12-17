@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**#168 flexible teaching choice — isolated draft source increment:** Added optional distinct-course minimum/maximum and independent physical-group maximum, context-scoped revisioned read/save endpoints, additive migration and bounded planner integration. Source only: compile/CI, manual and repair validation, advisory preferences, authenticated UI, candidate discovery diagnostics, commitment contradictions, migration/recovery and end-to-end acceptance remain pending. No closure, merge or release claim.
+
 ## Combined report fixture correction — current student sheet contract
 
 The exact `a695d2a23ae9413b46a94a83b8c49129972707c6` combined runtime fixture correctly generated the new student XLSX scope row, but its older assertion still expected the table filter at row 4. Updated the real gateway/download fixture to require filter row 5, frozen pane at row 6 and visible Engineering/Bachelor/Systems scope. The combined run otherwise reached the exact XLSX assertion; new exact-head CI must rerun the full combined, optimized, browser and deployment contracts.

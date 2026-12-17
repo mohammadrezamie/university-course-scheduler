@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — flexible teaching choice (#168)
+
+- Draft backend source: optional distinct-course bounds and independent physical-group maximum, scoped audited revisioned storage, additive migration, and bounded automatic planner count/penalty and review. Manual enforcement, UI, advisory preferences, migration/recovery and CI pending; not release-ready.
+
 ## Unreleased — combined report fixture
 
 Update the authenticated combined report fixture for the visible student academic scope header and shifted XLSX filter/freeze rows.

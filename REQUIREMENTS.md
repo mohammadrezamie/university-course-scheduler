@@ -1,5 +1,7 @@
 # Product requirements
 
+**#168 flexible teaching choice:** In V1 allow an instructor to declare many eligible courses and availability while the planner selects at most N, exactly N, or a confirmed range of distinct stable course identities. A physical group cap is separate from course count, credit and time limits. Unset constraints are nonbinding; do not infer equivalence or double-count repeated meetings. Explicit shared academic participations count separately until a reviewed equivalence policy exists. Confirmed lower bounds must not silently become preferences. Preserve authorization, revisions, audit, migration and recovery; manual/automatic/repair and UI must enforce or explicitly diagnose conflicts.
+
 ## Appointment resolution and ranking requirement
 
 Automatic proposals must distinguish faculty, visiting and assistant explicitly. Faculty is the higher discretionary tier; visiting and assistant share the next tier, with comparable course rating used within each tier. Missing rating must never be fabricated or create an advantage. `unknown` appointment is unresolved and must not be automatically assigned; expose a diagnostic and require authorized correction before it becomes a candidate.

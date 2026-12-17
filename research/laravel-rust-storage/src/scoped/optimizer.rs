@@ -28,7 +28,7 @@ struct Candidate{target:usize,part:usize,instructor_file:String,instructor:Strin
 struct Occupied{offering:String,instructor:String,room:String,slot:Slot,courses:Vec<Course>,quality:Vec<Option<i64>>}
 #[derive(Clone,Default)]
 struct Node{chosen:Vec<Candidate>,soft_conflicts:i64}
-struct Search{targets:Vec<Target>,base:Vec<Occupied>,proposals:Vec<Node>,quality_enabled:bool,pruned:bool,expansions:usize,diagnostics:Vec<Value>,commitment_review:Vec<Value>}
+struct Search{targets:Vec<Target>,base:Vec<Occupied>,proposals:Vec<Node>,quality_enabled:bool,pruned:bool,expansions:usize,diagnostics:Vec<Value>,commitment_review:Vec<Value>,choice_review:Vec<Value>}
 fn overlap(a:&Slot,b:&Slot)->bool{a.day==b.day&&a.start_minute<b.end_minute&&b.start_minute<a.end_minute}
 fn duration(s:&Slot)->i64{s.end_minute-s.start_minute}
 fn valid_slot(s:&Slot)->bool{(0..=6).contains(&s.day)&&(0..1440).contains(&s.start_minute)&&(1..=1440).contains(&s.end_minute)&&s.start_minute<s.end_minute}
@@ -239,8 +239,25 @@ fn commitment_repair_cannot_trade_one_broken_promise_for_another(){
 fn faculty_assignments(n:&Node,teachers:&BTreeMap<String,Teacher>)->usize{
  n.chosen.iter().filter(|c|teachers.get(&c.instructor).is_some_and(|t|t.faculty)).count()
 }
-fn trim(nodes:&mut Vec<Node>,targets:&[Target],base:&[Occupied],teachers:&BTreeMap<String,Teacher>,quality:bool,pruned:&mut bool,commitments:&[Commitment]){
- nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,base,quality);let (excess,deficit)=commitment_penalty(n,targets,base,commitments);std::cmp::Reverse((-(excess as i64),-(deficit as i64),m[0],m[1],faculty_assignments(n,teachers),-n.soft_conflicts,m[2],m[3],m[4]))});
+// Count stable academic identities and physical groups independently. Shared components
+// count each explicit participation; repeated sessions do not inflate either count.
+fn choice_counts(n:&Node,targets:&[Target],base:&[Occupied],teacher:&str)->(usize,usize){
+ let mut courses=BTreeSet::<Course>::new();let mut groups=BTreeSet::<GroupKey>::new();
+ for b in base.iter().filter(|b|b.instructor==teacher){courses.extend(b.courses.iter().cloned());groups.insert((false,b.offering.clone()));}
+ for c in n.chosen.iter().filter(|c|c.instructor==teacher){
+  let t=&targets[c.target];courses.extend(t.parts[c.part].courses.iter().cloned());
+  groups.insert(if t.new_group{(true,c.target.to_string())}else{(false,t.template.clone())});
+ }
+ (courses.len(),groups.len())
+}
+fn choice_penalty(n:&Node,targets:&[Target],base:&[Occupied],limits:&BTreeMap<String,choices::Limits>)->(usize,usize){
+ limits.iter().fold((0,0),|(e,d),(id,l)|{let (c,g)=choice_counts(n,targets,base,id);(e+l.excess(c,g),d+l.deficit(c))})
+}
+fn choice_review(n:&Node,targets:&[Target],base:&[Occupied],limits:&BTreeMap<String,choices::Limits>)->Vec<Value>{
+ limits.iter().map(|(id,l)|{let (c,g)=choice_counts(n,targets,base,id);json!({"instructor":id,"limits":l,"assignedCourses":c,"assignedGroups":g,"excess":l.excess(c,g),"deficit":l.deficit(c),"satisfied":l.excess(c,g)==0&&l.deficit(c)==0})}).collect()
+}
+fn trim(nodes:&mut Vec<Node>,targets:&[Target],base:&[Occupied],teachers:&BTreeMap<String,Teacher>,quality:bool,pruned:&mut bool,commitments:&[Commitment],limits:&BTreeMap<String,choices::Limits>){
+ nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,base,quality);let (excess,deficit)=commitment_penalty(n,targets,base,commitments);let (ce,cd)=choice_penalty(n,targets,base,limits);std::cmp::Reverse((-(excess as i64),-(ce as i64),-(deficit as i64),-(cd as i64),m[0],m[1],faculty_assignments(n,teachers),-n.soft_conflicts,m[2],m[3],m[4]))});
  if nodes.len()>WIDTH{*pruned=true;nodes.truncate(WIDTH);}
 }
 // Expose scarce courses before repeated parallel groups when quality is known.
@@ -256,7 +273,7 @@ fn target_order(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],quality:bool
  }
  order
 }
-fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<String,Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact],commitments:&[Commitment])->(Vec<Node>,bool,usize){
+fn beam_with_choices(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<String,Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact],commitments:&[Commitment],limits:&BTreeMap<String,choices::Limits>)->(Vec<Node>,bool,usize){
  let mut frontier=vec![Node::default()];let mut pruned=false;let mut expansions=0;
  let mut order=target_order(targets,candidates,quality);
  order.sort_by_key(|&i|!targets[i].courses.iter().any(|course|commitments.iter().any(|c|&c.course==course)));
@@ -280,19 +297,23 @@ fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<S
         timing["softCohortConflicts"]=json!(count);v.soft_conflicts+=count;
        }
       }
-      v.chosen.push(candidate);next.push(v);
+      v.chosen.push(candidate);
+      if let Some(l)=limits.get(&c.instructor){let (courses,groups)=choice_counts(&v,targets,base,&c.instructor);if l.excess(courses,groups)>0{continue}}
+      next.push(v);
      }
     }
    }
-   trim(&mut next,targets,base,teachers,quality,&mut pruned,commitments);
+   trim(&mut next,targets,base,teachers,quality,&mut pruned,commitments,limits);
    partial=next;
    if partial.is_empty(){break}
   }
-  frontier.extend(partial);trim(&mut frontier,targets,base,teachers,quality,&mut pruned,commitments);
+  frontier.extend(partial);trim(&mut frontier,targets,base,teachers,quality,&mut pruned,commitments,limits);
  }
- frontier.retain(|n|!n.chosen.is_empty()||!commitments.is_empty());frontier.truncate(3);
+ frontier.retain(|n|!n.chosen.is_empty()||!commitments.is_empty()||!limits.is_empty());frontier.truncate(3);
  (frontier,pruned,expansions)
 }
+#[cfg(test)]
+fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<String,Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact],commitments:&[Commitment])->(Vec<Node>,bool,usize){beam_with_choices(targets,candidates,teachers,base,quality,configured,facts,commitments,&BTreeMap::new())}
 async fn direct_scores(tx:&mut db::Transaction<'_>,space:&str,term:&str,file:&str,instructor:&str)->laravel::Result<BTreeMap<String,i64>>{
  let evals=tx.query("SELECT course,scores FROM scoped_manual_evaluations WHERE space=? AND term=? AND file=? AND instructor=? AND policy='research-manual-100-v1' ORDER BY course LIMIT 1001").bind(space).bind(term).bind(file).bind(instructor).select().await?;
  laravel::abort_unless(evals.len()<=1000,422)?;
@@ -503,17 +524,19 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
    "unknownRoomCapacity":room_count-rooms.len(),"unknownTimeLimit":rule_count-teachers.len(),
    "resourceBooking":false,"publicationAllowed":false});
   return Ok(Search{targets,base,proposals:Vec::new(),quality_enabled:false,pruned:false,
-   expansions:0,diagnostics:vec![result],commitment_review:Vec::new()});
+   expansions:0,diagnostics:vec![result],commitment_review:Vec::new(),choice_review:Vec::new()});
  }
  quality_enabled&=quality_relevant;
  let commitments=load_commitments(tx,&p.space,&p.term,&p.context).await?;
- let (mut proposals,pruned,expansions)=beam(&targets,&candidates,&teachers,&base,quality_enabled,configured.as_ref(),&facts,&commitments);
+ let limits=choices::load(tx,&p.space,&p.term,&p.context).await?;
+ let (mut proposals,pruned,expansions)=beam_with_choices(&targets,&candidates,&teachers,&base,quality_enabled,configured.as_ref(),&facts,&commitments,&limits);
  let empty=Node::default();
  let review=commitment_review(proposals.first().unwrap_or(&empty),&targets,&base,&commitments);
  // An unsatisfied commitment never becomes an applicable automatic proposal.
  // Bounded search failure is not proof of mathematical infeasibility.
- proposals.retain(|n|!n.chosen.is_empty()&&commitment_penalty(n,&targets,&base,&commitments)==(0,0));
- Ok(Search{targets,base,proposals,quality_enabled,pruned,expansions,diagnostics,commitment_review:review})
+ let choice_review=choice_review(proposals.first().unwrap_or(&empty),&targets,&base,&limits);
+ proposals.retain(|n|!n.chosen.is_empty()&&commitment_penalty(n,&targets,&base,&commitments)==(0,0)&&choice_penalty(n,&targets,&base,&limits)==(0,0));
+ Ok(Search{targets,base,proposals,quality_enabled,pruned,expansions,diagnostics,commitment_review:review,choice_review})
 }
 fn proposal_value(p:&Plan,s:&Search,n:&Node)->laravel::Result<Value>{
  let assigned=n.chosen.iter().map(|c|json!({"template":s.targets[c.target].template,"newGroup":s.targets[c.target].new_group,"sourceComponent":s.targets[c.target].parts[c.part].source,"coveragePending":s.targets[c.target].coverage_pending,"componentCount":s.targets[c.target].component_count,"componentPlanStatus":if s.targets[c.target].component_count==0{"missing"}else{"pending"},"institutionApproved":false,"assignment":c})).collect::<Vec<_>>();
@@ -533,7 +556,7 @@ pub(super) async fn preview(request:Request)->laravel::Result<Response>{
    let reason=if assigned{"scheduled-in-best-proposal"}else if d["reason"].is_string(){d["reason"].as_str().expect("reason")}else if best.is_some_and(|n|!clone_budget_available(i,n,&s.targets)){"demand-reserved-by-best-proposal"}else if s.pruned{"not-selected-bounded-search"}else{"not-selected-joint-constraints"};
    json!({"target":i,"assigned":assigned,"reason":reason})
   }).collect::<Vec<_>>();
-  Ok(json!({"commitments":s.commitment_review,"commitmentsSatisfied":s.commitment_review.iter().all(|c|c["satisfied"]==true),"commitmentSearchStatus":if s.commitment_review.iter().all(|c|c["satisfied"]==true){"satisfied"}else if s.pruned{"not-satisfied-bounded-search"}else{"not-satisfied-in-selected-targets"},"bestProposalOutcomes":outcomes,"diagnosticCountsAreStageLocal":true,"revision":p.expected_revision,"proposals":proposals,"targets":s.diagnostics,"qualityRankingEnabled":s.quality_enabled,"searchPruned":s.pruned,"expansions":s.expansions,"publicationAllowed":false,"syntheticOnly":true}))
+  Ok(json!({"teachingChoices":s.choice_review,"teachingChoicesSatisfied":s.choice_review.iter().all(|c|c["satisfied"]==true),"commitments":s.commitment_review,"commitmentsSatisfied":s.commitment_review.iter().all(|c|c["satisfied"]==true),"commitmentSearchStatus":if s.commitment_review.iter().all(|c|c["satisfied"]==true){"satisfied"}else if s.pruned{"not-satisfied-bounded-search"}else{"not-satisfied-in-selected-targets"},"bestProposalOutcomes":outcomes,"diagnosticCountsAreStageLocal":true,"revision":p.expected_revision,"proposals":proposals,"targets":s.diagnostics,"qualityRankingEnabled":s.quality_enabled,"searchPruned":s.pruned,"expansions":s.expansions,"publicationAllowed":false,"syntheticOnly":true}))
  }).await?;Ok(reply(v))
 }
 pub(super) async fn apply(request:Request)->laravel::Result<Response>{
@@ -1001,4 +1024,16 @@ fn three_confirmed_visiting_groups_precede_faculty_and_respect_fixed_time(){
  assert!(!plans.is_empty());
  assert!(plans.iter().all(|n|commitment_penalty(n,&targets,&[],&commitments)!=(0,0)));
  assert_eq!(commitment_review(&plans[0],&targets,&[],&commitments)[0]["remainingGroups"],1);
+}
+
+#[cfg(test)]
+#[test]
+fn flexible_choice_counts_distinct_courses_not_meetings_or_groups(){
+ let course=("f".to_owned(),"c1".to_owned());let other=("f".to_owned(),"c2".to_owned());
+ let occupied=|offering:&str,course:Course,start:i64|Occupied{offering:offering.into(),instructor:"t".into(),room:"r".into(),slot:Slot{day:0,start_minute:start,end_minute:start+30},courses:vec![course],quality:vec![None]};
+ let base=vec![occupied("g1",course.clone(),480),occupied("g1",course.clone(),510),occupied("g2",course,540),occupied("g3",other,570)];
+ assert_eq!(choice_counts(&Node::default(),&[],&base,"t"),(2,3));
+ let limits=BTreeMap::from([("t".into(),choices::Limits{min_courses:Some(2),max_courses:Some(2),max_groups:None})]);
+ assert_eq!(choice_penalty(&Node::default(),&[],&base,&limits),(0,0));
+ assert_eq!(choice_penalty(&Node::default(),&[],&base[..3],&limits),(0,1));
 }

@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#168 flexible choice follow-up:** Draft backend storage and bounded automatic search source staged on isolated branch. Before merge: add manual create/edit/cancel/repair enforcement, commitment/eligibility contradiction review, advisory desired-count mode and separate group range if required, Persian manager UI, candidate diagnostics, authenticated regression including 2-of-3 and 2–3-of-10, schema/backup/upgrade and exact-head CI. Do not close #168 on this increment.
+
 ## Release blockers — student export fixture
 
 - [x] Update the combined authenticated download fixture to assert the visible academic scope, row-5 filter and row-6 frozen data pane; retain branded ZIP validation and privacy checks.
