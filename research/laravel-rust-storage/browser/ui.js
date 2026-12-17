@@ -613,7 +613,7 @@
  function genNumber(v,max){const n=bound(v,max);if(n===null)throw Error("Explicit numeric value required");return n;}
  function genStarts(input){return genLines(input,2).map(([day,start])=>({day:genNumber(day,6),minute:minute(start)}));}
  function genPayload(){
-  const f=form("policy-generator"),generation={days:[],rules:[]};
+  const f=form("policy-generator"),generation={days:[],rules:[],...(f.minimumGap.value.trim()?{minimumSessionGap:genNumber(f.minimumGap.value,1440)}:{})};
   for(const [day,b] of [...$("generator-days").children].entries())if(b.enabled.checked){
    generation.days.push({day,startMinute:minute(b.start.value),endMinute:minute(b.end.value),breaks:genLines(b.breaks,3).map(([start,end,kind])=>{if(!["P","O","X"].includes(kind))throw Error("Unknown break kind");return {startMinute:minute(start),endMinute:minute(end),kind:({P:"protected",O:"optional",X:"prohibited"}[kind])};}).sort((a,b)=>a.startMinute-b.startMinute)});
   }
@@ -627,7 +627,7 @@
   const d=s.details,key=s.session&&!s.stale&&s.workspace&&s.term&&s.file&&d?.context?JSON.stringify([s.workspace.id,s.workspace.revision,s.term.id,s.term.revision,s.file.id,s.file.revision,d.context.id]):null;
   const enabled=!!key&&!s.term.archived&&!s.file.archived&&d.context.files.every(x=>!x.archived);
   if(key!==genKey||!key){genKey=key;genInvalidate();$("policy-generator").reset();$("generator-days").replaceChildren();$("generator-rules").replaceChildren();
-   if(key){const p=d.policy?.policy,g=p?.generation,f=form("policy-generator");if(p){f.reference.value=p.evidenceReference;f.theory.value=p.minutesPerTheoryCredit;f.practice.value=p.minutesPerPracticalCredit;f.quality.value=p.minimumDirectQuality??"";f.known.checked=p.requireKnownCreditCap;}
+   if(key){const p=d.policy?.policy,g=p?.generation,f=form("policy-generator");if(p){f.reference.value=p.evidenceReference;f.theory.value=p.minutesPerTheoryCredit;f.practice.value=p.minutesPerPracticalCredit;f.quality.value=p.minimumDirectQuality??"";f.known.checked=p.requireKnownCreditCap;f.minimumGap.value=g?.minimumSessionGap??"";}
     days.forEach((_,i)=>genDay(i,g?.days.find(x=>x.day===i)));for(const r of g?.rules??[])genRule(r);if(!g)genRule(null);
    }
   }
