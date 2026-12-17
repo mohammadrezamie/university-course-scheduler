@@ -620,8 +620,19 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  db.query("UPDATE scoped_draft_sessions SET locked=1 WHERE id=?").bind(&second_id).update().await?;
  batch!("/scoped/v1/teaching/repair/preview",swap.clone()).assert_status(409);
  db.query("UPDATE scoped_draft_sessions SET locked=0 WHERE id=?").bind(&second_id).update().await?;
- let mut collision=swap.clone();collision["changes"][1]["startMinute"]=json!(570);collision["changes"][1]["endMinute"]=json!(630);
- batch!("/scoped/v1/teaching/repair/apply",collision).assert_status(409);
+ // A no-op is malformed, not an occupancy conflict. In either case the
+ // first staged edit and its audit must roll back with the second denial.
+ let unchanged=|id:&str,start:i64,end:i64| (id.to_owned(),start,end);
+ let original=[unchanged(&sid,480,570),unchanged(&second_id,570,630)];
+ let mut no_op=swap.clone();no_op["changes"][1]["startMinute"]=json!(570);no_op["changes"][1]["endMinute"]=json!(630);
+ let mut collision=swap.clone();collision["changes"][1]["startMinute"]=json!(571);collision["changes"][1]["endMinute"]=json!(631);
+ for (body,status) in [(no_op,422),(collision,409)]{
+  batch!("/scoped/v1/teaching/repair/apply",body).assert_status(status);
+  for (id,start,end) in &original{
+   assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=1 AND start_minute=? AND end_minute=? AND cancelled=0").bind(id).bind(*start).bind(*end).scalar::<i64>().await?,Some(1));
+  }
+  assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,before);
+ }
  batch!("/scoped/v1/teaching/repair/preview",swap.clone()).assert_ok().assert_json(json!({"revision":final_rev+1,"resultRevision":final_rev+3,"preview":true,"commitmentImpact":{"worsens":false}}));
  assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,before);
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=1 AND start_minute=480 AND cancelled=0").bind(&sid).scalar::<i64>().await?,Some(1));

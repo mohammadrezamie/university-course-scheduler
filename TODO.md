@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## #168 failed native regression correction
+
+- [ ] Qualify distinct no-op (422) and genuine overlap (409) requests and verify unchanged revisions, occupancy and audit after both denials. Predecessor native run 50077968561 failed one assertion; fresh exact-head CI required. Retain successful swap, preview, stale, lock and commitment tests.
+
 ## #168 multi-session repair increment
 
 - [ ] Qualify batch transaction preview/rollback, swaps, lock/stale/foreign denial, final commitment gate and audit preservation; wire explicit browser confirmation.

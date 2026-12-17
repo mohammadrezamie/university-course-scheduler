@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — batch repair regression fixture correction
+
+Separated an unchanged second assignment (422) from a genuinely changed overlapping assignment (409); assert complete rollback of both sessions and audit history after each denial. Predecessor native CI had 66 passing tests and one failing assertion; new exact-head qualification pending. No runtime behavior change.
+
 ## Unreleased — atomic bounded repair
 
 Added 2–8 session atomic batch preview/apply source reusing existing hard validation and final non-worsening commitment check. UI and exact qualification remain pending.

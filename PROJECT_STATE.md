@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-020 repair regression correction — qualification pending
+
+Exact predecessor `e69283fb941dd672635ea127fe39dcaa82eb91f9`: [native run 50077968561](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50077968561) completed 66 tests successfully and failed one assertion at teaching.rs:624. The requested second edit was identical to its stored assignment, so the existing no-op guard returned 422 before occupancy validation. Separate no-op and genuinely changed overlapping requests, with rollback checks after each. Combined runtime, optimized and docs passed on that predecessor; fresh exact-head native CI is mandatory. No runtime validator weakened, issue closure or release authorization.
+
 ## VC-020 bounded atomic multi-session repair
 
 Added scoped batch preview/apply source for 2–8 distinct unlocked sessions with exact context/file/session pins. Stages only selected rows inside one transaction, reuses existing hard validators, blocks worsening commitments, rolls preview back to a savepoint, and rolls all edits/audits back on failure. UI and exact native/browser CI pending; no deployment. Isolated branch preserves the gateway correction qualification on #167.
