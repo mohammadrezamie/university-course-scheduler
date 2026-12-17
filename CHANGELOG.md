@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — isolated live host service templates
+
+Prepare version-pinned non-autostart systemd writer/renderer units and exact Chromium AppArmor profile, static negative isolation assertions and retained deny-all TLS policy. No installation or host change.
+
+
 ## Unreleased — protected live renderer entrypoint
 
 Wire an explicit guarded live renderer startup using root-protected scope and evidence, exact runtime/renderer inventories, bounded byte and metadata verification, loopback-only sandboxed rendering, and fail-closed custody. Add negative request tests; keep synthetic startup separate. Exact successor CI pending; no host deployment.

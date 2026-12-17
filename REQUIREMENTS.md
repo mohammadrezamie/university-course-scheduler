@@ -1,5 +1,10 @@
 # Product requirements
 
+## Isolated live host services
+
+Use separate non-root writer and renderer accounts, exact immutable reviewed runtime and renderer paths, no automatic start/restart, loopback-only IP policy and no renderer access to database or either service access to offline keys/backup storage. Render host units off-host using exact reviewed identities; keep TLS deny-all and global user namespace restriction until independently authorized. Scope binds final rendered host policy, not placeholders.
+
+
 ## Protected live renderer
 
 Explicit live entrypoint only, with fixed root-owned non-writable-ancestor inputs, independently trusted scope and matching current permit/review evidence. Bind exact runtime receipt and renderer manifest digests and verify mapped tree files and directories before use. Pin metadata and refuse on changes or expiry. Fixed loopback ports, sandboxed Chromium, no database/key access by design of the forthcoming service isolation. Maintain separate synthetic entrypoint and revision-pinned authenticated report boundary. Root custody and synthetic inventories do not establish production approval.

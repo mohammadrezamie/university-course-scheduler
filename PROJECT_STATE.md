@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Isolated live host service templates — prepared successor
+
+Added separate version-pinned writer and renderer systemd templates, with no Install section or automatic restart, loopback-only IP policy, independent service UIDs, read-only code/control groups and explicit offline credential/backup exclusions. Only the writer may write live state; renderer cannot access it. Add exact-version AppArmor headless-shell template; keep global user namespace restrictions enabled. Existing deny-all TLS proxy remains unchanged. Added static host contract tests. Exact predecessor 8667cc5 synthetic pilot succeeded (50122793939); #179 41e7206 still had two workflows running at inspection. Templates remain off-host and unrendered. No installation or activation, actual host unit/ACL/sandbox qualification, live receiver and independently verified recovery still pending.
+
+
 ## Protected live renderer integration — prepared successor
 
 Exact predecessor #179 `7c6ce24b873cecd24bdc0164d40a36df4dd5bf41` passed all four workflows; redundant #178 was closed as superseded, not as issue acceptance. Current #179 `41e720645a5fb6268df5198027b919c68449e42b` has green documentation, migration inventory, education header and synthetic pilot checks; three other workflows were in progress at inspection. This successor wires the packaged renderer's explicit `live` argument to a protected root-controlled scope, trusted identities, permit-bound review evidence and renderer request. Exact runtime and renderer manifest digests, full listed tree byte verification, root-owned read-only mapping, pinned metadata, fixed loopback ports and sandboxed Chromium are required before serving. Recheck custody and tree identities and latch observed denial; existing synthetic path remains distinct. Existing manifests are synthetic qualification inventories, not independent release authorization. Request parser negative test source added; new exact-head tests, mapped-tree process qualification, live receiver, protected host service/proxy, off-host recovery and independent acceptance remain mandatory. No host operation or issue closure.

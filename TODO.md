@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## Live host isolation successor
+
+- [x] Prepare inactive writer/renderer units, exact-version AppArmor template and static contract tests.
+- [ ] Qualify final rendered units and actual host isolation, receiver, renderer sandbox, recovery and independent approvals before activation.
+
+
 ## Live renderer integration successor
 
 - [x] Connect protected live entrypoint to reviewed scope/permit, pinned mapped runtime and renderer inventory, and live report handler; add request denial test source.
