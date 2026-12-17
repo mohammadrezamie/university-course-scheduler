@@ -122,7 +122,8 @@ function educationPrintHtml(snapshot){
  return renderEducationReport(educationModel(snapshot),{fontData})
   .replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'">')
   .replace('<div class="brand">','<div class="brand"><img alt="واحدچی" style="width:28px;height:28px;vertical-align:middle;margin-left:8px" src="'+mark+'">')
-  .replace("</style>","@media print{tbody{break-inside:auto}tr{break-inside:auto}}"+ "</style>");
+  .replace('<div class="foot">','<div class="education-marks" aria-label="نشان‌های سازمانی"><img alt="واحدچی" src="'+mark+'">'+MARKS.map(m=>'<img alt="'+m+'" src="'+data("branding/"+m+".webp","image/webp")+'">').join("")+'</div><div class="foot">')
+  .replace("</style>",".education-marks{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;padding:8px;break-inside:avoid}.education-marks img{width:48px;height:36px;object-fit:contain}@media print{tbody{break-inside:auto}tr{break-inside:avoid}}"+ "</style>");
 }
 async function scopedPdf(browser,snapshot,{audience,signal}={}){
  signal?.throwIfAborted();
@@ -136,9 +137,9 @@ async function scopedPdf(browser,snapshot,{audience,signal}={}){
   signal?.throwIfAborted();const page=await context.newPage();await page.route("**/*",route=>route.abort());
   await page.setContent(html,{waitUntil:"load",timeout:15000});await page.emulateMedia({media:"print"});
   const metrics=await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));
-   return {font:document.fonts.check("12px Estedad")&&[...document.fonts].some(f=>f.family==="Estedad"&&f.status==="loaded"),images:document.images.length,classes:document.querySelectorAll(".print-class").length,days:document.querySelectorAll(".print-day").length,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1};
+   return {font:document.fonts.check("12px Estedad")&&[...document.fonts].some(f=>f.family==="Estedad"&&f.status==="loaded"),images:document.images.length,footerMarks:document.querySelectorAll("footer img,.education-marks img").length,classes:document.querySelectorAll(".print-class").length,days:document.querySelectorAll(".print-day").length,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1};
   });
-  if(!metrics.font||metrics.overflow||metrics.images!==(model?8:1)||model&&(metrics.days!==7||metrics.classes!==model.days.reduce((n,d)=>n+d.classes.length,0)))throw Error("PDF layout validation failed");
+  if(!metrics.font||metrics.overflow||metrics.images!==8||metrics.footerMarks!==7||model&&(metrics.days!==7||metrics.classes!==model.days.reduce((n,d)=>n+d.classes.length,0)))throw Error("PDF layout validation failed");
   signal?.throwIfAborted();const bytes=Buffer.from(await page.pdf({preferCSSPageSize:true,printBackground:true,timeout:20000}));
   signal?.throwIfAborted();if(bytes.length<100||bytes.length>32*1024*1024||bytes.subarray(0,5).toString()!=="%PDF-"||!bytes.subarray(-32).toString().includes("%%EOF"))throw Error("PDF size or signature invalid");
   return bytes;
