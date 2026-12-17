@@ -1,5 +1,10 @@
 # Product requirements
 
+## Protected offline live operator inputs
+
+The offline adapter accepts exactly `live-offline` with no synthetic-mode environment flag or extra arguments. Fixed root-owned non-writable-ancestor files bind canonical scope, independently retained trusted identities, action and paths; no caller environment paths or key material. Require an exact binary and current root-owned permit. Separate bounded backup key input and independently pinned encrypted recovery digest; recheck input identity/bytes and permit throughout staging/recovery. Only inspect, stage-backup and inspect-recovery are exposed; no migration, root initialization, live listener or recovery promotion.
+
+
 ## Consolidated stopped live backup staging
 
 Keep the stopped writer lock and manual guard through authenticated capture, fresh private staging, exact readback and file/directory fsync. Never overwrite a backup, stage inside the live store, or reuse a failed directory. Staging receipt binds scope/store and both digests; offHostVerified, activationAllowed and officialPublication are false. Independent off-host custody and production capacity remain mandatory.

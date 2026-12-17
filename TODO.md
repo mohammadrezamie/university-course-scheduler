@@ -1,5 +1,12 @@
 # Roadmap — active work only
 
+## Protected offline operator successor
+
+- [x] Implement fixed root-controlled command, scope, trust and key inputs, distinct from the synthetic dispatcher.
+- [x] Add negative request/metadata test source and expose only non-activating inspection, encrypted staging and isolated recovery inspection.
+- [ ] Finish exact #179 validation before advancing the existing PR to the successor; run native and integrated qualification of this head. Do not expose serving or initialization until remaining operator/security gates are met.
+
+
 ## Integrated live foundation and durable backup staging
 
 - [x] Reconcile #178 recovery source and tests into existing #179 (retain both exact parents).

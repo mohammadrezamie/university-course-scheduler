@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — protected offline operator adapter
+
+Add a separate non-activating `live-offline` command with exact protected inputs, binary/permit validation, bounded key custody input, authenticated recovery digest and strict action shapes; retain synthetic isolation. Negative test source added. Exact successor CI pending; no live operation or publication.
+
+
 ## Unreleased — integrated live security and durable encrypted backup staging
 
 Reconcile guarded HTTP/permit identity and stopped recovery lanes without discarding exact predecessor histories. Add locked encrypted-only staging, digest receipt, authenticated readback, sync, duplicate/nested-destination/revocation/partial-stage regressions. Exact integrated CI pending; off-host custody and release remain unverified.
