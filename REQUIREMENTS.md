@@ -1,5 +1,9 @@
 # Product requirements
 
+## Read-only live startup inspection and complete report evidence
+
+Before activation, validate the exact private store and complete initialization/bootstrap receipts, exclusive writer lock, application/schema IDs, exact migration journal, root bcrypt verifier and domain invariants using a read-only connection. Report outstanding sessions without deleting them; inspection alone grants no startup authority. Reject missing or changed identities, unsupported schema and unknown files. Protected admission must require the dense print job and its current-attempt byte-verified artifact in addition to combined runtime evidence. Manual review must preserve equivalent checks.
+
 ## Inactive root bootstrap
 
 Use a separately authorized offline operation with pre-retained generated high-entropy credential, exact initialized store/scope receipts, exclusive writer lock, empty domain and valid journal. Store only bcrypt cost-12 verifier; no plaintext file, session, startup permit or HTTP bootstrap. Refuse repeats and partial attempts; recovery requires separate authorization. No secret in arguments, environment, logs or public evidence in a future operator adapter.

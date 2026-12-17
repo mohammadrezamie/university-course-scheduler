@@ -90,9 +90,9 @@ pub(super) async fn schema(conn:&db::Connection)->laravel::Result<()> {
   Ok(())
  }).await
 }
-async fn check_store(conn:&db::Connection,retire_sessions:bool)->laravel::Result<()> {
- schema(conn).await?;
- conn.transaction(async |tx|{
+// Common relational checks; the caller must independently check the storage
+// domain, exact schema and authorization before entering this transaction.
+pub(crate) async fn check_domain_invariants(tx:&mut db::Transaction<'_>)->laravel::Result<()> {
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND m.active=1").scalar::<i64>().await?==Some(1),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts WHERE role='root'").scalar::<i64>().await?==Some(1),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM members m LEFT JOIN auth_accounts a ON m.id=a.id WHERE a.id IS NULL").scalar::<i64>().await?==Some(0),409)?;
@@ -103,6 +103,12 @@ async fn check_store(conn:&db::Connection,retire_sessions:bool)->laravel::Result
   laravel::abort_unless(tx.query("SELECT i.account FROM scoped_invitations i JOIN members m ON m.id=i.account WHERE i.accepted_at IS NULL AND m.active<>0 LIMIT 1").select_one().await?.is_none(),409)?;
   laravel::abort_unless(tx.query("SELECT e.session FROM scoped_session_policy e JOIN scoped_draft_sessions s ON s.space=e.space AND s.term=e.term AND s.context=e.context AND s.id=e.session WHERE e.evidence_revision>s.revision OR json_extract(e.body,'$.policyRevision') IS NOT e.policy_revision LIMIT 1").select_one().await?.is_none(),409)?;
   laravel::abort_unless(tx.query("SELECT s.id FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id AND e.evidence_revision=(SELECT max(v.evidence_revision) FROM scoped_session_policy v WHERE v.space=s.space AND v.term=s.term AND v.context=s.context AND v.session=s.id) WHERE s.cancelled=0 AND EXISTS(SELECT 1 FROM scoped_teaching_policies p WHERE p.space=s.space AND p.term=s.term AND p.context=s.context) AND (e.policy_revision IS NOT (SELECT max(p.revision) FROM scoped_teaching_policies p WHERE p.space=s.space AND p.term=s.term AND p.context=s.context) OR json_extract(e.body,'$.template.day') IS NOT s.day OR json_extract(e.body,'$.template.startMinute') IS NOT s.start_minute OR json_extract(e.body,'$.template.endMinute') IS NOT s.end_minute) LIMIT 1").select_one().await?.is_none(),409)?;
+ Ok(())
+}
+async fn check_store(conn:&db::Connection,retire_sessions:bool)->laravel::Result<()> {
+ schema(conn).await?;
+ conn.transaction(async |tx|{
+  check_domain_invariants(tx).await?;
   if retire_sessions{tx.query("DELETE FROM auth_sessions").delete().await?;}
   Ok(())
  }).await

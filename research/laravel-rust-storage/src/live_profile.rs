@@ -192,6 +192,9 @@ pub fn reserve_fresh_store(dir: &Path, scope: &MatchedScope) -> io::Result<()> {
 // Offline application has one dedicated database connection and no routes,
 // HTTP listener, framework migration commands or automatic store creation.
 fn inactive_live_app(dir: &Path) -> laravel::Application {
+    offline_live_app(dir,false)
+}
+fn offline_live_app(dir: &Path, read_only: bool) -> laravel::Application {
     let base = dir.to_owned();
     laravel::Application::configure()
         .replace_env(crate::Env::from_iter([("APP_ENV","local"),("APP_DEBUG","false")]))
@@ -202,8 +205,9 @@ fn inactive_live_app(dir: &Path) -> laravel::Application {
             config.app.url = "https://vahedchi.ir".to_owned();
             config.app.key = Some(Encrypter::generate_key(Cipher::Aes256Cbc));
             config.database.default = "primary".into();
-            let mut connection = crate::ConnectionConfig::new("sqlite://live.sqlite?mode=rw&journal_mode=delete&synchronous=full&busy_timeout=5000")
-                .initialize("PRAGMA foreign_keys=ON");
+            let uri=if read_only {"sqlite://live.sqlite?mode=ro&busy_timeout=5000"} else {"sqlite://live.sqlite?mode=rw&journal_mode=delete&synchronous=full&busy_timeout=5000"};
+            let mut connection = crate::ConnectionConfig::new(uri).initialize("PRAGMA foreign_keys=ON");
+            if read_only { connection=connection.initialize("PRAGMA query_only=ON"); }
             connection.max_connections = 1;
             config.database.connections.insert("primary".into(), connection);
         }).create()
@@ -425,7 +429,9 @@ pub async fn bootstrap_inactive_live_root(dir: &Path, scope: &MatchedScope, secr
 /// sqlite_schema, ordered by type/name with BINARY collation; SQLite internal objects
 /// are omitted. The independently reviewed expected digest is bound to the scope.
 pub async fn verify_live_store(conn: &laravel::db::Connection, scope: &MatchedScope) -> laravel::Result<()> {
-    conn.transaction(async |tx| {
+    conn.transaction(async |tx| verify_live_store_tx(tx,scope).await).await
+}
+async fn verify_live_store_tx(tx:&mut laravel::db::Transaction<'_>,scope:&MatchedScope)->laravel::Result<()> {
         laravel::abort_unless(tx.query("PRAGMA application_id").scalar::<i64>().await? == Some(LIVE_APPLICATION_ID), 409)?;
         laravel::abort_unless(tx.query("PRAGMA quick_check").scalar::<String>().await?.as_deref() == Some("ok"), 409)?;
         laravel::abort_unless(tx.query("PRAGMA foreign_keys").scalar::<i64>().await? == Some(1), 409)?;
@@ -437,7 +443,82 @@ pub async fn verify_live_store(conn: &laravel::db::Connection, scope: &MatchedSc
         laravel::abort_unless(id == 1 && store_id == scope.store_id(), 409)?;
         laravel::abort_unless(schema_digest(tx).await? == scope.scope.store_schema_sha256, 409)?;
         Ok(())
-    }).await
+}
+
+/// Read-only first-release startup inspection. It deliberately grants no
+/// activation right and does not retire sessions or start the service.
+/// The initial scope must still match; upgrades need a separate transition.
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+pub struct LiveStartupInspection {
+    schema: &'static str,
+    schema_version:i64,
+    session_count:i64,
+    activation_allowed:bool,
+    official_publication:bool,
+}
+pub async fn inspect_live_startup(dir:&Path,scope:&MatchedScope)->laravel::Result<LiveStartupInspection> {
+    verify_running_binary(scope)?;
+    let meta=fs::symlink_metadata(dir)?;
+    require(dir.is_absolute() && dir.canonicalize()?==dir && meta.is_dir()
+        && meta.uid()==fs::metadata("/proc/self")?.uid() && meta.mode() & 0o7777==0o700)?;
+    let lock_path=dir.join("writer.lock");
+    let before=private_regular(&lock_path)?;
+    let lock=OpenOptions::new().read(true).write(true).open(&lock_path)?;
+    let opened=lock.metadata()?;
+    require(before.dev()==opened.dev() && before.ino()==opened.ino())?;
+    lock.try_lock().map_err(io::Error::other)?;
+    let allowed=["live.sqlite","writer.lock","live-reservation.json","live-initialized.json","live-root-bootstrap-attempt.json","live-root-initialized.json"];
+    let mut count=0;
+    for entry in fs::read_dir(dir)? {
+        let entry=entry?;
+        require(allowed.iter().any(|name|entry.file_name()==std::ffi::OsStr::new(name)))?;
+        private_regular(&entry.path())?;count+=1;
+    }
+    require(count==allowed.len())?;
+    let reservation=Reservation {schema:"vahedchi-live-reservation-v1",store_id:scope.store_id(),
+        initial_scope_sha256:scope.scope_sha256(),initialized:false,activation_allowed:false};
+    exact_private_receipt(&dir.join("live-reservation.json"),&receipt_bytes(&reservation)?)?;
+    let initialized=InitializationReceipt {schema:"vahedchi-inactive-live-initialization-v1",
+        store_id:scope.store_id(),scope_sha256:scope.scope_sha256(),store_schema_sha256:&scope.scope.store_schema_sha256,
+        schema_version:LIVE_SCHEMA_VERSION,initialized:true,activation_allowed:false,official_publication:false};
+    exact_private_receipt(&dir.join("live-initialized.json"),&receipt_bytes(&initialized)?)?;
+    let root=BootstrapReceipt {schema:"vahedchi-inactive-root-bootstrap-v1",
+        store_id:scope.store_id(),scope_sha256:scope.scope_sha256(),initialized:true,
+        activation_allowed:false,official_publication:false};
+    let root_bytes=receipt_bytes(&root)?;
+    exact_private_receipt(&dir.join("live-root-bootstrap-attempt.json"),&root_bytes)?;
+    exact_private_receipt(&dir.join("live-root-initialized.json"),&root_bytes)?;
+    let db_path=dir.join("live.sqlite");
+    let original=private_regular(&db_path)?;
+    require(original.len()>100)?;
+    let app=offline_live_app(dir,true);app.boot().await?;
+    let conn=crate::connection(&app).await?;
+    let result=conn.transaction(async |tx|{
+        laravel::abort_unless(tx.query("PRAGMA query_only").scalar::<i64>().await?==Some(1),409)?;
+        verify_live_store_tx(tx,scope).await?;
+        laravel::abort_unless(tx.query("PRAGMA user_version").scalar::<i64>().await?==Some(LIVE_SCHEMA_VERSION),409)?;
+        let rows=tx.query("SELECT migration,batch FROM migrations ORDER BY migration").select().await?;
+        let names=rows.iter().map(|r|r.try_get::<String>("migration")).collect::<Result<Vec<_>,_>>()?;
+        laravel::abort_unless(names.iter().map(String::as_str).eq(crate::scoped_migrations::NAMES.iter().copied()),409)?;
+        for row in rows {laravel::abort_unless(row.try_get::<i64>("batch")?==1,409)?;}
+        crate::runtime::check_domain_invariants(tx).await?;
+        let root=tx.query("SELECT m.token_digest FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND a.username='root' AND m.active=1").scalar::<String>().await?;
+        laravel::abort_unless(root.is_some_and(|v|v.len()==60 && v.starts_with("$2y$12$") && v[7..].bytes().all(|b|b.is_ascii_alphanumeric()||b==b'.'||b==b'/')),409)?;
+        let count=tx.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?.ok_or_else(refused)?;
+        laravel::abort_unless((0..=500).contains(&count),409)?;
+        Ok(LiveStartupInspection{schema:"vahedchi-live-startup-inspection-v1",schema_version:LIVE_SCHEMA_VERSION,
+            session_count:count,activation_allowed:false,official_publication:false})
+    }).await;
+    conn.close().await;drop(app);
+    let after=private_regular(&db_path)?;
+    require(after.dev()==original.dev() && after.ino()==original.ino() && after.len()==original.len()
+        && after.mtime()==original.mtime() && after.mtime_nsec()==original.mtime_nsec()
+        && after.ctime()==original.ctime() && after.ctime_nsec()==original.ctime_nsec())?;
+    for name in ["live.sqlite-wal","live.sqlite-shm","live.sqlite-journal"] {
+        match fs::symlink_metadata(dir.join(name)) {Err(e) if e.kind()==io::ErrorKind::NotFound=>{},_=>return Err(refused().into())}
+    }
+    result
 }
 
 /// Header discrimination only; not a full SQLite integrity check.
@@ -687,6 +768,7 @@ mod tests {
         conn.close().await;drop(app);
         let secret=laravel::hash::Password::from(crate::accounts::random());
         let weak=laravel::hash::Password::from("not a generated secret".to_owned());
+        assert!(inspect_live_startup(&dir,&bound).await.is_err());
         assert!(bootstrap_inactive_live_root(&dir,&bound,&weak).await.is_err());
         assert!(!dir.join("live-root-bootstrap-attempt.json").exists());
         // Unexpected paths must be rejected before even consuming a bootstrap.
@@ -713,6 +795,27 @@ mod tests {
         assert!(laravel::hash::check(secret.as_str(),&stored).await);
         assert!(!laravel::hash::check("wrong synthetic password",&stored).await);
         conn.close().await;drop(app);
+        let before=fs::read(dir.join("live.sqlite"))?;
+        let inspection=inspect_live_startup(&dir,&bound).await?;
+        assert_eq!(inspection.session_count,0);assert!(!inspection.activation_allowed);
+        assert_eq!(fs::read(dir.join("live.sqlite"))?,before);
+        let receipt=fs::read(dir.join("live-root-initialized.json"))?;
+        fs::remove_file(dir.join("live-root-initialized.json"))?;
+        assert!(inspect_live_startup(&dir,&bound).await.is_err());
+        write_new(&dir.join("live-root-initialized.json"),&receipt)?;
+        let app=inactive_live_app(&dir);app.boot().await?;
+        let conn=crate::connection(&app).await?;
+        conn.query("PRAGMA user_version=2").statement().await?;
+        conn.close().await;drop(app);
+        assert!(inspect_live_startup(&dir,&bound).await.is_err());
+        let app=inactive_live_app(&dir);app.boot().await?;
+        let conn=crate::connection(&app).await?;
+        conn.query("PRAGMA user_version=1").statement().await?;
+        conn.query("INSERT INTO auth_sessions(token_digest,account_id,generation,expires_at) SELECT ?,id,1,unixepoch()+60 FROM auth_accounts WHERE role='root'").bind("c".repeat(64)).insert().await?;
+        conn.close().await;drop(app);
+        let before=fs::read(dir.join("live.sqlite"))?;
+        assert_eq!(inspect_live_startup(&dir,&bound).await?.session_count,1);
+        assert_eq!(fs::read(dir.join("live.sqlite"))?,before);
         // Wrong expected schema must roll back every migration and marker,
         // and the consumed reservation must never be reused.
         spec.store_schema_sha256="9".repeat(64);trusted.store_schema_sha256=spec.store_schema_sha256.clone();

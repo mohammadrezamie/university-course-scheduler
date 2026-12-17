@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Read-only live startup inspection and admission consistency
+
+Keep #174 and #175 exact candidates while their native/optimized CI runs. Added a no-route read-only live-store inspection: strict private directory, locked exact initialization and bootstrap receipts, mode=ro plus query_only, binary/scope/schema/journal verification, bcrypt root identity, shared domain invariants, observed session count and unchanged DB file identity/metadata. No session retirement or activation; missing receipt/wrong schema version/unknown paths fail. Native test extends bootstrapped fixture with byte equality and preserved sessions. Corrected protected CD admission contract to require both combined and dense-pdf-print jobs and both attempt-bound artifacts; missing/failed/stale/unverified dense evidence refuses admission. Manual VC-019 path remains possible with equivalent reviewed evidence; no production action. Fresh CI pending; refs #105 #118 #119 #152 #153.
+
 ## Offline root bootstrap foundation
 
 Preserve #174's exact initializer CI while qualifying the successor. Added inactive-only root bootstrap library API: exact executable, store and initialization receipts, canonical private directory and file identities, writer lock, fresh-store allowlist, journal and empty-domain checks. Operator-supplied generated 256-bit credential is hashed with bcrypt cost 12 outside the transaction, never stored in plaintext or printed; one attempt is durably consumed before root creation. Only one root, no session, no HTTP/CLI, activation or publication; partial attempt requires separately authorized recovery. Tests cover weak input, extra path, competing lock, one-time success, verifier and wrong-password denial. Scope matching is not independent authorization. Hosted native CI pending; no production changes. Refs #105 #118 #119.

@@ -1,5 +1,9 @@
 # Runtime-only deployment contract
 
+## Live startup inspection and complete report admission
+
+The offline inspection API requires the same initial matched scope and exact private receipts, locks the stopped store, opens read-only with query_only, validates the binary, application/schema identity, journal, active bcrypt root and shared relational invariants, and reports session count without changing the database. It checks unchanged file metadata and refuses extra files/sidecars. It does not authorize startup or replace the forthcoming protected live listener/session-retirement/ongoing revocation gate. Protected off-host admission now requires both combined runtime and dense PDF job/artifact pairs, exact current attempts and verified archive bytes; manually reviewed release evidence must cover both. No server change.
+
 ## Offline inactive root bootstrap foundation
 
 The library API accepts only a pre-retained generated 256-bit credential in a redacted password type, after exact executable/store/scope/receipt and private-directory checks. It hashes at cost 12, durably consumes one attempt, inserts a single root in an empty domain transaction, closes and syncs the store, and records a non-activating receipt. No plaintext credential file, session, HTTP or CLI. A partial attempt is not reusable; independent authorization and a separately reviewed protected operator adapter/recovery/startup gate are still required. Never execute on the actual host from this development record.

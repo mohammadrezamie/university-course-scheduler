@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Startup inspection and dense release evidence
+
+- [ ] Qualify read-only live startup inspection and shared invariants, receipt/version refusals, unchanged database and retained sessions. Wire separately authorized live listener, session retirement, ongoing revocation, renderer/proxy and recovery after review.
+- [ ] Qualify combined/dense protected admission contract against missing, stale, failed and unverifiable evidence. Preserve exact #174/#175 results.
+
 ## Protected root bootstrap foundation
 
 - [ ] Qualify exact native initializer and one-shot root bootstrap, weak/extra-path/lock/replay denials and bcrypt verification; independent operator authorization, protected input adapter, live startup/revocation, renderer/proxy and recovery remain mandatory. No CLI or deployment yet.

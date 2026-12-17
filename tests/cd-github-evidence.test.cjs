@@ -101,6 +101,14 @@ test("collect exact current main runs, required jobs and digest-bound artifacts"
   assert.equal(Object.hasOwn(result[0],"updated_at"),false);
 });
 
+test("collector refuses a failed dense PDF job or missing dense artifact even when combined is green", async()=>{
+  const combined=paths.indexOf(".github/workflows/scoped-combined-runtime.yml")+1;
+  for(const mutation of [
+    (v,p)=>p.startsWith("/actions/runs/"+combined+"/jobs?")?{...v,jobs:v.jobs.map(j=>j.name==="dense-pdf-print"?{...j,conclusion:"failure"}:j)}:v,
+    (v,p)=>p.startsWith("/actions/runs/"+combined+"/artifacts?")?{...v,artifacts:v.artifacts.filter(a=>!a.name.startsWith("synthetic-dense-pdf"))}:v,
+  ]) await assert.rejects(collect(fixture(mutation)));
+});
+
 test("accept current rerun artifacts and ignore only older attempt artifacts", async()=>{
   const result = await collect(fixture(value => value, 2, true));
   for (const run of result)

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — startup inspection and dense admission evidence
+
+Added read-only live-store startup inspection with exact receipt, schema, journal, root and shared domain checks; no writes, session retirement or permission to start. Updated protected release admission to require dense print job and exact attempt-bound byte-verified artifact. Negative test source added; exact native/Node CI pending.
+
 ## Unreleased — offline root bootstrap foundation
 
 Added exact inactive store/receipt checks, locked one-shot root account creation with bcrypt cost 12 and non-secret inactive receipt. No plaintext credential output, session, CLI or activation. Native tests extended; hosted CI pending.

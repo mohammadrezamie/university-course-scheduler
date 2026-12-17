@@ -117,6 +117,19 @@ test("missing required jobs or evidence artifacts refuse admission", t => {
     assert.throws(() => checkAdmission({ ...f.args(), ciEvidence: evidence }));
 });
 
+test("dense PDF is an independent mandatory job and digest-bound artifact", t => {
+  const f=fixture(t);f.approve();
+  const combined=".github/workflows/scoped-combined-runtime.yml";
+  assert.deepEqual(workflowContracts[combined].jobs,["combined","dense-pdf-print"]);
+  assert.deepEqual(expectedArtifacts(combined,2),["scoped-combined-runtime-evidence-2","synthetic-dense-pdf-print-evidence-2"]);
+  for(const mutate of [
+    run=>({...run,qualifiedJobs:["combined"]}),
+    run=>({...run,artifactEvidence:run.artifactEvidence.filter(a=>!a.name.startsWith("synthetic-dense-pdf"))}),
+    run=>({...run,artifactEvidence:run.artifactEvidence.map(a=>a.name.startsWith("synthetic-dense-pdf")?{...a,bytesVerified:false}:a)}),
+    run=>({...run,artifactEvidence:run.artifactEvidence.map(a=>a.name.startsWith("synthetic-dense-pdf")?{...a,name:"synthetic-dense-pdf-print-evidence-2"}:a)})
+  ])assert.throws(()=>checkAdmission({...f.args(),ciEvidence:ciEvidence.map(run=>run.path===combined?mutate(run):run)}));
+});
+
 function privateInputs(f) {
   const args = f.args();
   const outside = path.join(path.dirname(args.decisions), "external");

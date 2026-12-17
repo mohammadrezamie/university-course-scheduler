@@ -13,7 +13,7 @@ const workflowContracts = Object.freeze({
     jobs: Object.freeze(["contract"]), artifactBases: Object.freeze([]),
   }),
   ".github/workflows/scoped-combined-runtime.yml": Object.freeze({
-    jobs: Object.freeze(["combined"]), artifactBases: Object.freeze(["scoped-combined-runtime-evidence"]),
+    jobs: Object.freeze(["combined", "dense-pdf-print"]), artifactBases: Object.freeze(["scoped-combined-runtime-evidence", "synthetic-dense-pdf-print-evidence"]),
   }),
   ".github/workflows/scoped-optimized-qualification.yml": Object.freeze({
     jobs: Object.freeze(["optimized (a)", "optimized (b)", "compare-rebuilds", "notices"]),
