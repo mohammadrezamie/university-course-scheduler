@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — capacity, demand and semester foundation (VC-022)
+
+- Add a bounded advisory headcount-to-group preview and inferred capacity bands, normalize valid new Iranian code-form term names and refuse duplicate numeral aliases, display Persian term label in selector. Add synthetic regression source and private reference folder locator (no private URLs or content). Correct VC-021 decision ledger mismatch; native persisted headcount mode, resource-feasible proposals, explicit category registry and full report acceptance remain V1 blockers.
+
 ## Unreleased — registration rounds and operational metadata (VC-021)
 
 - Add optional editable opaque registration series and operational instructions to existing authenticated audited metadata; file defaults, offering overrides, student privacy and education output notes. Add pure phase ordering and scoped audience delta module with synthetic regression source. Durable rounds, immutable finalization, correction/rollback, history and tagged exports are mandatory remaining V1 work; no verified release claim.
