@@ -325,6 +325,15 @@ pub(super) async fn evidence(tx:&mut db::Transaction<'_>,space:&str,term:&str,co
 }
 #[cfg(test)]
 #[test]
+fn minimum_session_separation_is_half_open_and_day_local(){
+ assert!(!intervals_conflict((0,480,530),(0,530,580),0));
+ assert!(intervals_conflict((0,480,530),(0,530,580),10));
+ assert!(intervals_conflict((0,480,530),(0,539,580),10));
+ assert!(!intervals_conflict((0,480,530),(0,540,580),10));
+ assert!(!intervals_conflict((0,480,530),(1,530,580),10));
+}
+#[cfg(test)]
+#[test]
 fn exact_fractional_segments_and_cohort_modes(){
  let config:Config=serde_json::from_value(json!({"evidenceReference":"Synthetic","minutesPerTheoryCredit":50,"minutesPerPracticalCredit":100,"requireKnownCreditCap":true,"minimumDirectQuality":60,"templates":[{"day":0,"startMinute":630,"endMinute":785,"theory100":150,"practical100":50,"segments":[{"startMinute":630,"endMinute":705,"kind":"theory"},{"startMinute":735,"endMinute":785,"kind":"practical"}],"breaks":[{"startMinute":705,"endMinute":735}]}],"cohorts":[{"file":"a","course":"1","cohort":"C","mode":"hard"},{"file":"b","course":"2","cohort":"C","mode":"soft"},{"file":"a","course":"3","cohort":"D","mode":"soft"},{"file":"b","course":"4","cohort":"D","mode":"soft"},{"file":"b","course":"5","cohort":"C","mode":"pending"}]})).unwrap();
  assert!(valid_template(&config.templates[0],&config));let mut invalid=config.templates[0].clone();invalid.theory100=149;assert!(!valid_template(&invalid,&config));invalid=config.templates[0].clone();invalid.breaks.clear();assert!(!valid_template(&invalid,&config));
