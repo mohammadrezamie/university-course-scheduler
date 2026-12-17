@@ -14,7 +14,8 @@ struct Break{start_minute:i64,end_minute:i64}
 #[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 pub(super) struct Template{
- day:i64,start_minute:i64,end_minute:i64,theory100:i64,practical100:i64,segments:Vec<Segment>,breaks:Vec<Break>
+ day:i64,start_minute:i64,end_minute:i64,theory100:i64,practical100:i64,
+ #[serde(default,skip_serializing_if="Option::is_none")] category:Option<String>,segments:Vec<Segment>,breaks:Vec<Break>
 }
 #[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]
@@ -48,8 +49,8 @@ fn valid_template(t:&Template,c:&Config)->bool{
   match s.kind.as_str(){"theory"=>theory+=s.end_minute-s.start_minute,"practical"=>practical+=s.end_minute-s.start_minute,_=>return false}
   at=s.end_minute;
  }
- let exact=if let Some(g)=&c.generation{g.useful_minutes(t.theory100,t.practical100,c.minutes_per_theory_credit,c.minutes_per_practical_credit)==Some((theory,practical))}else{
-  theory*100==t.theory100*c.minutes_per_theory_credit&&practical*100==t.practical100*c.minutes_per_practical_credit
+ let exact=if let Some(g)=&c.generation{g.useful_minutes(t.theory100,t.practical100,t.category.as_deref(),c.minutes_per_theory_credit,c.minutes_per_practical_credit)==Some((theory,practical))}else{
+  t.category.is_none()&&theory*100==t.theory100*c.minutes_per_theory_credit&&practical*100==t.practical100*c.minutes_per_practical_credit
  };
  t.segments[0].start_minute==t.start_minute&&at==t.end_minute&&gaps==t.breaks&&exact
 }
@@ -58,7 +59,7 @@ fn validate(c:&Config)->laravel::Result<()>{
  laravel::abort_unless((1..=1440).contains(&c.minutes_per_theory_credit)&&(1..=1440).contains(&c.minutes_per_practical_credit)&&c.minimum_direct_quality.is_none_or(|q|(0..=100).contains(&q))&&(1..=200).contains(&c.templates.len())&&c.cohorts.len()<=1000,422)?;
  if let Some(g)=&c.generation{laravel::abort_unless(generation::compile(g,c.minutes_per_theory_credit,c.minutes_per_practical_credit)?==c.templates,422)?;}
  let mut keys=BTreeSet::new();
- for t in &c.templates{laravel::abort_unless(valid_template(t,c)&&keys.insert((t.day,t.start_minute,t.end_minute,t.theory100,t.practical100)),422)?;}
+ for t in &c.templates{laravel::abort_unless(valid_template(t,c)&&keys.insert((t.day,t.start_minute,t.end_minute,t.theory100,t.practical100,t.category.as_deref())),422)?;}
  let mut keys=BTreeSet::new();
  for l in &c.cohorts{label(&l.cohort)?;laravel::abort_unless(matches!(l.mode.as_str(),"hard"|"soft"|"none"|"pending")&&keys.insert((&l.file,&l.course,&l.cohort)),422)?;}
  Ok(())
@@ -69,8 +70,28 @@ impl Policy{
   for l in &config.cohorts{if matches!(l.mode.as_str(),"hard"|"soft"){cohorts.entry((l.file.clone(),l.course.clone())).or_default().insert(l.cohort.clone(),l.mode=="hard");}}
   Self{revision,config,cohorts}
  }
- pub(super) fn template(&self,day:i64,start:i64,end:i64,signature:Option<(i64,i64)>)->Option<&Template>{
-  let (t,p)=signature?;self.config.templates.iter().find(|x|(x.day,x.start_minute,x.end_minute,x.theory100,x.practical100)==(day,start,end,t,p))
+ pub(super) fn template(&self,day:i64,start:i64,end:i64,signature:Option<(i64,i64)>,category:Option<&str>)->Option<&Template>{
+  let (t,p)=signature?;self.config.templates.iter().find(|x|(x.day,x.start_minute,x.end_minute,x.theory100,x.practical100,x.category.as_deref())==(day,start,end,t,p,category))
+ }
+ // Use the existing course metadata, not client-supplied category labels.
+ // Theory-only portions of a course with practical credits retain the
+ // theory rule; other categorized components need an explicit matching rule.
+ // Shared components must agree; multiple categories cannot be guessed.
+ pub(super) async fn timing_category(&self,tx:&mut db::Transaction<'_>,space:&str,term:&str,courses:&[Course],signature:(i64,i64))->laravel::Result<Option<String>>{
+  if self.config.generation.is_none(){return Ok(None)}
+  let mut result:Option<Option<String>>=None;
+  for (file,course) in courses{
+   let row=tx.query("SELECT c.practical100,m.metadata FROM scoped_courses c LEFT JOIN scoped_course_meta m ON m.space=c.space AND m.term=c.term AND m.file=c.file AND m.course=c.id WHERE c.space=? AND c.term=? AND c.file=? AND c.id=?").bind(space).bind(term).bind(file).bind(course).select_one().await?;
+   laravel::abort_unless(row.is_some(),409)?;let row=row.expect("course");
+   let category=if signature.1==0&&row.try_get::<i64>("practical100")?>0{None}else if let Some(raw)=row.try_get::<Option<String>>("metadata")?{
+    let meta:Value=serde_json::from_str(&raw)?;
+    let tags:Vec<String>=match meta.get("teachingCategories"){Some(v)=>serde_json::from_value(v.clone())?,None=>Vec::new()};
+    laravel::abort_unless(tags.len()<=1&&tags.iter().all(|c|choices::category_valid(c)),422)?;tags.into_iter().next()
+   }else{None};
+   laravel::abort_unless(result.as_ref().is_none_or(|prior|prior==&category),422)?;
+   result=Some(category);
+  }
+  laravel::abort_unless(result.is_some(),409)?;Ok(result.flatten())
  }
  pub(super) fn threshold(&self)->Option<i64>{self.config.minimum_direct_quality.map(|v|v*1000)}
  pub(super) fn credit_cap_ok(&self,cap:Option<i64>,used:i64)->bool{cap.map_or(!self.config.require_known_credit_cap,|v|used<=v)}
@@ -188,13 +209,16 @@ pub(super) async fn links(tx:&mut db::Transaction<'_>,space:&str,term:&str,offer
  laravel::abort_unless(!out.is_empty(),409)?;Ok(out)
 }
 pub(super) async fn active(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,p:&Policy)->laravel::Result<Vec<Fact>>{
- let rows=tx.query("SELECT s.id,s.instructor_file,s.offering,s.instructor,s.day,s.start_minute,s.end_minute,e.theory100,e.practical100,e.policy_revision,c.component FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id AND e.evidence_revision=(SELECT max(v.evidence_revision) FROM scoped_session_policy v WHERE v.space=s.space AND v.term=s.term AND v.context=s.context AND v.session=s.id) LEFT JOIN scoped_session_components c ON c.space=s.space AND c.term=s.term AND c.context=s.context AND c.session=s.id WHERE s.space=? AND s.term=? AND s.context=? AND s.cancelled=0 ORDER BY s.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
+ let rows=tx.query("SELECT s.id,s.instructor_file,s.offering,s.instructor,s.day,s.start_minute,s.end_minute,e.theory100,e.practical100,e.policy_revision,json_extract(e.body,'$.template.category') AS timing_category,c.component FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id AND e.evidence_revision=(SELECT max(v.evidence_revision) FROM scoped_session_policy v WHERE v.space=s.space AND v.term=s.term AND v.context=s.context AND v.session=s.id) LEFT JOIN scoped_session_components c ON c.space=s.space AND c.term=s.term AND c.context=s.context AND c.session=s.id WHERE s.space=? AND s.term=? AND s.context=? AND s.cancelled=0 ORDER BY s.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
  laravel::abort_unless(rows.len()<=1000,422)?;let mut out=Vec::new();
  for row in rows{
   let rr:Option<i64>=row.try_get("policy_revision")?;let c:Option<String>=row.try_get("component")?;
   laravel::abort_unless(rr==Some(p.revision)&&c.is_some(),409)?;
   let offering:String=row.try_get("offering")?;let component=c.expect("component");
   let courses=links(tx,space,term,&offering,&component).await?;
+  let signature=(row.try_get::<i64>("theory100")?,row.try_get::<i64>("practical100")?);
+  let category=p.timing_category(tx,space,term,&courses,signature).await?;
+  laravel::abort_unless(row.try_get::<Option<String>>("timing_category")?==category&&p.template(row.try_get("day")?,row.try_get("start_minute")?,row.try_get("end_minute")?,Some(signature),category.as_deref()).is_some(),409)?;
   out.push(Fact{session:row.try_get("id")?,instructor_file:row.try_get("instructor_file")?,offering,component,instructor:row.try_get("instructor")?,day:row.try_get("day")?,start:row.try_get("start_minute")?,end:row.try_get("end_minute")?,credits:row.try_get::<i64>("theory100")?+row.try_get::<i64>("practical100")?,courses});
  }
  Ok(out)
@@ -258,9 +282,10 @@ pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,r
  let component=i.component.as_deref().expect("component");
  let row=tx.query("SELECT theory100,practical100 FROM scoped_offering_components WHERE space=? AND term=? AND offering=? AND id=?").bind(&i.space).bind(&i.term).bind(&i.offering).bind(component).select_one().await?;
  laravel::abort_unless(row.is_some(),404)?;let row=row.expect("component");let t:i64=row.try_get("theory100")?;let q:i64=row.try_get("practical100")?;
- let template=p.template(i.day,i.start_minute,i.end_minute,Some((t,q)));
- laravel::abort_unless(template.is_some(),422)?;let template=template.expect("template");
  let courses=links(tx,&i.space,&i.term,&i.offering,component).await?;
+ let category=p.timing_category(tx,&i.space,&i.term,&courses,(t,q)).await?;
+ let template=p.template(i.day,i.start_minute,i.end_minute,Some((t,q)),category.as_deref());
+ laravel::abort_unless(template.is_some(),422)?;let template=template.expect("template");
  if let Some(threshold)=p.threshold(){
   for (file,course) in &courses{
    laravel::abort_unless(file==&i.instructor_file,422)?;
