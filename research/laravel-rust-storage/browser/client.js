@@ -594,7 +594,8 @@
     const request={...at,files:pins,expectedPolicyRevision,policy};
     const v=pinned(await api("teaching/policy/compile",request),at);
     received(v.publicationAllowed===false&&v.policyRevision===expectedPolicyRevision&&typeof v.activationBlocked==="boolean"&&v.policy&&Array.isArray(v.policy.templates)&&v.policy.templates.length>=1&&v.policy.templates.length<=200);
-    received(JSON.stringify(v.policy.generation)===JSON.stringify(generation)||JSON.stringify(copy(v.policy.generation))===JSON.stringify(copy(generation)));
+    const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==="object"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+    received(JSON.stringify(canonical(v.policy.generation))===JSON.stringify(canonical(generation)));
     for(const t of v.policy.templates)received(Number.isInteger(t.day)&&t.day>=0&&t.day<=6&&Number.isInteger(t.startMinute)&&Number.isInteger(t.endMinute)&&t.startMinute>=0&&t.endMinute<=1440&&t.startMinute<t.endMinute&&Array.isArray(t.segments)&&t.segments.length>=1&&t.segments.length<=20&&Array.isArray(t.breaks));
     generatedPolicyPreview={at,pins,expectedPolicyRevision,policy:copy(v.policy),blocked:v.activationBlocked};return copy(v);
    }),
