@@ -38,3 +38,22 @@ const changedSegment=structuredClone(segments);changedSegment.offerings[0].sessi
 assert.equal(diff(segments,changedSegment).changes[0].type,"changed");
 assert.deepEqual(diff(segments,changedSegment).changes[0].changedFields,["teachingSegments"]);
 console.log("Registration phase ordering and audience-specific stable-identity delta fixtures passed.");
+
+const {registrationReportChanges}=require("../src/registration-rounds"),{studentFiles,educationFiles}=require("../src/scoped-export-bridge"),{studentPrintHtml,educationPrintHtml}=require("../src/scoped-student-png.cjs");
+const edition={seq:3,edition:1,phase:"supplementary",roundLabel:"Synthetic round"};
+const tagged={...c,registrationEdition:edition,registrationChanges:registrationReportChanges(b,c,2)};
+assert.equal(tagged.registrationChanges.notices.filter(n=>n.type==="removed").length,2);
+assert.ok(tagged.registrationChanges.notices.some(n=>n.text.includes("حذف شده")&&n.text.includes("Synthetic c")));
+assert.equal(studentModel(tagged).days.flatMap(d=>d.classes).length,1,"removed sessions do not appear in active schedule");
+assert.match(studentFiles(tagged).workbookParts().get("xl/worksheets/sheet2.xml"),/موارد حذف شده جزء برنامه فعال نیستند/);
+assert.match(studentPrintHtml(studentModel(tagged)),/registration-notice/);
+const moved={...b,registrationEdition:{...edition,seq:2},registrationChanges:registrationReportChanges(a,b,1)};
+assert.match(studentModel(moved).days[5].classes[0].course,/جابه‌جا شده/);
+assert.match(studentModel(moved).days[4].classes[0].course,/اضافه شده/);
+const eTagged={...updated,registrationEdition:{...edition,seq:2},registrationChanges:registrationReportChanges(education,updated,1)};
+assert.match(educationModel(eTagged).rows[0].notes,/تغییر کرده/);
+assert.match(educationFiles(eTagged).workbookParts().get("xl/worksheets/sheet2.xml"),/سری کد/);
+assert.match(educationPrintHtml(eTagged),/دستور اجرایی/);
+assert.throws(()=>registrationReportChanges(education,b,1));
+assert.ok(!JSON.stringify(registrationReportChanges(a,privateOnly,1)).includes("PRIVATE_MARKER"));
+console.log("Tagged historical active rows, separate removal notices, audience isolation and printable appendices passed.");
