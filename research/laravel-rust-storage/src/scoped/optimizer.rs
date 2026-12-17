@@ -427,7 +427,7 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
   // Auto mode derives the count from the exact pinned demand and template shares.
   // The caller's count remains a bounded ceiling; no room or teacher is invented.
   let requested_clones=if t.auto_demand{
-   let needed=courses.iter().map(|k|{let cost=seat_costs.get(k).copied().unwrap_or(1);let left=clone_limits[k].max(0);if cost>0{left/cost+i64::from(left%cost>0)}else{0}}).min().unwrap_or(0);
+   let needed=courses.iter().map(|k|{let cost=seat_costs.get(k).copied().unwrap_or(1);let left=clone_limits[k].max(0);if cost>0{left/cost+if left%cost>0{1}else{0}}else{0}}).min().unwrap_or(0);
    needed.min(t.new_groups).min((32/parts.len().max(1)) as i64)
   }else{t.new_groups};
   for ordinal in 0..requested_clones.max(1){
@@ -1085,4 +1085,42 @@ fn flexible_teacher_can_choose_two_of_three_without_preselecting_titles(){
  let preferred=BTreeMap::from([("t".into(),choices::Limits{max_courses:Some(2),advisory_courses:true,..choices::Limits::default()})]);
  let (plans,_,_)=beam_with_choices(&targets,&candidates,&teachers,&[],true,None,&[],&[],&preferred);
  assert_eq!(choice_counts(&plans[0],&targets,&[],"t"),(3,3));assert_eq!(choice_penalty(&plans[0],&targets,&[],&preferred),(0,0,1));
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn headcount_planning_uses_pinned_seats_and_prefers_less_surplus()->laravel::Result<()>{
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
+ let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
+ macro_rules! post {($path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,&root).json($body).await};}
+ let a=post!("/scoped/v1/workspace/create",json!({"name":"Synthetic"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
+ let t=post!("/scoped/v1/term/publish",json!({"name":"4051"}));t.assert_ok();let t=t.json()["id"].as_str().unwrap().to_owned();
+ let file=post!("/scoped/v1/file/create",json!({"space":a,"term":t,"expectedRevision":1,"expectedTermRevision":1,"name":"F"}));file.assert_ok();let file=file.json()["file"]["id"].as_str().unwrap().to_owned();
+ let stamp=|r:i64,fr:i64|json!({"space":a,"term":t,"file":file,"expectedRevision":r,"expectedTermRevision":1,"expectedFileRevision":fr});
+ let files=|fr:i64|json!([{"file":file,"expectedFileRevision":fr}]);
+ let mut rev=2;let mut fr=1;
+ let course=post!("/scoped/v1/catalog/course/create",json!({"stamp":stamp(rev,fr),"code":"001","name":"Synthetic course","theory100":100,"practical100":0}));course.assert_ok();let course=course.json()["course"]["id"].as_str().unwrap().to_owned();rev+=1;fr+=1;
+ let teacher=post!("/scoped/v1/catalog/instructor/create",json!({"stamp":stamp(rev,fr),"name":"Synthetic teacher","appointment":"faculty","department":null,"external":false,"max100":null}));teacher.assert_ok();let teacher=teacher.json()["instructor"]["id"].as_str().unwrap().to_owned();rev+=1;fr+=1;
+ post!("/scoped/v1/demand/save",json!({"stamp":stamp(rev,fr),"course":course,"expectedDemandRevision":0,"mode":"students","requested":null,"requestedStudents":100})).assert_ok();rev+=1;fr+=1;
+ let mut templates=Vec::new();
+ for seats in [30,45]{
+  let res=post!("/scoped/v1/offering/create",json!({"space":a,"term":t,"expectedRevision":rev,"expectedTermRevision":1,"capacity":seats,"participants":[{"file":file,"course":course,"expectedFileRevision":fr,"kind":"main","seats":seats,"coverage":"common","approvalRef":"Synthetic template","approver":"Synthetic reviewer","programLabel":"Program","cohortLabel":"Cohort"}]}));res.assert_ok();rev+=1;fr+=1;
+  let id=res.json()["offering"]["id"].as_str().unwrap().to_owned();
+  post!("/scoped/v1/offering/components",json!({"space":a,"term":t,"offering":id,"expectedRevision":rev,"expectedTermRevision":1,"expectedOfferingRevision":1,"files":files(fr),"components":[{"theory100":100,"practical100":0,"participants":[{"file":file,"course":course}],"evidenceRef":"synthetic"}]})).assert_ok();rev+=1;fr+=1;templates.push(id);
+ }
+ let ctx=post!("/scoped/v1/teaching/context/create",json!({"space":a,"term":t,"expectedRevision":rev,"expectedTermRevision":1,"name":"Context","files":files(fr),"rooms":[{"name":"Small","capacity":30},{"name":"Medium","capacity":45}]}));ctx.assert_ok();rev+=1;fr+=1;let ctx=ctx.json()["context"]["id"].as_str().unwrap().to_owned();
+ post!("/scoped/v1/teaching/rules/create",json!({"space":a,"term":t,"context":ctx,"expectedRevision":rev,"expectedTermRevision":1,"files":files(fr),"instructorFile":file,"instructor":teacher,"eligible":[{"file":file,"course":course}],"availability":[{"day":0,"startMinute":480,"endMinute":720}],"maxOccupiedMinutes":240})).assert_ok();rev+=1;fr+=1;
+ let slots=json!([{"day":0,"startMinute":480,"endMinute":540},{"day":0,"startMinute":540,"endMinute":600}]);
+ let plan=|r:i64,f:i64,targets:Value|json!({"space":a,"term":t,"context":ctx,"expectedRevision":r,"expectedTermRevision":1,"files":files(f),"targets":targets,"slots":slots});
+ let auto=plan(rev,fr,json!([{"offering":templates[0],"newGroups":12,"autoDemand":true}]));
+ let auto_preview=post!("/scoped/v1/plan/preview",auto);auto_preview.assert_ok();let av=auto_preview.json();assert_eq!(av["targets"].as_array().unwrap().len(),1);assert_eq!(av["targets"][0]["headcountBudgets"][0]["remainingStudents"],25);assert_eq!(av["proposals"][0]["studentCoverage"],25);
+ let batch=plan(rev,fr,json!([{"offering":templates[0],"newGroups":2},{"offering":templates[1],"newGroups":2}]));
+ let preview=post!("/scoped/v1/plan/preview",batch.clone());preview.assert_ok();let v=preview.json();let best=&v["proposals"][0];
+ assert_eq!(best["assignments"].as_array().unwrap().len(),1);assert_eq!(best["assignments"][0]["template"],templates[0]);assert_eq!(best["studentCoverage"],25);assert_eq!(best["studentSurplusSeats"],5);
+ let body=json!({"plan":batch,"proposal":best["proposal"]});
+ let applied=post!("/scoped/v1/plan/apply",body.clone());applied.assert_ok();assert_eq!(applied.json()["createdOfferings"].as_array().unwrap().len(),1);rev+=2;fr+=2;
+ post!("/scoped/v1/plan/apply",body).assert_status(409);
+ let read=post!("/scoped/v1/demand/page",json!({"stamp":stamp(rev,fr),"limit":10,"after":null}));read.assert_ok();assert_eq!(read.json()["items"][0]["knownSeats"],105);assert_eq!(read.json()["items"][0]["remainingStudents"],0);assert_eq!(read.json()["items"][0]["requestedStudents"],100);
+ let done=post!("/scoped/v1/plan/preview",plan(rev,fr,json!([{"offering":templates[0],"newGroups":12,"autoDemand":true}])));done.assert_ok();assert_eq!(done.json()["proposals"],json!([]));assert_eq!(done.json()["targets"][0]["reason"],"no-remaining-demand");
+ db.close().await;Ok(())
 }
