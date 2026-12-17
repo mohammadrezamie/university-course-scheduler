@@ -1,0 +1,11 @@
+# Strict isolated upgrade reconciliation (VC-019, #7 / #118)
+
+Use this development/operator-review helper only on two distinct, privately held, stopped **copies**, after an authenticated backup and a dry-run migration. Do not use the running database; the acknowledgement is not proof of shutdown. Keep both originals and the encrypted off-host copy. This script never migrates, restores, writes, logs records, or activates a service.
+
+```sh
+python3 scripts/scoped_upgrade_reconcile.py /private/before/scope.sqlite /private/after/scope.sqlite --isolated-stopped-copies
+```
+
+The check requires canonical 0600 single-link files in owner-only 0700 directories, no SQLite sidecars, distinct inodes, stable file metadata, integrity and foreign-key checks. All old tables and columns must survive. It compares typed full-row multisets in the old column projection, preserving stable IDs, duplicates, NULL versus empty, account data, audit history and archived records without printing data or row hashes. New tables/columns are permitted; old migration journal rows must survive and new rows may append; post-upgrade sessions must be empty. It intentionally refuses any other row transformation, including reviewed backfills: such changes require a separate migration-specific reconciliation and approval, never a bypass flag. Limits: 64 MiB per file, 500,000 rows per table, ordinary SQLite tables only. It is not a schema/trigger/security comparison, a cryptographic backup proof, a consistent live snapshot, an application-level migration matrix or release signoff. Protect the plaintext copies and do not upload them.
+
+Synthetic tests cover additive migration, no-write behavior, unchanged row counts with changed values, history/column loss, journal rewrite, session survival, foreign keys, sidecars/permissions, duplicate identity and typed encoding. The existing actual cross-device recovery process also runs the synthetic test suite and compares original/restored real fixture snapshots. No new runtime dependency or release bundle file. Exact hosted execution and integration with the final selected candidate are pending. Full historical documentation review was not completed; current VC-019, root instructions, quality/data skills and affected recovery/migration paths were reviewed. No live data or host action.
