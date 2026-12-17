@@ -7,7 +7,8 @@ use std::collections::BTreeSet;
 #[derive(Clone,Debug,Deserialize,Serialize,PartialEq,Eq,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 pub(super) struct Generation{
- days:Vec<Day>,rules:Vec<Rule>
+ days:Vec<Day>,rules:Vec<Rule>,
+ #[serde(default,skip_serializing_if="Option::is_none")] minimum_session_gap:Option<i64>
 }
 #[derive(Clone,Debug,Deserialize,Serialize,PartialEq,Eq,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
@@ -41,6 +42,7 @@ fn useful(credit:i64,rate:i64,override_minutes:Option<i64>)->Option<i64>{
  ((credit==0&&minutes==0)||(credit>0&&(1..=1440).contains(&minutes))).then_some(minutes)
 }
 impl Generation{
+ pub(super) fn minimum_gap(&self)->i64{self.minimum_session_gap.unwrap_or(0)}
  pub(super) fn useful_minutes(&self,t:i64,p:i64,category:Option<&str>,rt:i64,rp:i64)->Option<(i64,i64)>{
   let r=self.rules.iter().find(|r|(r.theory100,r.practical100,r.category.as_deref())==(t,p,category))?;
   Some((useful(t,r.minutes_per_theory_credit.unwrap_or(rt),r.theory_minutes)?,useful(p,r.minutes_per_practical_credit.unwrap_or(rp),r.practical_minutes)?))
@@ -89,7 +91,7 @@ fn try_manual(day:&Day,r:&Rule,start:i64,t:i64,p:i64)->Option<Template>{
  ends.into_iter().find_map(|s|slot(day,r,s,t,p))
 }
 pub(super) fn compile(g:&Generation,rt:i64,rp:i64)->laravel::Result<Vec<Template>>{
- ensure((1..=7).contains(&g.days.len())&&(1..=100).contains(&g.rules.len()))?;
+ ensure((1..=7).contains(&g.days.len())&&(1..=100).contains(&g.rules.len())&&g.minimum_session_gap.is_none_or(|n|(0..=1440).contains(&n)))?;
  let mut days=BTreeSet::new();
  for d in &g.days{
   ensure((0..=6).contains(&d.day)&&days.insert(d.day)&&interval(d.start_minute,d.end_minute)&&d.breaks.len()<=32)?;
