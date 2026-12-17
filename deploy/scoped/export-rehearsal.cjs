@@ -216,7 +216,7 @@ function createLiveCustody(){
   const receiptBytes=fs.readFileSync(receiptPath);
   insist(identity(fs.lstatSync(receiptPath,{bigint:true}))===identity(receiptStat)&&hash(receiptBytes)===scope.runtimeManifestSha256&&hash(raw.renderer)===scope.rendererManifestSha256);
   const receipt=JSON.parse(receiptBytes),renderer=JSON.parse(raw.renderer);
-  insist(receipt.schema==="vahedchi-runtime-projection-v1"&&receipt.testedCommit===scope.commit&&receipt.sourceArchiveSha256===scope.archiveSha256&&receipt.syntheticOnly===true&&receipt.publicationAllowed===false&&Array.isArray(receipt.files)&&receipt.files.length===28);
+  insist(receipt.schema==="vahedchi-runtime-projection-v1"&&receipt.testedCommit===scope.commit&&receipt.sourceArchiveSha256===scope.archiveSha256&&receipt.syntheticOnly===true&&receipt.publicationAllowed===false&&Array.isArray(receipt.files)&&receipt.files.length===29);
   insist(renderer.schema==="vahedchi-renderer-inventory-v1"&&renderer.sourceCommit===scope.commit&&renderer.syntheticOnly===true&&renderer.publicationAllowed===false&&renderer.nodeVersionRequired==="26.15.0"&&renderer.playwrightVersionRequired==="1.66.0");
   insist(receipt.files.some(e=>e.path==="bin/vahedchi-laravel-storage-research"&&e.sha256===scope.runtimeBinarySha256));
   const runtimeCheck=verifyTree(request.candidateDir,receipt.files,{runtime:true}),rendererCheck=verifyTree(request.rendererDir,renderer.files);
