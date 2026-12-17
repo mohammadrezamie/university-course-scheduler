@@ -110,8 +110,6 @@ jobs:
   dense-pdf-print:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/dense-pdf-browsers
     steps:
       - uses: actions/checkout@v4
         with:
@@ -125,6 +123,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/dense-pdf-browsers"
           cd deploy/renderer-lock
           npm ci --ignore-scripts --no-audit --fund=false
           node -e 'for(const p of ["playwright","playwright-core"])if(require(p+"/package.json").version!=="1.66.0")throw Error("Unexpected renderer package")'
@@ -134,6 +133,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/dense-pdf-browsers"
           output="$RUNNER_TEMP/dense-pdf-evidence"
           mkdir -p "$output"
           git rev-parse HEAD > "$output/source-commit.txt"
