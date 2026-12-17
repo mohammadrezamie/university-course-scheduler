@@ -1,5 +1,24 @@
 # Product requirements
 
+**Latest owner decision VC-019 (2026-12-17):** [Manual-first V1 and DarsChin roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md) supersedes previous report deferral and mandatory full CD before V1.0.0. V1 includes reference-aligned editable education XLSX/PDF and readable branded student XLSX/PDF/PNG, including dense schedules; manual runtime-only deployment is permitted after equivalent safety acceptance. Durable storage, migration, backup/restore, permissions, academic and independent review remain mandatory. Incrementally converge with DarsChin without requiring its completion first.
+
+## Integrated V1 candidate — manual-first
+
+Preserves frozen #143, live-profile #155 (`0850829`) and reports #157 (`6e6a62b`) as historical evidence. This integration combines their source with the merged VC-019 policy from main; report predecessor CI was not yet fully complete at assembly. Exact integration tests, actual Office/print review, independent acceptance, distinct authorized live runtime/store and manual host rehearsal remain required. No deployment, publication, real-data intake or issue closure authorized. Prior sections are historical where superseded.
+
+
+## V1 report branding
+
+Authenticated education XLSX includes product mark; student XLSX includes product and six approved partner marks as embedded local PNGs, not external links. Source/test additions pending exact-head qualification and office visual review.
+
+## V1 workbook requirements
+
+Education single worksheet keeps all administrative review metadata on the same editable sheet; student workbook day-banded table preserves existing projected fields and printable headers. Source changes in #157 do not imply actual print acceptance.
+
+## V1 printable outputs (VC-019 roadmap PR #156)
+
+Education and student PDF downloads are first-release requirements, from the same authorized revision as XLSX/PNG. Dense schedules must remain legible with pagination and repeated headers; preserve all classes, privacy and local brand assets. Candidate #157 is source-only pending acceptance.
+
 ## Admission snapshot and revocation boundary — implementation added
 
 The off-host CD preflight authenticates the signed journal and external checkpoint before remote CI collection, reopens all private inputs afterward, rejects changed inputs and rechecks the journal and expiry with the current time. Scope bytes now use the same descriptor-pinned private-parent, single-link, bounded reader as review evidence; malformed UTF-8 is refused. Regressions cover disabled policy without network access, mid-collection policy change, withdrawal, expiry, exposed parent, links and oversized scope. Hosted exact-head verification pending. No new dependency, runtime payload, live listener, store or activation permission. Ref #154.

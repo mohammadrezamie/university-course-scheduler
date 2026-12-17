@@ -16,16 +16,32 @@ function workbookEntries(bytes){
   assert.equal(loc,localEnd);assert.ok(loc+30+n+length<=central);assert.equal(bytes.readUInt32LE(loc),0x04034b50);assert.equal(bytes.readUInt16LE(loc+6),0);assert.equal(bytes.readUInt16LE(loc+8),0);
   assert.equal(bytes.readUInt32LE(loc+14),crc);assert.equal(bytes.readUInt32LE(loc+18),length);assert.equal(bytes.readUInt32LE(loc+22),length);assert.equal(bytes.readUInt16LE(loc+26),n);assert.equal(bytes.readUInt16LE(loc+28),0);assert.equal(bytes.subarray(loc+30,loc+30+n).toString("utf8"),name);
   const data=bytes.subarray(loc+30+n,loc+30+n+length);assert.equal(crc32(data),crc,"part CRC: "+name);
+  if(name.endsWith(".png")){assert.ok(data.length>=33&&data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));assert.ok(data.readUInt32BE(16)>0&&data.readUInt32BE(16)<=192&&data.readUInt32BE(20)>0&&data.readUInt32BE(20)<=192);}
   result.set(name,data.toString("utf8"));localEnd=loc+30+n+length;at+=46+n;
  }
  assert.equal(at,end);assert.equal(localEnd,central);return result;
 }
+function verifyBrandedWorkbook(bytes,expected,markCount){
+ const parts=workbookEntries(bytes),model=workbookEntries(Buffer.from(expected)),sheetPath="xl/worksheets/sheet2.xml";
+ const drawing=parts.get("xl/drawings/drawing1.xml"),links=parts.get("xl/drawings/_rels/drawing1.xml.rels");
+ assert.ok(drawing&&links&&parts.has("xl/worksheets/_rels/sheet2.xml.rels"));
+ assert.equal([...drawing.matchAll(/<xdr:oneCellAnchor>/g)].length,markCount);
+ assert.equal([...links.matchAll(/Target="\.\.\/media\/mark-\d+\.png"/g)].length,markCount);
+ assert.equal([...parts.keys()].filter(k=>k.startsWith("xl/media/")).length,markCount);
+ for(let i=1;i<=markCount;i++)assert.ok(parts.has("xl/media/mark-"+i+".png"));
+ assert.equal(parts.size,model.size+markCount+3);
+ for(const [name,value] of model){
+  if(name===sheetPath){assert.equal(parts.get(name).replace(/ xmlns:r="[^"]+"/,"").replace('<drawing r:id="rId1"/>',""),value);}
+  else if(name==="[Content_Types].xml"){assert.equal(parts.get(name).replace('<Default Extension="png" ContentType="image/png"/>',"").replace('<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>',""),value);}
+  else assert.equal(parts.get(name),value,name);
+ }
+ return parts;
+}
 function verifyEducationDownload(bytes,expected){
- const parts=workbookEntries(bytes),model=workbookEntries(Buffer.from(expected));
- assert.deepEqual(parts,model,"Downloaded workbook must equal independently generated pinned report parts");
+ const parts=verifyBrandedWorkbook(bytes,expected,1);
  const sheet=parts.get("xl/worksheets/sheet2.xml"),book=parts.get("xl/workbook.xml");
- assert.ok(sheet&&book);assert.match(sheet,/rightToLeft="1"/);assert.match(sheet,/mergeCell ref="H6:I6"/);assert.match(sheet,/paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/);assert.match(sheet,/<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس<\/oddFooter>/);assert.match(book,/_xlnm.Print_Titles/);assert.match(book,/_xlnm.Print_Area/);
+ assert.ok(sheet&&book);assert.equal([...book.matchAll(/<sheet /g)].length,1);assert.ok(!parts.has("xl/worksheets/sheet1.xml"));assert.match(book,/localSheetId="0"/);assert.match(sheet,/rightToLeft="1"/);assert.match(sheet,/mergeCell ref="H6:I6"/);assert.match(sheet,/paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/);assert.match(sheet,/<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس<\/oddFooter>/);assert.match(book,/_xlnm.Print_Titles/);assert.match(book,/_xlnm.Print_Area/);
  assert.ok(![...parts.values()].some(s=>/<f(?:\s|>)/.test(s)||s.includes("PRIVATE_APPROVAL")||s.includes("PRIVATE_EVIDENCE")));
  return sheet;
 }
-module.exports={workbookEntries,verifyEducationDownload};
+module.exports={workbookEntries,verifyEducationDownload,verifyBrandedWorkbook};

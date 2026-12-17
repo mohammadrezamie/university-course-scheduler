@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — owner direction VC-019 (2026-12-17)
+
+- Added [manual-first V1 and DarsChin convergence roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md). Prioritized professional education and student reports (#152/#153) for V1.0.0; manual runtime-only deployment with preserved security and recovery gates; safe versioned upgrades; incremental convergence with DarsChin. Documentation only; no code, tests, deployment or release claims.
+
+## Integrated V1 candidate — manual-first
+
+Preserves frozen #143, live-profile #155 (`0850829`) and reports #157 (`6e6a62b`) as historical evidence. This integration combines their source with the merged VC-019 policy from main; report predecessor CI was not yet fully complete at assembly. Exact integration tests, actual Office/print review, independent acceptance, distinct authorized live runtime/store and manual host rehearsal remain required. No deployment, publication, real-data intake or issue closure authorized. Prior sections are historical where superseded.
+
+
+## Unreleased — workbook branding
+
+Added embedded local product/partner marks to authenticated XLSX downloads with a reserved student footer and package parity tests; corrected long-row test selection. Pending exact CI and actual office/print inspection.
+
+## Unreleased — printable workbook update
+
+Education XLSX now uses one editable sheet with review metadata below the official print area; student XLSX uses day-banded, wrapped, filtered RTL table and print titles. Source/tests pending exact CI; embedded XLSX marks remain outstanding.
+
+## Unreleased — printable PDF candidate (#157)
+
+Added education/student PDF format selection, local branded print rendering and browser download buttons; added synthetic attachment and client regression cases. Exact CI and visual/print inspection pending. No schema or deployment changes.
+
 ## Live runtime identity binding
 
 Add bounded, streaming SHA-256 verification of the currently running executable against the trusted v2 live scope, plus origin/store identity checks and regression coverage. No live listener, review-journal enforcement or activation.

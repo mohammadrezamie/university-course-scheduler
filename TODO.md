@@ -1,5 +1,25 @@
 # Roadmap — active work only
 
+**Latest owner decision VC-019 (2026-12-17):** [Manual-first V1 and DarsChin roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md). Critical path: (1) live runtime/security/persistence and #152/#153 reports, (2) exact-head user journeys, migration/backup/restore and private acceptance, (3) manual verified runtime-only installation and owner release. Defer complete CD automation to later versions; no speculative rewrite. Keep #118/#119 open until equivalent manual acceptance and signoff. See #120 for live evidence.
+
+## Integrated V1 candidate — manual-first
+
+Preserves frozen #143, live-profile #155 (`0850829`) and reports #157 (`6e6a62b`) as historical evidence. This integration combines their source with the merged VC-019 policy from main; report predecessor CI was not yet fully complete at assembly. Exact integration tests, actual Office/print review, independent acceptance, distinct authorized live runtime/store and manual host rehearsal remain required. No deployment, publication, real-data intake or issue closure authorized. Prior sections are historical where superseded.
+
+
+## Report delivery — #157
+
+- Qualify embedded workbook marks and corrected long-row regression; inspect actual workbook and PDF print output including dense schedules. No issue closure on source-only changes.
+
+## V1 report work — #157
+
+Single-sheet education/student XLSX source and synthetic contract checks added; qualify exact new head and inspect office/print files. Embedded Excel marks and final private approval still pending. Reconcile with #155, do not restart architecture work.
+
+## V1 report priority (VC-019 direction, PR #156)
+
+- [ ] #157: qualify PDF downloads and inspect actual education/student print artifacts, dense/long-text and privacy cases; reconcile with live runtime #155.
+- [ ] Complete #152 single-sheet premium education XLSX, #153 styled student XLSX and final print parity. No issue closure on source-only implementation.
+
 ## Live runtime identity binding — implementation added; exact-head CI pending
 
 The native v2 live-profile validator now exposes the independently trusted runtime-binary digest and origin. A bounded streaming verifier hashes `/proc/self/exe`, checks executable metadata stability during the read, and requires the digest to match the trusted scope. A combined identity check also requires the configured store ID and origin to match the scope. Regression tests cover the correct binary, a separately signed-but-wrong binary digest, wrong store identity and wrong origin.

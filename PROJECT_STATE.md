@@ -1,5 +1,24 @@
 # Project state — current authoritative handoff
 
+**Latest owner decision VC-019 (2026-12-17):** [Manual-first V1 and DarsChin roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md) is the new delivery direction. Prioritize a usable standalone V1.0.0, professional education/student reports, secure manual runtime-only release and safe upgrades; full automatic CD follows later. #152/#153 are now V1 priorities. #143/#155 remain separate existing candidates, no release authorization or issue closure implied. Prior sections are historical where superseded.
+
+## Integrated V1 candidate — manual-first
+
+Preserves frozen #143, live-profile #155 (`0850829`) and reports #157 (`6e6a62b`) as historical evidence. This integration combines their source with the merged VC-019 policy from main; report predecessor CI was not yet fully complete at assembly. Exact integration tests, actual Office/print review, independent acceptance, distinct authorized live runtime/store and manual host rehearsal remain required. No deployment, publication, real-data intake or issue closure authorized. Prior sections are historical where superseded.
+
+
+## Embedded workbook marks — #157
+
+Fixed the long-row regression assertion to exclude non-class metadata rows (prior Node 22/26 failures). Added local PNG rasterization and embedded DrawingML: education header product mark, student header product plus six partner marks in reserved printable footer. Authenticated downloads preserve exact base worksheet cells and revision/authorization checks. New CI, actual workbook opening/printing and visual acceptance pending; no deployment or schema changes.
+
+## Printable workbook update — #157
+
+Previous exact head b7cdb8a passed eight PR workflows including actual PDF attachments; #155 head 0850829 passed eight workflows after Rust fix. This successor adds single-sheet education and day-banded student XLSX with safe editable cells, repeated print headers and retained review metadata. Exact successor CI and actual office/print inspection pending. Embedded XLSX marks and private acceptance remain open. No schema or host changes.
+
+## Printable report candidate — PR #157
+
+Stacked on frozen #143. Added authenticated education and student PDF downloads with local assets, isolated browser, same pinned projection and reauthorization before delivery. Student PDF uses grouped day tables with repeating headers; existing weekly PNG stays unchanged. Source and regression cases committed; exact CI and actual PDF multi-page/private reference inspection pending. #152/#153/#112/#117 remain open. No live release or database change.
+
 ## Live runtime identity binding — implementation added; exact-head CI pending
 
 The native v2 live-profile validator now exposes the independently trusted runtime-binary digest and origin. A bounded streaming verifier hashes `/proc/self/exe`, checks executable metadata stability during the read, and requires the digest to match the trusted scope. A combined identity check also requires the configured store ID and origin to match the scope. Regression tests cover the correct binary, a separately signed-but-wrong binary digest, wrong store identity and wrong origin.
