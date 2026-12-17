@@ -1,5 +1,29 @@
 # Scoped ArvanCloud rehearsal
 
+## Synthetic-only inactive candidate receiver
+
+`deploy/scoped/receive_synthetic_candidate.py` is a standalone Python-standard-library receiver. It is designed to be streamed over an authenticated SSH channel to `python3 -`; do not install it permanently and do not add it to the runtime allowlist.
+
+Expected host prerequisites (not provisioned by this change):
+- Root-owned incoming directory, mode 0700, with all ancestors root-owned and not group/world writable; the uploaded bundle is moved into it as root:root mode 0600.
+- Dedicated candidate root `/opt/vahedchi-scoped-candidates`, root:root mode 0750, on a filesystem that supports `renameat2(RENAME_NOREPLACE)`; all path ancestors must be root-owned and not group/world writable.
+- A separately reviewed, dedicated non-root runtime group; pass its numeric GID. Do not use GID 0 or a broadly shared group.
+
+The future protected deploy workflow may stream the helper after transferring the bundle, for example:
+
+```sh
+ssh -T "$DEPLOY_TARGET" \
+  "sudo -n python3 - /var/lib/vahedchi/incoming/vahedchi-runtime.tar.gz \
+    --bundle-sha256 '$BUNDLE_SHA256' --commit '$RELEASE_COMMIT' \
+    --source-archive-sha256 '$SOURCE_ARCHIVE_SHA256' \
+    --receipt-sha256 '$RUNTIME_RECEIPT_SHA256' \
+    --candidate-root /opt/vahedchi-scoped-candidates --runtime-gid '$RUNTIME_GID'" \
+  < deploy/scoped/receive_synthetic_candidate.py
+```
+
+This is protocol documentation only; no SSH key, host key, sudoers rule, group, directory, secret or deployment workflow has been created or used. The receiver verifies the bundle and stages one immutable commit directory only; it refuses non-synthetic/publication-enabled receipts, existing commits and any `current` pointer. It never activates, starts a service, changes DNS/CDN or migrates data. The incoming bundle is retained for separate operator-controlled audit/cleanup.
+
+
 ## Off-host runtime-only transfer bundle
 
 After `scoped_release.py promote --runtime-only` has produced a private projection and `verify-runtime` has passed, create a deterministic transfer archive off-host:
@@ -14,7 +38,7 @@ python3 scripts/scoped_runtime_bundle.py /absolute/private/vahedchi-scoped-candi
 
 The destination parent must be a canonical builder-owned directory with mode 0700; the bundle is created exclusively with mode 0600. The command prints the transfer-bundle SHA-256. Independently retain that digest together with the source archive, receipt and commit identities.
 
-The archive contains only the verified runtime allowlist, its receipt and required directories. It is reproducible and capped at 160 MiB compressed. It is still synthetic-only and publication-disabled. This step does not upload or install the bundle; the authenticated receiver and inactive immutable installation are not yet implemented. Never run this builder on the production server.
+The archive contains only the verified runtime allowlist, its receipt and required directories. It is reproducible and capped at 160 MiB compressed. It is still synthetic-only and publication-disabled. This step does not upload or install the bundle. A synthetic-only inactive receiver is now implemented and documented below; it is not a live release receiver. Never run the builder or receiver on the production server without a separately approved deployment plan.
 
 
 ## Ubuntu 24.04 renderer sandbox and runtime-size gate

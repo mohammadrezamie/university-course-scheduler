@@ -6,7 +6,7 @@ Add `scripts/scoped_runtime_bundle.py` as an off-host packager for a previously 
 
 The output is a deterministic USTAR/GZIP archive containing only the runtime projection, its `runtime-receipt.json`, and required directories. It excludes source checkout metadata, documentation, tests, lockfiles, compiler/toolchains and build evidence. Output is created exclusively as mode 0600 under an operator-owned mode-0700 directory, bounded to 160 MiB compressed, fsynced and accompanied by its SHA-256 on stdout. The receipt still marks the candidate `syntheticOnly=true` and `publicationAllowed=false`.
 
-This is a transfer-package builder only. It does not upload, persist anything on a server, install a receiver, change a symlink, start a service, migrate a store or authorize activation. The authenticated receiver, immutable inactive installation, live runtime/store and rollback remain open. Exact-head hosted qualification for this change is pending.
+This is a transfer-package builder only. It does not upload, persist anything on a server, install a receiver, change a symlink, start a service, migrate a store or authorize activation. The synthetic-only inactive receiver is now implemented in a separate stdlib-only helper and is covered by root-only tests; it does not support live releases. The bundle-builder commit `013b2c62469b0d60ea18f01b17f9c186e68c2646` passed all six push workflows. Exact-head hosted qualification for the receiver change is pending. A production live-mode receiver, live runtime/store, approval enforcement and rollback remain open.
 
 
 ## Raw GitHub artifact-byte verification — #119 / #154

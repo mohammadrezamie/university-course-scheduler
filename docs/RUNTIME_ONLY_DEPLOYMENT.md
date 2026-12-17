@@ -14,7 +14,7 @@ python3 scripts/scoped_runtime_bundle.py /absolute/private/vahedchi-scoped-candi
   --destination /absolute/private-transfer/vahedchi-runtime.tar.gz
 ```
 
-The archive contains only the allowlisted runtime files, receipt and required directories; no Git checkout, docs, tests, lockfiles, compiler or build tools. It remains `syntheticOnly=true` and `publicationAllowed=false`. This builder does not upload, persist, install or execute anything on a server. An authenticated receiver, inactive immutable installation, live runtime/store, atomic activation and rollback are still separate blockers.
+The archive contains only the allowlisted runtime files, receipt and required directories; no Git checkout, docs, tests, lockfiles, compiler or build tools. It remains `syntheticOnly=true` and `publicationAllowed=false`. This builder does not upload, persist, install or execute anything on a server. The synthetic-only inactive receiver is documented separately below. A production live-mode receiver, live runtime/store, atomic activation and compatible rollback remain separate blockers.
 
 
 ## Ubuntu 24.04 renderer sandbox and runtime-size gate

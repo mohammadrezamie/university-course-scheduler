@@ -10,6 +10,8 @@ on:
       - 'scripts/scoped_candidate_preflight.py'
       - 'scripts/scoped_runtime_bundle.py'
       - 'tests/test_scoped_runtime_bundle.py'
+      - 'deploy/scoped/receive_synthetic_candidate.py'
+      - 'tests/test_scoped_candidate_receiver.py'
       - 'scripts/live-activation-scope.cjs'
       - 'scripts/cd-admission-preflight.cjs'
       - 'scripts/cd-github-evidence.cjs'
@@ -38,4 +40,5 @@ jobs:
           node-version: '26.15.0'
       - run: python3 tests/runtime-only-promotion.py
       - run: python3 tests/test_scoped_runtime_bundle.py
+      - run: sudo env VAHEDCHI_TEST_RUNTIME_GID="$(id -g)" python3 tests/test_scoped_candidate_receiver.py
       - run: node --test tests/live-activation-scope.test.cjs tests/cd-admission-preflight.test.cjs tests/cd-github-evidence.test.cjs

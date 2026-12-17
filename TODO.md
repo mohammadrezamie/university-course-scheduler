@@ -6,7 +6,7 @@
 
 The new regression checks deterministic output, exact file/directory membership and modes, exclusive output, wrong identities, changed trees, symlinks and missing files. The hosted runtime-only contract workflow now runs this test against the canonical `scoped_candidate_preflight.py`; exact-head CI is pending.
 
-Next: implement a minimal authenticated receiver that stages only into an inactive immutable candidate root with no-replace atomic rename and no current-symlink/service action. Keep the receiver separate from the runtime projection and do not deploy it to the shared host. Live runtime/store, approval enforcement and compatible rollback remain separate blockers.
+The synthetic-only receiver is now implemented and regression-tested in isolation; it is not a production/live receiver and must not be deployed to the shared host. Next: finish live runtime/store separation and signed startup/revocation enforcement; only then define the distinct live receiver/activation protocol and compatible rollback.
 
 
 ## Raw GitHub artifact-byte verification — #119 / #154

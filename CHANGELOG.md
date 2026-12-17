@@ -4,7 +4,7 @@
 
 Add an off-host deterministic USTAR/GZIP builder for a previously verified private runtime projection. The builder revalidates the canonical receipt, source archive and commit identities, hashes every file while streaming, rejects source changes, symlinks, extra/missing files and wrong modes, and writes an exclusive mode-0600 bundle under a private mode-0700 parent. The archive contains only the runtime allowlist, receipt and required directories; compressed size is capped at 160 MiB.
 
-Add exact membership, deterministic output, no-overwrite and negative source-integrity tests to the runtime-only contract workflow. No transfer, server file, receiver, activation, service or symlink change. Candidate remains synthetic-only and publication-disabled; hosted exact-head CI pending.
+Add exact membership, deterministic output, no-overwrite and negative source-integrity tests to the runtime-only contract workflow. No transfer, activation, service or symlink change. Candidate remains synthetic-only and publication-disabled. The bundle-builder commit `013b2c62469b0d60ea18f01b17f9c186e68c2646` passed all six push workflows.
 
 
 ## Raw GitHub artifact-byte verification — #119 / #154
