@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Swap client qualification
+
+- [x] Six mocked-client modes exercised against actual source in an isolated JavaScript harness; source added to existing test suite.
+- [ ] Execute normal Node and HTTPS/native CI on successor; PR creation remains blocked. Preserve green #172.
+
 ## Qualified integrated predecessor and remaining acceptance
 
 - [x] Exact predecessor 0e66126 nine workflows passed, both dense PDFs reviewed; optional #171 compatibility, optimized comparison and candidate audit passed.

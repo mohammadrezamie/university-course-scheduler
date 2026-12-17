@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — suggested swap negative regression
+
+Add six mocked-client scenarios for bounded search, ranking, cancellation, no solution, stale/denied/malformed response and explicit apply. Direct isolated execution passed; exact hosted CI pending.
+
 ## Unreleased — bounded automatic swap suggestion
 
 Added read-only search of up to eight same-template two-session swaps on the selected-file board; server validates every preview, commitment improvement and warnings rank feasible candidates, and confirmation stays explicit. Browser regression covers preview/cancel without writes. All nine predecessor workflows and optional 0.4 probe passed; retain 0.3 for V1 based on measured comparison and remaining license review. New exact CI pending.

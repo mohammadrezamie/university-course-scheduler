@@ -1,5 +1,9 @@
 # Product requirements
 
+## Suggested swap negative cases
+
+Require explicit tests for bounded scan, deterministic ranking, no feasible result, stale revision, malformed acknowledgement, authorization denial, cancellation and exact explicit apply. Mock evidence does not replace actual HTTPS or native acceptance.
+
 ## Bounded suggested swap
 
 A manager may request a read-only bounded suggestion for one current unlocked draft session, testing at most eight other same-template unlocked sessions in the selected-file board. Keep room/instructor/offering/component identities; swap only day/start/end. Use atomic server preview, reject worsening commitments, rank accepted previews by improvement then unresolved warnings, and display tested/total counts. No result is not proof of infeasibility. Input edits/cancel invalidate confirmation, scope change clears suggestions, and only explicit apply writes. Framework 0.4 is optional; retain reviewed 0.3 baseline pending demonstrated value and independent admission.
