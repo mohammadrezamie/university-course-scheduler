@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Exact-head CI correction — scope across every student visual
+
+The first #167 CI attempt on `8d9671c31952e498672e670a9ef11b1dea2b3acd` caught an SVG header assertion: the standalone SVG path also omitted `model.scope`, despite the PNG/PDF shell already showing it. Added the same validated scope line to the SVG header. Both Node 22.24 and 26.15 reached the scoped bridge test and failed at that assertion; preceding tests passed. New successor reruns all workflows from scratch. Do not mark XLSX/SVG acceptance complete until fresh exact-head CI is green.
+
+
 ## Student XLSX academic identity header — release-candidate fix
 
 The scoped student projection already carried the academic scope and image/PDF headers displayed it, but the printable XLSX sheet omitted it. The authenticated XLSX adapter now adds a merged `رشته / مقطع / گرایش` line to the visible worksheet, shifts status/table rows and print/freeze/filter definitions consistently, keeps the seven branded image anchors and print-area footer tied to the actual data range, and adjusts bounded row limits. The bridge supplies scope only from the validated projection. Synthetic XLSX and independent ZIP/drawing acceptance tests assert the visible scope row, row boundaries and print layout. Exact-head GitHub Actions are pending; no host activation, release or issue closure.

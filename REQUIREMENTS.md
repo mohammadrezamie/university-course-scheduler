@@ -2,6 +2,11 @@
 
 ## Student report identity requirements
 
+All student-facing output formats (XLSX, SVG/PNG and PDF) must display the academic identity available in the validated scoped projection: major, degree and track. The XLSX printable worksheet itself must display `رشته / مقطع / گرایش`; a hidden/removed metadata sheet is not sufficient. Keep the Vahedchi mark at the top and six muted partner marks in the footer, with bounded print range and repeated column headings.
+
+
+## Student report identity requirements
+
 All student-facing output formats (XLSX, PNG and PDF) must display the academic identity available in the validated scoped projection: major, degree and track. The XLSX printable worksheet itself must display `رشته / مقطع / گرایش`; a hidden/removed metadata sheet is not sufficient. Keep the Vahedchi mark at the top and six muted partner marks in the footer, with bounded print range and repeated column headings.
 
 

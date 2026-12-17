@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — student report identity header
+
+Expose the validated major/degree/track on the student workbook's printable worksheet and standalone SVG header, align frozen panes, filters and repeating print rows, preserve the seven branded marks, and strengthen synthetic workbook/ZIP assertions. First exact-head CI exposed the SVG omission; successor fixes it and requires fresh qualification.
+
+
 ## Unreleased — student XLSX identity header
 
 Expose the validated major/degree/track on the student workbook's printable worksheet, align frozen panes, filters and repeating print rows, preserve the seven branded marks, and strengthen synthetic workbook/ZIP assertions.
