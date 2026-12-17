@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-020 — mandatory V1 teaching commitments and allocation priority (#168)
+
+Owner clarified confirmed exact group counts (including fixed or flexible times) independently of appointment, faculty-first discretionary assignments with evaluation within tiers, authorized manager/representative edits and automatic conflict/deficit detection. See [contract](docs/TEACHING_COMMITMENTS.md). Native beam ranking now uses faculty count after complete-group coverage and before soft conflicts/comparable quality; existing hard constraints unchanged. Regression source added; exact CI pending. Persistent commitments, missing-rating localized comparison, UI, manual edit revalidation/repair and migration/backup acceptance remain open. No release authorization.
+
 ## Integrated report and live-store verification update — #167
 
 Prior report head 6e6a62b passed combined runtime but the actual HTTPS browser smoke compared a branded XLSX to an unbranded byte stream (run 49961498493). Corrected to independent exact-cell/package/media checks, added student XLSX and both PDF downloads. Native live-store verifier now checks internal identity, application domain, SQLite integrity/foreign keys and a bounded canonical schema digest against the trusted scope in one transaction. No initializer, listener, signed startup authorization or real database change. Exact successor CI pending.

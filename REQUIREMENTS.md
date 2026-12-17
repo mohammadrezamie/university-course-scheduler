@@ -1,5 +1,9 @@
 # Product requirements
 
+## VC-020 — teaching commitments and assignment priority (V1 mandatory)
+
+[Teaching commitments](docs/TEACHING_COMMITMENTS.md), #168, child acceptance of #109/#111. Confirmed exact group count and optional exact slots must be distinct from eligibility/availability, independently of appointment. Prefer faculty among feasible discretionary options, then comparable ratings within the same priority tier. Automatic conflict/deficit revalidation after edits and authorized manual repair required. No fabricated ratings, silent commitment loss or automatic overwrite.
+
 ## Live database boundary
 
 The live-store verifier requires actual SQLite application identity, singleton internal store ID, integrity/foreign-key checks and reviewed canonical schema digest. This is read verification only; the actual production initializer and startup/revocation enforcement remain required.

@@ -1,0 +1,23 @@
+# Teaching commitments and assignment priority (VC-020)
+
+Owner clarification, 2026-12-17. Mandatory V1.0.0; #168 is child acceptance of #109/#111. No real instructor identities or evaluation values in this document. This specification is not a claim of completed implementation.
+
+## Separate inputs
+
+- Eligibility: course list a teacher can teach. Availability: windows where the teacher can work. Neither implies any required group count.
+- Confirmed commitment: manager-confirmed exact group count for a stable instructor/course identity in a term/context, with flexible placement or explicitly fixed day/time slots. May be assigned to any appointment category. Record actor, revision, rationale and state (active/released); authorization follows existing manager/representative scope. Preserve history. Do not silently drop, exceed or reassign a commitment. Confirmed slots are constraints, not just scoring preferences.
+- Existing locked manual allocations: preserve until explicit authorized release/edit. Count matching physical groups against commitments once, not every theory/practical component. Shared courses, multiple teachers and component assignments require explicit counting semantics before release; prevent duplicate fulfillment.
+
+## Solver and editor contract
+
+Hard safety and academic constraints (eligibility, availability, conflicts, room, credits, approved policy) remain. A confirmed commitment does not authorize an impossible or unsafe schedule. Model it as an exact constraint, show fulfilled/remaining count and specific blockers when infeasible, and prevent a falsely complete status. Reserve confirmed obligations before discretionary allocation; explicitly surface competing commitments or insufficient demand. The user must authorize any change.
+
+For discretionary choices, faculty outranks visiting and assistant when otherwise feasible for the competing teaching assignment. Visiting and assistant are the same priority tier. Compare weighted ratings within a tier, including faculty; no arbitrary default for missing ratings. Distinguish direct measured evidence from estimates. If comparison is unavailable, show why and allow authorized human decision. Unknown appointment is unresolved, not faculty. Coverage and global resource tradeoffs must be visible. The first implementation increment uses complete physical-group coverage and minimum coverage first, then maximizes faculty component assignments, then soft cohort conflict and existing globally comparable quality objectives. This is a bounded global preference, not yet full course-specific priority or commitment fulfillment; the owner did not prescribe exact global tie-breaks. Do not claim completion until mixed-priority/partial-evidence cases qualify.
+
+Manager and authorized representatives can add, change, release and review commitments and edit proposed/accepted draft assignments. After each relevant edit, cancellation, availability/eligibility or policy change, automatically re-evaluate affected sessions and commitment counts from current revision; surface affected rows, reasons and repair alternatives. Reject impossible hard-invalid writes or explicitly flag invalid drafts; no silent automatic reshuffle. Repair requires explicit confirmation, protects unrelated/locked sessions and uses revision checks. Do not approve a final schedule with unresolved hard violations.
+
+## Data and tests
+
+Add an additive versioned migration, scope and reference constraints, audit trail, no implicit conversion of legacy eligibility into commitments. Verify restart, backup/restore, migration and stale/unauthorized edits. Keep private assessment details out of student projection. Test three-group exact, one infeasible group, confirmed nonfaculty vs faculty, two faculty by rating, visiting/assistant by rating, missing rating, fixed/flexible time, demand/workload conflicts, manual change and automatic deficits, concurrency, locks, and shared/multi-component counting. Use synthetic fixtures only. Private institutional approval remains separate.
+
+Existing evidence: appointment field, course-weighted ratings, eligible course list, windows, occupied cap, locked sessions and policy revalidation endpoint exist. Full continuous revalidation, confirmed counts and commitment-aware planning remain outstanding. First priority ranking and tests are source-only until exact CI.

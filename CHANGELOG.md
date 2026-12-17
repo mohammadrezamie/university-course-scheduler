@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — VC-020 allocation priority
+
+Added native discretionary faculty preference after complete group coverage and before soft conflict/quality ranking; synthetic regression source covers faculty vs nonfaculty, within-tier score and workload denial. Owner scope for explicit exact commitments and automatic edit revalidation recorded in #168; these remaining capabilities are not yet implemented. Exact CI pending.
+
 ## Unreleased — integrated report and store checks
 
 Corrected branded-workbook HTTPS smoke comparison, extended actual attachment coverage, and added native internal live-store identity/schema read verification with synthetic refusal tests. Exact CI pending; no deployment or database migration.

@@ -1,5 +1,12 @@
 # Roadmap — active work only
 
+## V1 release blocker #168 — VC-020
+
+- [ ] Persist confirmed exact group commitments with fixed/flexible slots, revisions and permissions; additive migration and recovery coverage.
+- [ ] Integrate hard commitment accounting in preview/apply/manual edit and deficits; preserve locks; surface infeasibility.
+- [ ] Qualify native faculty priority ranking (source added) and localized comparable rating/missing evidence behavior.
+- [ ] Implement manager/representative input and immediate edit revalidation/repair UI; end-to-end acceptance. Track within #109/#111, not duplicate delivery count.
+
 ## V1 integrated candidate #167
 
 Qualify corrected actual browser XLSX/PDF regression and native internal store identity/schema verifier. Next wire a separately authorized live initializer and runtime; do not enable synthetic-mode publication. Private report print review and manual host rehearsal remain required.
