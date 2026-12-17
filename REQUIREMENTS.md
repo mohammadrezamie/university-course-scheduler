@@ -1,5 +1,9 @@
 # Product requirements
 
+## Bounded multi-session editor
+
+An authorized manager or representative can select 2–8 unlocked draft sessions from the pinned weekly board of the chosen file, explicitly change timing, room or instructor from the current context, review before/after assignments and commitment outcome, and confirm the same frozen batch once. Every row must change. Preview and cancel write nothing; changing inputs invalidates confirmation. Verify session and per-file revision deltas; reject malformed/stale acknowledgements and never automatically apply. This editor is not an automatic global repair search.
+
 ## Integrated repair, download and authentication acceptance
 
 Preserve atomic batch repair preview/apply with individual commitment protection and rollback; require PDF reauthorization after rendering for both audiences, with no cross-audience slot or attachment leakage. Root rotation tests must preserve the same persistent authentication quota as runtime; a stopped disposable fixture may observe counters and wait for normal expiry, never reset them or relax the limits. No change in product scope.

@@ -140,6 +140,64 @@
  $("move-cancel").onclick=()=>{if(!running){const id=c.state().moveReview?.id;c.clearMoveReview();renderMoveBoard(c.state());const source=[...$("move-week").querySelectorAll("[data-move-session]")].find(b=>b.dataset.moveSession===id);(source||$("move-load")).focus();}};
  $("move-next").onclick=()=>{const r=c.state().moveReview;if(r)previewMove(r.id,r.offset+32,true,r.mode);};
  $("move-previous").onclick=()=>{const r=c.state().moveReview;if(r)previewMove(r.id,r.offset-32,true,r.mode);};
+ let repairKey=null;
+ function renderRepair(s){
+  const board=s.moveBoard,d=s.details,host=$("repair-rows");
+  const key=board&&d&&!s.file.archived&&!s.term.archived?JSON.stringify(board.pin):null;
+  $("repair-editor").hidden=!key;
+  if(key!==repairKey||!key){
+   host.replaceChildren();$("repair-result").replaceChildren();$("repair-choice").replaceChildren();repairKey=key;
+  }
+  if(!key){$("repair-apply").disabled=true;return;}
+  const selected=new Set([...host.children].map(x=>x.dataset.session));
+  const available=board.sessions.filter(x=>!x.locked&&x.state==="draft"&&!selected.has(x.id));
+  const label=x=>board.offerings.find(o=>o.id===x.offering).courses.map(y=>y.name).join(" / ")+" · "+days[x.day]+" "+clock(x.startMinute)+" – "+clock(x.endMinute)+" · "+x.id.slice(0,8);
+  opts($("repair-choice"),available.map(x=>({id:x.id,name:label(x)})));
+  $("repair-add").disabled=host.children.length>=8||available.length===0;
+  $("repair-preview").disabled=host.children.length<2;
+  const result=$("repair-result");result.replaceChildren();
+  const review=s.repairReview;
+  $("repair-apply").disabled=!review;
+  if(review){
+   const summary=document.createElement("p");summary.textContent="پیش‌نمایش "+review.sessions.length+" جلسه؛ "+(review.commitmentImpact.improves?"تعهدات بهتر می‌شوند.":"تعهدات بدتر نمی‌شوند.")+" هنوز هیچ تغییری ثبت نشده است.";result.append(summary);
+   const list=document.createElement("ul");
+   const teacher=x=>board.instructors.find(t=>t.id===x.instructor&&t.instructorFile===x.instructorFile)?.name||"استاد نامشخص";
+   const room=x=>d.context.rooms.find(r=>r.id===x.room)?.name||"اتاق نامشخص";
+   for(const x of review.sessions){
+    const old=board.sessions.find(y=>y.id===x.id),li=document.createElement("li");
+    li.textContent=label(old)+" · "+teacher(old)+" / "+room(old)+" ← "+days[x.day]+" "+clock(x.startMinute)+" – "+clock(x.endMinute)+" · "+teacher(x)+" / "+room(x);
+    if(x.capacityUnresolved||!x.eligibilityAvailabilityChecked||!x.occupiedLimitKnown||x.policyTiming?.creditCapKnown!==true||x.policyTiming?.softCohortConflicts>0)li.textContent+=" · نیازمند بازبینی قیود یا هشدار";
+    list.append(li);
+   }result.append(list);
+  }
+ }
+ function invalidateRepair(){c.clearRepairReview();renderRepair(c.state());}
+ $("repair-add").onclick=()=>{
+  const s=c.state(),id=$("repair-choice").value,x=s.moveBoard?.sessions.find(y=>y.id===id),host=$("repair-rows");
+  if(running||!x||x.locked||host.children.length>=8||[...host.children].some(y=>y.dataset.session===id))return;
+  const field=document.createElement("fieldset"),legend=document.createElement("legend");
+  field.dataset.session=id;legend.textContent=s.moveBoard.offerings.find(o=>o.id===x.offering).courses.map(y=>y.name).join(" / ")+" · "+days[x.day]+" "+clock(x.startMinute)+" · "+id.slice(0,8);field.append(legend);
+  const select=(name,label,items,chosen)=>{const l=document.createElement("label"),input=document.createElement("select");l.textContent=label;input.name=name;for(const i of items)input.add(new Option(i.name,i.id));input.value=chosen;l.append(input);field.append(l);};
+  select("teacher","استاد",s.moveBoard.instructors.map(t=>({name:t.name+" · "+t.fileName,id:JSON.stringify([t.instructorFile,t.id])})),JSON.stringify([x.instructorFile,x.instructor]));
+  select("room","اتاق",s.details.context.rooms,x.room);
+  select("day","روز",days.map((name,i)=>({name,id:String(i)})),String(x.day));
+  for(const [name,label,value] of [["start","شروع",clock(x.startMinute)],["end","پایان",clock(x.endMinute)]]){
+   const l=document.createElement("label"),input=document.createElement("input");l.textContent=label;input.name=name;input.value=value;input.required=true;input.dir="ltr";l.append(input);field.append(l);
+  }
+  const remove=document.createElement("button");remove.type="button";remove.textContent="حذف از این پیش‌نمایش";remove.onclick=()=>{field.remove();invalidateRepair();$("repair-choice").focus();};field.append(remove);
+  field.addEventListener("input",invalidateRepair);field.addEventListener("change",invalidateRepair);
+  host.append(field);invalidateRepair();field.querySelector("select").focus();
+ };
+ $("repair-preview").onclick=()=>act(async()=>{
+  const rows=[...$("repair-rows").children].map(field=>{
+   const get=name=>field.querySelector('[name="'+name+'"]').value,[instructorFile,instructor]=JSON.parse(get("teacher"));
+   return {id:field.dataset.session,instructorFile,instructor,room:get("room"),day:get("day"),start:get("start"),end:get("end")};
+  });
+  const result=await c.previewRepair(rows);
+  if(result.refused){const e=Error("Batch refused without changes");e.status=422;throw e;}
+ },"پیش‌نمایش چند جلسه آماده شد");
+ $("repair-apply").onclick=()=>act(()=>c.applyRepair(),"اصلاح چند جلسه ثبت شد",()=>c.loadMoveBoard());
+ $("repair-clear").onclick=()=>{if(!running){$("repair-rows").replaceChildren();invalidateRepair();$("repair-choice").focus();}};
  function renderPlanning(s){const d=s.details,ok=!!d&&!s.file.archived&&!s.term.archived,local=ok&&d.context?.files.length===1&&d.context.files[0].file===s.file.id,o=s.selectedOffering;
   for(const id of ["evaluation","new-offering","teacher-rule","teaching-policy"])opts(form(id).course,d?.courses||[]);
   for(const id of ["evaluation","teacher-rule","edit-session"])opts(form(id).instructor,d?.instructors||[]);
@@ -261,7 +319,7 @@
   $("rule-result").textContent=s.rule&&s.rule.instructor===ruleKey?(s.rule.record?"شرایط ثبت‌شده":"شرایط ثبت نشده"):"";
   $("policy-result").textContent=d?.policy?"نسخه الگو "+d.policy.revision+"؛ بدون تأیید رسمی":"الگوی صریح ثبت نشده";
   tableRows("sessions",(d?.sessions||[]).map(x=>[days[x.day],clock(x.startMinute)+" – "+clock(x.endMinute),d.instructors.find(t=>t.id===x.instructor)?.name||"استاد پرونده دیگر",d.context.rooms.find(r=>r.id===x.room)?.name||"—",x.state==="cancelled"?"لغوشده":x.locked?"قفل":"پیش‌نویس"]));
-  opts(form("edit-session").id,(d?.sessions||[]).filter(x=>x.state==="draft").map(x=>({id:x.id,name:days[x.day]+" "+clock(x.startMinute)+" · "+x.id.slice(0,8)})));sessionButtons();renderMoveBoard(s);
+  opts(form("edit-session").id,(d?.sessions||[]).filter(x=>x.state==="draft").map(x=>({id:x.id,name:days[x.day]+" "+clock(x.startMinute)+" · "+x.id.slice(0,8)})));sessionButtons();renderMoveBoard(s);renderRepair(s);
   opts($("proposals"),(s.preview?.proposals||[]).map((x,i)=>({id:x.proposal,name:"پیشنهاد "+(i+1)+" · "+x.assignments.length+" جلسه"})));$("plan-diagnostics").textContent=s.preview?(s.preview.searchPruned?"جست‌وجو محدود شده است؛ ":"")+"پیشنهادها پیش‌نویس هستند؛ نتیجه بررسی و تخصیص‌های انجام‌نشده را قبل از ثبت بخوانید.":"";showProposal();
   $("archive").disabled=!ok;
  }

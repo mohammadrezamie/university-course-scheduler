@@ -1,5 +1,9 @@
 # Teaching commitments and assignment priority (VC-020)
 
+## Multi-session browser editor increment
+
+The selected-file complete weekly board can now stage explicit changes for 2–8 unlocked sessions with instructor choices from active context files, rooms and day/time. A preview shows old/new assignments, commitment outcome and unresolved checks; changing any field or canceling invalidates confirmation. Apply uses the frozen request and validates every returned session and file revision. Browser regression source covers a two-session swap, preview/cancel and input invalidation. This is not automatic search, global scope or academic approval; exact CI pending.
+
 Owner clarification, 2026-12-17. Mandatory V1.0.0; #168 is child acceptance of #109/#111. No real instructor identities or evaluation values in this document. This specification is not a claim of completed implementation.
 
 ## Separate inputs

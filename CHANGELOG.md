@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — explicit multi-session repair editor
+
+Added scoped 2–8-session draft editor, context-pinned teacher/room/time choices, independent revision-delta validation, before/after review and confirmation invalidation, and actual browser swap regression source. Prior #170 five workflows green; successor exact CI pending. No automatic application or release.
+
 ## Unreleased — integrate repair and PDF race coverage
 
 Reconciled four exact #169 source/specification blobs and #164 controlled PDF authorization race regression. Root-rotation fixture observes persistent quota headroom read-only and waits for natural expiry only if necessary; no runtime security change. #169 passed four exact workflows; #170 predecessor optimized lane b failed at HTTP 429. Fresh integrated evidence pending.

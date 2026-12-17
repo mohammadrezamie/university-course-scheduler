@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## #168 batch editor qualification
+
+- [ ] Qualify the new Persian 2–8-session editor against actual HTTPS browser and native process, including preview, cancellation, input invalidation, atomic swap, exact per-file revisions and stale/lock denial. Keep #170 green baseline and #171 optional framework probe intact. Complete automatic candidate generation and private academic acceptance separately.
+
 ## Integrated qualification continuation
 
 - [ ] Qualify exact combined candidate with #169 batch transactions and #164 PDF race checks registered in npm test; repeat both optimized builds and root recovery assertions with the unmodified persistent rate limiter. Preserve #169 green predecessor and #161 print lane; complete browser batch UI, real print and academic acceptance before closure.

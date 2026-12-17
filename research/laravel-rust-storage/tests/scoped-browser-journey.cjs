@@ -21,7 +21,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
  const assets=path.resolve(__dirname,"../../../assets"),browserRoot=path.resolve(__dirname,"../browser");
  const staticFiles=new Map([["/",[path.join(browserRoot,"index.html"),"text/html; charset=utf-8"]],["/login",[path.join(browserRoot,"index.html"),"text/html; charset=utf-8"]],...["client.js","ui.js","style.css"].map(n=>["/rehearsal/"+n,[path.join(browserRoot,n),n.endsWith(".js")?"text/javascript; charset=utf-8":"text/css; charset=utf-8"]]),...["vahedchi-icon.svg","aidarc.webp","azad-university.webp","science-research-branch.webp","takin.webp","takinpro.webp","takintech.webp"].map(n=>["/assets/branding/"+n,[path.join(assets,"branding",n),n.endsWith(".svg")?"image/svg+xml":"image/webp"]]),["/assets/fonts/estedad/Estedad-variable.woff2",[path.join(assets,"fonts/estedad/Estedad-variable.woff2"),"font/woff2"]]]);
  const typedDir=process.env.VAHEDCHI_TYPED_UI_DIR;if(typedDir){for(const [name,type] of [["typed-views.js","text/javascript; charset=utf-8"],["typed-views.css","text/css; charset=utf-8"]]){const file=path.join(typedDir,name);assert.ok(fs.statSync(file).isFile());staticFiles.set("/rehearsal/"+name,[file,type]);}}
- const routes=new Set(["/research/v1/auth/login","/research/v1/auth/logout",...["auth/accept-invitation","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/commitments/read","teaching/commitments/save","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/edit-preview","teaching/session/change","plan/preview","plan/apply","file/change","legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","teaching/session/preview","plan/options"].map(r=>"/scoped/v1/"+r)]);
+ const routes=new Set(["/research/v1/auth/login","/research/v1/auth/logout",...["auth/accept-invitation","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/commitments/read","teaching/commitments/save","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/edit-preview","teaching/repair/preview","teaching/repair/apply","teaching/session/change","plan/preview","plan/apply","file/change","legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","teaching/session/preview","plan/options"].map(r=>"/scoped/v1/"+r)]);
  const observations=[];let browser,renderer,handle;
  const response=(res,code,body,type="application/json")=>{res.writeHead(code,{"content-type":type,"cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});res.end(body);};
  const upstream=(route,body,headers)=>new Promise((resolve,reject)=>{const h={host:"example.invalid",origin:"https://example.invalid",accept:"application/json","content-type":"application/json","content-length":Buffer.byteLength(body)};if(headers.cookie)h.cookie=headers.cookie;const req=http.request({hostname:"127.0.0.1",port:getPort(),path:route,method:"POST",headers:h,timeout:10000},r=>{let chunks=[],size=0;r.on("data",b=>{size+=b.length;if(size>8*1024*1024)r.destroy(Error("response bound"));else chunks.push(b);});r.on("error",reject);r.on("end",()=>resolve({status:r.statusCode,headers:r.headers,body:Buffer.concat(chunks)}));});req.on("error",reject);req.on("timeout",()=>req.destroy(Error("timeout")));req.end(body);});
@@ -335,6 +335,36 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   // Lock/unlock changes the identity signature: historical names must not silently project.
   await pickSession();await a.locator("#session-lock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();await a.locator("#session-unlock").click();await wait(a,"وضعیت جلسه ثبت شد");
   await readMeta("session",sessionId);assert.equal(await a.locator("#report-detail-save").isDisabled(),true);assert.equal(await a.locator("#report-stale-label").isVisible(),true);await a.locator("#report-detail [name=confirmStale]").check();assert.equal(await a.locator("#report-detail-save").isEnabled(),true);await submit(a,"report-detail",{givenName:"Synthetic revised given",familyName:"Synthetic revised family"},"اطلاعات آموزش ثبت شد");
+  // Real browser batch edit: swap the two distinct days in one transaction.
+  // Preview/cancel must preserve revisions; editing any field invalidates confirmation.
+  if(await a.locator("#move-board").getAttribute("open")===null)await a.locator("#move-board summary").click();
+  await a.locator("#move-load").click();await wait(a,"برنامه هفتگی خوانده شد");
+  await a.locator("#repair-editor summary").click();
+  const batchBefore=await call("file/read",{space:space.id,term:term.id,id},mgr);
+  const chooseBatch=async()=>{
+   for(const [sid,day] of [[sessionId,"0"],[clone.id,"1"]]){
+    await a.locator("#repair-choice").selectOption(sid);await a.locator("#repair-add").click();
+    await a.locator('#repair-rows fieldset[data-session="'+sid+'"] [name=day]').selectOption(day);
+   }
+  };
+  await chooseBatch();
+  assert.equal(await a.locator("#repair-apply").isDisabled(),true);
+  await a.locator("#repair-preview").click();await wait(a,"پیش‌نمایش چند جلسه آماده شد");
+  assert.equal(await a.locator("#repair-apply").isDisabled(),false);
+  assert.equal((await call("file/read",{space:space.id,term:term.id,id},mgr)).revision,batchBefore.revision);
+  await a.locator("#repair-clear").click();assert.equal(await a.locator("#repair-apply").isDisabled(),true);
+  await chooseBatch();await a.locator("#repair-preview").click();await wait(a,"پیش‌نمایش چند جلسه آماده شد");
+  const batchDay=a.locator('#repair-rows fieldset[data-session="'+sessionId+'"] [name=day]');
+  await batchDay.selectOption("1");assert.equal(await a.locator("#repair-apply").isDisabled(),true);
+  await batchDay.selectOption("0");await a.locator("#repair-preview").click();await wait(a,"پیش‌نمایش چند جلسه آماده شد");
+  await a.locator("#repair-apply").click();await wait(a,"اصلاح چند جلسه ثبت شد");
+  assert.equal(await a.locator("#repair-apply").isDisabled(),true);
+  const batchAfter=await call("file/read",{space:space.id,term:term.id,id},mgr);
+  assert.equal(batchAfter.revision,batchBefore.revision+2);assert.equal(batchAfter.file.revision,batchBefore.file.revision+2);
+  assert.match(await a.locator("#move-week [data-move-session='"+sessionId+"']").locator("..").locator("h4").textContent(),/شنبه/);
+  assert.match(await a.locator("#move-week [data-move-session='"+clone.id+"']").locator("..").locator("h4").textContent(),/یکشنبه/);
+  assert.ok(observations.some(x=>x.path==="/scoped/v1/teaching/repair/preview"&&x.status===200));
+  assert.ok(observations.some(x=>x.path==="/scoped/v1/teaching/repair/apply"&&x.status===200));
   await pickSession(clone.id);a.once("dialog",d=>d.accept());await a.locator("#session-cancel").click();await wait(a,"وضعیت جلسه ثبت شد");
   const beforeAudit=await call("file/read",{space:space.id,term:term.id,id},mgr);
   const audit=await call("history",{space:space.id,expectedRevision:beforeAudit.revision,limit:100,cursor:null},mgr);
