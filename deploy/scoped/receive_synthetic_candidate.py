@@ -347,6 +347,26 @@ def make_immutable(root, by_path, runtime_gid):
             os.close(fd)
 
 
+def unlink_verified_archive(path, initial):
+    path = Path(path)
+    parent_fd = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        descriptor = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent_fd)
+        try:
+            current = os.fstat(descriptor)
+            require(stat.S_ISREG(current.st_mode) and current.st_uid == 0 and current.st_gid == 0 and
+                    current.st_nlink == 1 and stat.S_IMODE(current.st_mode) == 0o600 and
+                    (current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns, current.st_ctime_ns) ==
+                    (initial.st_dev, initial.st_ino, initial.st_size, initial.st_mtime_ns, initial.st_ctime_ns),
+                    "Incoming archive changed before post-stage cleanup")
+        finally:
+            os.close(descriptor)
+        os.unlink(path.name, dir_fd=parent_fd)
+        os.fsync(parent_fd)
+    finally:
+        os.close(parent_fd)
+
+
 def rename_noreplace(source_fd, source_name, destination_fd, destination_name):
     libc = ctypes.CDLL(None, use_errno=True)
     function = getattr(libc, "renameat2", None)
@@ -408,7 +428,8 @@ def receive_candidate(archive, bundle_sha256, commit, source_archive_sha256,
     final = candidate_root / commit
     require(not os.path.lexists(final), "This commit is already staged; never overwrite a candidate")
 
-    stream, _ = read_private_archive(archive, bundle_sha256)
+    archive_path = Path(archive)
+    stream, archive_stat = read_private_archive(archive_path, bundle_sha256)
     stage = None
     committed = False
     try:
@@ -437,11 +458,12 @@ def receive_candidate(archive, bundle_sha256, commit, source_archive_sha256,
             os.fsync(candidate_fd)
         finally:
             os.close(candidate_fd)
+        unlink_verified_archive(archive_path, archive_stat)
         return {"schema": "vahedchi-synthetic-candidate-receipt-v1", "commit": commit,
                 "bundleSha256": bundle_sha256, "sourceArchiveSha256": source_archive_sha256,
                 "runtimeReceiptSha256": receipt_sha256, "fileCount": len(by_path),
                 "totalBytes": total, "syntheticOnly": True, "publicationAllowed": False,
-                "activated": False}
+                "incomingBundleRemoved": True, "activated": False}
     finally:
         if not stream.closed:
             stream.close()

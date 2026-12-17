@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Runtime-only transfer artifact cleanup
+
+After a candidate has been fully verified, immutably mapped, atomically committed and the candidate-root parent fsynced, the receiver now reopens the original incoming bundle with no-follow semantics, verifies its inode and metadata have not changed, unlinks it, and fsyncs the private incoming directory. On any verification/staging failure the archive remains for operator inspection/retry. This prevents a second copy of the runtime bundle from lingering on the host. The positive test asserts deletion; negative tests assert preservation.
+
+
 ## Receiver negative-test fidelity correction
 
 Repacked hostile test archives are now explicitly mode 0600 under the private root-owned incoming directory. This ensures tampered payload, unexpected/traversal paths and symlink cases reach the receiver's archive/parser/hash checks instead of being rejected earlier by the incoming-file permission gate. Local root-only receiver suite: 5/5 passed; exact-head hosted rerun pending.

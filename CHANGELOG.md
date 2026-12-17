@@ -1,5 +1,10 @@
 # Changelog
 
+## Runtime-only transfer artifact cleanup
+
+After the immutable inactive candidate is committed and fsynced, the receiver safely reopens the incoming bundle without following links, verifies its original inode/metadata, unlinks it and fsyncs the private incoming directory. Failed verification leaves the bundle for controlled retry/investigation. This avoids leaving duplicate runtime payloads on the host.
+
+
 ## Receiver negative-test fidelity correction
 
 Set repacked malicious test bundles to the exact private incoming-file mode so tampered payload, traversal, extra-entry and symlink tests exercise the receiver parser and digest checks rather than stopping at the file-permission guard. Local root-only suite 5/5 passed; hosted exact-head rerun pending.

@@ -105,6 +105,8 @@ class CandidateReceiverTests(unittest.TestCase):
             self.assertEqual(result["activated"], False)
             self.assertEqual(result["syntheticOnly"], True)
             self.assertEqual(result["publicationAllowed"], False)
+            self.assertEqual(result["incomingBundleRemoved"], True)
+            self.assertFalse(f["bundle"].exists())
             verify_runtime(final, f["receipt"], SOURCE_ARCHIVE, COMMIT,
                            mapped_owner=0, mapped_group=RUNTIME_GID)
             st = final.stat()
@@ -126,6 +128,7 @@ class CandidateReceiverTests(unittest.TestCase):
                     receive_candidate(f["bundle"], bundle_sha, commit, source_sha,
                                       receipt_sha, f["candidate_root"], RUNTIME_GID)
                 self.assertEqual(list(f["candidate_root"].iterdir()), [])
+                self.assertTrue(f["bundle"].exists())
 
     def test_never_overwrites_an_existing_commit(self):
         with tempfile.TemporaryDirectory(dir="/root") as temporary:
@@ -157,6 +160,7 @@ class CandidateReceiverTests(unittest.TestCase):
                     receive_candidate(destination, digest, COMMIT, SOURCE_ARCHIVE,
                                       f["receipt"], f["candidate_root"], RUNTIME_GID)
                 self.assertEqual(list(f["candidate_root"].iterdir()), [])
+                self.assertTrue(destination.exists())
 
     def test_requires_dedicated_root_and_non_root_runtime_group(self):
         with tempfile.TemporaryDirectory(dir="/root") as temporary:
