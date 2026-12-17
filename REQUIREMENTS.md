@@ -1,5 +1,9 @@
 # Product requirements
 
+## Framework comparison evidence
+
+Candidate dependency identity must match the qualified manifest and lock hashes. Both optimized binaries must complete the same synthetic 205-file, 18-context, 210-session workload with identical objective and verified recovery. Compare service CPU, memory, latency, binary size and recovery metrics on the same runner; single sequential runs are descriptive only. Require exact candidate RustSec audit and independent license/security review before promotion. No publication from probe.
+
 ## Optional framework upgrade admission
 
 A framework upgrade is optional before V1: retain the exact 0.3.0 baseline until a separately resolved 0.4.0 lock and unchanged synthetic regression suite qualify, followed by measured optimized parity, dependency/security/license review, rollback and independent acceptance. Review BEGIN IMMEDIATE writer contention, authorization, migrations and retained identifiers. Do not replace the project's own authentication, audit or resource controls merely because the framework adds similar APIs.

@@ -4,6 +4,7 @@ on:
     branches: [validation/v1-integrated-auth-upgrade]
     paths:
       - '.github/workflows/laravel-rust-04-probe.yml'
+      - 'scripts/compare-laravel-framework-probe.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,6 +48,8 @@ jobs:
           p.write_text(s.replace(old,old.replace("0.3.0","0.4.0")))
           PY
           cargo +1.100.1 update -p laravel-rust --precise 0.4.0
+          echo '851b22b6aabdf99c39e4d52cbc729924bf292c856cb6e043d8b1ae924e224762  Cargo.lock' | sha256sum --check --strict
+          echo '5c2ae583c4622ff24d007d51bbe7c4c7da122a472c83e9934fc5dd96251c592e  Cargo.toml' | sha256sum --check --strict
           python3 - <<'PY'
           import tomllib
           with open("Cargo.lock","rb") as f:
@@ -87,5 +90,137 @@ jobs:
         with:
           name: laravel-rust-04-probe-evidence
           path: ${{ runner.temp }}/laravel-04-probe/
+          if-no-files-found: warn
+          retention-days: 7
+
+  optimized-comparison:
+    needs: compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CARGO_BUILD_JOBS: '2'
+      VAHEDCHI_TEST_EXPORT_BRIDGE: '1'
+      VAHEDCHI_TEST_REPORT_RENDER: '1'
+      VAHEDCHI_TEST_BROWSER_AUTH: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - uses: actions/download-artifact@v4
+        with:
+          name: laravel-rust-04-probe-evidence
+          path: ${{ runner.temp }}/trial-lock
+      - name: Verify exact candidate dependency identity and build the common UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat "$RUNNER_TEMP/trial-lock/source-commit.txt")" = "$(git rev-parse HEAD)"
+          test -f "$RUNNER_TEMP/trial-lock/qualification.txt"
+          (cd "$RUNNER_TEMP/trial-lock"
+          echo '851b22b6aabdf99c39e4d52cbc729924bf292c856cb6e043d8b1ae924e224762  Cargo.lock' | sha256sum --check --strict
+          echo '5c2ae583c4622ff24d007d51bbe7c4c7da122a472c83e9934fc5dd96251c592e  Cargo.toml' | sha256sum --check --strict)
+          cd research/laravel-rust-storage/typed-ui
+          node check-lock.cjs
+          npm ci --ignore-scripts --no-audit --fund=false
+          npm run build
+          node capture-build.cjs
+          sha256sum --check --strict typed-build.sha256
+          git diff --exit-code -- package-lock.json
+      - run: npm install --no-save --package-lock=false playwright@1.66.0
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Compare two optimized binaries on the same runner with unchanged fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          crate=research/laravel-rust-storage
+          evidence="$RUNNER_TEMP/framework-comparison"
+          mkdir -p "$evidence"
+          git rev-parse HEAD > "$evidence/source-commit.txt"
+          { rustc +1.100.1 -vV; cargo +1.100.1 --version; node --version; uname -sm; lscpu; } > "$evidence/environment.txt"
+          export VAHEDCHI_TYPED_UI_DIR="$GITHUB_WORKSPACE/$crate/typed-ui/dist"
+          for version in 0.3.0 0.4.0; do
+            if [ "$version" = 0.4.0 ]; then
+              cp "$RUNNER_TEMP/trial-lock/Cargo.toml" "$crate/Cargo.toml"
+              cp "$RUNNER_TEMP/trial-lock/Cargo.lock" "$crate/Cargo.lock"
+            fi
+            target="$RUNNER_TEMP/build-$version"
+            out="$evidence/$version"
+            visual="$RUNNER_TEMP/visual-$version"
+            mkdir "$out" "$visual"
+            expected=3bd7b169745d4170cc2ac814c392ae44c47278b9331425b10f8778a6bc9c5292
+            if [ "$version" = 0.4.0 ]; then expected=851b22b6aabdf99c39e4d52cbc729924bf292c856cb6e043d8b1ae924e224762; fi
+            echo "$expected  $crate/Cargo.lock" | sha256sum --check --strict
+            CARGO_TARGET_DIR="$target" cargo +1.100.1 build --locked --release --manifest-path "$crate/Cargo.toml"
+            binary="$target/release/vahedchi-laravel-storage-research"
+            sha256sum "$binary" | cut -d ' ' -f1 > "$out/binary-sha256.txt"
+            stat -c %s "$binary" > "$out/binary-bytes.txt"
+            printf '%s\n' "$expected" > "$out/lock-sha256.txt"
+            VAHEDCHI_REPORT_ARTIFACTS="$visual" node "$crate/tests/process-smoke.cjs" "$binary"
+            cp "$visual/planner-workload-metrics.json" "$out/"
+            echo "$expected  $crate/Cargo.lock" | sha256sum --check --strict
+            test "$(sha256sum "$binary" | cut -d ' ' -f1)" = "$(cat "$out/binary-sha256.txt")"
+            rm -rf -- "$target" "$visual"
+          done
+          git diff --exit-code -- . ':(exclude)research/laravel-rust-storage/Cargo.toml' ':(exclude)research/laravel-rust-storage/Cargo.lock'
+          node scripts/compare-laravel-framework-probe.cjs "$evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laravel-rust-04-optimized-comparison
+          path: ${{ runner.temp }}/framework-comparison/
+          if-no-files-found: warn
+          retention-days: 7
+  candidate-supply-chain:
+    needs: compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - uses: actions/download-artifact@v4
+        with:
+          name: laravel-rust-04-probe-evidence
+          path: ${{ runner.temp }}/trial-lock
+      - name: Audit the exact candidate lock and inventory declared licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/framework-supply-chain"
+          mkdir "$evidence"
+          git rev-parse HEAD > "$evidence/source-commit.txt"
+          test "$(cat "$RUNNER_TEMP/trial-lock/source-commit.txt")" = "$(git rev-parse HEAD)"
+          (cd "$RUNNER_TEMP/trial-lock"
+          echo '851b22b6aabdf99c39e4d52cbc729924bf292c856cb6e043d8b1ae924e224762  Cargo.lock' | sha256sum --check --strict
+          echo '5c2ae583c4622ff24d007d51bbe7c4c7da122a472c83e9934fc5dd96251c592e  Cargo.toml' | sha256sum --check --strict)
+          crate=research/laravel-rust-storage
+          cp "$RUNNER_TEMP/trial-lock/"Cargo.{toml,lock} "$crate/"
+          sha256sum "$crate/Cargo.lock" > "$evidence/lock-sha256.txt"
+          cargo +1.100.1 install cargo-audit --version 0.23.0 --locked
+          cargo audit --version > "$evidence/scanner-version.txt"
+          audit_status=0
+          cargo audit --file "$crate/Cargo.lock" --deny warnings --json > "$evidence/advisories.json" || audit_status=$?
+          git -C "${CARGO_HOME:-$HOME/.cargo}/advisory-db" rev-parse HEAD > "$evidence/advisory-revision.txt"
+          cargo +1.100.1 metadata --locked --format-version 1 --manifest-path "$crate/Cargo.toml" | node scripts/rust-license-inventory.cjs > "$evidence/licenses.json"
+          echo '851b22b6aabdf99c39e4d52cbc729924bf292c856cb6e043d8b1ae924e224762  research/laravel-rust-storage/Cargo.lock' | sha256sum --check --strict
+          test "$audit_status" -eq 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laravel-rust-04-supply-chain
+          path: ${{ runner.temp }}/framework-supply-chain/
           if-no-files-found: warn
           retention-days: 7

@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Laravel Rust 0.4.0 probe verified; optimized and supply-chain admission pending
+
+Exact probe `975823f20030ea17fb42aee7052564eec27bf947` passed CI 50087016670 and 50087015690. Downloaded artifact 17132071640, verified ZIP CRC and SHA-256 `cce12d857a9f87cd7322908f55ca27a5ff76c7cf5a953bf0c809b30a4e0689d9`; verified source commit, manifest and lock hashes. Reversing its dependency diff independently reproduced baseline lock SHA-256 `3bd7b169745d4170cc2ac814c392ae44c47278b9331425b10f8778a6bc9c5292`. Candidate lock `851b22b6aabdf99c39e4d52cbc729924bf292c856cb6e043d8b1ae924e224762` has 359 package entries including root vs baseline 369; adds AWS-LC, CMake, jobserver and dunce, changes cronexpr and ULID plus Laravel crates. No license or speed conclusion from package count. Pin exact candidate digest, run same-run sequential optimized comparison against the unchanged 0.3.0 source and separate exact candidate RustSec/declared license inventory. No runtime manifest/lock change; no automatic promotion or release. Fresh evidence pending. #170 green path and #172 editor remain independent.
+
 ## Optional Laravel Rust 0.4.0 compatibility probe (owner-authorized)
 
 Keep the V1 integration baseline on exact 0.3.0. A separate research-only lane resolves exactly 0.4.0 in a disposable runner, preserves SQLite-only features and the original reviewed lock, and runs existing native, authenticated process and encrypted recovery tests. Official v0.4.0 release (2026-12-16) changes writable SQLite transaction admission to BEGIN IMMEDIATE; inspect read/write contention, rollback, stable IDs, validation and scope behavior before promotion. No new dependency committed to the runtime manifest/lock, no release gate relaxed, no production or issue closure. Exact CI pending; if resolution or regression fails, preserve the 0.3.0 release path. Refs #105 #116 #118.
