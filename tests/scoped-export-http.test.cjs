@@ -10,6 +10,9 @@ for(const typed of [false,true]){const login=renderScopedPage(index,"/login",typ
 }
 assert.throws(()=>renderScopedPage(index,"/unknown"));assert.throws(()=>renderScopedPage(index.replace('class="login-panel" hidden inert','class="login-panel"'),"/login"));
 assert.throws(()=>renderScopedPage(index.replace('<script defer src="/rehearsal/ui.js"></script>',""),"/login",true));
+const {brandWorkbook,zipScopedParts}=require("../src/scoped-print-workbook");
+const fixturePng="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+const mockBrowser={newContext:async()=>({newPage:async()=>({route:async()=>{},evaluate:async(_,sources)=>sources.map(({name})=>({name,png:fixturePng}))}),close:async()=>{}})};
 const stamp={space:"a".repeat(64),term:"b".repeat(64),file:"c".repeat(64),expectedRevision:12,expectedTermRevision:1,expectedFileRevision:8};
 const base={schema:"scoped-report-v1",space:stamp.space,term:stamp.term,file:stamp.file,revision:12,termRevision:1,fileRevision:8,termLabel:"Synthetic",fileLabel:"Synthetic file",archived:false,publicationAllowed:false,audience:"education",offerings:[],demand:[]};
 const cookie="__Host-vahedchi-research="+"d".repeat(64),route="/scoped/v1/download/education";
@@ -34,8 +37,8 @@ async function close(server){if(server?.listening){server.closeAllConnections();
   });
   const port=await listen(backend);
   assert.throws(()=>createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:false}));
-  assert.throws(()=>createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:true,origin:"https://other.invalid"}));
-  let handle=createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:true});
+  assert.throws(()=>createScopedExportHandler({backendPort:port,browser:mockBrowser,syntheticOnly:true,origin:"https://other.invalid"}));
+  let handle=createScopedExportHandler({backendPort:port,browser:mockBrowser,syntheticOnly:true});
   gateway=http.createServer(async(req,res)=>{if(!await handle(req,res)){res.writeHead(404);res.end();}});const gp=await listen(gateway);
   const post=(body=stamp,overrides={},path=route)=>new Promise((resolve,reject)=>{
    const data=JSON.stringify(body),headers={host:"example.invalid",origin:"https://example.invalid","content-type":"application/json","content-length":Buffer.byteLength(data),cookie,...overrides};
@@ -48,7 +51,7 @@ async function close(server){if(server?.listening){server.closeAllConnections();
    const x=await post(body,headers);assert.equal(x.status,status);assert.equal(x.headers["content-disposition"],undefined);assert.equal(x.headers["cache-control"],"no-store");
   }
   assert.equal(calls,0);
-  const success=await post();assert.equal(success.status,200);assert.equal(calls,2);assert.equal(success.headers["content-disposition"],'attachment; filename="vahedchi-education-r12.xlsx"');assert.equal(success.headers["content-length"],String(success.bytes.length));assert.deepEqual(success.bytes,Buffer.from(bridge.educationFiles(base).xlsx()));
+  const success=await post();assert.equal(success.status,200);assert.equal(calls,2);assert.equal(success.headers["content-disposition"],'attachment; filename="vahedchi-education-r12.xlsx"');assert.equal(success.headers["content-length"],String(success.bytes.length));assert.deepEqual(success.bytes,zipScopedParts(brandWorkbook(bridge.educationFiles(base).workbookParts(),"education",[{name:"vahedchi",bytes:Buffer.from(fixturePng,"base64")}])));
   for(const [next,status,count] of [["scope",502,1],["cache",502,1],["mime",502,1],["duplicate-type",502,1],["duplicate-cache",502,1],["oversize",413,1],["cookie",502,1],["attachment",502,1],["truncated",502,1],["second-mime",502,2],["second-truncated",502,2],["changed",409,2],["revoked",404,2]]){
    mode=next;calls=0;const x=await post();assert.equal(x.status,status);assert.equal(calls,count);assert.equal(x.headers["content-disposition"],undefined);assert.equal(x.headers["cache-control"],"no-store");
   }
@@ -56,7 +59,7 @@ async function close(server){if(server?.listening){server.closeAllConnections();
   assert.equal((await post()).status,200,"Export slot released after malformed upstream responses");
   assert.equal(calls,2);
   expectedOrigin="https://vahedchi.ir";
-  handle=createScopedExportHandler({backendPort:port,browser:{},syntheticOnly:true,origin:expectedOrigin});
+  handle=createScopedExportHandler({backendPort:port,browser:mockBrowser,syntheticOnly:true,origin:expectedOrigin});
   mode="ok";calls=0;
   assert.equal((await post()).status,403);
   assert.equal((await post(stamp,{host:"vahedchi.ir"})).status,403);

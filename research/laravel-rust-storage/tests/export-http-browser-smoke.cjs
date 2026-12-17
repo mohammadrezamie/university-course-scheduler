@@ -62,7 +62,7 @@ module.exports=async function test({port,temp,username,password,otherUsername,ot
    const d=await event;assert.equal(await d.failure(),null);assert.equal(meta.cache,"no-store");const bytes=fs.readFileSync(await d.path());await d.delete();return {bytes,meta,name:d.suggestedFilename()};
   }
   const x=await download(education,stamp);assert.match(x.name,/\.xlsx$/);assert.equal(x.meta.type,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  assert.deepEqual(x.bytes,Buffer.from(bridge.educationFiles(expected.e).xlsx()));
+  require("./scoped-report-workbook.cjs").verifyBrandedDownload(x.bytes,bridge.educationFiles(expected.e).xlsx(),"education");
   const y=await download(student,{...stamp,format:"weekly"});assert.equal(y.meta.type,"image/png");assert.ok(pngSize(y.bytes).width>=800);
   const mobile=await download(student,{...stamp,format:"mobile"});assert.equal(mobile.meta.type,"application/zip");const parts=storeParts(mobile.bytes);assert.equal(parts.size,7);
   for(const [name,bytes] of parts){assert.match(name,/^mobile-day-[0-6]-part-1\.png$/);assert.equal(pngSize(bytes).width,840);}

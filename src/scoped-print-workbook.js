@@ -117,4 +117,53 @@ function scopedStudentWorkbook(workbook,model){
  parts.set("xl/workbook.xml",parts.get("xl/workbook.xml").replace("</sheets>","</sheets><definedNames><definedName name=\"_xlnm.Print_Area\" localSheetId=\"1\">"+sheetRef+"$A$1:$M$"+(days.length+1)+"</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"1\">"+sheetRef+"$1:$1</definedName></definedNames>"));
  return {...workbook,workbookParts:()=>new Map(parts),xlsx:()=>zip(parts)};
 }
-module.exports={scopedPrintWorkbook,scopedStudentWorkbook,zipScopedParts:zip};
+// Real PNG drawings in the official worksheet, not text substitutes.
+// Keep the original portable workbook model; decorate only scoped attachments.
+const BRAND_NAMES=["vahedchi","aidarc","azad-university","science-research-branch","takin","takinpro","takintech"];
+const REL="http://schemas.openxmlformats.org/officeDocument/2006/relationships",PKG="http://schemas.openxmlformats.org/package/2006/relationships";
+function brandWorkbook(original,audience,marks){
+ if(!["education","student"].includes(audience))throw Error("Invalid workbook audience");
+ const names=BRAND_NAMES.slice(0,audience==="education"?1:7);
+ if(!Array.isArray(marks)||marks.length!==names.length)throw Error("Incomplete workbook brand");
+ const parts=new Map(original),sheetName="xl/worksheets/sheet2.xml";
+ let sheet=parts.get(sheetName),book=parts.get("xl/workbook.xml");
+ if(typeof sheet!=="string"||typeof book!=="string"||sheet.includes("<drawing"))throw Error("Invalid workbook for branding");
+ let footer=0;
+ if(audience==="education"){
+  // Preserve all established official row numbers; reserve the final two columns of the title for the mark.
+  sheet=sheet.replace('mergeCell ref="A1:O1"','mergeCell ref="A1:M1"').replace('<row r="1" ht="38"','<row r="1" ht="58"');
+ }else{
+  const area=book.match(/\$A\$1:\$M\$(\d+)/);
+  if(!area)throw Error("Missing student print range");
+  const oldLast=Number(area[1]);if(oldLast<1||oldLast>3001)throw Error("Invalid student print range");
+  footer=oldLast+3;
+  sheet=sheet.replace(/<sheetData>([\s\S]*?)<\/sheetData>/,(_,body)=>{
+   const moved=body.replace(/(<row r=")(\d+)"/g,(_,p,n)=>p+(Number(n)+2)+'"').replace(/(<c r="[A-M])(\d+)"/g,(_,p,n)=>p+(Number(n)+2)+'"');
+   return '<sheetData>'+row(["واحدچی | برنامه هفتگی دروس",...Array(12).fill("")],1,2,58)+row(["",...Array(12).fill("")],2,0,8)+moved+row(Array(13).fill(""),footer,0,65)+'</sheetData><mergeCells count="1"><mergeCell ref="A1:K1"/></mergeCells>';
+  }).replace('ySplit="1" topLeftCell="A2"','ySplit="3" topLeftCell="A4"').replace(/<autoFilter ref="A1:M\d+"\/>/,'<autoFilter ref="A3:M'+(oldLast+2)+'"/>');
+  // OOXML requires autoFilter before mergeCells.
+  sheet=sheet.replace(/(<mergeCells[\s\S]*?<\/mergeCells>)(<autoFilter[^>]*\/>)/,'$2$1');
+  book=book.replace(/\$A\$1:\$M\$\d+/,'$A$1:$M
++footer).replace('$1:$1','$1:$3');
+  parts.set("xl/workbook.xml",book);
+ }
+ const anchors=[],links=[];
+ const marker=(tag,n)=>'<xdr:'+tag+'><xdr:col>'+n.col+'</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>'+n.row+'</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:'+tag+'>';
+ for(const [i,name] of names.entries()){
+  const m=marks[i],b=m?.bytes;
+  if(m?.name!==name||!Buffer.isBuffer(b)||b.length<33||b.length>512000||!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||b.toString("ascii",12,16)!=="IHDR")throw Error("Invalid brand PNG");
+  const w=b.readUInt32BE(16),h=b.readUInt32BE(20);if(w<1||h<1||w>192||h>192)throw Error("Invalid brand dimensions");
+  const file="brand-"+name+".png",id="rId"+(i+1),at=i===0?{col:audience==="education"?13:11,row:0}:{col:(i-1)*2,row:footer-1};
+  const width=i===0?54:90,hh=i===0?54:52,cx=width*9525,cy=hh*9525;
+  parts.set("xl/media/"+file,b);
+  links.push('<Relationship Id="'+id+'" Type="'+REL+'/image" Target="../media/'+file+'"/>');
+  anchors.push('<xdr:oneCellAnchor>'+marker("from",at)+'<xdr:ext cx="'+cx+'" cy="'+cy+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+(i+1)+'" name="'+name+'" descr="'+name+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="'+id+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData fPrintsWithSheet="1"/></xdr:oneCellAnchor>');
+ }
+ parts.set("xl/drawings/drawing1.xml",XML+'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="'+REL+'">'+anchors.join("")+'</xdr:wsDr>');
+ parts.set("xl/drawings/_rels/drawing1.xml.rels",XML+'<Relationships xmlns="'+PKG+'">'+links.join("")+'</Relationships>');
+ parts.set("xl/worksheets/_rels/sheet2.xml.rels",XML+'<Relationships xmlns="'+PKG+'"><Relationship Id="rId1" Type="'+REL+'/drawing" Target="../drawings/drawing1.xml"/></Relationships>');
+ parts.set(sheetName,sheet.replace('</worksheet>','<drawing xmlns:r="'+REL+'" r:id="rId1"/></worksheet>'));
+ parts.set("[Content_Types].xml",parts.get("[Content_Types].xml").replace('</Types>','<Default Extension="png" ContentType="image/png"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>'));
+ return parts;
+}
+module.exports={scopedPrintWorkbook,scopedStudentWorkbook,zipScopedParts:zip,brandWorkbook,BRAND_NAMES};

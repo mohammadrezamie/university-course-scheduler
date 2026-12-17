@@ -106,4 +106,31 @@ async function studentPng(browser,snapshot,{format="weekly",signal}={}){
   return {mode:format==="mobile"?"mobile":"daily",files};
  }finally{signal?.removeEventListener("abort",abort);await context.close();}
 }
-module.exports={studentPng,pngSize,verifyPixels,batchBudget};
+// Rasterize only trusted local marks, in a disposable offline browser. No report
+// data enters this context. PNG is compatible with older spreadsheet readers.
+async function workbookMarks(browser,audience,signal){
+ if(!["education","student"].includes(audience))throw Error("Invalid brand audience");
+ const names=["vahedchi",...(audience==="student"?MARKS:[])],sources=names.map((name,i)=>({name,src:i?data("branding/"+name+".webp","image/webp"):data("branding/vahedchi-icon.svg","image/svg+xml")}));
+ signal?.throwIfAborted();
+ const context=await browser.newContext({javaScriptEnabled:true});
+ const abort=()=>{void context.close().catch(()=>{});};signal?.addEventListener("abort",abort,{once:true});
+ try{
+  signal?.throwIfAborted();const page=await context.newPage();await page.route("**/*",route=>route.abort());
+  const encoded=await page.evaluate(async sources=>{
+   return await Promise.all(sources.map(async({name,src},i)=>{
+    const image=new Image();image.src=src;await image.decode();
+    if(!image.naturalWidth||!image.naturalHeight)throw Error("Missing brand");
+    const canvas=document.createElement("canvas");canvas.width=192;canvas.height=i?112:192;
+    const c=canvas.getContext("2d");if(!c)throw Error("No raster context");
+    const scale=Math.min((canvas.width-8)/image.naturalWidth,(canvas.height-8)/image.naturalHeight);
+    const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
+    if(i)c.filter="saturate(0.38)";
+    c.drawImage(image,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+    return {name,png:canvas.toDataURL("image/png").split(",")[1]};
+   }));
+  },sources);
+  signal?.throwIfAborted();
+  return encoded.map(({name,png})=>({name,bytes:Buffer.from(png,"base64")}));
+ }finally{signal?.removeEventListener("abort",abort);await context.close();}
+}
+module.exports={studentPng,pngSize,verifyPixels,batchBudget,workbookMarks};

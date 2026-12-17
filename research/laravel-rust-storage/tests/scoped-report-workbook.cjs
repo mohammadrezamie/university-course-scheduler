@@ -2,7 +2,7 @@
 // Independent bounded STORE ZIP reader for synthetic workbook acceptance, not a production parser.
 const assert=require("node:assert/strict");
 const crc32=b=>{let c=0xffffffff;for(const x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};
-function workbookEntries(bytes){
+function workbookEntries(bytes,binary=false){
  assert.ok(Buffer.isBuffer(bytes)&&bytes.length>=22&&bytes.length<=16_100_000);
  const end=bytes.length-22;assert.equal(bytes.readUInt32LE(end),0x06054b50);assert.equal(bytes.readUInt16LE(end+20),0);
  assert.equal(bytes.readUInt16LE(end+4),0);assert.equal(bytes.readUInt16LE(end+6),0);
@@ -16,16 +16,28 @@ function workbookEntries(bytes){
   assert.equal(loc,localEnd);assert.ok(loc+30+n+length<=central);assert.equal(bytes.readUInt32LE(loc),0x04034b50);assert.equal(bytes.readUInt16LE(loc+6),0);assert.equal(bytes.readUInt16LE(loc+8),0);
   assert.equal(bytes.readUInt32LE(loc+14),crc);assert.equal(bytes.readUInt32LE(loc+18),length);assert.equal(bytes.readUInt32LE(loc+22),length);assert.equal(bytes.readUInt16LE(loc+26),n);assert.equal(bytes.readUInt16LE(loc+28),0);assert.equal(bytes.subarray(loc+30,loc+30+n).toString("utf8"),name);
   const data=bytes.subarray(loc+30+n,loc+30+n+length);assert.equal(crc32(data),crc,"part CRC: "+name);
-  result.set(name,data.toString("utf8"));localEnd=loc+30+n+length;at+=46+n;
+  result.set(name,binary&&name.endsWith(".png")?data:data.toString("utf8"));localEnd=loc+30+n+length;at+=46+n;
  }
  assert.equal(at,end);assert.equal(localEnd,central);return result;
 }
+function verifyBrandedDownload(bytes,expected,audience){
+ const {brandWorkbook,BRAND_NAMES}=require("../../../src/scoped-print-workbook");
+ const actual=workbookEntries(bytes,true),base=workbookEntries(Buffer.from(expected),true),names=BRAND_NAMES.slice(0,audience==="education"?1:7);
+ const marks=names.map((name,i)=>{
+  const b=actual.get("xl/media/brand-"+name+".png");
+  assert.ok(Buffer.isBuffer(b));assert.equal(b.readUInt32BE(16),192);assert.equal(b.readUInt32BE(20),i?112:192);
+  return {name,bytes:b};
+ });
+ const drawing=actual.get("xl/drawings/drawing1.xml");
+ assert.equal([...drawing.matchAll(/<xdr:oneCellAnchor>/g)].length,names.length);
+ assert.deepEqual(actual,brandWorkbook(base,audience,marks),"Branded download must preserve exact pinned report parts and expected drawing package");
+ return workbookEntries(bytes);
+}
 function verifyEducationDownload(bytes,expected){
- const parts=workbookEntries(bytes),model=workbookEntries(Buffer.from(expected));
- assert.deepEqual(parts,model,"Downloaded workbook must equal independently generated pinned report parts");
+ const parts=verifyBrandedDownload(bytes,expected,"education");
  const sheet=parts.get("xl/worksheets/sheet2.xml"),book=parts.get("xl/workbook.xml");
  assert.ok(sheet&&book);assert.equal([...book.matchAll(/<sheet\s/g)].length,1);assert.ok(!parts.has("xl/worksheets/sheet1.xml"));assert.equal([...book.matchAll(/localSheetId="0"/g)].length,2);assert.match(sheet,/rightToLeft="1"/);assert.match(sheet,/mergeCell ref="H6:I6"/);assert.match(sheet,/paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/);assert.match(sheet,/<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس<\/oddFooter>/);assert.match(book,/_xlnm.Print_Titles/);assert.match(book,/_xlnm.Print_Area/);
  assert.ok(![...parts.values()].some(s=>/<f(?:\s|>)/.test(s)||s.includes("PRIVATE_APPROVAL")||s.includes("PRIVATE_EVIDENCE")));
  return sheet;
 }
-module.exports={workbookEntries,verifyEducationDownload};
+module.exports={workbookEntries,verifyEducationDownload,verifyBrandedDownload};
