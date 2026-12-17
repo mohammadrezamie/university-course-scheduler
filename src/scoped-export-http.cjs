@@ -3,19 +3,20 @@
 // projections. Live mode additionally requires an independent pinned custody gate.
 // No public student URL or arbitrary input HTML.
 const http=require("node:http"),{educationFiles,studentFiles}=require("./scoped-export-bridge"),{studentPng,scopedPdf,workbookMarks}=require("./scoped-student-png.cjs"),{zipScopedParts,brandWorkbook}=require("./scoped-print-workbook");
-const {compareRegistrationSnapshots}=require("./registration-rounds");
+const {compareRegistrationSnapshots,registrationReportChanges}=require("./registration-rounds");
 const ORIGIN="https://example.invalid",COOKIE="__Host-vahedchi-research",MAX_REQUEST=4096,MAX_SNAPSHOT=8*1024*1024,MAX_OUTPUT=64*1024*1024+64*512;
 const ROUTES=new Map([["/scoped/v1/download/education","education"],["/scoped/v1/download/student","student"]]);
 class HttpError extends Error{constructor(status){super("Scoped export refused");this.status=status;}}
 const requireStatus=(ok,status)=>{if(!ok)throw new HttpError(status);};
 const oneHeader=(req,name)=>req.rawHeaders.filter((_,i)=>i%2===0&&req.rawHeaders[i].toLowerCase()===name).length===1;
 function stamp(body,audience){
- const historical=Object.hasOwn(body||{},"seq"),comparison=historical&&body.format==="changes";
- const keys=["space","term","file",...(historical?["seq",...(comparison?["baselineSeq"]:[])]:["expectedRevision","expectedTermRevision","expectedFileRevision"]),...(audience==="student"||Object.hasOwn(body||{},"format")?["format"]:[])];
+ const historical=Object.hasOwn(body||{},"seq"),comparison=historical&&body.format==="changes",withBaseline=historical&&Object.hasOwn(body,"baselineSeq");
+ const keys=["space","term","file",...(historical?["seq",...(withBaseline?["baselineSeq"]:[])]:["expectedRevision","expectedTermRevision","expectedFileRevision"]),...(audience==="student"||Object.hasOwn(body||{},"format")?["format"]:[])];
  requireStatus(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).length===keys.length&&keys.every(k=>Object.hasOwn(body,k)),422);
  for(const k of keys.slice(0,3))requireStatus(typeof body[k]==="string"&&/^[a-f0-9]{64}$/.test(body[k]),422);
  for(const k of (historical?["seq"]:["expectedRevision","expectedTermRevision","expectedFileRevision"]))requireStatus(Number.isSafeInteger(body[k])&&body[k]>=1,422);
- if(comparison)requireStatus(Number.isSafeInteger(body.baselineSeq)&&body.baselineSeq>=1&&body.baselineSeq<body.seq,422);
+ if(withBaseline)requireStatus(Number.isSafeInteger(body.baselineSeq)&&body.baselineSeq>=1&&body.baselineSeq<body.seq,422);
+ if(comparison)requireStatus(withBaseline,422);
  else if(audience==="student")requireStatus(["weekly","mobile","xlsx","pdf"].includes(body.format),422);
  else if(Object.hasOwn(body,"format"))requireStatus(["xlsx","pdf"].includes(body.format),422);
  const {format,baselineSeq,...rest}=body;return {format,baselineSeq,query:{...rest,audience}};
@@ -130,8 +131,9 @@ function createHandler({backendPort,browser,origin,liveCheck}){
    const historical=Object.hasOwn(query,"seq"),body=historical?{...first.snapshot,registrationEdition:{seq:first.manifest.seq,edition:first.manifest.edition,roundLabel:first.manifest.round.label,phase:first.manifest.round.phase}}:first;
    const rev=historical?body.revision:query.expectedRevision;
    let out,baseline=null,baselineQuery=null;
+   if(baselineSeq!==undefined){baselineQuery={...query,seq:baselineSeq};baseline=await snapshot(backendPort,host,origin,cookies[0],baselineQuery,controller.signal);}
+   if(baseline&&format!=="changes")body.registrationChanges=registrationReportChanges(baseline.snapshot,first.snapshot,baselineSeq);
    if(format==="changes"){
-    baselineQuery={...query,seq:baselineSeq};baseline=await snapshot(backendPort,host,origin,cookies[0],baselineQuery,controller.signal);
     const delta=compareRegistrationSnapshots(baseline.snapshot,first.snapshot);
     const payload={schema:"registration-comparison-v1",baseline:baseline.manifest,target:first.manifest,delta,publicationAllowed:false};
     out={bytes:Buffer.from(JSON.stringify(payload)),type:"application/json; charset=utf-8",name:null};
@@ -145,11 +147,11 @@ function createHandler({backendPort,browser,origin,liveCheck}){
     else{
      requireStatus(result.mode===(format==="weekly"?"daily":"mobile"),422);
      headers["x-vahedchi-image-mode"]=result.mode;
-     const parts=new Map();for(const x of result.files){requireStatus(/^(?:mobile-)?day-[0-6](?:-part-[1-9][0-9]*)?\.png$/.test(x.name)&&!parts.has(x.name),422);parts.set(x.name,x.bytes);}
+     const parts=new Map();for(const x of result.files){requireStatus(/^(?:(?:mobile-)?day-[0-6](?:-part-[1-9][0-9]*)?|changes-part-[1-9][0-9]*)\.png$/.test(x.name)&&!parts.has(x.name),422);parts.set(x.name,x.bytes);}
      out={bytes:zipScopedParts(parts,{maxEntryBytes:25_000_000,maxTotalBytes:MAX_OUTPUT,maxEntries:64}),type:"application/zip",name:"vahedchi-student-r"+rev+".zip"};
     }
    }
-   if(historical&&out.name)out.name=out.name.replace("-r"+rev+".","-edition"+query.seq+"-r"+rev+".");
+   if(historical&&out.name)out.name=out.name.replace("-r"+rev+".","-edition"+query.seq+(baseline?"-from"+baselineSeq:"")+"-r"+rev+".");
    controller.signal.throwIfAborted();
    requireStatus(Buffer.isBuffer(out.bytes)&&out.bytes.length>0&&out.bytes.length<=MAX_OUTPUT,422);
    // A render can be slow. Reauthorize the exact pinned projection just before
