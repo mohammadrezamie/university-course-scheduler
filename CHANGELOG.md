@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — print regression correction
+
+- Keep ordinary numeric exam dates intact with isolated direction and explicit short-date wrapping rules; widen column while preserving all fields. Synchronize demo and Apps Script bundles. Intermediate dense PDF acceptance passed; previous generated-artifact failure retained, final CI and private acceptance pending.
+
 ## Unreleased — print legibility follow-up
 
 - Widen the education PDF exam-date column while preserving the 15-column layout; enlarge six partner marks for PDF print and remove their partial opacity without changing source assets, XLSX or PNG. Add print-media A4 geometry assertions for date layout and all six partner marks. Exact predecessor full integration CI passed; successor CI and actual visual acceptance pending.
