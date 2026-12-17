@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — historical XLSX qualification repair
+
+- Exact `12ed9a8` passed combined runtime, renderer, Node pilot, public shell and docs, but native process and both optimized runs failed the historical student XLSX branding assertion (50168127851, 50168127844): independent verifier expected logos immediately after filtered active rows (6), while the tagged comparison correctly placed them after the separate printable change appendix (8). Verify actual final worksheet row, consecutive row inventory, merged appendix/footer outside the filter, dedicated footer height and print area; still require all six named marks and exact archive/XML parity. No renderer change, weakened branding requirement or release claim. Fresh CI pending.
+
 ## Unreleased — historical report change labels and notices (#183)
 
 - Add optional explicit historical baseline, authorized same-audience delta, active textual labels and separate before/after notices including removed groups/sessions, printable single-sheet XLSX appendices, PDF notices and bounded student PNG/ZIP change pages. Add selection in Persian UI and actual five-format HTTPS regression source. Fix the separate renderer startup fixture inventory. Exact CI/visual/dense qualification pending; no official publication, rollback or release claim.

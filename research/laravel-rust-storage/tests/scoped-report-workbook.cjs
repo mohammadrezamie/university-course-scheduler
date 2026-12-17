@@ -33,9 +33,21 @@ function verifyBrandedWorkbook(bytes,expected,markCount){
  if(markCount===7){
   assert.match(model.get(sheetPath),/رشته \/ مقطع \/ گرایش:/);
   assert.match(model.get(sheetPath),/mergeCell ref="A3:M3"/);
-  const last=Number(model.get(sheetPath).match(/autoFilter ref="A5:M(\d+)"/)?.[1]);assert.ok(Number.isSafeInteger(last)&&last>=5);
+  const sheet=model.get(sheetPath),book=model.get("xl/workbook.xml");
+  const last=Number(sheet.match(/autoFilter ref="A5:M(\d+)"/)?.[1]);
+  const footer=Number(sheet.match(/dimension ref="A1:M(\d+)"/)?.[1]);
+  assert.ok(Number.isSafeInteger(last)&&last>=5);
+  assert.ok(Number.isSafeInteger(footer)&&footer>last&&footer<=3006);
+  // The change appendix is printable but outside the filterable active rows.
+  const rowNumbers=[...sheet.matchAll(/<row r="(\d+)"/g)].map(m=>Number(m[1]));
+  assert.equal(rowNumbers.length,footer,"all printable rows including footer");
+  assert.ok(rowNumbers.every((n,i)=>n===i+1),"continuous printable rows");
+  assert.ok(sheet.includes('<row r="'+footer+'" ht="52" customHeight="1">'),"dedicated logo row");
+  assert.ok(book.includes("!$A$1:$M$"+footer+"</definedName>"),"print area includes logos");
+  for(let n=last+1;n<=footer;n++)assert.ok(sheet.includes('<mergeCell ref="A'+n+':M'+n+'"/>'),"appendix/footer outside active table");
+  assert.equal(footer>last+1,sheet.includes("تغییرات نسبت به نسخه "),"appendix present only for a comparison");
   for(const [i,a] of anchors.slice(1).entries()){
-   assert.equal(Number(a.match(/<xdr:row>(\d+)<\/xdr:row>/)?.[1]),last,"partner footer row");
+   assert.equal(Number(a.match(/<xdr:row>(\d+)<\/xdr:row>/)?.[1]),footer-1,"partner footer row after all notices");
    assert.equal(Number(a.match(/<xdr:col>(\d+)<\/xdr:col>/)?.[1]),2*i,"ordered partner columns");
   }
  }
