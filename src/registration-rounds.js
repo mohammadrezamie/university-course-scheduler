@@ -101,4 +101,43 @@ function compareRegistrationSnapshots(before,after){
  }
  return {schema:"registration-delta-v1",audience:after.audience,space:after.space,term:after.term,file:after.file,baselineRevision:before?.revision??null,targetRevision:after.revision,changes};
 }
-module.exports={registrationRounds,nextRegistrationRound,compareRegistrationSnapshots};
+// Report-only labels derived from the same authorized delta. Keep deleted
+// entities out of the active schedule; the appendix carries old/new details.
+const CHANGE_LABELS={added:"اضافه شده",removed:"حذف شده",moved:"جابه‌جا شده",changed:"تغییر کرده"};
+const KIND_LABELS={header:"سربرگ",offering:"گروه",session:"جلسه",external:"ارائه بیرونی",demand:"نیازسنجی"};
+const FIELD_LABELS={groupNumber:"شماره گروه",participants:"درس‌های مرتبط",physicalCapacity:"ظرفیت فیزیکی",responsibleDepartment:"گروه مسئول",notes:"توضیحات",examDate:"تاریخ امتحان",examTime:"ساعت امتحان",registrationCodeSeries:"سری کد",registrationInstruction:"دستور اجرایی",equivalents:"معادل‌ها",components:"اجزای آموزشی",offering:"شناسه گروه",component:"جزء آموزشی",day:"روز",startMinute:"شروع",endMinute:"پایان",instructor:"استاد",room:"کلاس",courses:"درس‌ها",coverageUnknown:"پوشش نامشخص",teachingSegments:"بخش‌های تدریس",teachingMinutes:"دقایق تدریس",givenName:"نام",familyName:"نام خانوادگی",major:"رشته",degree:"مقطع",track:"گرایش",programCode:"کد رشته",headName:"مدیر گروه",requested:"تقاضای گروه",requestedStudents:"تقاضای نفر",knownSeats:"سهم معلوم",unknownSeatGroups:"گروه با سهم نامعلوم",mode:"نوع تقاضا",capacity:"ظرفیت",name:"نام درس",theory100:"واحد نظری",practical100:"واحد عملی",status:"وضعیت",direction:"جهت",reportedInstructor:"استاد گزارش‌شده",sourceDepartment:"گروه مبدأ",requestedSeats:"ظرفیت درخواستی",reservedSeats:"ظرفیت رزرو",seats:"سهم ظرفیت",kind:"نوع",code:"کد درس",programLabel:"رشته",cohortLabel:"ورودی",activeDraftSessions:"جلسات فعال",type:"نوع معادل",course:"شناسه درس",file:"شناسه پرونده",id:"شناسه"};
+const DAYS_FA=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
+const clock=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
+function reportValue(key,value,education){
+ if(value==null)return "نامشخص";
+ if(key==="day"&&Number.isInteger(value))return DAYS_FA[value]??"نامشخص";
+ if(["startMinute","endMinute"].includes(key)&&Number.isInteger(value))return clock(value);
+ if(["theory100","practical100"].includes(key)&&typeof value==="number")return String(value/100);
+ if(typeof value==="boolean")return value?"بله":"خیر";
+ if(Array.isArray(value))return value.length?value.map(x=>reportValue("",x,education)).join(" / "):"—";
+ if(typeof value==="object")return Object.entries(value).filter(([k])=>education||!["file","course","id","offering","component"].includes(k)).map(([k,v])=>(FIELD_LABELS[k]??k)+": "+reportValue(k,v,education)).join("، ")||"—";
+ return String(value);
+}
+function reportSide(v,keys,education){
+ if(v===null)return "—";
+ return keys.filter(k=>education||!["offering","component","id","file","course"].includes(k)).map(k=>(FIELD_LABELS[k]??k)+": "+reportValue(k,v[k],education)).join("؛ ")||"—";
+}
+function registrationReportChanges(before,after,baselineSeq){
+ if(!integer(baselineSeq)||before==null)fail("Explicit historical baseline required");
+ const delta=compareRegistrationSnapshots(before,after),education=delta.audience==="education";
+ if(delta.changes.length>3000)fail("Change appendix exceeds row limit");
+ const notices=[],tags=[];let total=0;
+ for(const x of delta.changes){
+  const v=x.after??x.before,keys=x.changedFields.length?x.changedFields:Object.keys(v);
+  const title=v.name??(v.courses??v.participants??[]).map(p=>p.name).filter(Boolean).join(" / ");
+  const label=CHANGE_LABELS[x.type];
+  const subject=KIND_LABELS[x.kind]+(title?" · "+title:"")+(v.groupNumber?" · گروه "+v.groupNumber:"")+(education?" · شناسه "+x.id:"");
+  const notice=label+" | "+subject+"\nقبل: "+reportSide(x.before,keys,education)+"\nبعد: "+reportSide(x.after,keys,education);
+  total+=notice.length;
+  if(notice.length>32000||total>1000000)fail("Change appendix exceeds text limit");
+  notices.push({type:x.type,text:notice});
+  if(x.after&&["offering","session","external"].includes(x.kind))tags.push({kind:x.kind,id:x.id,type:x.type,label});
+ }
+ return {audience:delta.audience,baselineSeq,notices,tags};
+}
+module.exports={registrationRounds,nextRegistrationRound,compareRegistrationSnapshots,registrationReportChanges};
