@@ -24,6 +24,7 @@ on:
       - 'tests/test_scoped_release.py'
   workflow_dispatch:
 permissions:
+  actions: read
   contents: read
 concurrency:
   group: scoped-renderer-runtime-${{ github.event_name }}-${{ github.ref }}
@@ -73,10 +74,18 @@ jobs:
           git diff --exit-code -- package-lock.json
       - name: Build and verify disposable runtime-only renderer
         run: bash scripts/scoped_renderer_rehearsal.sh "$RUNNER_TEMP/renderer-runtime-evidence"
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-renderer-runtime-evidence-${{ matrix.replica }}-${{ github.run_attempt }}
+          name: scoped-renderer-runtime-evidence-${{ matrix.replica }}-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/renderer-runtime-evidence/
           if-no-files-found: warn
           retention-days: 7
@@ -89,13 +98,21 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
-          name: scoped-renderer-runtime-evidence-a-${{ github.run_attempt }}
+          name: scoped-renderer-runtime-evidence-a-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/renderer-a
       - uses: actions/download-artifact@v4
         with:
-          name: scoped-renderer-runtime-evidence-b-${{ github.run_attempt }}
+          name: scoped-renderer-runtime-evidence-b-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/renderer-b
       - name: Compare exact independent renderer rebuilds
         run: |
@@ -103,7 +120,7 @@ jobs:
           python3 scripts/compare_renderer_rebuilds.py "$RUNNER_TEMP/renderer-a" "$RUNNER_TEMP/renderer-b" "$(git rev-parse HEAD)" | tee "$RUNNER_TEMP/renderer-rebuild-comparison.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: scoped-renderer-rebuild-comparison-${{ github.run_attempt }}
+          name: scoped-renderer-rebuild-comparison-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/renderer-rebuild-comparison.json
           if-no-files-found: error
           retention-days: 7
@@ -122,10 +139,18 @@ jobs:
           sudo apt-get install -y apparmor apparmor-utils
       - name: Verify scoped Chromium user namespace permission without sysctl relaxation
         run: bash scripts/scoped_apparmor_profile_smoke.sh "${{ runner.temp }}/apparmor-profile-evidence"
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-renderer-apparmor-profile-${{ github.run_attempt }}
+          name: scoped-renderer-apparmor-profile-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/apparmor-profile-evidence/
           if-no-files-found: warn
           retention-days: 7

@@ -1,5 +1,13 @@
 # Project state — current authoritative handoff
 
+## Artifact-attempt identity hardening — implementation added; exact-head CI pending
+
+A selective retry exposed a GitHub Actions context mismatch: run 49951207486 reported workflow attempt 3 through the REST API while the optimized matrix uploaded replica B as attempt 2. The comparison job correctly refused to combine evidence with different attempt identities. This was an artifact-attempt mismatch, not a binary build failure, and the incomplete run is not qualification evidence.
+
+The combined, optimized and renderer workflows now resolve the authoritative `run_attempt` from the canonical GitHub Actions run API using a read-only Actions token. Each upload/download uses that same resolved value. A pinned Runtime-only contract test checks every artifact-producing/consuming job and prevents reintroduction of direct `github.run_attempt` naming. A fresh full exact-head push run is required; selective retry artifacts remain inadmissible.
+
+No application/runtime behavior, production data, host, transfer, activation, DNS or CDN change.
+
 ## Native live-profile foundations — #154
 
 Implement the canonical v2 activation-scope contract in Rust, binding all independently retained identities and exact bytes with a regression against the versioned schema. Reserve only a new private inactive store directory with `live.sqlite`, a writer-lock file and a non-activating reservation receipt; never reuse an existing synthetic directory. Define an isolated authenticated live-backup format and SQLite application identity `0x5643484c`; reject that database domain at synthetic schema and backup checks. Tests cover exact scope bytes, invalid identities, no-replace reservations, an actual migrated SQLite header, wrong-key/store and tampered backups, and cross-mode denial. No new dependency or lock change.

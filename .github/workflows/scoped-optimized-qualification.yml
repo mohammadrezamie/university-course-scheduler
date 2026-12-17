@@ -33,6 +33,7 @@ on:
       - 'contracts/faculty-quality/**'
   workflow_dispatch:
 permissions:
+  actions: read
   contents: read
 concurrency:
   group: scoped-optimized-${{ github.event_name }}-${{ github.ref }}
@@ -162,10 +163,18 @@ jobs:
           printf '%s\n' 'Private draft-notice rehearsal only; two identical archives verified; normal release verification, staging, overwriting and tampering refused. No archive or draft text uploaded. Independent review and separate rebuild remain required.' > "$evidence/rehearsal-result.txt"
           git diff --exit-code
 
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-optimized-synthetic-evidence-${{ matrix.replica }}-${{ github.run_attempt }}
+          name: scoped-optimized-synthetic-evidence-${{ matrix.replica }}-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/optimized-evidence/
           retention-days: 7
           if-no-files-found: warn
@@ -181,13 +190,21 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
-          name: scoped-optimized-synthetic-evidence-a-${{ github.run_attempt }}
+          name: scoped-optimized-synthetic-evidence-a-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/rebuild-a
       - uses: actions/download-artifact@v4
         with:
-          name: scoped-optimized-synthetic-evidence-b-${{ github.run_attempt }}
+          name: scoped-optimized-synthetic-evidence-b-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/rebuild-b
       - name: Compare exact separately rebuilt binary, typed assets and private draft archives
         run: |
@@ -200,7 +217,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-separate-rebuild-comparison-${{ github.run_attempt }}
+          name: scoped-separate-rebuild-comparison-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/rebuild-comparison/
           retention-days: 7
           if-no-files-found: warn
@@ -266,10 +283,18 @@ jobs:
             throw Error("Unexpected license review queue summary");
           console.log(JSON.stringify(s));
           NODE
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-notice-candidate-evidence-${{ github.run_attempt }}
+          name: scoped-notice-candidate-evidence-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/notice-evidence/
           retention-days: 7
           if-no-files-found: warn

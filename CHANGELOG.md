@@ -1,5 +1,9 @@
 # Changelog
 
+## Artifact-attempt identity hardening
+
+Resolve the authoritative GitHub Actions run attempt through the read-only REST API in the combined, optimized and renderer evidence workflows. Use the same resolved attempt for artifact uploads and downloads, including matrix replicas and independent comparison jobs. Add a pinned workflow contract test to prevent stale attempt-context naming on selective reruns. Exact-head qualification pending.
+
 ## Native live-profile foundations — #154
 
 Implement the canonical v2 activation-scope contract in Rust, binding all independently retained identities and exact bytes with a regression against the versioned schema. Reserve only a new private inactive store directory with `live.sqlite`, a writer-lock file and a non-activating reservation receipt; never reuse an existing synthetic directory. Define an isolated authenticated live-backup format and SQLite application identity `0x5643484c`; reject that database domain at synthetic schema and backup checks. Tests cover exact scope bytes, invalid identities, no-replace reservations, an actual migrated SQLite header, wrong-key/store and tampered backups, and cross-mode denial. No new dependency or lock change.

@@ -26,6 +26,7 @@ on:
       - 'src/export-files.js'
   workflow_dispatch:
 permissions:
+  actions: read
   contents: read
 concurrency:
   group: scoped-combined-runtime-${{ github.event_name }}-${{ github.ref }}
@@ -101,10 +102,18 @@ jobs:
           printf '%s\n' "$sha" > "$RUNNER_TEMP/combined-evidence/native-debug-archive.sha256"
           node scripts/scoped-candidate-artifact.cjs verify "$VAHEDCHI_COMBINED_DEBUG_CANDIDATE"
           git diff --exit-code
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: scoped-combined-runtime-evidence-${{ github.run_attempt }}
+          name: scoped-combined-runtime-evidence-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/combined-evidence/
           if-no-files-found: warn
           retention-days: 7
