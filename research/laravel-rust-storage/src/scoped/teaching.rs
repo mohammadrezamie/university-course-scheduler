@@ -242,6 +242,13 @@ pub(super) async fn preview_edit_session(request:Request)->laravel::Result<Respo
  Ok(reply(v))
 }
 async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate,edit:Option<(&str,i64)>,preview:bool)->laravel::Result<Value>{
+ save_session_inner(tx,token,input,edit,preview,None).await
+}
+// A batch temporarily removes only its selected active rows from occupancy
+// inside the same transaction. The original snapshots remain the audit source.
+async fn save_session_inner(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate,edit:Option<(&str,i64)>,preview:bool,staged_prior:Option<Value>)->laravel::Result<Value>{
+ let staged=staged_prior.is_some();
+ laravel::abort_unless(!staged||(edit.is_some()&&!preview),409)?;
  let files=revisions(&input.files)?;
  laravel::abort_unless((0..=6).contains(&input.day)&&(0..1440).contains(&input.start_minute)&&(1..=1440).contains(&input.end_minute)&&input.start_minute<input.end_minute,422)?;
   if !preview {writer(tx).await?;}
@@ -249,7 +256,7 @@ async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreat
   context_exists(tx,&input.space,&input.term,&input.context).await?;
   let tr=term_revision(tx,&input.term,true).await?;
   let prior=if let Some((id,sr))=edit{
-   let old=lifecycle::session_value(tx,&input.space,&input.term,&input.context,id).await?;
+   let old=if let Some(value)=staged_prior{value}else{lifecycle::session_value(tx,&input.space,&input.term,&input.context,id).await?};
    laravel::abort_unless(old["state"]=="draft",403)?;
    laravel::abort_unless(old["locked"]==false&&old["revision"]==sr&&sr<MAX_REV,409)?;
    // Stable academic/physical identity; edits change only assignment fields.
@@ -297,7 +304,7 @@ async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreat
   }
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;
   let (id,session_revision,operation)=if let Some((id,sr))=edit{
-   let n=tx.query("UPDATE scoped_draft_sessions SET instructor_file=?,instructor=?,room=?,day=?,start_minute=?,end_minute=?,rules_checked=?,occupied_limit_known=?,revision=revision+1 WHERE space=? AND term=? AND context=? AND id=? AND revision=? AND cancelled=0 AND locked=0").bind(&input.instructor_file).bind(&input.instructor).bind(&input.room).bind(input.day).bind(input.start_minute).bind(input.end_minute).bind(i64::from(rules_checked)).bind(i64::from(limit_known)).bind(&input.space).bind(&input.term).bind(&input.context).bind(id).bind(sr).update().await?;
+   let n=tx.query("UPDATE scoped_draft_sessions SET instructor_file=?,instructor=?,room=?,day=?,start_minute=?,end_minute=?,rules_checked=?,occupied_limit_known=?,revision=revision+1,cancelled=0 WHERE space=? AND term=? AND context=? AND id=? AND revision=? AND cancelled=? AND locked=0").bind(&input.instructor_file).bind(&input.instructor).bind(&input.room).bind(input.day).bind(input.start_minute).bind(input.end_minute).bind(i64::from(rules_checked)).bind(i64::from(limit_known)).bind(&input.space).bind(&input.term).bind(&input.context).bind(id).bind(sr).bind(i64::from(staged)).update().await?;
    laravel::abort_unless(n==1,409)?;(id.to_owned(),sr+1,"editDraftSession")
   }else{
    let id=accounts::random();
@@ -316,6 +323,72 @@ async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreat
   event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,operation,&id,json!({"files":before,"session":prior}),json!({"files":after,"session":session})).await?;
   Ok(json!({"revision":next,"termRevision":tr,"files":after,"session":session}))
 
+}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct RepairChange{id:String,expected_session_revision:i64,instructor_file:String,instructor:String,room:String,day:i64,start_minute:i64,end_minute:i64}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct RepairBatch{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,files:Vec<FileRevision>,changes:Vec<RepairChange>}
+pub(super) async fn preview_repair_batch(request:Request)->laravel::Result<Response>{
+ repair_batch(request,true).await
+}
+pub(super) async fn apply_repair_batch(request:Request)->laravel::Result<Response>{
+ repair_batch(request,false).await
+}
+async fn repair_batch(request:Request,preview:bool)->laravel::Result<Response>{
+ let token=session(&request)?;let input:RepairBatch=request.parse()?;
+ laravel::abort_unless((2..=8).contains(&input.changes.len()),422)?;
+ let mut pins=revisions(&input.files)?;
+ let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{
+  writer(tx).await?;
+  let (_,role,rev)=access(tx,&token,&input.space).await?;
+  laravel::abort_unless(matches!(role.as_str(),"root"|"manager"|"representative"),403)?;
+  context_exists(tx,&input.space,&input.term,&input.context).await?;
+  let tr=term_revision(tx,&input.term,true).await?;
+  laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
+  let rows=tx.query("SELECT file FROM scoped_context_files WHERE space=? AND term=? AND context=? ORDER BY file").bind(&input.space).bind(&input.term).bind(&input.context).select().await?;
+  let required=rows.iter().map(|r|r.try_get::<String>("file")).collect::<Result<BTreeSet<_>,_>>()?;
+  laravel::abort_unless(pins.keys().eq(required.iter()),422)?;
+  check_files(tx,&input.space,&input.term,&pins).await?;
+  let mut seen=BTreeSet::new();let mut snapshots=Vec::new();
+  for c in &input.changes{
+   laravel::abort_unless(seen.insert(c.id.clone())&&required.contains(&c.instructor_file),422)?;
+   let old=lifecycle::session_value(tx,&input.space,&input.term,&input.context,&c.id).await?;
+   laravel::abort_unless(old["state"]=="draft"&&old["locked"]==false&&old["revision"]==c.expected_session_revision,409)?;
+   snapshots.push(old);
+  }
+  let commitments_before=optimizer::current_commitments(tx,&input.space,&input.term,&input.context).await?;
+  if preview{tx.query("SAVEPOINT repair_preview").statement().await?;}
+  // Stage all rows before validation so swaps do not collide with their own
+  // old occupancy. All rows are restored or the entire transaction rolls back.
+  for c in &input.changes{
+   let n=tx.query("UPDATE scoped_draft_sessions SET cancelled=1 WHERE space=? AND term=? AND context=? AND id=? AND revision=? AND cancelled=0 AND locked=0").bind(&input.space).bind(&input.term).bind(&input.context).bind(&c.id).bind(c.expected_session_revision).update().await?;
+   laravel::abort_unless(n==1,409)?;
+  }
+  let mut next=rev;let mut results=Vec::new();
+  for (c,old) in input.changes.iter().zip(snapshots){
+   let offering=old["offering"].as_str().expect("offering").to_owned();
+   let component=old["component"].as_str().map(str::to_owned);
+   let rows=tx.query("SELECT file FROM scoped_participations WHERE space=? AND term=? AND offering=?").bind(&input.space).bind(&input.term).bind(&offering).select().await?;
+   let mut affected=rows.iter().map(|r|r.try_get::<String>("file")).collect::<Result<BTreeSet<_>,_>>()?;
+   affected.insert(old["instructorFile"].as_str().expect("file").to_owned());affected.insert(c.instructor_file.clone());
+   laravel::abort_unless(affected.iter().all(|f|pins.contains_key(f)),422)?;
+   let files=affected.iter().map(|f|FileRevision{file:f.clone(),expected_file_revision:pins[f]}).collect();
+   let session=SessionCreate{space:input.space.clone(),term:input.term.clone(),context:input.context.clone(),expected_revision:next,expected_term_revision:tr,files,offering,component,instructor_file:c.instructor_file.clone(),instructor:c.instructor.clone(),room:c.room.clone(),day:c.day,start_minute:c.start_minute,end_minute:c.end_minute};
+   let result=save_session_inner(tx,&token,&session,Some((&c.id,c.expected_session_revision)),false,Some(old)).await?;
+   next=result["revision"].as_i64().expect("revision");
+   for f in affected{*pins.get_mut(&f).expect("pin")+=1;}
+   results.push(result["session"].clone());
+  }
+  let commitments_after=optimizer::current_commitments(tx,&input.space,&input.term,&input.context).await?;
+  let (worsens,improves)=optimizer::commitment_delta(&commitments_before,&commitments_after);
+  laravel::abort_unless(!worsens,409)?;
+  let files=pins.iter().map(|(file,revision)|json!({"file":file,"revision":revision})).collect::<Vec<_>>();
+  if preview{tx.query("ROLLBACK TO SAVEPOINT repair_preview").statement().await?;tx.query("RELEASE SAVEPOINT repair_preview").statement().await?;}
+  Ok(json!({"revision":if preview{rev}else{next},"termRevision":tr,"preview":preview,"resultRevision":next,"resultFiles":files,"sessions":results,"commitmentImpact":{"before":commitments_before,"after":commitments_after,"worsens":false,"improves":improves},"publicationAllowed":false,"resourceBooking":false}))
+ }).await?;Ok(reply(v))
 }
 // Recompute mutable teacher rules and policy against the entire active context,
 // independently of historical checked flags and current page. Never mutate evidence.

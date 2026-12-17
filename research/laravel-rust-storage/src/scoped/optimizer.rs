@@ -217,7 +217,7 @@ pub(super) async fn review_commitment_change(tx:&mut db::Transaction<'_>,space:&
  let (worsens,improves)=commitment_delta(&before,&after);
  Ok(json!({"before":before,"after":after,"worsens":worsens,"improves":improves}))
 }
-fn commitment_delta(before:&[Value],after:&[Value])->(bool,bool){
+pub(super) fn commitment_delta(before:&[Value],after:&[Value])->(bool,bool){
  let mut worsens=false;let mut improves=false;
  for (a,b) in before.iter().zip(after){
   for key in ["remainingGroups","excessGroups"]{

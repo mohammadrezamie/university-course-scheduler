@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — atomic bounded repair
+
+Added 2–8 session atomic batch preview/apply source reusing existing hard validation and final non-worsening commitment check. UI and exact qualification remain pending.
+
 ## Unreleased — browser qualification fix
 
 Added the two explicit commitment endpoints to the actual browser fixture proxy allowlist and visible local route-denial diagnostics. Fixes the identified 404 in predecessor qualification; exact successor CI pending.

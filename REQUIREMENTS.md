@@ -1,5 +1,9 @@
 # Product requirements
 
+## Atomic multi-session repair
+
+A revision-pinned batch of 2–8 distinct unlocked sessions may be checked and applied together. Preview must leave no durable change; apply revalidates the final occupancy and never worsens an individual commitment. Existing offering/component identity remains fixed. No unrelated changes, no automatic application. UI and tests remain required.
+
 ## Browser qualification boundary
 
 The synthetic HTTPS proxy explicitly allows scoped commitment read/save routes; authentication, current revisions and server authorization remain mandatory. No production authorization change.

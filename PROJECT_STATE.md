@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-020 bounded atomic multi-session repair
+
+Added scoped batch preview/apply source for 2–8 distinct unlocked sessions with exact context/file/session pins. Stages only selected rows inside one transaction, reuses existing hard validators, blocks worsening commitments, rolls preview back to a savepoint, and rolls all edits/audits back on failure. UI and exact native/browser CI pending; no deployment. Isolated branch preserves the gateway correction qualification on #167.
+
 ## V1 browser qualification blocker correction
 
 Exact head 3db73cc completed 10 successful workflows; Rust candidate process and optimized process failed at commitment read in the actual HTTPS browser journey. The test proxy allowlist omitted both commitment endpoints, so the browser received a local 404 before reaching Rust. Corrected the explicit fixture routes and made rejected paths visible in synthetic diagnostics. Earlier same-run real XLSX/PDF/PNG attachments, encrypted restore, policy and workload checks passed. Successor qualification pending; no claim of release readiness.

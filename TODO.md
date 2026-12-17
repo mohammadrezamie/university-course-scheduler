@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## #168 multi-session repair increment
+
+- [ ] Qualify batch transaction preview/rollback, swaps, lock/stale/foreign denial, final commitment gate and audit preservation; wire explicit browser confirmation.
+- [ ] Complete academic and upgrade/recovery acceptance.
+
 ## Qualification follow-up
 
 - [ ] Rerun actual HTTPS browser and optimized process with corrected commitment endpoint allowlist. Keep explicit route boundary and log synthetic denied routes for diagnosis; do not broaden production permissions.
