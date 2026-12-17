@@ -235,7 +235,7 @@ fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<S
   }
   frontier.extend(partial);trim(&mut frontier,targets,base,teachers,quality,&mut pruned,commitments);
  }
- frontier.retain(|n|!n.chosen.is_empty());frontier.truncate(3);
+ frontier.retain(|n|!n.chosen.is_empty()||!commitments.is_empty());frontier.truncate(3);
  (frontier,pruned,expansions)
 }
 async fn direct_scores(tx:&mut db::Transaction<'_>,space:&str,term:&str,file:&str,instructor:&str)->laravel::Result<BTreeMap<String,i64>>{
@@ -454,7 +454,7 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
  let review=commitment_review(proposals.first().unwrap_or(&empty),&targets,&base,&commitments);
  // An unsatisfied commitment never becomes an applicable automatic proposal.
  // Bounded search failure is not proof of mathematical infeasibility.
- proposals.retain(|n|commitment_penalty(n,&targets,&base,&commitments)==(0,0));
+ proposals.retain(|n|!n.chosen.is_empty()&&commitment_penalty(n,&targets,&base,&commitments)==(0,0));
  Ok(Search{targets,base,proposals,quality_enabled,pruned,expansions,diagnostics,commitment_review:review})
 }
 fn proposal_value(p:&Plan,s:&Search,n:&Node)->laravel::Result<Value>{
@@ -910,4 +910,25 @@ fn exact_commitments_count_physical_groups_and_distinct_fixed_ordinals(){
  let base=vec![row("one",480),row("two",540),row("three",600),row("three",660)];
  assert_eq!(commitment_counts(&n,&[],&base,&c),(3,2));
  assert_eq!(commitment_penalty(&n,&[],&base,&[c]),(0,0));
+}
+
+#[cfg(test)]
+#[test]
+fn three_confirmed_visiting_groups_precede_faculty_and_respect_fixed_time(){
+ let course:Course=("f".into(),"course".into());
+ let slots=(0..4).map(|i|Slot{day:0,start_minute:480+60*i,end_minute:530+60*i}).collect::<Vec<_>>();
+ let targets=(0..4).map(|_|Target{template:"course".into(),new_group:true,capacity:Some(20),courses:vec![course.clone()],files:["f".to_owned()].into_iter().collect(),clone_limits:[(course.clone(),4)].into_iter().collect(),blocked:None,coverage_pending:true,component_count:1,parts:vec![ComponentTask{source:Some("component".into()),courses:vec![course.clone()],signature:Some((100,0))}]}).collect::<Vec<_>>();
+ let teachers=[("faculty",true),("visiting",false)].into_iter().map(|(id,faculty)|(id.to_owned(),Teacher{file:"f".into(),id:id.into(),faculty,eligible:[course.clone()].into_iter().collect(),windows:vec![(0,480,800)],cap:200,credit_cap:None,direct:BTreeMap::new(),overall:None})).collect::<BTreeMap<_,_>>();
+ let candidates=(0..targets.len()).map(|i|vec![["faculty","visiting"].into_iter().flat_map(|id|slots.iter().map(move |slot|Candidate{target:i,part:0,instructor_file:"f".into(),instructor:id.into(),room:"room".into(),slot:slot.clone(),quality:vec![Some(if id=="faculty"{95_000}else{75_000})],estimated:vec![false],policy_timing:None})).collect::<Vec<_>>()]).collect::<Vec<_>>();
+ let commitments=[Commitment{instructor:"visiting".into(),course:course.clone(),required:3,fixed:[(1,[slots[0].clone()].into_iter().collect())].into_iter().collect()}];
+ let (plans,_,_)=beam(&targets,&candidates,&teachers,&[],true,None,&[],&commitments);
+ let best=&plans[0];assert_eq!(commitment_penalty(best,&targets,&[],&commitments),(0,0));
+ assert_eq!(best.chosen.iter().filter(|a|a.instructor=="visiting").count(),3);
+ assert_eq!(best.chosen.iter().filter(|a|a.instructor=="faculty").count(),1);
+ assert!(best.chosen.iter().any(|a|a.instructor=="visiting"&&a.slot==slots[0]));
+ let mut limited=teachers;limited.get_mut("visiting").unwrap().cap=100;
+ let (plans,_,_)=beam(&targets,&candidates,&limited,&[],true,None,&[],&commitments);
+ assert!(!plans.is_empty());
+ assert!(plans.iter().all(|n|commitment_penalty(n,&targets,&[],&commitments)!=(0,0)));
+ assert_eq!(commitment_review(&plans[0],&targets,&[],&commitments)[0]["remainingGroups"],1);
 }
