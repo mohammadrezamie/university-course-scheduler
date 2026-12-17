@@ -596,6 +596,13 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  post!(&manager,"/scoped/v1/teaching/session/edit-preview",room_repair.clone()).assert_ok().assert_json(json!({"commitmentImpact":{"worsens":false,"improves":false,"after":[{"assignedGroups":1,"matchedFixedGroups":1}]}}));
  let mut undersized=room_repair.clone();undersized["session"]["room"]=json!(small);post!(&manager,"/scoped/v1/teaching/session/edit-preview",undersized).assert_status(422);
  let mut instructor_repair=room_repair;instructor_repair["session"]["instructor"]=json!(teachers[1]);post!(&manager,"/scoped/v1/teaching/session/edit-preview",instructor_repair).assert_status(422);
+ let second_id=db.query("SELECT id FROM scoped_draft_sessions WHERE context=? AND offering=? AND cancelled=0").bind(cid).bind(&two).scalar::<String>().await?.expect("second session");
+ let change=|id:&str,start:i64,end:i64|json!({"id":id,"expectedSessionRevision":1,"instructorFile":f1,"instructor":teachers[0],"room":room1,"day":0,"startMinute":start,"endMinute":end});
+ let mut swap=json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"files":[fr(f1,11),fr(f2,10)],"changes":[change(&sid,570,630),change(&second_id,480,570)]});
+ post!(&other_token,"/scoped/v1/teaching/repair/preview",swap.clone()).assert_status(404);
+ // Even a collision-free swap must not break the fixed promise.
+ post!(&manager,"/scoped/v1/teaching/repair/preview",swap.clone()).assert_status(409);
+ post!(&manager,"/scoped/v1/teaching/repair/apply",swap.clone()).assert_status(409);
  assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,audit_before);
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=1 AND start_minute=480 AND end_minute=570").bind(&sid).scalar::<i64>().await?,Some(1));
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(4));
@@ -605,6 +612,24 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  browser(&reopened,"/scoped/v1/teaching/sessions").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"limit":1})).await.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150,"commitmentReview":[{"requiredGroups":3,"assignedGroups":1,"remainingGroups":2,"satisfied":false}]}));
  browser(&reopened,"/scoped/v1/teaching/commitments/read").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"instructorFile":f1,"instructor":teachers[0]})).await.assert_ok().assert_json(json!({"items":[{"groupCount":3,"active":true,"revision":1}],"solverEnforced":false}));
  browser(&reopened,"/scoped/v1/teaching/commitments/save").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"files":[fr(f1,11),fr(f2,10)],"instructorFile":f1,"instructor":teachers[0],"courseFile":f1,"course":cs[0],"expectedCommitmentRevision":1,"groupCount":0,"fixedSlots":[]})).await.assert_ok().assert_json(json!({"commitment":{"groupCount":0,"active":false,"revision":2}}));
+ swap["expectedRevision"]=json!(final_rev+1);swap["files"]=json!([fr(f1,12),fr(f2,11)]);
+ let before=db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?;
+ macro_rules! batch {($route:expr,$body:expr)=>{browser(&reopened,$route).cookie(SESSION_COOKIE,&manager).json($body).await};}
+ let mut stale=swap.clone();stale["changes"][0]["expectedSessionRevision"]=json!(2);batch!("/scoped/v1/teaching/repair/preview",stale).assert_status(409);
+ let mut duplicate=swap.clone();duplicate["changes"][1]["id"]=json!(sid);batch!("/scoped/v1/teaching/repair/preview",duplicate).assert_status(422);
+ db.query("UPDATE scoped_draft_sessions SET locked=1 WHERE id=?").bind(&second_id).update().await?;
+ batch!("/scoped/v1/teaching/repair/preview",swap.clone()).assert_status(409);
+ db.query("UPDATE scoped_draft_sessions SET locked=0 WHERE id=?").bind(&second_id).update().await?;
+ let mut collision=swap.clone();collision["changes"][1]["startMinute"]=json!(570);collision["changes"][1]["endMinute"]=json!(630);
+ batch!("/scoped/v1/teaching/repair/apply",collision).assert_status(409);
+ batch!("/scoped/v1/teaching/repair/preview",swap.clone()).assert_ok().assert_json(json!({"revision":final_rev+1,"resultRevision":final_rev+3,"preview":true,"commitmentImpact":{"worsens":false}}));
+ assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,before);
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=1 AND start_minute=480 AND cancelled=0").bind(&sid).scalar::<i64>().await?,Some(1));
+ batch!("/scoped/v1/teaching/repair/apply",swap.clone()).assert_ok().assert_json(json!({"revision":final_rev+3,"preview":false,"commitmentImpact":{"worsens":false}}));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=2 AND start_minute=570 AND end_minute=630 AND cancelled=0").bind(&sid).scalar::<i64>().await?,Some(1));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=2 AND start_minute=480 AND end_minute=570 AND cancelled=0").bind(&second_id).scalar::<i64>().await?,Some(1));
+ assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,before.map(|v|v+2));
+ batch!("/scoped/v1/teaching/repair/apply",swap).assert_status(409);
  db.close().await;Ok(())
 }
 
