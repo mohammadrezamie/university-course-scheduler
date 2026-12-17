@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**P0 #183 / VC-021:** [Registration rounds](docs/REGISTRATION_ROUNDS.md). Initial opaque registration metadata/editor/export integration and pure comparison source plus regression tests authored. Pending native durable phase/edition model, transactional finalization, historical projections and authorized rollback, shared-file consistency, migration/encrypted recovery, round/history UI, accessible all-format change tags/removal notices and actual acceptance. Do not close or defer before V1. Preserve #167 and #182 exact-head qualification.
+
 **#168 recovery follow-up:** Added startup integrity guard and authenticated encrypted round-trip fixture for fractional classified course, flexible advisory range and hard lab quota; malformed bounds refusal. Verify actual exact-head Rust/HTTP/storage CI and independent real host recovery; no closure.
 
 **#168 quality tests:** Added two-of-three actual beam regression and eight-title composite workload regression, global advisory checks and additional provable contradiction warnings. Exact successor CI, full HTTP/browser, private academic and deployment acceptance remain required.
