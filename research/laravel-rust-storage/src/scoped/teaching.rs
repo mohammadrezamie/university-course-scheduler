@@ -482,7 +482,20 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  let altroom=alt["rooms"][0]["id"].as_str().unwrap();
  post!(&manager,"/scoped/v1/teaching/session/create",session(rev,aid,&three,f3,&teachers[2],altroom,480,570,vec![fr(f3,5)])).assert_ok().assert_json(json!({"session":{"eligibilityAvailabilityChecked":false,"occupiedLimitKnown":false,"officialWorkloadChecked":false}}));rev+=1;
  let page=|context:&str,after:Value|json!({"space":a,"term":t,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"limit":1,"after":after});
- let p=post!(&manager,"/scoped/v1/teaching/sessions",page(cid,Value::Null));p.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150}));let p=p.json();let after=p["nextAfter"].clone();assert!(!after.is_null());
+ let p=post!(&manager,"/scoped/v1/teaching/sessions",page(cid,Value::Null));p.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150,"scheduleReview":{"checkedSessions":2,"policyStatus":"not-configured","issues":[],"valid":false}}));let p=p.json();let after=p["nextAfter"].clone();assert!(!after.is_null());
+ // Deliberately inject drift in the isolated synthetic database only, to verify
+ // current review does not trust historical rules_checked flags or visible page.
+ let events_before=db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?;
+ db.query("UPDATE scoped_teacher_rules SET availability=?,max_occupied_minutes=? WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind("[[0,480,570]]").bind(90_i64).bind(&a).bind(&t).bind(cid).bind(f1).bind(&teachers[0]).update().await?;
+ let drift=post!(&manager,"/scoped/v1/teaching/sessions",page(cid,Value::Null));drift.assert_ok();let drift=drift.json();
+ assert_eq!(drift["scheduleReview"]["checkedSessions"],2);
+ let issues=drift["scheduleReview"]["issues"].as_array().expect("issues");
+ assert_eq!(issues.len(),2);
+ assert!(issues.iter().all(|i|i["codes"].as_array().expect("codes").contains(&json!("occupied-limit-exceeded"))));
+ assert_eq!(issues.iter().filter(|i|i["codes"].as_array().expect("codes").contains(&json!("teacher-unavailable"))).count(),1);
+ assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,events_before);
+ db.query("UPDATE scoped_teacher_rules SET availability=?,max_occupied_minutes=? WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind("[[0,480,540],[0,540,720]]").bind(150_i64).bind(&a).bind(&t).bind(cid).bind(f1).bind(&teachers[0]).update().await?;
+ post!(&manager,"/scoped/v1/teaching/sessions",page(cid,Value::Null)).assert_ok().assert_json(json!({"scheduleReview":{"checkedSessions":2,"issues":[]}}));
  post!(&manager,"/scoped/v1/teaching/sessions",page(aid,after.clone())).assert_status(422);
  post!(&manager,"/scoped/v1/teaching/sessions",page(cid,after)).assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150,"nextAfter":null}));
  post!(&manager,"/scoped/v1/teaching/sessions",page(aid,Value::Null)).assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":90,"scheduleReview":{"checkedSessions":1,"policyStatus":"not-configured","valid":false,"issues":[{"codes":["teacher-rules-unknown"]}]}}));
