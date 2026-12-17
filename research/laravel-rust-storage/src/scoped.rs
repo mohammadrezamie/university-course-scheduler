@@ -16,7 +16,7 @@ mod auth;
 pub(crate) mod file_recovery;
 mod report;
 mod registration;
-pub(crate) async fn validate_registration_history(tx:&mut db::Transaction<\'_>)->laravel::Result<()>{registration::validate_persisted(tx).await}
+pub(crate) async fn validate_registration_history(tx:&mut db::Transaction<'_>)->laravel::Result<()>{registration::validate_persisted(tx).await}
 mod legacy_archive;
 #[cfg(test)]
 db::migrations!(fn scope_migrations = "migrations-scoped");
