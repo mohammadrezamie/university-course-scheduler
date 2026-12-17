@@ -1,5 +1,9 @@
 # Product requirements
 
+## PDF font qualification
+
+Both dense print audiences must contain genuine embedded Estedad subset resources with Unicode mappings. Type3 glyph programs count as embedded only when the PDF contains their nonempty drawing streams; other font types require an embedded font stream. Keep page geometry, complete class coverage and audience privacy checks. Test parser is not a runtime dependency.
+
 ## V1 printable outputs (VC-019 roadmap PR #156)
 
 Education and student PDF downloads are first-release requirements, from the same authorized revision as XLSX/PNG. Dense schedules must remain legible with pagination and repeated headers; preserve all classes, privacy and local brand assets. Candidate #157 is source-only pending acceptance.

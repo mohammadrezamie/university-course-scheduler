@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Dense print qualification follow-up
+
+- [ ] Run exact-head dense education and student PDF acceptance with direct embedded glyph-program checks and Poppler diagnostics; independently inspect both complete artifacts. Original education artifact verified locally; original student PDF was not produced. Reconcile with #167 and #159 before issue closure.
+
 **VC-019 #152/#153 print qualification:** [ ] Run `tests/scoped-dense-pdf-acceptance.cjs` in the separate print job of the existing combined runtime workflow; inspect synthetic education/student PDF pages, fix failures, repeat on the integrated exact head. Retain the separate private Word/Excel/print review, required branding, weekly-grid/dense fallback acceptance and authentication tests. No issue closure on fixture alone.
 
 ## V1 report priority (VC-019 direction, PR #156)

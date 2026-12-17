@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Dense education PDF artifact diagnosis
+
+Native artifact 17073641566 from exact #161 head `57bce6bbe0f010e576c0480a59c747a3fc6ef2b8` was downloaded and ZIP CRC/SHA-256 verified (`103c8705a2b5130f0de105f307bf458b7bf353a69d8c64d48efcfe2e20b4cafc`). It contains 12-page A4 landscape education PDF only; local Poppler 25.06.0 reports 50 embedded subset Estedad Type3 resources, and pypdf 5.9.0 directly verified all 50 glyph-program/Unicode-map resources. First page visually inspected. The original hosted font assertion failed; exact environmental cause is not established. Add direct PDF-object verification and retain Poppler output for diagnosis, without weakening font, class, page or privacy gates. Test-only pinned parser, no runtime dependency. Fresh hosted student and education print qualification and private print acceptance pending.
+
 **VC-019 parallel print qualification candidate:** `validation/vc019-dense-pdf-acceptance` is stacked on PDF PR #157 at `b7cdb8a4331ed3277ff148f1a676f92b8b7fb8ee`. It adds a synthetic 54-class, seven-day dense/multipage fixture, actual PDF text/geometry/font/privacy checks and a separate locked Chromium/Poppler job within the existing combined-runtime workflow. Education PDF now embeds the approved product header/footer and six partner marks, validates seven footer assets and preserves row pagination. Initial standalone workflow run 49959681967 failed before jobs; moved the qualification to the existing workflow and resolved job-level runner path expression. New exact-head CI and actual visual review pending; no issue closure, institutional acceptance, merge or release authorization. Reconcile the renderer, test and combined workflow with #157/#159/#155; leave frozen #143 and live runtime #155 unchanged.
 
 ## Printable report candidate — PR #157

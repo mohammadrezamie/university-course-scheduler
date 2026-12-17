@@ -15,6 +15,7 @@ on:
       - 'tests/scoped-combined-runtime-process.cjs'
       - 'tests/scoped-combined-report-fixture.cjs'
       - 'tests/scoped-dense-pdf-acceptance.cjs'
+      - 'tests/check_dense_pdf_fonts.py'
       - 'tests/scoped-combined-tls-fixture.cjs'
       - 'deploy/scoped/**'
       - 'deploy/renderer-lock/**'
@@ -118,11 +119,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26.15.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.12'
       - name: Install locked test renderer and PDF inspection tools
         run: |
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils
+          python3 -m pip install --disable-pip-version-check --no-deps 'pypdf==5.9.0'
+          pdffonts -v
           export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/dense-pdf-browsers"
           cd deploy/renderer-lock
           npm ci --ignore-scripts --no-audit --fund=false

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — PDF font evidence portability
+
+Inspect actual PDF subset descriptors, Unicode maps and embedded glyph streams using a pinned test-only parser, retaining Poppler diagnostics. Predecessor artifact education PDF independently verified 50 Estedad resources; hosted failure cause not proven. Fresh exact-head acceptance pending; no renderer or runtime dependency changes.
+
 ## Unreleased — dense synthetic PDF print qualification candidate
 
 - Added a separate 54-class synthetic print fixture and hosted Chromium/Poppler qualification job within combined runtime CI: A4 landscape page sizes, bounded multipage output, course and instructor markers, text bounding boxes, Estedad font and education-only notes. Education PDF includes the product header/footer and all six approved partner marks; row pagination and exact image counts checked. Initial standalone workflow failed before jobs; exact new-head qualification pending; actual visual/print inspection and final integrated CI remain pending. No runtime package dependency, real data or release action.

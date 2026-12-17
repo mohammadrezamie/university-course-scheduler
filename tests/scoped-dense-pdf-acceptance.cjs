@@ -44,8 +44,12 @@ function inspect(file,audience){
   }
  }
  for(let i=0;i<54;i++)for(const prefix of ["CSE","TCH"])assert.ok(seen.has(prefix+String(i).padStart(3,"0")),"missing marker geometry "+prefix+i);
- const fonts=command("pdffonts",[file]);assert.ok(fonts.split("\n").some(line=>/Estedad/i.test(line)&&/\byes\s+yes\s+(?:yes|no)\s+\d+\s+\d+\s*$/.test(line)),"expected embedded/subset local Estedad font");
- return {pages:count,markerBoxes:seen.size,sha256:crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")};
+ const fonts=command("pdffonts",[file]);
+ fs.writeFileSync(file+".fonts.txt",fonts);
+ const fontEvidence=command("python3",[path.join(__dirname,"check_dense_pdf_fonts.py"),file]).trim();
+ assert.match(fontEvidence,/^[1-9]\d* embedded Estedad subset resources verified$/);
+ console.log(audience+" "+fontEvidence);
+ return {pages:count,markerBoxes:seen.size,fontEvidence,sha256:crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")};
 }
 async function main(){
  assert.equal(process.versions.node,"26.15.0");
