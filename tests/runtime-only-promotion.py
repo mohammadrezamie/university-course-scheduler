@@ -46,7 +46,7 @@ class RuntimePromotionTests(unittest.TestCase):
                 "dist/typed-views.js", "dist/typed-views.css", "typed-runtime-notices.txt")),
             *("src/" + name for name in (
                 "scoped-export-http.cjs", "scoped-student-png.cjs", "scoped-export-bridge.js",
-                "scoped-print-workbook.js", "education-report.js", "export-files.js")),
+                "scoped-print-workbook.js", "education-report.js", "export-files.js", "registration-rounds.js")),
             "deploy/scoped/export-rehearsal.cjs", "deploy/scoped/check-health.cjs",
         }
         self.assertEqual(preflight.RUNTIME_FILES, expected)
