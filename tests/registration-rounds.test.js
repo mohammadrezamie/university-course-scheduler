@@ -25,4 +25,16 @@ const education=structuredClone(a);education.audience="education";education.offe
 const updated=structuredClone(education);updated.revision=2;updated.offerings[0].physicalCapacity=25;updated.header.registrationCodeSeries="00Y";updated.offerings[0].details={registrationInstruction:"Synthetic instructions"};
 d=diff(education,updated);assert.equal(d.changes.find(x=>x.kind==="offering").before.physicalCapacity,20);assert.equal(d.changes.find(x=>x.kind==="offering").after.registrationCodeSeries,"00Y");
 assert.throws(()=>diff(a,education),/Cross-scope/);
+const {educationModel,studentModel}=require("../src/scoped-export-bridge");
+assert.ok(educationModel(updated).rows[0].notes.includes("00Y"));
+assert.ok(educationModel(updated).rows[0].notes.includes("Synthetic instructions"));
+updated.offerings[0].details.registrationCodeSeries="00Z";
+assert.ok(educationModel(updated).rows[0].notes.includes("00Z"));
+assert.ok(!educationModel(updated).rows[0].notes.includes("00Y"));
+assert.ok(!JSON.stringify(studentModel(privateOnly)).includes("PRIVATE_MARKER"));
+const segments=structuredClone(a);
+segments.offerings[0].sessions[0].teachingSegments=[{startMinute:810,endMinute:900,kind:"theory"}];segments.offerings[0].sessions[0].teachingMinutes=90;
+const changedSegment=structuredClone(segments);changedSegment.offerings[0].sessions[0].teachingSegments[0].kind="practical";
+assert.equal(diff(segments,changedSegment).changes[0].type,"changed");
+assert.deepEqual(diff(segments,changedSegment).changes[0].changedFields,["teachingSegments"]);
 console.log("Registration phase ordering and audience-specific stable-identity delta fixtures passed.");
