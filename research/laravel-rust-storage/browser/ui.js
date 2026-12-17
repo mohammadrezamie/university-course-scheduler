@@ -596,6 +596,8 @@
  }
  function genRule(source){const box=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent="قاعده تعداد واحد";box.append(legend);
   box.theory=genInput(box,"واحد نظری",source?source.theory100/100:"","decimal");box.practice=genInput(box,"واحد عملی",source?source.practical100/100:"","decimal");
+  box.category=genSelect(box,"نوع ویژه درس",[["","نظری / عملی عادی"],["laboratory","آزمایشگاهی"],["workshop","کارگاهی"],["project","پروژه"],["internship","کارآموزی"],["seminar","سمینار"],["fieldwork","میدانی"],["other","سایر"]],source?.category??"");
+  box.tRate=genInput(box,"دقیقه هر واحد نظری در این قاعده (اختیاری)",source?.minutesPerTheoryCredit??"","numeric");box.pRate=genInput(box,"دقیقه هر واحد عملی در این قاعده (برای نوع ویژه صریح وارد کنید)",source?.minutesPerPracticalCredit??"","numeric");
   box.tMinutes=genInput(box,"مدت اختصاصی نظری (دقیقه، اختیاری)",source?.theoryMinutes??"","numeric");box.pMinutes=genInput(box,"مدت اختصاصی عملی (دقیقه، اختیاری)",source?.practicalMinutes??"","numeric");
   box.mode=genSelect(box,"روش تولید",[["","انتخاب کنید"],["auto","متوالی"],["manual","اختصاصی"],["mixed","ترکیبی"]],source?.mode??"");
   box.behavior=genSelect(box,"برخورد با استراحت",[["","انتخاب کنید"],["split","تقسیم تدریس"],["reject","رد نوبت متداخل"],["shift","انتقال پس از استراحت"],["continue","ادامه فقط در استراحت اختیاری"]],source?.breakBehavior??"");
@@ -617,7 +619,7 @@
   }
   for(const b of $("generator-rules").children){
    if(!b.theory.value.trim()||!b.practice.value.trim()||!b.mode.value||!b.behavior.value)throw Error("Complete rule");
-   generation.rules.push({theory100:credits100(b.theory.value),practical100:credits100(b.practice.value),theoryMinutes:bound(b.tMinutes.value,1440),practicalMinutes:bound(b.pMinutes.value,1440),mode:b.mode.value,breakBehavior:b.behavior.value,spacingMinutes:genNumber(b.spacing.value,1440),days:b.weekdays.flatMap((x,i)=>x.checked?[i]:[]),starts:genStarts(b.starts),excludedStarts:genStarts(b.excluded),pauses:genLines(b.pauses,2).map(([after,duration])=>({afterTeachingMinutes:genNumber(after,1440),minutes:genNumber(duration,1440)})).sort((a,b)=>a.afterTeachingMinutes-b.afterTeachingMinutes)});
+   generation.rules.push({theory100:credits100(b.theory.value),practical100:credits100(b.practice.value),...(b.category.value?{category:b.category.value}:{}),...(b.tRate.value.trim()?{minutesPerTheoryCredit:genNumber(b.tRate.value,1440)}:{}),...(b.pRate.value.trim()?{minutesPerPracticalCredit:genNumber(b.pRate.value,1440)}:{}),theoryMinutes:bound(b.tMinutes.value,1440),practicalMinutes:bound(b.pMinutes.value,1440),mode:b.mode.value,breakBehavior:b.behavior.value,spacingMinutes:genNumber(b.spacing.value,1440),days:b.weekdays.flatMap((x,i)=>x.checked?[i]:[]),starts:genStarts(b.starts),excludedStarts:genStarts(b.excluded),pauses:genLines(b.pauses,2).map(([after,duration])=>({afterTeachingMinutes:genNumber(after,1440),minutes:genNumber(duration,1440)})).sort((a,b)=>a.afterTeachingMinutes-b.afterTeachingMinutes)});
   }
   return {fields:{evidenceReference:f.reference.value.trim(),minutesPerTheoryCredit:genNumber(f.theory.value,1440),minutesPerPracticalCredit:genNumber(f.practice.value,1440),minimumDirectQuality:bound(f.quality.value,100),requireKnownCreditCap:f.known.checked},generation};
  }
@@ -630,7 +632,7 @@
    }
   }
   setEnabled("policy-generator",enabled);$("generator-save").disabled=!enabled||!genPreview||genPreview.activationBlocked;
-  if(genPreview){const slots=genPreview.policy.templates;tableRows("generator-preview-rows",slots.map(t=>[days[t.day],t.theory100/100+" / "+t.practical100/100,clock(t.startMinute)+" – "+clock(t.endMinute),t.segments.reduce((n,x)=>n+x.endMinute-x.startMinute,0)+" دقیقه",t.breaks.map(x=>clock(x.startMinute)+" – "+clock(x.endMinute)).join(" / ")||"بدون وقفه"]));
+  if(genPreview){const slots=genPreview.policy.templates;tableRows("generator-preview-rows",slots.map(t=>[days[t.day],t.theory100/100+" / "+t.practical100/100+(t.category?" · "+({laboratory:"آزمایشگاهی",workshop:"کارگاهی",project:"پروژه",internship:"کارآموزی",seminar:"سمینار",fieldwork:"میدانی",other:"سایر"}[t.category]??t.category):""),clock(t.startMinute)+" – "+clock(t.endMinute),t.segments.reduce((n,x)=>n+x.endMinute-x.startMinute,0)+" دقیقه",t.breaks.map(x=>clock(x.startMinute)+" – "+clock(x.endMinute)).join(" / ")||"بدون وقفه"]));
    $("generator-status").textContent=slots.length+" نوبت معتبر"+(genPreview.activationBlocked?"؛ جلسات فعال وجود دارند. ذخیره بدون تغییر برنامه قبلی مجاز نیست.":"؛ هنوز ذخیره نشده است.");
   }
  }
