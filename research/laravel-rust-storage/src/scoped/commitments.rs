@@ -45,7 +45,12 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
   instructor_exists(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor).await?;
   laravel::abort_unless(rev==input.expected_revision&&tr==input.expected_term_revision,409)?;
   let items=records(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor).await?;
-  Ok(json!({"revision":rev,"termRevision":tr,"items":items,"solverEnforced":false,"publicationAllowed":false}))
+  let row=tx.query("SELECT eligible FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select_one().await?;
+  let eligible:BTreeSet<(String,String)>=if let Some(row)=row{serde_json::from_str(&row.try_get::<String>("eligible")?)?}else{BTreeSet::new()};
+  let mut choices=eligible.clone();for item in &items{choices.insert((item["courseFile"].as_str().expect("file").to_owned(),item["course"].as_str().expect("course").to_owned()));}
+  laravel::abort_unless(choices.len()<=1000,422)?;
+  let mut courses=Vec::new();for (file,course) in choices{let row=tx.query("SELECT name FROM scoped_courses WHERE space=? AND term=? AND file=? AND id=?").bind(&input.space).bind(&input.term).bind(&file).bind(&course).select_one().await?;laravel::abort_unless(row.is_some(),409)?;courses.push(json!({"file":file,"course":course,"name":row.expect("course").try_get::<String>("name")?,"eligible":eligible.contains(&(file.clone(),course.clone()))}));}
+  Ok(json!({"revision":rev,"termRevision":tr,"items":items,"courses":courses,"solverEnforced":false,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
 }
 pub(super) async fn save(request:Request)->laravel::Result<Response>{

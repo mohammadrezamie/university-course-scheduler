@@ -31,3 +31,8 @@ The additive migration 2026_12_17_000018_teaching_commitments and scoped read/sa
 ## Automatic solver increment
 
 The candidate counts each distinct physical offering in which the instructor teaches a linked course at least once (not each session). A shared offering may count for each linked course and participating teacher; this participation interpretation is provisional pending private academic review of split teaching. Fixed ordinal slots must all belong to a distinct matching physical group, via injective matching. Exact counts and fixed matching gate automatic preview/apply, with deficit/excess diagnostics, and unchanged hard resource constraints. Ranking considers excess and deficits before discretionary objectives. Bounded search and explicitly selected targets can fail to find an applicable plan; this is not proof of infeasibility, and a commitment outside the selected targets may require broadening the plan. Manual edits and continuous revalidation are not yet enforced. Exact native/browser CI pending.
+
+
+## Editor and current schedule review increment
+
+The scoped Persian browser editor reads the selected instructor's eligible and previously recorded courses, writes exact counts and optional fixed meeting rows, or explicitly releases the selected record with confirmation. Current session first-page responses include full-context commitment review independent of pagination; refresh after successful edits displays deficits/excess/fixed matching. This is diagnostic and does not automatically repair or approve invalid drafts. Browser and exact native CI pending.

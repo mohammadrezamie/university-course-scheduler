@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — commitment editor and current schedule review
+
+Added Persian commitment input and release, scoped cross-file eligible course choices, current-schedule exact count/fixed meeting review and deficit display after refresh. Added native readback assertion. Exact CI and full browser acceptance pending.
+
 ## Unreleased — automatic teaching commitment gate
 
 Native preview prioritizes commitment deficits and excludes unsatisfied automatic proposals, reports physical group and fixed-time counts, and adds a browser warning and synthetic matching test. Exact CI and full manual/editor acceptance pending.

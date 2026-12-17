@@ -168,8 +168,8 @@ fn commitment_review(n:&Node,targets:&[Target],base:&[Occupied],commitments:&[Co
  json!({"instructor":c.instructor,"courseFile":c.course.0,"course":c.course.1,"requiredGroups":c.required,"assignedGroups":count,"remainingGroups":c.required.saturating_sub(count),"excessGroups":count.saturating_sub(c.required),"requiredFixedGroups":c.fixed.len(),"matchedFixedGroups":fixed,"satisfied":count==c.required&&fixed==c.fixed.len()})
  }).collect()
 }
-async fn load_commitments(tx:&mut db::Transaction<'_>,p:&Plan)->laravel::Result<Vec<Commitment>>{
- let rows=tx.query("SELECT instructor,course_file,course,group_count,fixed_slots FROM scoped_teaching_commitments WHERE space=? AND term=? AND context=? AND group_count>0 ORDER BY instructor,course_file,course LIMIT 101").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
+async fn load_commitments(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str)->laravel::Result<Vec<Commitment>>{
+ let rows=tx.query("SELECT instructor,course_file,course,group_count,fixed_slots FROM scoped_teaching_commitments WHERE space=? AND term=? AND context=? AND group_count>0 ORDER BY instructor,course_file,course LIMIT 101").bind(space).bind(term).bind(context).select().await?;
  laravel::abort_unless(rows.len()<=100,422)?;
  let mut out=Vec::new();
  for row in rows{
@@ -180,6 +180,27 @@ async fn load_commitments(tx:&mut db::Transaction<'_>,p:&Plan)->laravel::Result<
   out.push(Commitment{instructor:row.try_get("instructor")?,course:(row.try_get("course_file")?,row.try_get("course")?),required:required as usize,fixed});
  }
  Ok(out)
+}
+// Current schedule review uses the same counting and fixed-slot matching as preview.
+// It is read-only and covers all active sessions, not only the current UI page.
+pub(super) async fn current_commitments(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str)->laravel::Result<Vec<Value>>{
+ let commitments=load_commitments(tx,space,term,context).await?;
+ if commitments.is_empty(){return Ok(Vec::new())}
+ let rows=tx.query("SELECT d.offering,d.instructor,d.room,d.day,d.start_minute,d.end_minute,c.component FROM scoped_draft_sessions d LEFT JOIN scoped_session_components c ON c.space=d.space AND c.term=d.term AND c.context=d.context AND c.session=d.id WHERE d.space=? AND d.term=? AND d.context=? AND d.cancelled=0 ORDER BY d.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
+ laravel::abort_unless(rows.len()<=1000,422)?;
+ let mut base=Vec::new();
+ for row in rows{
+  let instructor:String=row.try_get("instructor")?;
+  if !commitments.iter().any(|c|c.instructor==instructor){continue}
+  let offering:String=row.try_get("offering")?;
+  let component:Option<String>=row.try_get("component")?;
+  let courses=if let Some(component)=component{policy::links(tx,space,term,&offering,&component).await?}else{
+   let links=tx.query("SELECT file,course FROM scoped_participations WHERE space=? AND term=? AND offering=? ORDER BY file,course").bind(space).bind(term).bind(&offering).select().await?;
+   let mut values=Vec::new();for link in links{values.push((link.try_get::<String>("file")?,link.try_get::<String>("course")?));}values
+  };
+  base.push(Occupied{offering,instructor,room:row.try_get("room")?,slot:Slot{day:row.try_get("day")?,start_minute:row.try_get("start_minute")?,end_minute:row.try_get("end_minute")?},courses,quality:Vec::new()});
+ }
+ Ok(commitment_review(&Node::default(),&[],&base,&commitments))
 }
 fn faculty_assignments(n:&Node,teachers:&BTreeMap<String,Teacher>)->usize{
  n.chosen.iter().filter(|c|teachers.get(&c.instructor).is_some_and(|t|t.faculty)).count()
@@ -448,7 +469,7 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
    expansions:0,diagnostics:vec![result],commitment_review:Vec::new()});
  }
  quality_enabled&=quality_relevant;
- let commitments=load_commitments(tx,p).await?;
+ let commitments=load_commitments(tx,&p.space,&p.term,&p.context).await?;
  let (mut proposals,pruned,expansions)=beam(&targets,&candidates,&teachers,&base,quality_enabled,configured.as_ref(),&facts,&commitments);
  let empty=Node::default();
  let review=commitment_review(proposals.first().unwrap_or(&empty),&targets,&base,&commitments);

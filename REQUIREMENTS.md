@@ -1,5 +1,9 @@
 # Product requirements
 
+## Commitment editor and current schedule
+
+Manager/representative can read and explicitly save/release commitments through the scoped editor. The first page of current sessions includes all-context count/fixed-time review independent of visible pagination; the UI displays deficits and excess after reload. Repair proposals, stronger manual mutation gates and split teaching acceptance remain required.
+
 ## Automatic commitment gate
 
 Automatic proposals must not be applicable when recorded counts or fixed group meetings remain unsatisfied; preview reports required/assigned/remaining/excess and fixed matching. Current candidate counts physical offering participation once per instructor/course, pending approval for split/multi-component cases. Manual changes and full editor remain outstanding.

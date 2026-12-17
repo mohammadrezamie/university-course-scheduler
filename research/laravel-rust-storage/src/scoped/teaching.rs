@@ -332,7 +332,8 @@ pub(super) async fn sessions(request:Request)->laravel::Result<Response>{
   }
   let total=tx.query("SELECT COALESCE(sum(end_minute-start_minute),0) FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0").bind(&input.space).bind(&input.term).bind(&input.context).scalar::<i64>().await?.unwrap_or(0);
   let after=if more{items.last().expect("page")["id"].clone()}else{Value::Null};
-  Ok(json!({"revision":rev,"termRevision":tr,"context":input.context,"items":items,"nextAfter":after,"totalPhysicalOccupiedMinutes":total,"publicationAllowed":false,"resourceBooking":false}))
+  let commitments=if input.after.is_none(){Some(optimizer::current_commitments(tx,&input.space,&input.term,&input.context).await?)}else{None};
+  Ok(json!({"revision":rev,"termRevision":tr,"context":input.context,"commitmentReview":commitments,"items":items,"nextAfter":after,"totalPhysicalOccupiedMinutes":total,"publicationAllowed":false,"resourceBooking":false}))
  }).await?;Ok(reply(v))
 }
 
@@ -442,7 +443,7 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=auth::fixture_login(&reopened,&m).await;
- browser(&reopened,"/scoped/v1/teaching/sessions").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"limit":1})).await.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150}));
+ browser(&reopened,"/scoped/v1/teaching/sessions").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"limit":1})).await.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150,"commitmentReview":[{"requiredGroups":3,"assignedGroups":1,"remainingGroups":2,"satisfied":false}]}));
  browser(&reopened,"/scoped/v1/teaching/commitments/read").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"instructorFile":f1,"instructor":teachers[0]})).await.assert_ok().assert_json(json!({"items":[{"groupCount":3,"active":true,"revision":1}],"solverEnforced":false}));
  browser(&reopened,"/scoped/v1/teaching/commitments/save").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"files":[fr(f1,11),fr(f2,10)],"instructorFile":f1,"instructor":teachers[0],"courseFile":f1,"course":cs[0],"expectedCommitmentRevision":1,"groupCount":0,"fixedSlots":[]})).await.assert_ok().assert_json(json!({"commitment":{"groupCount":0,"active":false,"revision":2}}));
  db.close().await;Ok(())

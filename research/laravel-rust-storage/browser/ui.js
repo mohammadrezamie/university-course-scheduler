@@ -8,7 +8,7 @@
  const values=(select,items,label="انتخاب کنید",chosen="")=>{select.replaceChildren(new Option(label,""));for(const i of items)select.add(new Option(i.name,i.id));select.value=chosen;};
  let chosenMove=null,running=false,previousScope=null,historyCursor=null,historyRevision=null,historyRows=[],historyPages=[],evalKey=null,ruleKey=null,editKey=null,sharedRuleKey=null;
  const days=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"],form=id=>$(id).elements,scoreIds=["K01","K02","K03","K04","K05","K06"];
- const planForms=["participant-add","many-offering","explicit-components","report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
+ const planForms=["commitment-form","participant-add","many-offering","explicit-components","report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
  const fillDays=(id,name,optional=false)=>{const s=form(id)[name];s.replaceChildren();if(optional)s.add(new Option("بدون روز دوم",""));days.forEach((v,i)=>s.add(new Option(v,String(i))));};
  for(const id of ["append-policy","shared-rule","shared-policy","teacher-rule","teaching-policy","manual-session","edit-session"]){fillDays(id,"day");if(form(id).day2)fillDays(id,"day2",true);if(form(id).day3)fillDays(id,"day3",true);}
  const opts=(s,items)=>values(s,items,"انتخاب کنید",s.value);
@@ -237,6 +237,16 @@
    (s.evaluation.status==="estimated"?"برآورد از میانگین: "+s.evaluation.effectiveScore:
     s.evaluation.status==="measured"?"ارزیابی مستقیم":"بدون شواهد کافی"):"";
   for(const k of scoreIds)form("evaluation")[k].disabled=!ok||!ek||ek!==evalKey;
+  const cf=form("commitment-form"),ce=s.commitmentEditor;
+  opts(cf.instructor,d?.instructors||[]);setEnabled("commitment-form",ok&&!!d.context&&d.context.files.every(x=>!x.archived));
+  const loadedCommitment=!!ce&&ce.instructor===cf.instructor.value&&ok;
+  if(loadedCommitment)opts(cf.course,ce.courses.map(x=>({id:JSON.stringify([x.file,x.course]),name:x.name+" · "+x.file.slice(0,8)+(x.eligible?"":" (دیگر مجاز نیست)")})));else cf.course.replaceChildren(new Option("ابتدا تعهدات استاد را بخوانید",""));
+  const selectedCommitment=loadedCommitment&&!!cf.course.value;
+  for(const field of [cf.course,cf.count,cf.fixed,cf.confirm,$("commitment-save")])field.disabled=!loadedCommitment;
+  $("commitment-save").disabled=!selectedCommitment;
+  $("commitment-release").disabled=!selectedCommitment||!ce?.items.some(x=>JSON.stringify([x.courseFile,x.course])===cf.course.value&&x.active);
+  const report=$("commitment-current");report.replaceChildren();
+  if(Array.isArray(d?.commitmentReview)){const note=document.createElement("p");const violations=d.commitmentReview.filter(x=>!x.satisfied);note.textContent=violations.length?"تعهدات نیازمند اصلاح: "+violations.length:"تمام تعهدات ثبت‌شده در برنامه فعلی تأمین شده‌اند.";if(violations.length)note.setAttribute("role","alert");report.append(note);for(const item of d.commitmentReview){const line=document.createElement("p"),teacher=d.instructors.find(x=>x.id===item.instructor)?.name||item.instructor,course=d.courses.find(x=>x.id===item.course)?.name||item.course;line.textContent=teacher+" — "+course+": "+item.assignedGroups+" از "+item.requiredGroups+" گروه؛ کمبود "+item.remainingGroups+"، اضافه "+item.excessGroups+"؛ زمان قطعی "+item.matchedFixedGroups+" از "+item.requiredFixedGroups;report.append(line);}}
   $("rule-save").disabled=!local||s.rule?.instructor!==form("teacher-rule").instructor.value||ruleKey!==form("teacher-rule").instructor.value;
   $("rule-result").textContent=s.rule&&s.rule.instructor===ruleKey?(s.rule.record?"شرایط ثبت‌شده":"شرایط ثبت نشده"):"";
   $("policy-result").textContent=d?.policy?"نسخه الگو "+d.policy.revision+"؛ بدون تأیید رسمی":"الگوی صریح ثبت نشده";
@@ -597,6 +607,12 @@
  $("configure-shared").onclick=()=>act(()=>c.configureSharedComponent(c.state().selectedOffering.id),"جزء مشترک ثبت شد",true);
  $("configure-component").onclick=()=>act(()=>c.configureComponent(c.state().selectedOffering.id),"جزء ثبت شد",true);
  submit("new-context",v=>act(()=>c.createContext(v.name,contextRooms(v)),"محیط ثبت شد",true));
+ const showCommitment=()=>{const f=form("commitment-form"),ed=c.state().commitmentEditor,old=ed?.items.find(x=>JSON.stringify([x.courseFile,x.course])===f.course.value);f.count.value=old?.active?old.groupCount:1;f.fixed.value=(old?.fixedSlots||[]).map(x=>x.group+" "+x.day+" "+clock(x.startMinute)+" "+clock(x.endMinute)).join("\n");f.confirm.checked=false;$("commitment-release").disabled=!old?.active;};
+ $("commitment-read").onclick=()=>act(async()=>{const f=form("commitment-form");await c.readCommitments(f.instructor.value);render();if(f.course.options.length>1)f.course.selectedIndex=1;showCommitment();},"تعهدات استاد خوانده شد");
+ form("commitment-form").instructor.onchange=()=>{const f=form("commitment-form");f.course.replaceChildren(new Option("ابتدا تعهدات استاد را بخوانید",""));showCommitment();render();};
+ form("commitment-form").course.onchange=()=>{showCommitment();render();};
+ submit("commitment-form",(v,f)=>act(()=>{const [file,course]=JSON.parse(v.course),count=bound(v.count,100);if(!count||!f.elements.confirm.checked)throw Error("Confirm positive exact count");const lines=String(v.fixed||"").replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).trim().split(/\r?\n/).filter(x=>x.trim());const fixed=lines.map(line=>{const m=/^(\d+)\s+([0-6])\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})$/.exec(line.trim());if(!m)throw Error("Invalid fixed slot");return {group:Number(m[1]),day:Number(m[2]),startMinute:minute(m[3]),endMinute:minute(m[4])};});return c.saveCommitment(v.instructor,file,course,count,fixed);},"تعهد قطعی ثبت شد",true));
+ $("commitment-release").onclick=()=>act(()=>{const f=form("commitment-form");if(!f.confirm.checked)throw Error("Confirm explicit release");const [file,course]=JSON.parse(f.course.value);return c.saveCommitment(f.instructor.value,file,course,0,[]);},"تعهد آزاد شد",true);
  form("teacher-rule").instructor.onchange=()=>{ruleKey=null;$("rule-save").disabled=true;$("rule-result").textContent="";};
  $("rule-read").onclick=()=>act(async()=>{const e=form("teacher-rule"),v=await c.readRule(e.instructor.value);ruleKey=e.instructor.value;if(v.record){const a=v.record.availability;if(v.record.eligible.length!==1||a.length<1||a.length>2||a.length===2&&(a[0][1]!==a[1][1]||a[0][2]!==a[1][2])){ruleKey=null;throw Error("Use complete rule editor");}e.course.value=v.record.eligible[0][1];if(a.length){e.day.value=String(a[0][0]);e.start.value=clock(a[0][1]);e.end.value=clock(a[0][2]);}e.day2.value=a.length===2?String(a[1][0]):"";e.cap.value=v.record.maxOccupiedMinutes??"";}},"شرایط خوانده شد");
  submit("teacher-rule",v=>act(()=>c.saveRule(v.instructor,v.course,windows(v),bound(v.cap,10080)),"شرایط ثبت شد",true));

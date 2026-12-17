@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-020 commitment editor and current-schedule review
+
+Added Persian scoped editor for confirmed counts and optional fixed meetings, revisioned read/save/release, eligible cross-file course choices and full-context review after session refresh. Current schedule review shares the optimizer's physical-group/fixed matching; manual edits still follow existing hard constraints and may leave an explicitly flagged invalid draft. No automatic repair or final publication. Exact successor CI and browser journey qualification pending.
+
 ## VC-020 automatic proposal commitment gate
 
 Native preview ranks exact commitment deficits before discretionary coverage/faculty/quality, counts distinct instructor/course physical offering participation, matches fixed ordinals injectively to groups and excludes unsatisfied alternatives from automatic apply (recomputed under existing revision transaction). Preview returns explicit remaining/excess/fixed counts and browser warning. Bounded search and selected-target restrictions are reported, not proof of infeasibility. Multi-component/shared participation semantics require academic acceptance; manual write revalidation, UI entry, end-to-end/upgrade qualification pending. Exact CI pending.
