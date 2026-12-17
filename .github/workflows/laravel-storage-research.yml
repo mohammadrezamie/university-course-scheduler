@@ -27,6 +27,7 @@ on:
       - 'assets/branding/**'
       - 'assets/fonts/estedad/**'
       - 'src/scoped-export-bridge.js'
+      - 'src/registration-rounds.js'
       - 'src/scoped-print-workbook.js'
       - 'src/scoped-student-png.cjs'
       - 'tests/scoped-report-render.cjs'
