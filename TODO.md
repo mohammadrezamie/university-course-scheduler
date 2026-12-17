@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**Latest owner decision VC-019 (2026-12-17):** [Manual-first V1 and DarsChin roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md). Critical path: (1) live runtime/security/persistence and #152/#153 reports, (2) exact-head user journeys, migration/backup/restore and private acceptance, (3) manual verified runtime-only installation and owner release. Defer complete CD automation to later versions; no speculative rewrite. Keep #118/#119 open until equivalent manual acceptance and signoff. See #120 for live evidence.
+
 **VC-018 — owner-authorized Codex implementation-only mission.** When explicitly asked to execute this mission, follow [docs/CODEX_V1_IMPLEMENTATION.md](docs/CODEX_V1_IMPLEMENTATION.md). Complete all approved V1 source and test-source work in one continuous mission on a dedicated GitHub branch; do not execute tests, builds, lint, type checks, audits, CI or the application; do not merge, close issues, deploy or publish. Write truthful pending evidence and a single exact-head handoff. This is a phase-specific exception to instructions to execute checks, not a waiver of acceptance/security/release gates. The later validation mission must execute all required checks. Use supported CI skip directives without weakening workflow protections. See the mission for branch reconciliation and completion criteria.
 
 ## Current verified delivery — #115 closed

@@ -1,5 +1,7 @@
 # Product requirements
 
+**Latest owner decision VC-019 (2026-12-17):** [Manual-first V1 and DarsChin roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md) supersedes previous report deferral and mandatory full CD before V1.0.0. V1 includes reference-aligned editable education XLSX/PDF and readable branded student XLSX/PDF/PNG, including dense schedules; manual runtime-only deployment is permitted after equivalent safety acceptance. Durable storage, migration, backup/restore, permissions, academic and independent review remain mandatory. Incrementally converge with DarsChin without requiring its completion first.
+
 **VC-018 phase-specific owner direction:** The dedicated [Codex implementation-only mission](docs/CODEX_V1_IMPLEMENTATION.md) covers all code-addressable approved V1 scope, with all source committed and pushed on a dedicated branch. During that mission do not execute tests, builds, audits, lint/type checks, CI or the application; do not merge, close issues, deploy or publish. All existing acceptance gates remain mandatory for the separate validation mission. No change to product scope or verified completion count.
 
 ## Current verified delivery — #115 closed
