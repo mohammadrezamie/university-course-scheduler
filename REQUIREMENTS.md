@@ -1,5 +1,9 @@
 # Product requirements
 
+## Optional framework upgrade admission
+
+A framework upgrade is optional before V1: retain the exact 0.3.0 baseline until a separately resolved 0.4.0 lock and unchanged synthetic regression suite qualify, followed by measured optimized parity, dependency/security/license review, rollback and independent acceptance. Review BEGIN IMMEDIATE writer contention, authorization, migrations and retained identifiers. Do not replace the project's own authentication, audit or resource controls merely because the framework adds similar APIs.
+
 ## Integrated repair, download and authentication acceptance
 
 Preserve atomic batch repair preview/apply with individual commitment protection and rollback; require PDF reauthorization after rendering for both audiences, with no cross-audience slot or attachment leakage. Root rotation tests must preserve the same persistent authentication quota as runtime; a stopped disposable fixture may observe counters and wait for normal expiry, never reset them or relax the limits. No change in product scope.

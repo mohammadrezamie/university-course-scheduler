@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Optional Laravel Rust 0.4.0 compatibility probe (owner-authorized)
+
+Keep the V1 integration baseline on exact 0.3.0. A separate research-only lane resolves exactly 0.4.0 in a disposable runner, preserves SQLite-only features and the original reviewed lock, and runs existing native, authenticated process and encrypted recovery tests. Official v0.4.0 release (2026-12-16) changes writable SQLite transaction admission to BEGIN IMMEDIATE; inspect read/write contention, rollback, stable IDs, validation and scope behavior before promotion. No new dependency committed to the runtime manifest/lock, no release gate relaxed, no production or issue closure. Exact CI pending; if resolution or regression fails, preserve the 0.3.0 release path. Refs #105 #116 #118.
+
 ## Integrated batch repair and report authorization; root quota fixture correction
 
 Exact #169 `1d367a68c6ee83ffbff69e74e6b9b5329e673423` passed native/combined/optimized/docs runs 50080941313/50080941304/50080941291/50080941362. Preserve its four exact source/specification blobs, unchanged on #170 from common #167; batch UI and independent acceptance remain open. Add exact #164 `6ee5597e9feaf99082cbdea24771dae7c2d22aa2` PDF race test to the existing npm test sequence (predecessor runs 49959770228/49959770523/49959770214 passed). #170 predecessor `008a142f8c238e11e88badafd239bc076b0a12cf` passed four of five workflows; optimized lane b returned HTTP 429 at root rotation login (50081552199), lane a and notices passed. Persistent quota exhaustion is observed; the precise contributing bucket was not recorded. The stopped synthetic fixture now reads only counters and waits for the existing window if two attempts would exceed either quota. No runtime throttling changes, no retry masking of 401/other denials. Fresh integrated CI required. No release, closure or independent approval.

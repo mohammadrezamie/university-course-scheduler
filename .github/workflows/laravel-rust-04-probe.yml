@@ -1,0 +1,91 @@
+name: Laravel Rust 0.4 compatibility probe (synthetic only)
+on:
+  pull_request:
+    branches: [validation/v1-integrated-auth-upgrade]
+    paths:
+      - '.github/workflows/laravel-rust-04-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: laravel-rust-04-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: '2'
+      VAHEDCHI_TEST_EXPORT_BRIDGE: '1'
+      VAHEDCHI_TEST_REPORT_RENDER: '1'
+      VAHEDCHI_TEST_BROWSER_AUTH: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Resolve exact trial dependency without touching the tracked baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/laravel-04-probe"
+          mkdir -p "$evidence"
+          git rev-parse HEAD > "$evidence/source-commit.txt"
+          rustc +1.100.1 --version > "$evidence/rust-version.txt"
+          cd research/laravel-rust-storage
+          echo '3bd7b169745d4170cc2ac814c392ae44c47278b9331425b10f8778a6bc9c5292  Cargo.lock' | sha256sum --check --strict
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("Cargo.toml")
+          s=p.read_text()
+          old='laravel-rust = { version = "=0.3.0", default-features = false, features = ["database-sqlite"] }'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,old.replace("0.3.0","0.4.0")))
+          PY
+          cargo +1.100.1 update -p laravel-rust --precise 0.4.0
+          python3 - <<'PY'
+          import tomllib
+          with open("Cargo.lock","rb") as f:
+              lock=tomllib.load(f)
+          assert [p["version"] for p in lock["package"] if p["name"]=="laravel-rust"]==["0.4.0"]
+          PY
+          cp Cargo.toml Cargo.lock "$evidence/"
+          git diff -- Cargo.toml Cargo.lock > "$evidence/dependency.diff"
+          cargo +1.100.1 tree --locked > "$evidence/dependency-tree.txt"
+          (cd "$evidence"; sha256sum Cargo.toml Cargo.lock > dependency.sha256)
+      - name: Build exact typed UI for the synthetic process
+        working-directory: research/laravel-rust-storage/typed-ui
+        run: |
+          node check-lock.cjs
+          npm ci --ignore-scripts --no-audit --fund=false
+          npm run build
+          node capture-build.cjs
+          sha256sum --check --strict typed-build.sha256
+          git diff --exit-code -- package-lock.json
+      - run: npm install --no-save --package-lock=false playwright@1.66.0
+      - run: npx playwright install --with-deps chromium
+      - name: Run migration, auth and transaction regressions on 0.4.0
+        run: cargo +1.100.1 test --locked --manifest-path research/laravel-rust-storage/Cargo.toml
+      - name: Exercise actual synthetic candidate and offline recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.100.1 build --locked --manifest-path research/laravel-rust-storage/Cargo.toml
+          binary="$(realpath research/laravel-rust-storage/target/debug/vahedchi-laravel-storage-research)"
+          export VAHEDCHI_TYPED_UI_DIR="$GITHUB_WORKSPACE/research/laravel-rust-storage/typed-ui/dist"
+          node research/laravel-rust-storage/tests/process-smoke.cjs "$binary"
+          python3 tests/test_scoped_recovery_process.py --binary "$binary" --binary-sha256 "$(sha256sum "$binary" | cut -d ' ' -f 1)"
+          cmp research/laravel-rust-storage/Cargo.lock "$RUNNER_TEMP/laravel-04-probe/Cargo.lock"
+          git diff --exit-code -- . ':(exclude)research/laravel-rust-storage/Cargo.toml' ':(exclude)research/laravel-rust-storage/Cargo.lock'
+          printf 'synthetic-only; no release approval\n' > "$RUNNER_TEMP/laravel-04-probe/qualification.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laravel-rust-04-probe-evidence
+          path: ${{ runner.temp }}/laravel-04-probe/
+          if-no-files-found: warn
+          retention-days: 7

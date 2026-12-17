@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Optional 0.4.0 compatibility probe (non-blocking)
+
+- [ ] Resolve exact candidate lock, run unchanged native and real synthetic process/recovery tests; inspect all failures and dependency changes. Preserve current V1 lane; promote only after exact committed lock, updated reviewed fingerprints, independent security/license evidence and optimized resource comparisons. If not quickly feasible, defer the upgrade instead of delaying V1.
+
 ## Integrated qualification continuation
 
 - [ ] Qualify exact combined candidate with #169 batch transactions and #164 PDF race checks registered in npm test; repeat both optimized builds and root recovery assertions with the unmodified persistent rate limiter. Preserve #169 green predecessor and #161 print lane; complete browser batch UI, real print and academic acceptance before closure.

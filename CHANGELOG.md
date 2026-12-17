@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — optional Laravel Rust 0.4.0 research probe
+
+Added an isolated read-only-permission CI lane that resolves 0.4.0 in the runner and qualifies native, authenticated process and recovery journeys using synthetic data. Keeps committed 0.3.0 manifest, lock, runtime and release gates unchanged. Candidate evidence pending; no upgrade or deployment claim.
+
 ## Unreleased — integrate repair and PDF race coverage
 
 Reconciled four exact #169 source/specification blobs and #164 controlled PDF authorization race regression. Root-rotation fixture observes persistent quota headroom read-only and waits for natural expiry only if necessary; no runtime security change. #169 passed four exact workflows; #170 predecessor optimized lane b failed at HTTP 429. Fresh integrated evidence pending.
