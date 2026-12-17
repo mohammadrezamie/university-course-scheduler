@@ -1,4 +1,6 @@
-# Scoped ArvanCloud rehearsal
+# Scoped ArvanCloud runtime boundary
+
+> **Release boundary:** this directory contains only the synthetic-only inactive receiver and off-host packaging/rehearsal helpers. They are not a production deployment procedure. The receiver rejects live/publication-enabled payloads, never activates a service, and must not be installed or run on the production host. The off-host live-scope v2 contract now binds the future runtime, renderer, proxy, service, TLS, host, store, backup/recovery, intake, academic policy, migration and rollback identities; it still returns `activationAllowed=false`. A distinct live runtime/store, startup and ongoing revocation enforcement, production receiver, compatible rollback and independent owner/operator approval remain blockers. No server, SSH, DNS or CDN action has been performed.
 
 > **Release boundary:** the latest source commit `3cce52718545dfbc9cc22902acaa9ee277f00190` passed all five synthetic qualification workflows, including the independent optimized rebuild comparison. This README documents a synthetic-only inactive receiver and off-host bundle protocol; it is not a production deployment procedure. The receiver rejects live/publication-enabled payloads, never activates a service, and must not be installed or run on the production host. A distinct live receiver, live runtime/store, signed startup/revocation enforcement and approved rollback are still blockers. No server, SSH, DNS or CDN action has been performed.
 
