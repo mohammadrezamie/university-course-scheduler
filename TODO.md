@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Integrated #160 / #162 acceptance
+
+- [ ] Run exact integrated native, combined, optimized and documentation qualification; verify competing reset/reset and reset/disable plus independent read/write, and strict offline recovery/reconciliation. Predecessor lanes passed separately; no inherited exact-head pass. Reconcile with #169 and remaining report lanes before any final merge. Refs #105 #116 #118 #119.
+
 ## Qualification follow-up
 
 - [ ] Rerun actual HTTPS browser and optimized process with corrected commitment endpoint allowlist. Keep explicit route boundary and log synthetic denied routes for diagnosis; do not broaden production permissions.

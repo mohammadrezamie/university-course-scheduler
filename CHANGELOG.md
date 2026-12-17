@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — integrated account reset and upgrade safety
+
+Preserved seven exact blobs from #160 and #162 on green #167: bounded password hashing outside the writer, atomic generation revalidation and HTTP race tests; strict private stopped-copy upgrade reconciliation, typed-row preservation and recovery tests. Fresh integrated qualification pending; no deployment or release.
+
 ## Unreleased — browser qualification fix
 
 Added the two explicit commitment endpoints to the actual browser fixture proxy allowlist and visible local route-denial diagnostics. Fixes the identified 404 in predecessor qualification; exact successor CI pending.

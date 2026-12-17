@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Integrated account concurrency and offline upgrade qualification
+
+Stacked on exact green #167 `db5b93ffa18030270c7b72f8d61d9ef7540e21ff` without moving #167 or #169. Reconciles all seven source/test/operator-document blobs from #160 `f7a1a5efd78c34c578d51e1cdfb403dbc72fc488` and #162 `5836d1c418507f09ec8bbec113e952885d9caeb5`; the four modified base blobs matched their common ancestor and the three new paths were absent. #160 exact native/combined/optimized/docs runs 49959753656/49959753581/49959753641/49959753965 passed; #162 native/docs/pilot 49958095304/49958095344/49958095350 passed. Those are predecessor results only. The native workflow already invokes the recovery process harness; actual process smoke includes auth race coverage. Fresh integrated CI and independent approvals remain mandatory. No production deployment, issue closure or authorization; preserve historical source PRs until reconciliation.
+
 ## V1 browser qualification blocker correction
 
 Exact head 3db73cc completed 10 successful workflows; Rust candidate process and optimized process failed at commitment read in the actual HTTPS browser journey. The test proxy allowlist omitted both commitment endpoints, so the browser received a local 404 before reaching Rust. Corrected the explicit fixture routes and made rejected paths visible in synthetic diagnostics. Earlier same-run real XLSX/PDF/PNG attachments, encrypted restore, policy and workload checks passed. Successor qualification pending; no claim of release readiness.

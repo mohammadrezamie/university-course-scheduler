@@ -1,5 +1,9 @@
 # Product requirements
 
+## Account concurrency and offline upgrade safeguards
+
+Password reset must not hold the SQLite writer during password work; repeat all authorization/generation checks at commit, invalidate old sessions atomically, and audit the single winning change. For additive upgrades, require private stopped-copy reconciliation of typed rows and migration history, integrity/FK checks and retired sessions. A legitimate transforming migration requires separately reviewed invariants. No new release authority or runtime package additions.
+
 ## Browser qualification boundary
 
 The synthetic HTTPS proxy explicitly allows scoped commitment read/save routes; authentication, current revisions and server authorization remain mandatory. No production authorization change.
