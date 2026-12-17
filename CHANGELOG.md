@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — configurable policy category and separation follow-up
+
+- Add independent catalog category timing rates and exact matching, reject ambiguous category links, protect active generated-policy timing from category edits. Add optional minimum independent gap for shared resources and hard cohorts, canonical reviewed digest confirmation and older-client downgrade refusal. Expand synthetic tests and browser preview journey source; exact CI and remaining hierarchical/lifecycle/parity acceptance pending.
+
 ## Unreleased — configurable teaching-time policy compiler (VC-023)
 
 - Audit current scoped policy architecture and reference paths. Add optional explicit weekday calendar and exact signature rule compiler into existing immutable policy; auto/manual/mixed starts, exclusions, protected/optional/prohibited breaks, internal pause union and duration overrides. Add authenticated preview, Persian editor and native regression source; no schema rewrite, operational defaults or historical change. Full category/hierarchy/lifecycle/downstream parity and exact qualification remain mandatory.
