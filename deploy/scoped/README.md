@@ -1,5 +1,8 @@
 # Scoped ArvanCloud rehearsal
 
+> **Release boundary:** the latest source commit `3cce52718545dfbc9cc22902acaa9ee277f00190` passed all five synthetic qualification workflows, including the independent optimized rebuild comparison. This README documents a synthetic-only inactive receiver and off-host bundle protocol; it is not a production deployment procedure. The receiver rejects live/publication-enabled payloads, never activates a service, and must not be installed or run on the production host. A distinct live receiver, live runtime/store, signed startup/revocation enforcement and approved rollback are still blockers. No server, SSH, DNS or CDN action has been performed.
+
+
 ## Synthetic-only inactive candidate receiver
 
 `deploy/scoped/receive_synthetic_candidate.py` is a standalone Python-standard-library receiver. It is designed to be streamed over an authenticated SSH channel to `python3 -`; do not install it permanently and do not add it to the runtime allowlist.

@@ -1,5 +1,23 @@
 # Roadmap — active work only
 
+## Current V1 release gate — five of five synthetic gates passed
+
+Exact qualified source: `3cce52718545dfbc9cc22902acaa9ee277f00190` on `validation/v1-live-profile`. The five required push workflows are all green: runtime-only/activation [49947445174](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445174), combined runtime/browser [49947445255](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445255), renderer/AppArmor/rebuild [49947445169](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445169), TLS proxy [49947445151](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445151), and optimized builds/notices/independent comparison [49947445186](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445186). Both optimized builds produced binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`; the comparison job passed. Receiver 6/6 and runtime bundle 3/3 passed. Rust supply-chain audit [49947452712](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947452712) and separate SQLite research [49947452782](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947452782) also passed.
+
+This is synthetic qualification, not a production release: `syntheticOnly=true`, `publicationAllowed=false`. Do not deploy the synthetic receiver or claim live readiness.
+
+### Critical path — existing blocker #154
+
+- [ ] Implement a distinct live runtime profile and fresh production store/backup domain. No environment-variable-only switch from synthetic to live; reject cross-mode stores, archives and receipts.
+- [ ] Enforce independently governed role signatures, trust registry and externally retained checkpoint before startup; define ongoing revocation, fail-closed stop and operator recovery behavior.
+- [ ] Bind source commit, release archive, renderer, store, origin, real-data intake, academic policy, migration and rollback identities into one canonical live scope.
+- [ ] Implement and qualify the live receiver, immutable installation, production proxy/renderer mode and atomic activation/compatible rollback; preserve the runtime-only host footprint.
+- [ ] Complete real-data intake scope enforcement, migration rehearsal, encrypted backup/restore, rollback and measured host-capacity checks using separately authorized non-public test data only.
+- [ ] Complete independent security/institutional/operator review, human license review for the 256 compound-expression packages, protected environment adoption and owner approval.
+
+No transfer, activation, server, SSH, DNS or CDN work is authorized by the green synthetic workflows. Keep PR #155 Draft and PR #143 frozen until the live blockers and independent reviews are actually satisfied.
+
+
 ## Exact runtime-path allowlist enforcement — implementation added; hosted CI pending
 
 The standalone synthetic receiver now embeds the canonical 28-path runtime allowlist and compares the complete receipt path set against it. A correct count alone is no longer sufficient: an independently rehashed receipt and archive that replace a required runtime file with an arbitrary executable/path are rejected before staging. A new negative test rebuilds a structurally valid archive with an unapproved path and recomputes its receipt digest, proving the refusal is due to the allowlist contract. No production receiver, server, transfer or activation was introduced. Exact-head hosted CI is pending.

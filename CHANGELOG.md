@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — exact-head synthetic qualification completed
+
+- All five required V1 synthetic qualification workflows passed on `3cce52718545dfbc9cc22902acaa9ee277f00190`; the optimized build A/B comparison also passed with matching binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`.
+- Runtime-only receiver tests passed 6/6 and deterministic runtime-bundle tests passed 3/3. Rust supply-chain and separate SQLite research workflows passed.
+- Qualification evidence remains synthetic-only and publication-disabled. No live runtime, production activation, transfer or host/CDN change is claimed. Independent human license and security/institutional/operator reviews remain open.
+
+
 ## Exact runtime-path allowlist enforcement
 
 Embed the canonical 28-file runtime path set in the standalone synthetic receiver and reject receipts that match only the count but substitute an unapproved path. Add a hostile archive regression with a canonical receipt and recomputed digest to exercise this independent allowlist boundary. No live release or host change; exact-head CI pending.

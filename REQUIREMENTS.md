@@ -1,5 +1,30 @@
 # Product requirements
 
+## Latest exact-head qualification — 2026-12-17
+
+Qualified source commit: `3cce52718545dfbc9cc22902acaa9ee277f00190` on `validation/v1-live-profile`. All five required synthetic qualification workflows completed successfully on this exact commit:
+
+| Gate | Exact-head run | Result |
+|---|---:|---|
+| Runtime-only projection and activation-scope contract | [49947445174](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445174) | PASS; root-only receiver suite 6/6; runtime-bundle suite 3/3 |
+| Combined runtime and browser | [49947445255](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445255) | PASS |
+| Renderer, AppArmor and independent rebuild | [49947445169](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445169) | PASS; all four jobs |
+| TLS proxy rehearsal | [49947445151](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445151) | PASS |
+| Optimized binary, notices and separate rebuild comparison | [49947445186](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445186) | PASS; notices, optimized A, optimized B and compare-rebuilds |
+
+Both optimized builds recorded binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`. The independent comparison job succeeded and uploaded artifact 17069036217. The notice collection is complete as an inventory only: 368 registry packages, 687 candidate references, 232 unique candidate texts, 455 duplicate references, 684,692 unique bytes and 26 unique declared expressions; 256 packages across 19 compound-expression groups still require independent human license review. No automated notice result grants a license approval.
+
+Additional exact-head checks passed: Rust supply-chain audit for both lockfiles ([49947452712](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947452712)) and the separate Laravel/Rust SQLite research workflow ([49947452782](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947452782)), including 57 Rust tests, migration/transaction, browser, encrypted backup/restore and exact synthetic candidate packaging.
+
+The full-term synthetic workload completed 204 new sessions across 17 independent contexts (204 courses, 204 instructors and 34 rooms; 205 files, 18 total contexts and 210 sessions). Both optimized runs reported minimum/mean measured quality 80 and spread 0. Their HTTP p95 measurements varied between runs (Rust 32.51–42.16 ms; Node 197.81–282.73 ms) and have different process/measurement boundaries; they are not production-capacity or universal speedup claims.
+
+### Release boundary and next critical path
+
+This qualifies the synthetic candidate only: `syntheticOnly=true`, `publicationAllowed=false`. The standalone Rust runtime still explicitly requires synthetic mode and a synthetic store marker. There is no authorized live runtime/store, production activation receiver, real-data intake, production proxy/renderer profile, or approved rollback path. No transfer, activation, server, SSH, DNS or CDN action occurred. PR #155 remains Draft; frozen qualification PR #143 is unchanged.
+
+Next work stays on the existing V1 blocker #154: implement a distinct live runtime and fresh production store/backup domain (never a flag that converts a rehearsal store); enforce independently governed signed approvals and an external checkpoint at startup and through revocation/controlled stop; bind the exact source, archive, renderer, store, intake, policy, migration and rollback identities; then qualify production proxy/renderer behavior, real-data intake boundaries, migration/recovery/rollback and host capacity. Independent security, institutional/operator and owner decisions plus human license review remain mandatory.
+
+
 ## Ubuntu 24.04 renderer sandbox and runtime-size gate
 
 At exact code commit `69a834eae9fa4514d97887b74a1c0e1772f78bdf`, all five required qualification workflows passed: runtime/CD contract 49934847470, combined runtime 49934847594, renderer 49934847520, TLS proxy 49934847448, optimized workload/rebuild 49934847504. Independent Rust builds matched exactly: binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1` (41,206,440 bytes), draft archive SHA-256 `19816834a33c2d3d97a1cc82f9f1137dbfd40718ccdf7fdc905425fa3e3911ed`; comparison artifact 17062778561 says allMatch=true, zero differing ELF sections, syntheticOnly=true, publicationAllowed=false. Full-term synthetic workload: 205 files, 5 editors, 18 contexts, 210 sessions; 204 new sessions across 17 independent contexts, 204 courses/instructors and 34 rooms. Rust HTTP preview p95 40.97 ms, CPU 660 ms, peak RSS 39,680 KiB; Node HTTP p95 290.66 ms, CPU 3,851 ms, peak RSS 268,000 KiB. Measurement boundaries differ (long-lived Rust service vs fresh Node child); do not generalize as universal speedup. All 204 groups completed, measured quality minimum/mean 80 and spread 0. Encrypted backup restore verified; 40,214,552-byte envelope, backup 491 ms, verify 249 ms, restore 283 ms, exact report readback.

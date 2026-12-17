@@ -1,5 +1,12 @@
 # VC-018 release-profile qualification and private decision intake
 
+## Latest qualification status — 2026-12-17
+
+The exact source commit `3cce52718545dfbc9cc22902acaa9ee277f00190` on `validation/v1-live-profile` passed all five required synthetic qualification workflows. The optimized A/B builds matched at binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`; the independent comparison job passed. Supporting Rust supply-chain and SQLite research workflows also passed. See [runtime-only]( https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445174 ), [combined runtime]( https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445255 ), [renderer]( https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445169 ), [TLS]( https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445151 ) and [optimized/rebuild]( https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445186 ).
+
+This does not authorize production. The profile remains `syntheticOnly=true` and `publicationAllowed=false`; a real live runtime/store, independent approval/checkpoint enforcement, production receiver, real-data intake, production proxy/renderer, migration and rollback are still absent. No server transfer or activation has occurred. Keep the synthetic candidate and the live profile strictly separate.
+
+
 ## Deterministic runtime-only transfer bundle (off-host)
 
 `scripts/scoped_runtime_bundle.py` packages only a previously verified private runtime projection, `runtime-receipt.json`, and required directories into a reproducible USTAR/GZIP archive. It requires the exact source commit, full source archive SHA-256 and independently retained receipt SHA-256; re-runs `verify_runtime` before and after; hashes every file while streaming and compares against the receipt; and refuses symlinks, changed files, wrong modes, extra/missing paths or an existing destination.

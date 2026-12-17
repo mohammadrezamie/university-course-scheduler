@@ -1,5 +1,12 @@
 # Vahedchi Version 1 release readiness
 
+## Latest exact-head status — synthetic qualification complete
+
+On source commit `3cce52718545dfbc9cc22902acaa9ee277f00190` (`validation/v1-live-profile`), all five required synthetic gates passed: runtime-only [49947445174](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445174), combined runtime/browser [49947445255](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445255), renderer/AppArmor/rebuild [49947445169](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445169), TLS proxy [49947445151](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445151), and optimized binary/notices/separate rebuild comparison [49947445186](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445186). The two optimized builds match at binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`. Supporting Rust audit [49947452712](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947452712) and SQLite research [49947452782](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947452782) passed.
+
+**Release decision: NOT APPROVED.** This evidence is synthetic-only and publication-disabled. The executable still requires synthetic mode and a synthetic store marker. A distinct live runtime/store, startup and ongoing revocation enforcement, production renderer/proxy, real-data intake scope, migration and compatible rollback, host capacity, independent approvals and human license review remain blockers. No host, transfer, activation, DNS or CDN operation occurred. PR #155 remains Draft and PR #143 remains frozen.
+
+
 ## Raw qualification artifact-byte verification — #119 / #154
 
 The protected off-host GitHub Actions evidence collector now downloads every selected artifact ZIP for the exact latest attempt, streams its raw SHA-256 and byte count, and requires both to match GitHub's artifact metadata. The API token is sent only to the canonical GitHub API request; the 302 destination must be HTTPS and on the explicit GitHub/Actions/Azure artifact-host allowlist, and the token is never forwarded. Downloads are bounded to 768 MiB per artifact and 2 GiB aggregate and are not written to disk. After downloading, the collector re-reads all workflow, run, job and artifact metadata and confirms \`main\` still points to the exact candidate SHA.
