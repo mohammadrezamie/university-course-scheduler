@@ -2,7 +2,7 @@
 
 ## Unreleased — dense synthetic PDF print qualification candidate
 
-- Added a separate 54-class synthetic print fixture and hosted Chromium/Poppler qualification: A4 landscape page sizes, bounded multipage output, course and instructor markers, text bounding boxes, Estedad font and education-only notes. Tests not yet executed at authoring; actual visual/print inspection and final integrated CI remain pending. No runtime package dependency, real data or release action.
+- Added a separate 54-class synthetic print fixture and hosted Chromium/Poppler qualification job within combined runtime CI: A4 landscape page sizes, bounded multipage output, course and instructor markers, text bounding boxes, Estedad font and education-only notes. Education PDF includes the product header/footer and all six approved partner marks; row pagination and exact image counts checked. Initial standalone workflow failed before jobs; exact new-head qualification pending; actual visual/print inspection and final integrated CI remain pending. No runtime package dependency, real data or release action.
 
 ## Unreleased — printable PDF candidate (#157)
 
