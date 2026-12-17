@@ -1,5 +1,7 @@
 # Product requirements
 
+**VC-022 mandatory V1:** [Capacity/demand/term requirements](docs/CAPACITY_DEMAND_SEMESTERS.md) and #185. Small/medium/large ceilings 30/45/55 with actual variable room capacities; independent original headcount or group-count demand and smart constraint-aware group proposal. Iranian term codes YYYT, stable IDs and exact authorized term/major/degree/track exports. All five mandatory formats, registration edition features, private reference fidelity and quality gates preserved.
+
 **VC-021 mandatory V1:** [Registration rounds and operational reports](docs/REGISTRATION_ROUNDS.md) and #183 are cumulative requirements. Configurable repeated phases, immutable finalized editions, explicit next round/correction, audited safe rollback, stable identity deltas and education operational vs student announcement outputs. Editable opaque code-series/instructions must not substitute official academic codes. All prior V1 functionality and release gates remain.
 
 **#168 durable portfolio acceptance:** Structural persisted portfolio and category validation is required at startup/recovery. Do not confuse incomplete academic assignments with corruption; preserve confirmed intent and quota metadata exactly across backup/restore, including advisory semantics and revision.
