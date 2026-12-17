@@ -36,6 +36,7 @@ for(const [capacity,label] of [[0,"0"],[null,"نامشخص"]]){
 }
 assert.ok(!svg.includes(capacityLabel));
 const unknown=structuredClone(education);unknown.demand[0].requested=null;assert.match(bridge.educationModel(unknown).rows[1].notes,/تقاضا نامشخص/);
+const headcount=structuredClone(education);Object.assign(headcount.demand[0],{mode:"students",requested:null,requestedStudents:70,knownSeats:30,unknownSeatGroups:0});let demandReport=bridge.educationModel(headcount);assert.equal(demandReport.rows.length,2);assert.match(demandReport.rows[1].id,/^headcount:/);assert.match(demandReport.rows[1].notes,/تعداد دانشجو: 70/);assert.match(demandReport.rows[1].notes,/نیاز باقی‌مانده: 40/);assert.equal(demandReport.rows[1].offerings[0].mainCapacity,null);headcount.demand[0].unknownSeatGroups=1;assert.match(bridge.educationModel(headcount).rows[1].notes,/نیاز باقی‌مانده: نامشخص/);headcount.demand[0].requested=2;assert.throws(()=>bridge.educationModel(headcount),/Invalid student demand/);
 assert.throws(()=>bridge.educationModel({...unknown,demand:[{...unknown.demand[0],requested:1000000}]}));
 console.log("Scoped export bridge checks passed ("+(http?"actual synthetic HTTP projection":"fixture")+")");
 // Long notes must remain editable without creating extra physical allocations.
