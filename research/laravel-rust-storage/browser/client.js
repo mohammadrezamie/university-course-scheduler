@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","registration/read","registration/configure","registration/preview","registration/checkpoint","registration/history","registration/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/commitments/read","teaching/commitments/save","teaching/choices/read","teaching/choices/save","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/edit-preview","teaching/repair/preview","teaching/repair/apply","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","registration/read","registration/configure","registration/preview","registration/checkpoint","registration/history","registration/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/commitments/read","teaching/commitments/save","teaching/choices/read","teaching/choices/save","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/compile","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/edit-preview","teaching/repair/preview","teaching/repair/apply","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -208,10 +208,10 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let registrationPreview=null;
+  let registrationPreview=null,generatedPolicyPreview=null;
   let manualPage=null,groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[],moveReview=null,moveBoard=null,repairReview=null,repairSearch=null;
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,commitmentEditor=null,choiceEditor=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
-  const clearTransient=()=>{registrationPreview=null;moveBoard=null;moveReview=null;repairReview=null;repairSearch=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;commitmentEditor=null;choiceEditor=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clearTransient=()=>{registrationPreview=null;generatedPolicyPreview=null;moveBoard=null;moveReview=null;repairReview=null;repairSearch=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;commitmentEditor=null;choiceEditor=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -587,6 +587,23 @@
      Array.isArray(v.issues)&&Number.isSafeInteger(v.checkedSessions)&&v.checkedSessions>=0&&
      v.valid===(details.policy?v.issues.length===0:null));
     return copy(v);
+   }),
+   compilePolicy:(fields,generation)=>run(async()=>{
+    generatedPolicyPreview=null;const at=fullContext(),pins=fullPins(),record=details.policy,expectedPolicyRevision=record?.revision??0;
+    const policy={...fields,cohorts:copy(record?.policy?.cohorts??[]),templates:[],generation:copy(generation)};
+    const request={...at,files:pins,expectedPolicyRevision,policy};
+    const v=pinned(await api("teaching/policy/compile",request),at);
+    received(v.publicationAllowed===false&&v.policyRevision===expectedPolicyRevision&&typeof v.activationBlocked==="boolean"&&v.policy&&Array.isArray(v.policy.templates)&&v.policy.templates.length>=1&&v.policy.templates.length<=200);
+    received(JSON.stringify(v.policy.generation)===JSON.stringify(generation)||JSON.stringify(copy(v.policy.generation))===JSON.stringify(copy(generation)));
+    for(const t of v.policy.templates)received(Number.isInteger(t.day)&&t.day>=0&&t.day<=6&&Number.isInteger(t.startMinute)&&Number.isInteger(t.endMinute)&&t.startMinute>=0&&t.endMinute<=1440&&t.startMinute<t.endMinute&&Array.isArray(t.segments)&&t.segments.length>=1&&t.segments.length<=20&&Array.isArray(t.breaks));
+    generatedPolicyPreview={at,pins,expectedPolicyRevision,policy:copy(v.policy),blocked:v.activationBlocked};return copy(v);
+   }),
+   confirmCompiledPolicy:policy=>run(async()=>{
+    const at=fullContext(),pins=fullPins(),x=generatedPolicyPreview;
+    need(x&&!x.blocked&&JSON.stringify(x.at)===JSON.stringify(at)&&JSON.stringify(x.pins)===JSON.stringify(pins)&&JSON.stringify(x.policy)===JSON.stringify(policy),"Preview current policy before confirmation");
+    const v=await api("teaching/policy/save",{...at,files:pins,expectedPolicyRevision:x.expectedPolicyRevision,policy:x.policy});
+    received(v.publicationAllowed===false&&v.record?.revision===x.expectedPolicyRevision+1);
+    generatedPolicyPreview=null;return adoptMany(v,pins);
    }),
    revisePolicy:(changes,cohort)=>run(async()=>{
     const at=fullContext(),pins=fullPins(),record=details.policy;
