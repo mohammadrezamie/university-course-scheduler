@@ -86,6 +86,18 @@ module.exports=async function test({port,temp,username,password,otherUsername,ot
     assert.equal(v.baseline.seq,1);assert.equal(v.target.seq,2);assert.equal(v.delta.audience,audience);const header=v.delta.changes.find(x=>x.kind==="header");assert.equal(header.before.major,"Engineering");assert.equal(header.after.major,"Engineering revised");if(audience==="student")assert.ok(!JSON.stringify(v).includes("ADMIN_ROUND_CHANGE"));else assert.equal(header.after.registrationInstruction,"ADMIN_ROUND_CHANGE");
    }
    const png=await download(student,{...h,format:"weekly"});assert.equal(png.name,"vahedchi-student-edition1-r"+m.sourceRevision+".png");assert.ok(pngSize(png.bytes).width>=800);
+   const target=historical.secondManifest,q={...h,seq:2,baselineSeq:1};
+   const {registrationReportChanges}=require("../../../src/registration-rounds");
+   for(const [route,audience,k] of [[education,"education","e"],[student,"student","s"]]){
+    const body={...historical.second[k].snapshot,registrationEdition:{seq:target.seq,edition:target.edition,roundLabel:target.round.label,phase:target.round.phase},registrationChanges:registrationReportChanges(historical.first[k].snapshot,historical.second[k].snapshot,1)};
+    const wb=await download(route,{...q,format:"xlsx"});assert.equal(wb.name,"vahedchi-"+audience+"-edition2-from1-r"+target.sourceRevision+".xlsx");
+    verifyBrandedWorkbook(wb.bytes,(audience==="student"?bridge.studentFiles(body):bridge.educationFiles(body)).xlsx(),audience==="student"?7:1);
+    const sheet=storeParts(wb.bytes).get("xl/worksheets/sheet2.xml").toString();assert.ok(sheet.includes("تغییرات نسبت به نسخه 1")&&sheet.includes("Engineering revised"));if(audience==="student")assert.ok(!sheet.includes("ADMIN_ROUND_CHANGE"));
+    const pdf=await download(route,{...q,format:"pdf"});assert.equal(pdf.name,"vahedchi-"+audience+"-edition2-from1-r"+target.sourceRevision+".pdf");assert.equal(pdf.bytes.subarray(0,5).toString(),"%PDF-");
+   }
+   const img=await download(student,{...q,format:"weekly"});assert.ok(img.name.startsWith("vahedchi-student-edition2-from1-r"+target.sourceRevision+"."));
+   if(img.meta.type==="image/png")assert.ok(pngSize(img.bytes).width>=800);else{assert.equal(img.meta.type,"application/zip");const entries=storeParts(img.bytes);assert.ok([...entries.keys()].some(n=>n.startsWith("changes-part-")));for(const bytes of entries.values())assert.ok(pngSize(bytes).width>=800);}
+
   }
   // Hold a real PNG render after its first authorized snapshot. Another request
   // is refused while the slot is occupied. Revoke the grant before rendering
