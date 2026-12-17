@@ -1,5 +1,10 @@
 # Product requirements
 
+## Single integration and review policy
+
+The full-stack V1 candidate targets main through #167. Preserve exact source ancestry and historic workflow evidence; do not merge stacked predecessors independently or interpret their closure as issue acceptance. Reconcile divergent lanes explicitly. Fresh full-head verification and independent institutional, security, licensing, recovery, host and owner acceptance remain required before release; no synthetic evidence or historical check substitutes for these gates.
+
+
 ## Isolated live host services
 
 Use separate non-root writer and renderer accounts, exact immutable reviewed runtime and renderer paths, no automatic start/restart, loopback-only IP policy and no renderer access to database or either service access to offline keys/backup storage. Render host units off-host using exact reviewed identities; keep TLS deny-all and global user namespace restriction until independently authorized. Scope binds final rendered host policy, not placeholders.

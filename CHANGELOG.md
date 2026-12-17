@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — main-target V1 integration
+
+Prepare the existing #167 as the full-stack candidate with exact ancestry preserved from #170 and #172–#177. Record qualified predecessor evidence and preserve #179 in-flight CI. No feature additions, delivery issue closure, main merge, host activation or release in this consolidation.
+
+
 ## Unreleased — isolated live host service templates
 
 Prepare version-pinned non-autostart systemd writer/renderer units and exact Chromium AppArmor profile, static negative isolation assertions and retained deny-all TLS policy. No installation or host change.

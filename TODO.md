@@ -1,5 +1,12 @@
 # Roadmap — active work only
 
+## Main-target consolidation and release-only work
+
+- [x] Verify exact full-stack ancestry and seven stacked predecessor workflow sets; prepare the existing #167 as the sole main-target integration lane.
+- [ ] Verify the updated #167 head, consolidate only duplicate qualified stacked PRs without deleting branches, preserve #179 in-flight validation, reconcile divergent source lanes and retain all evidence.
+- [ ] Run exact main-target qualification and complete only release blockers: live installation/host/recovery, private acceptance and independent/owner approval; do not close delivery issues solely because a PR is superseded.
+
+
 ## Live host isolation successor
 
 - [x] Prepare inactive writer/renderer units, exact-version AppArmor template and static contract tests.
