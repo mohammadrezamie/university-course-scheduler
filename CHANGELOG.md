@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — historical report change labels and notices (#183)
+
+- Add optional explicit historical baseline, authorized same-audience delta, active textual labels and separate before/after notices including removed groups/sessions, printable single-sheet XLSX appendices, PDF notices and bounded student PNG/ZIP change pages. Add selection in Persian UI and actual five-format HTTPS regression source. Fix the separate renderer startup fixture inventory. Exact CI/visual/dense qualification pending; no official publication, rollback or release claim.
+
 ## Unreleased — runtime contract follow-up
 
 - Synchronize independent receiver allowlist and renderer receipt cardinality with the required registration delta runtime module (29 files). Preserve exact checks and previous failure evidence; fresh CI required.
