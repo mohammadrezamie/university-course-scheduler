@@ -15,6 +15,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
    assert.throws(()=>verifyPixels(p.bytes,[{x:1,y:1,rgb:[0,0,0],label:"intentional wrong sample"}]),/pixel mismatch/);
    fs.writeFileSync(path.join(out,name+".png"),p.bytes);
   }
+  // Every render above also asserts the canonical header mark, six ordered and decoded partner marks, and the export-only restrained saturation treatment.
   // A real overlapping weekly render must keep both class cards visible.
   const overlap=structuredClone(student),other=structuredClone(student.offerings[0]);
   other.id+="overlap";other.groupNumber="008";other.sessions[0].id+="overlap";

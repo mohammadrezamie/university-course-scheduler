@@ -319,7 +319,7 @@ mod tests {
         let executable_sha = digest(&executable);
         scope.runtime_binary_sha256 = executable_sha.clone();
         trusted.runtime_binary_sha256 = executable_sha.clone();
-        let mut exact = serde_json::to_vec(&scope).unwrap(); exact.push(b'\\n');
+        let mut exact = serde_json::to_vec(&scope).unwrap(); exact.push(b'\n');
         trusted.scope_sha256 = digest(&exact);
         let matched = validate_scope(&exact, &trusted).unwrap();
         assert_eq!(matched.runtime_binary_sha256(), executable_sha);
@@ -332,7 +332,7 @@ mod tests {
         let mut wrong: Scope = serde_json::from_slice(&exact).unwrap();
         wrong.runtime_binary_sha256 = "f".repeat(64);
         trusted.runtime_binary_sha256 = wrong.runtime_binary_sha256.clone();
-        let mut wrong_raw = serde_json::to_vec(&wrong).unwrap(); wrong_raw.push(b'\\n');
+        let mut wrong_raw = serde_json::to_vec(&wrong).unwrap(); wrong_raw.push(b'\n');
         trusted.scope_sha256 = digest(&wrong_raw);
         let trusted_but_wrong = validate_scope(&wrong_raw, &trusted).unwrap();
         assert!(verify_running_binary(&trusted_but_wrong).is_err());
