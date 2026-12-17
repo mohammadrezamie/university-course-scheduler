@@ -1,5 +1,7 @@
 # Classroom capacities, demand modes and term codes (VC-022)
 
+**Successor increment:** Additive migration 000020 persists mutually exclusive original group/student demand with confirmed switches, exact revisions and audit. Readback includes known allocated draft seats, count of unknown seat groups and remainder only when all allocations are known. Editor retains both units and education output explicitly labels student demand as a notice rather than a physical group. Native optimizer still does not interpret headcount as group count; remaining resource-feasible planning and full recovery/acceptance mandatory. Source/test source only pending exact CI.
+
 Owner clarification, 2026-12-18. Mandatory V1.0.0 release blocker [#185](https://github.com/mohammadrezamie/university-course-scheduler/issues/185). All earlier requirements including VC-021 registration rounds remain cumulative.
 
 ## Private report references — discovery only
