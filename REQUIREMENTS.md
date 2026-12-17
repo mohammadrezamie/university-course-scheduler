@@ -1,5 +1,7 @@
 # Product requirements
 
+**VC-021 mandatory V1:** [Registration rounds and operational reports](docs/REGISTRATION_ROUNDS.md) and #183 are cumulative requirements. Configurable repeated phases, immutable finalized editions, explicit next round/correction, audited safe rollback, stable identity deltas and education operational vs student announcement outputs. Editable opaque code-series/instructions must not substitute official academic codes. All prior V1 functionality and release gates remain.
+
 **#168 durable portfolio acceptance:** Structural persisted portfolio and category validation is required at startup/recovery. Do not confuse incomplete academic assignments with corruption; preserve confirmed intent and quota metadata exactly across backup/restore, including advisory semantics and revision.
 
 **#168 quality acceptance:** Never interpret a preferred count as mandatory; manager may independently mark overall course/group ranges as advisory, without weakening confirmed category quotas or institutional hard limits. Preserve existing hard defaults. Report disjoint category and provable commitment/group contradictions without claiming a complete feasibility proof.
