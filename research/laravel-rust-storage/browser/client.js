@@ -187,9 +187,9 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let manualPage=null,groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[],moveReview=null,moveBoard=null,repairReview=null;
+  let manualPage=null,groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[],moveReview=null,moveBoard=null,repairReview=null,repairSearch=null;
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,commitmentEditor=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
-  const clearTransient=()=>{moveBoard=null;moveReview=null;repairReview=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;commitmentEditor=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clearTransient=()=>{moveBoard=null;moveReview=null;repairReview=null;repairSearch=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;commitmentEditor=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -364,7 +364,39 @@
      ["instructorFile","instructor","room","day","startMinute","endMinute"].every(k=>y[k]===x[k])&&["capacityUnresolved","eligibilityAvailabilityChecked","occupiedLimitKnown"].every(k=>typeof y[k]==="boolean");
    }));
   }
-  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,commitmentEditor,coord,reportDetail,catalogDetail,reuse,moveBoard,repairReview:repairReview?.value??null,moveReview:moveReview?{id:moveReview.id,mode:moveReview.mode,offset:moveReview.offset,total:moveReview.total,examined:moveReview.examined,options:moveReview.choices.map(({body,evidence})=>({day:body.session.day,startMinute:body.session.startMinute,endMinute:body.session.endMinute,instructor:body.session.instructor,instructorFile:body.session.instructorFile,room:body.session.room,commitmentImproves:evidence.commitmentImpact?.improves===true,commitmentChecked:evidence.commitmentImpact?.worsens===false,conditional:evidence.commitmentImpact?.worsens!==false||evidence.capacityUnresolved||!evidence.eligibilityAvailabilityChecked||!evidence.occupiedLimitKnown||!evidence.policyTiming.creditCapKnown||evidence.policyTiming.softCohortConflicts>0,capacityUnresolved:evidence.capacityUnresolved,availabilityChecked:evidence.eligibilityAvailabilityChecked,occupiedLimitKnown:evidence.occupiedLimitKnown,creditCapKnown:evidence.policyTiming.creditCapKnown,softCohortConflicts:evidence.policyTiming.softCohortConflicts}))}:null,preview:preview?.value??null});
+  async function evaluateRepair(rows){
+    const pin=writable(),board=moveBoard,at=fullContext(),pins=fullPins();
+    need(board&&JSON.stringify(pin)===JSON.stringify(board.pin)&&Array.isArray(rows)&&rows.length>=2&&rows.length<=8&&new Set(rows.map(x=>x.id)).size===rows.length);
+    const originals=[],changes=[],delta=new Map(pins.map(p=>[p.file,0])),offerings=new Map();
+    for(const row of rows){
+     const old=board.sessions.find(x=>x.id===row.id);
+     need(old?.state==="draft"&&!old.locked&&details.context.rooms.some(r=>r.id===row.room)&&board.instructors.some(t=>t.id===row.instructor&&t.instructorFile===row.instructorFile));
+     const change={id:old.id,expectedSessionRevision:old.revision,instructorFile:row.instructorFile,instructor:row.instructor,room:row.room,...slot(row.day,row.start,row.end)};
+     need(["instructorFile","instructor","room","day","startMinute","endMinute"].some(k=>old[k]!==change[k]),"Each selected session needs a change");
+     let o=offerings.get(old.offering);
+     if(!o){
+      o=pinned(await api("offering/read",{...base(),id:old.offering}),pin).offering;
+      received(o?.id===old.offering&&o.state==="draft"&&o.publicationAllowed===false&&Array.isArray(o.participants)&&o.participants.some(p=>p.file===pin.file));
+      offerings.set(old.offering,o);
+     }
+     for(const id of new Set([...o.participants.map(p=>p.file),old.instructorFile,change.instructorFile])){
+      need(delta.has(id));delta.set(id,delta.get(id)+1);
+     }
+     originals.push(old);changes.push(change);
+    }
+    const body={...at,files:pins,changes};
+    let v;
+    try{v=await api("teaching/repair/preview",body);}
+    catch(e){
+     if(!(e instanceof ApiError)||![409,422].includes(e.status))throw e;
+     const current=pinned(await api("teaching/sessions",{...at,limit:1,after:null}),pin);
+     received(current.termRevision===pin.expectedTermRevision&&current.context===at.context&&current.publicationAllowed===false);
+     return {refused:true,status:e.status};
+    }
+    verifyRepair(v,body,originals,delta,true);
+    return {pin,body,originals,delta,value:v};
+  }
+  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,commitmentEditor,coord,reportDetail,catalogDetail,reuse,moveBoard,repairSearch,repairReview:repairReview?.value??null,moveReview:moveReview?{id:moveReview.id,mode:moveReview.mode,offset:moveReview.offset,total:moveReview.total,examined:moveReview.examined,options:moveReview.choices.map(({body,evidence})=>({day:body.session.day,startMinute:body.session.startMinute,endMinute:body.session.endMinute,instructor:body.session.instructor,instructorFile:body.session.instructorFile,room:body.session.room,commitmentImproves:evidence.commitmentImpact?.improves===true,commitmentChecked:evidence.commitmentImpact?.worsens===false,conditional:evidence.commitmentImpact?.worsens!==false||evidence.capacityUnresolved||!evidence.eligibilityAvailabilityChecked||!evidence.occupiedLimitKnown||!evidence.policyTiming.creditCapKnown||evidence.policyTiming.softCohortConflicts>0,capacityUnresolved:evidence.capacityUnresolved,availabilityChecked:evidence.eligibilityAvailabilityChecked,occupiedLimitKnown:evidence.occupiedLimitKnown,creditCapKnown:evidence.policyTiming.creditCapKnown,softCohortConflicts:evidence.policyTiming.softCohortConflicts}))}:null,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -679,7 +711,7 @@
    createSession:(o,component,instructor,room,day,start,end)=>run(async()=>{const input=sessionInput(o,component,instructor,room,slot(day,start,end));return adoptMany(await api("teaching/session/create",input),input.files);}),
    // Read a complete bounded selected-file board independently of the operational detail pages.
    loadMoveBoard:()=>run(async()=>{
-    moveBoard=null;moveReview=null;repairReview=null;const pin=stamp(),context=details?.context;
+    moveBoard=null;moveReview=null;repairReview=null;repairSearch=null;const pin=stamp(),context=details?.context;
     need(context,"Select a teaching context");
     const at={...base(),context:context.id};
     async function collect(read,limit,bound,valid,fullEnvelope=true){
@@ -788,45 +820,43 @@
      ["offering","component","instructorFile","instructor","room","day","startMinute","endMinute"].every(k=>y[k]===input[k]));
     return adoptMany(v,input.files);
    }),
-   clearRepairReview:()=>{need(!busy);repairReview=null;},
+   clearRepairReview:()=>{need(!busy);repairReview=null;repairSearch=null;},
    previewRepair:rows=>run(async()=>{
-    repairReview=null;
-    const pin=writable(),board=moveBoard,at=fullContext(),pins=fullPins();
-    need(board&&JSON.stringify(pin)===JSON.stringify(board.pin)&&Array.isArray(rows)&&rows.length>=2&&rows.length<=8&&new Set(rows.map(x=>x.id)).size===rows.length);
-    const originals=[],changes=[],delta=new Map(pins.map(p=>[p.file,0])),offerings=new Map();
-    for(const row of rows){
-     const old=board.sessions.find(x=>x.id===row.id);
-     need(old?.state==="draft"&&!old.locked&&details.context.rooms.some(r=>r.id===row.room)&&board.instructors.some(t=>t.id===row.instructor&&t.instructorFile===row.instructorFile));
-     const change={id:old.id,expectedSessionRevision:old.revision,instructorFile:row.instructorFile,instructor:row.instructor,room:row.room,...slot(row.day,row.start,row.end)};
-     need(["instructorFile","instructor","room","day","startMinute","endMinute"].some(k=>old[k]!==change[k]),"Each selected session needs a change");
-     let o=offerings.get(old.offering);
-     if(!o){
-      o=pinned(await api("offering/read",{...base(),id:old.offering}),pin).offering;
-      received(o?.id===old.offering&&o.state==="draft"&&o.publicationAllowed===false&&Array.isArray(o.participants)&&o.participants.some(p=>p.file===pin.file));
-      offerings.set(old.offering,o);
-     }
-     for(const id of new Set([...o.participants.map(p=>p.file),old.instructorFile,change.instructorFile])){
-      need(delta.has(id));delta.set(id,delta.get(id)+1);
-     }
-     originals.push(old);changes.push(change);
+    repairReview=null;repairSearch=null;
+    const v=await evaluateRepair(rows);
+    if(v.refused)return v;
+    repairReview=v;return copy(v.value);
+   }),
+   // Bounded explicit search: only swap two existing slots, keep each room,
+   // instructor, offering and component. Every candidate goes through the
+   // real atomic server preview. Never claim a complete repair search.
+   suggestRepairSwap:id=>run(async()=>{
+    repairReview=null;repairSearch=null;
+    const pin=writable(),board=moveBoard,x=board?.sessions.find(y=>y.id===id);
+    need(board&&JSON.stringify(board.pin)===JSON.stringify(pin)&&x?.state==="draft"&&!x.locked&&x.component);
+    const shape=t=>t?JSON.stringify([t.theory100,t.practical100,t.endMinute-t.startMinute,t.segments.map(y=>[y.kind,y.startMinute-t.startMinute,y.endMinute-t.startMinute]),t.breaks.map(y=>[y.startMinute-t.startMinute,y.endMinute-t.startMinute])]):null;
+    const signature=shape(x.policyTiming?.template);
+    need(signature!==null,"A current teaching template is required");
+    const candidates=board.sessions.filter(y=>y.id!==id&&!y.locked&&y.state==="draft"&&y.component&&shape(y.policyTiming?.template)===signature&&
+     (y.day!==x.day||y.startMinute!==x.startMinute||y.endMinute!==x.endMinute));
+    candidates.sort((a,b)=>a.day-b.day||a.startMinute-b.startMinute||a.id.localeCompare(b.id));
+    const row=(old,target)=>({id:old.id,instructorFile:old.instructorFile,instructor:old.instructor,room:old.room,day:target.day,start:clock(target.startMinute),end:clock(target.endMinute)});
+    const feasible=[];
+    for(const y of candidates.slice(0,8)){
+     const v=await evaluateRepair([row(x,y),row(y,x)]);
+     if(!v.refused)feasible.push(v);
     }
-    const body={...at,files:pins,changes};
-    let v;
-    try{v=await api("teaching/repair/preview",body);}
-    catch(e){
-     if(!(e instanceof ApiError)||![409,422].includes(e.status))throw e;
-     const current=pinned(await api("teaching/sessions",{...at,limit:1,after:null}),pin);
-     received(current.termRevision===pin.expectedTermRevision&&current.context===at.context&&current.publicationAllowed===false);
-     return {refused:true,status:e.status};
-    }
-    verifyRepair(v,body,originals,delta,true);
-    repairReview={pin,body,originals,delta,value:v};
-    return copy(v);
+    const warning=v=>v.value.sessions.reduce((sum,y)=>sum+Number(y.capacityUnresolved)+Number(!y.eligibilityAvailabilityChecked)+Number(!y.occupiedLimitKnown)+Number(y.policyTiming?.creditCapKnown!==true)+(y.policyTiming?.softCohortConflicts??0),0);
+    feasible.sort((a,b)=>Number(b.value.commitmentImpact.improves)-Number(a.value.commitmentImpact.improves)||warning(a)-warning(b));
+    const at=fullContext(),current=pinned(await api("teaching/sessions",{...at,limit:1,after:null}),pin);
+    received(current.termRevision===pin.expectedTermRevision&&current.context===at.context&&current.publicationAllowed===false);
+    repairReview=feasible[0]??null;repairSearch={examined:Math.min(8,candidates.length),total:candidates.length,feasible:feasible.length};
+    return copy({review:repairReview?.value??null,search:repairSearch});
    }),
    applyRepair:()=>run(async()=>{
     const reviewed=repairReview,pin=writable();
     need(reviewed&&JSON.stringify(pin)===JSON.stringify(reviewed.pin),"A fresh batch preview is required");
-    repairReview=null;
+    repairReview=null;repairSearch=null;
     const {body,originals,delta,value}=reviewed,v=await api("teaching/repair/apply",body);
     verifyRepair(v,body,originals,delta,false);
     received(JSON.stringify(v.commitmentImpact)===JSON.stringify(value.commitmentImpact));

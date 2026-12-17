@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Qualified integrated predecessor and remaining acceptance
+
+- [x] Exact predecessor 0e66126 nine workflows passed, both dense PDFs reviewed; optional #171 compatibility, optimized comparison and candidate audit passed.
+- [ ] Qualify new bounded automatic swap browser journey and unchanged native/combined/optimized controls. Private institutional academic and Office/print acceptance, independent notices/security, production live runtime and controlled host/operator signoff remain. Keep 0.3.0 for V1; revisit optional 0.4 without delaying V1.
+
 ## Integrated CI artifact correction
 
 - [ ] Verify the successor runtime-only contract with two combined-workflow resolver jobs and exact attempt-qualified dense print artifacts; require all unchanged native, combined, optimized and dense PDF checks. Previous failure 50092197804 was artifact provenance, not a demonstrated rendering failure. Optional #171 supply-chain passed, performance comparison remains pending.

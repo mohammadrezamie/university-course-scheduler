@@ -341,6 +341,16 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#move-load").click();await wait(a,"برنامه هفتگی خوانده شد");
   await a.locator("#repair-editor summary").click();
   const batchBefore=await call("file/read",{space:space.id,term:term.id,id},mgr);
+  // Suggested swap uses the same atomic preview, and never writes on discovery.
+  await a.locator("#repair-choice").selectOption(sessionId);
+  await a.locator("#repair-suggest").click();await wait(a,"بررسی جابه‌جایی پیشنهادی انجام شد");
+  assert.equal(await a.locator("#repair-rows fieldset").count(),2);
+  assert.equal(await a.locator('#repair-rows fieldset[data-session="'+sessionId+'"] [name=day]').inputValue(),"0");
+  assert.equal(await a.locator('#repair-rows fieldset[data-session="'+clone.id+'"] [name=day]').inputValue(),"1");
+  assert.equal(await a.locator("#repair-apply").isDisabled(),false);
+  assert.match(await a.locator("#repair-result").textContent(),/بررسی محدود/);
+  assert.equal((await call("file/read",{space:space.id,term:term.id,id},mgr)).revision,batchBefore.revision);
+  await a.locator("#repair-clear").click();assert.equal(await a.locator("#repair-apply").isDisabled(),true);
   const chooseBatch=async()=>{
    for(const [sid,day] of [[sessionId,"0"],[clone.id,"1"]]){
     await a.locator("#repair-choice").selectOption(sid);await a.locator("#repair-add").click();

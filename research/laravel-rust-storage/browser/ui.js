@@ -148,14 +148,16 @@
   if(key!==repairKey||!key){
    host.replaceChildren();$("repair-result").replaceChildren();$("repair-choice").replaceChildren();repairKey=key;
   }
-  if(!key){$("repair-apply").disabled=true;return;}
+  if(!key){$("repair-apply").disabled=true;$("repair-suggest").disabled=true;return;}
   const selected=new Set([...host.children].map(x=>x.dataset.session));
   const available=board.sessions.filter(x=>!x.locked&&x.state==="draft"&&!selected.has(x.id));
   const label=x=>board.offerings.find(o=>o.id===x.offering).courses.map(y=>y.name).join(" / ")+" · "+days[x.day]+" "+clock(x.startMinute)+" – "+clock(x.endMinute)+" · "+x.id.slice(0,8);
   opts($("repair-choice"),available.map(x=>({id:x.id,name:label(x)})));
   $("repair-add").disabled=host.children.length>=8||available.length===0;
   $("repair-preview").disabled=host.children.length<2;
+  $("repair-suggest").disabled=host.children.length!==0||!available.some(x=>x.component&&x.policyTiming?.template);
   const result=$("repair-result");result.replaceChildren();
+  if(s.repairSearch){const info=document.createElement("p"),q=s.repairSearch;info.textContent="بررسی محدود: "+q.examined+" از "+q.total+" جابه‌جایی هم‌نوع؛ "+q.feasible+" پیشنهاد قابل پیش‌نمایش."+(q.feasible?" بهترین موردِ بررسی‌شده در زیر آمده است.":" نتیجه به معنی ناممکن بودن تمام راه‌حل‌ها نیست.");result.append(info);}
   const review=s.repairReview;
   $("repair-apply").disabled=!review;
   if(review){
@@ -172,21 +174,29 @@
   }
  }
  function invalidateRepair(){c.clearRepairReview();renderRepair(c.state());}
- $("repair-add").onclick=()=>{
-  const s=c.state(),id=$("repair-choice").value,x=s.moveBoard?.sessions.find(y=>y.id===id),host=$("repair-rows");
-  if(running||!x||x.locked||host.children.length>=8||[...host.children].some(y=>y.dataset.session===id))return;
+ function appendRepairRow(s,x,next=x){
+  const id=x.id,host=$("repair-rows");
+  if(!x||x.locked||host.children.length>=8||[...host.children].some(y=>y.dataset.session===id))return;
   const field=document.createElement("fieldset"),legend=document.createElement("legend");
   field.dataset.session=id;legend.textContent=s.moveBoard.offerings.find(o=>o.id===x.offering).courses.map(y=>y.name).join(" / ")+" · "+days[x.day]+" "+clock(x.startMinute)+" · "+id.slice(0,8);field.append(legend);
   const select=(name,label,items,chosen)=>{const l=document.createElement("label"),input=document.createElement("select");l.textContent=label;input.name=name;for(const i of items)input.add(new Option(i.name,i.id));input.value=chosen;l.append(input);field.append(l);};
-  select("teacher","استاد",s.moveBoard.instructors.map(t=>({name:t.name+" · "+t.fileName,id:JSON.stringify([t.instructorFile,t.id])})),JSON.stringify([x.instructorFile,x.instructor]));
-  select("room","اتاق",s.details.context.rooms,x.room);
-  select("day","روز",days.map((name,i)=>({name,id:String(i)})),String(x.day));
-  for(const [name,label,value] of [["start","شروع",clock(x.startMinute)],["end","پایان",clock(x.endMinute)]]){
+  select("teacher","استاد",s.moveBoard.instructors.map(t=>({name:t.name+" · "+t.fileName,id:JSON.stringify([t.instructorFile,t.id])})),JSON.stringify([next.instructorFile,next.instructor]));
+  select("room","اتاق",s.details.context.rooms,next.room);
+  select("day","روز",days.map((name,i)=>({name,id:String(i)})),String(next.day));
+  for(const [name,label,value] of [["start","شروع",clock(next.startMinute)],["end","پایان",clock(next.endMinute)]]){
    const l=document.createElement("label"),input=document.createElement("input");l.textContent=label;input.name=name;input.value=value;input.required=true;input.dir="ltr";l.append(input);field.append(l);
   }
   const remove=document.createElement("button");remove.type="button";remove.textContent="حذف از این پیش‌نمایش";remove.onclick=()=>{field.remove();invalidateRepair();$("repair-choice").focus();};field.append(remove);
   field.addEventListener("input",invalidateRepair);field.addEventListener("change",invalidateRepair);
-  host.append(field);invalidateRepair();field.querySelector("select").focus();
+  host.append(field);return field;
+ }
+ $("repair-add").onclick=()=>{
+  if(running)return;const s=c.state(),x=s.moveBoard?.sessions.find(y=>y.id===$("repair-choice").value);if(!x)return;
+  const field=appendRepairRow(s,x);if(field){invalidateRepair();field.querySelector("select").focus();}
+ };
+ $("repair-suggest").onclick=()=>{
+  const id=$("repair-choice").value;if(running||!id||$("repair-rows").children.length)return;
+  act(async()=>{const {review}=await c.suggestRepairSwap(id);if(review){const s=c.state();for(const next of review.sessions){const old=s.moveBoard.sessions.find(x=>x.id===next.id);appendRepairRow(s,old,next);}}},"بررسی جابه‌جایی پیشنهادی انجام شد");
  };
  $("repair-preview").onclick=()=>act(async()=>{
   const rows=[...$("repair-rows").children].map(field=>{

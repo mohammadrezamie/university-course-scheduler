@@ -1,5 +1,9 @@
 # Product requirements
 
+## Bounded suggested swap
+
+A manager may request a read-only bounded suggestion for one current unlocked draft session, testing at most eight other same-template unlocked sessions in the selected-file board. Keep room/instructor/offering/component identities; swap only day/start/end. Use atomic server preview, reject worsening commitments, rank accepted previews by improvement then unresolved warnings, and display tested/total counts. No result is not proof of infeasibility. Input edits/cancel invalidate confirmation, scope change clears suggestions, and only explicit apply writes. Framework 0.4 is optional; retain reviewed 0.3 baseline pending demonstrated value and independent admission.
+
 ## Dense print artifact provenance
 
 Each combined or dense print artifact must use the authoritative current GitHub Actions API attempt, including rerun/failure evidence. Keep the explicit resolver-count and artifact-name contract; never relax it to accept static or stale-context names. No deployment permission changes.

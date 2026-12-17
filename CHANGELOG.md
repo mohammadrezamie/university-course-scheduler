@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — bounded automatic swap suggestion
+
+Added read-only search of up to eight same-template two-session swaps on the selected-file board; server validates every preview, commitment improvement and warnings rank feasible candidates, and confirmation stays explicit. Browser regression covers preview/cancel without writes. All nine predecessor workflows and optional 0.4 probe passed; retain 0.3 for V1 based on measured comparison and remaining license review. New exact CI pending.
+
 ## Unreleased — dense PDF artifact provenance
 
 Add canonical API run-attempt resolver for the new dense print job and strengthen the resolver-count contract to cover both combined jobs. Fixes exact prior contract failure 50092197804 without weakening artifact or runtime gates. Fresh CI pending.

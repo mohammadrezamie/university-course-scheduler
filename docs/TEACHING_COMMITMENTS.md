@@ -1,5 +1,9 @@
 # Teaching commitments and assignment priority (VC-020)
 
+## Bounded automatic swap suggestion increment
+
+From one selected unlocked draft session, consider at most eight other active selected-file sessions with equal policy-template shape and different timing. Swap only exact slots, preserve both instructors/rooms/components/offerings, ask the atomic preview endpoint for each, and choose commitment-improving then lower-warning valid result. Recheck pinned scope after search, show tested and available counts, keep operator confirmation mandatory, and discard review on edit/cancel/scope change. No global search or guarantee of feasible alternatives. Exact browser regression source covers a suggested two-session swap without writes, followed by explicit manual swap. New CI and academic acceptance pending.
+
 ## Multi-session browser editor increment
 
 The selected-file complete weekly board can now stage explicit changes for 2–8 unlocked sessions with instructor choices from active context files, rooms and day/time. A preview shows old/new assignments, commitment outcome and unresolved checks; changing any field or canceling invalidates confirmation. Apply uses the frozen request and validates every returned session and file revision. Browser regression source covers a two-session swap, preview/cancel and input invalidation. This is not automatic search, global scope or academic approval; exact CI pending.
