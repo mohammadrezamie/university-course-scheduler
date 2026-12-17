@@ -1,4 +1,5 @@
-//! Native live-profile foundations; listener library API only, no live CLI or deployment.
+//! Native live-profile foundations; protected offline operator commands, no live listener CLI or deployment.
+pub(crate) mod operator;
 use crate::{Cipher, Encrypter};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};

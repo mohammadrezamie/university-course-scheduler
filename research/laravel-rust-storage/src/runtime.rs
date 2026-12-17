@@ -178,5 +178,15 @@ fn run_inner()->io::Result<ExitCode>{
  Ok(ExitCode::SUCCESS)
 }
 pub fn run()->ExitCode{
+ // Deliberately separate offline live operator from the synthetic dispatcher.
+ // No environment-selected paths, keys, server, migrations or root bootstrap.
+ if std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("live-offline")){
+  let result=(||->io::Result<()>{
+   require(std::env::args_os().count()==2 && std::env::var_os("VAHEDCHI_SYNTHETIC_ONLY").is_none())?;
+   let receipt=runtime()?.block_on(crate::live_profile::operator::run_offline())?;
+   println!("{receipt}");Ok(())
+  })();
+  return match result{Ok(())=>ExitCode::SUCCESS,Err(_)=>{eprintln!("Live offline operation refused; check protected operator inputs, permit and stopped store.");ExitCode::FAILURE}};
+ }
  match run_inner(){Ok(code)=>code,Err(_)=>{eprintln!("Synthetic candidate refused operation; check explicit mode, private directory, lock, schema and initialization.");ExitCode::FAILURE}}
 }
