@@ -9,6 +9,7 @@ mod commitments;
 mod choices;
 pub(crate) async fn validate_persisted_choices(tx:&mut db::Transaction<'_>)->laravel::Result<()>{choices::validate_persisted(tx).await}
 mod policy;
+pub(crate) async fn validate_persisted_policies(tx:&mut db::Transaction<'_>)->laravel::Result<()>{policy::validate_persisted(tx).await}
 mod optimizer;
 mod lifecycle;
 mod account_lifecycle;
@@ -395,6 +396,7 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
             route.post("/scoped/v1/teaching/choices/read",choices::read);
             route.post("/scoped/v1/teaching/choices/save",choices::save);
             route.post("/scoped/v1/teaching/rules/change",teaching::change_rules);
+            route.post("/scoped/v1/teaching/policy/compile",policy::compile_preview);
             route.post("/scoped/v1/teaching/policy/save",policy::save);
             route.post("/scoped/v1/teaching/policy/read",policy::read);
             route.post("/scoped/v1/teaching/policy/revalidate",policy::revalidate);
