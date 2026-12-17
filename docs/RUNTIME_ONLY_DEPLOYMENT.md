@@ -1,5 +1,9 @@
 # Runtime-only deployment contract
 
+## Offline inactive root bootstrap foundation
+
+The library API accepts only a pre-retained generated 256-bit credential in a redacted password type, after exact executable/store/scope/receipt and private-directory checks. It hashes at cost 12, durably consumes one attempt, inserts a single root in an empty domain transaction, closes and syncs the store, and records a non-activating receipt. No plaintext credential file, session, HTTP or CLI. A partial attempt is not reusable; independent authorization and a separately reviewed protected operator adapter/recovery/startup gate are still required. Never execute on the actual host from this development record.
+
 ## Fresh inactive live database initialization (native foundation)
 
 `initialize_fresh_inactive_store` is an offline library API, not an exposed command or host procedure. It requires a matched independently reviewed live scope and exact running binary, exclusively reserves a new private directory, uses a dedicated `live.sqlite` connection with rollback journal and FULL synchronous mode, applies all 19 deterministic domain migrations in one transaction, records the versioned journal and immutable identity, validates empty initial state and integrity, and compares the exact schema digest before committing. A second verification and file/directory fsync precede an exclusive `live-initialized.json` receipt; `activationAllowed=false` and `officialPublication=false`. A failed or partial reservation is not reusable. No synthetic DB conversion, automatic upgrade, bootstrap account, CLI, listener, service or host change. The initial schema digest must be independently derived/reviewed; the new source tests use disposable synthetic data. Native exact-head CI remains required; future live bootstrap/startup/revocation and backup/restore adapters remain blockers.

@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Protected root bootstrap foundation
+
+- [ ] Qualify exact native initializer and one-shot root bootstrap, weak/extra-path/lock/replay denials and bcrypt verification; independent operator authorization, protected input adapter, live startup/revocation, renderer/proxy and recovery remain mandatory. No CLI or deployment yet.
+
 ## Live-store implementation successor
 
 - [ ] Run exact native CI for fresh-only inactive live initialization (transactional schema/journal, scope binding, rollback, immutable identity, reopen and synthetic separation). Preserve in-flight #173 and green #172.

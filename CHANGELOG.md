@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — offline root bootstrap foundation
+
+Added exact inactive store/receipt checks, locked one-shot root account creation with bcrypt cost 12 and non-secret inactive receipt. No plaintext credential output, session, CLI or activation. Native tests extended; hosted CI pending.
+
 ## Unreleased — fresh inactive live-store initialization
 
 Added dedicated offline native live-store initialization using the existing deterministic migration registry, atomic journal and identity creation, exact bound schema/executable validation, rollback and inactive receipt. No listener, CLI, credentials or synthetic conversion. Native test source added; hosted qualification pending.

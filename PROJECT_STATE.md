@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Offline root bootstrap foundation
+
+Preserve #174's exact initializer CI while qualifying the successor. Added inactive-only root bootstrap library API: exact executable, store and initialization receipts, canonical private directory and file identities, writer lock, fresh-store allowlist, journal and empty-domain checks. Operator-supplied generated 256-bit credential is hashed with bcrypt cost 12 outside the transaction, never stored in plaintext or printed; one attempt is durably consumed before root creation. Only one root, no session, no HTTP/CLI, activation or publication; partial attempt requires separately authorized recovery. Tests cover weak input, extra path, competing lock, one-time success, verifier and wrong-password denial. Scope matching is not independent authorization. Hosted native CI pending; no production changes. Refs #105 #118 #119.
+
 ## Inactive live-store initialization increment
 
 The existing #173 exact head `6976dfb8a96c630e9005587bceffd533b259fb6d` has successful combined runtime, dense PDF, client contract and visual/docs checks; native and optimized workflows were still running at inspection. Keep that branch stable. New successor implements a separate fresh-only offline live database initialization API: same deterministic 19 migration functions, one transaction including journal, immutable store ID, application/schema versions, empty-account checks, integrity and exact trusted schema fingerprint. Refuses wrong executable, existing directories and mismatched digest; failed reservation cannot be reused. Dedicated connection points only to `live.sqlite`; receipt explicitly denies activation/publication, no CLI, routes, credential bootstrap, deployment or real intake. Tests cover successful initial schema, reopen, synthetic rejection, immutable identity and rollback on wrong scope. Cargo unavailable locally; exact native CI required. Refs #105 #118 #119.

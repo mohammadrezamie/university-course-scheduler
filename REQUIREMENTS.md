@@ -1,5 +1,9 @@
 # Product requirements
 
+## Inactive root bootstrap
+
+Use a separately authorized offline operation with pre-retained generated high-entropy credential, exact initialized store/scope receipts, exclusive writer lock, empty domain and valid journal. Store only bcrypt cost-12 verifier; no plaintext file, session, startup permit or HTTP bootstrap. Refuse repeats and partial attempts; recovery requires separate authorization. No secret in arguments, environment, logs or public evidence in a future operator adapter.
+
 ## Fresh inactive live store
 
 An independently reviewed scope must bind the exact executable and initial schema fingerprint before creating an exclusive private new live store. Use all deterministic approved domain migrations and a transactionally recorded journal, distinct application/schema IDs, immutable store ID, zero accounts/sessions/workspaces, integrity and foreign-key verification. Fail closed on existing/partial reservation, schema mismatch or unsafe path; never convert synthetic data. Inactive initialization receipt is not a startup permit; no credentials, routes, publication or activation are implied. Future approved bootstrap/startup/ongoing revocation remain separate.
