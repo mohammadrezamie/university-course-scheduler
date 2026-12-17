@@ -870,11 +870,11 @@
  // Registration checkpoint panel. Local edits and historical data are cleared on
  // every scope/revision change, including revocation and stale responses.
  const phases=[["main","انتخاب واحد اصلی"],["supplementary","انتخاب واحد تکمیلی"],["addDrop","حذف و اضافه"]];
- let regKey=null,regPlan=null,regDraft=[],regReview=null,regHistory=null,regSnapshot=null;
+ let regKey=null,regPlan=null,regDraft=[],regReview=null,regHistory=null,regSnapshot=null,regComparison=null,regComparisonPage=0;
  const registrationKey=s=>s.session&&!s.stale&&s.globalRole==="member"&&s.workspace&&s.term&&s.file?JSON.stringify([s.workspace.id,s.workspace.revision,s.term.id,s.term.revision,s.file.id,s.file.revision]):null;
  const registrationDirty=()=>!!regPlan&&JSON.stringify(regDraft)!==JSON.stringify(regPlan.rounds);
  const registrationWritable=s=>!!registrationKey(s)&&!s.term.archived&&!s.file.archived;
- function clearRegistration(){regPlan=null;regDraft=[];regReview=null;regHistory=null;regSnapshot=null;$("registration-rounds").replaceChildren();$("registration-history-choice").replaceChildren(new Option("انتخاب کنید",""));$("registration-preview").textContent="";$("registration-snapshot-status").textContent="";clearView($("registration-snapshot-rows"));}
+ function clearRegistration(){regPlan=null;regDraft=[];regReview=null;regHistory=null;regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";$("registration-rounds").replaceChildren();$("registration-history-choice").replaceChildren(new Option("انتخاب کنید",""));$("registration-preview").textContent="";$("registration-snapshot-status").textContent="";clearView($("registration-snapshot-rows"));}
  function registrationButtons(s){
   const writable=registrationWritable(s),loaded=!!regPlan,dirty=registrationDirty(),index=regPlan?.latest?.roundIndex??-1,valid=regDraft.length>0&&regDraft.every((r,i)=>r.label.trim()&&(!i||phases.findIndex(x=>x[0]===regDraft[i-1].phase)<=phases.findIndex(x=>x[0]===r.phase)));
   $("registration-add").disabled=!writable||!loaded||regDraft.length>=1000;
@@ -885,6 +885,7 @@
   $("registration-history-first").disabled=!loaded;$("registration-history-more").disabled=!regHistory?.nextBefore;
   $("registration-history-choice").disabled=!regHistory?.items.length;
   $("registration-snapshot").disabled=!regHistory?.items.some(x=>String(x.seq)===$("registration-history-choice").value&&x.manifest.files.some(f=>f.file===s.file?.id));
+  const target=Number($("registration-history-choice").value);let baseline=null;try{baseline=nullableInt($("registration-baseline").value);}catch{}$("registration-compare").disabled=$("registration-snapshot").disabled||!Number.isSafeInteger(baseline)||baseline<1||baseline>=target;
   $("registration-xlsx").disabled=$("registration-pdf").disabled=!regSnapshot;$("registration-png").disabled=!regSnapshot||regSnapshot.snapshot.audience!=="student";
  }
  function registrationEdited(){regReview=null;$("registration-preview").textContent="";registrationButtons(c.state());}
@@ -915,18 +916,41 @@
    for(const o of b.offerings)for(const x of o.sessions){const parts=x.courses.map(p=>o.participants.find(y=>y.file===p.file&&y.course===p.course)?.name??"درس");rows.push([parts.join(" / ")+(o.groupNumber?" · "+o.groupNumber:""),days[x.day]??"—",clock(x.startMinute)+" – "+clock(x.endMinute),x.instructor,x.room]);}
    tableRows("registration-snapshot-rows",rows);$("registration-snapshot-status").textContent=b.fileLabel+" · "+m.round.label+" · نسخه "+m.seq+" · "+rows.length+" جلسه تاریخی";
   }else{clearView($("registration-snapshot-rows"));$("registration-snapshot-status").textContent="";}
-  registrationButtons(s);
+  renderRegistrationComparison();registrationButtons(s);
  }
- async function loadRegistration(){const p=await c.registrationRead(),h=await c.registrationHistory();regKey=registrationKey(c.state());regPlan=p;regDraft=structuredClone(p.rounds);regReview=null;regHistory=h;regSnapshot=null;}
+ async function loadRegistration(){const p=await c.registrationRead(),h=await c.registrationHistory();regKey=registrationKey(c.state());regPlan=p;regDraft=structuredClone(p.rounds);regReview=null;regHistory=h;regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";}
  $("registration-read").onclick=()=>act(loadRegistration,"نوبت‌ها و نسخه‌ها خوانده شدند");
  $("registration-add").onclick=()=>{if(!regPlan)return;const phase=regDraft.at(-1)?.phase??"main";regDraft.push({id:crypto.randomUUID(),phase,label:"نوبت "+(regDraft.filter(r=>r.phase===phase).length+1),date:null});registrationEdited();renderRegistration(c.state());};
  $("registration-save").onclick=()=>act(async()=>{await c.registrationConfigure(regDraft,regPlan.planRevision);await loadRegistration();},"ترتیب نوبت‌ها ثبت شد",true);
  const prepareRegistration=correction=>act(async()=>{const i=regPlan.latest?.roundIndex??-1,round=regPlan.rounds[correction?i:i+1];regReview=await c.registrationPrepare(regPlan.planRevision,regPlan.latest?.seq??0,round.id,correction);},"پیش‌نمایش نسخه داخلی آماده شد");
  $("registration-prepare").onclick=()=>prepareRegistration(false);$("registration-correction").onclick=()=>prepareRegistration(true);
  $("registration-confirm").onclick=()=>{if(confirm("نسخه ثابت داخلی برای همه پرونده‌های فعال ذخیره شود؟ این عملیات انتشار رسمی نیست."))act(async()=>{await c.registrationConfirm();await loadRegistration();},"نسخه داخلی ذخیره شد",true);};
- $("registration-history-first").onclick=()=>act(async()=>{regHistory=await c.registrationHistory();regSnapshot=null;},"نسخه‌ها خوانده شدند");
- $("registration-history-more").onclick=()=>act(async()=>{regHistory=await c.registrationHistory(regHistory.nextBefore);regSnapshot=null;},"نسخه‌های قدیمی‌تر خوانده شدند");
- $("registration-history-choice").onchange=$("registration-audience").onchange=()=>{regSnapshot=null;renderRegistration(c.state());};
+ $("registration-history-first").onclick=()=>act(async()=>{regHistory=await c.registrationHistory();regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";},"نسخه‌ها خوانده شدند");
+ $("registration-history-more").onclick=()=>act(async()=>{regHistory=await c.registrationHistory(regHistory.nextBefore);regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";},"نسخه‌های قدیمی‌تر خوانده شدند");
+ function clearRegistrationComparison(){regComparison=null;regComparisonPage=0;clearView($("registration-compare-rows"));$("registration-compare-status").textContent="";}
+ const regFields={groupNumber:"شماره گروه",participants:"درس‌های مرتبط",physicalCapacity:"ظرفیت فیزیکی",responsibleDepartment:"گروه مسئول",notes:"توضیحات",examDate:"تاریخ امتحان",examTime:"ساعت امتحان",registrationCodeSeries:"سری کد",registrationInstruction:"دستور اجرایی",equivalents:"معادل‌ها",components:"اجزای آموزشی",offering:"گروه",component:"جزء آموزشی",day:"روز",startMinute:"شروع",endMinute:"پایان",instructor:"استاد",room:"کلاس",courses:"درس‌ها",coverageUnknown:"پوشش نامشخص",teachingSegments:"بخش‌های تدریس",teachingMinutes:"دقایق تدریس",givenName:"نام",familyName:"نام خانوادگی",major:"رشته",degree:"مقطع",track:"گرایش",programCode:"کد رشته",headName:"مدیر گروه",requested:"تقاضای گروه",requestedStudents:"تقاضای نفر",knownSeats:"سهم معلوم",unknownSeatGroups:"گروه با سهم نامعلوم",mode:"نوع تقاضا",capacity:"ظرفیت",name:"نام درس",theory100:"واحد نظری",practical100:"واحد عملی",status:"وضعیت",direction:"جهت",reportedInstructor:"استاد گزارش‌شده",sourceDepartment:"گروه مبدأ",requestedSeats:"ظرفیت درخواستی",reservedSeats:"ظرفیت رزرو"};
+ function regValue(k,v){
+  if(v==null)return "نامشخص";if(k==="day"&&Number.isInteger(v))return days[v]??"—";if(["startMinute","endMinute"].includes(k)&&Number.isInteger(v))return clock(v);if(["theory100","practical100"].includes(k))return String(v/100);
+  if(typeof v==="boolean")return v?"بله":"خیر";
+  if(Array.isArray(v)&&["participants","courses","equivalents"].includes(k))return v.map(x=>[x.name??x.course,x.seats==null?"":x.seats+" نفر",x.programCode??"",x.type??""].filter(Boolean).join(" · ")).join(" / ");
+  if(typeof v==="object")return JSON.stringify(v);return String(v);
+ }
+ function regSide(value,fields){if(value===null)return "—";const keys=fields.length?fields:Object.keys(value);return keys.map(k=>(regFields[k]??k)+": "+regValue(k,value[k])).join(" | ");}
+ function renderRegistrationComparison(){
+  const rows=regComparison?.delta.changes??[],size=25;regComparisonPage=Math.min(regComparisonPage,Math.max(0,Math.ceil(rows.length/size)-1));
+  const types={added:"اضافه شده",removed:"حذف شده",moved:"جابه‌جا شده",changed:"تغییر کرده"},kinds={header:"سربرگ",offering:"گروه",session:"جلسه",external:"ارائه بیرونی",demand:"نیازسنجی"};
+  tableRows("registration-compare-rows",rows.slice(regComparisonPage*size,(regComparisonPage+1)*size).map(x=>{
+   const value=x.after??x.before,desc=value.name??(value.courses??value.participants??[]).map(p=>p.name).filter(Boolean).join(" / ");
+   return [kinds[x.kind]+(desc?" · "+desc:"")+(value.groupNumber?" · گروه "+value.groupNumber:""),types[x.type],regSide(x.before,x.changedFields),regSide(x.after,x.changedFields)];
+  }));
+  $("registration-compare-status").textContent=regComparison?"نسخه "+regComparison.baseline.seq+" ← "+regComparison.target.seq+" · "+rows.length+" تغییر (گروه و جلسه مستقل شمارش می‌شوند)"+(rows.length?" · صفحه "+(regComparisonPage+1)+" از "+Math.ceil(rows.length/size):"؛ بدون تغییر"):"";
+  $("registration-compare-prev").disabled=regComparisonPage===0;$("registration-compare-next").disabled=(regComparisonPage+1)*size>=rows.length;
+ }
+ $("registration-history-choice").onchange=()=>{regSnapshot=null;clearRegistrationComparison();const seq=Number($("registration-history-choice").value);$("registration-baseline").value=seq>1?String(seq-1):"";renderRegistration(c.state());};
+ $("registration-audience").onchange=()=>{regSnapshot=null;clearRegistrationComparison();renderRegistration(c.state());};
+ $("registration-baseline").oninput=()=>{clearRegistrationComparison();registrationButtons(c.state());renderRegistrationComparison();};
+ $("registration-compare").onclick=()=>act(async()=>{regComparison=await c.registrationCompare(nullableInt($("registration-baseline").value),Number($("registration-history-choice").value),$("registration-audience").value);regComparisonPage=0;},"تغییرات نسخه‌ها خوانده شدند");
+ $("registration-compare-prev").onclick=()=>{regComparisonPage--;renderRegistrationComparison();};$("registration-compare-next").onclick=()=>{regComparisonPage++;renderRegistrationComparison();};
  $("registration-snapshot").onclick=()=>act(async()=>{regSnapshot=await c.registrationSnapshot(Number($("registration-history-choice").value),$("registration-audience").value);},"نسخه تاریخی خوانده شد");
  const textField=v=>typeof v==="string"&&v.trim()?v.trim():null;
  form("report-detail").kind.onchange=()=>{clearReportFields();form("report-detail").entity.value="";renderReportEditor(c.state());};
