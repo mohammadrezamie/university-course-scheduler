@@ -62,7 +62,14 @@ module.exports=async function test({port,temp,username,password,otherUsername,ot
    const d=await event;assert.equal(await d.failure(),null);assert.equal(meta.cache,"no-store");const bytes=fs.readFileSync(await d.path());await d.delete();return {bytes,meta,name:d.suggestedFilename()};
   }
   const x=await download(education,stamp);assert.match(x.name,/\.xlsx$/);assert.equal(x.meta.type,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  assert.deepEqual(x.bytes,Buffer.from(bridge.educationFiles(expected.e).xlsx()));
+  const {verifyBrandedWorkbook}=require("./scoped-report-workbook.cjs");
+  verifyBrandedWorkbook(x.bytes,bridge.educationFiles(expected.e).xlsx(),1);
+  const sx=await download(student,{...stamp,format:"xlsx"});
+  assert.equal(sx.meta.type,x.meta.type);verifyBrandedWorkbook(sx.bytes,bridge.studentFiles(expected.s).xlsx(),7);
+  for(const [route,body] of [[education,{...stamp,format:"pdf"}],[student,{...stamp,format:"pdf"}]]){
+   const pdf=await download(route,body);assert.equal(pdf.meta.type,"application/pdf");
+   assert.equal(pdf.bytes.subarray(0,5).toString(),"%PDF-");assert.ok(pdf.bytes.subarray(-32).toString().includes("%%EOF"));
+  }
   const y=await download(student,{...stamp,format:"weekly"});assert.equal(y.meta.type,"image/png");assert.ok(pngSize(y.bytes).width>=800);
   const mobile=await download(student,{...stamp,format:"mobile"});assert.equal(mobile.meta.type,"application/zip");const parts=storeParts(mobile.bytes);assert.equal(parts.size,7);
   for(const [name,bytes] of parts){assert.match(name,/^mobile-day-[0-6]-part-1\.png$/);assert.equal(pngSize(bytes).width,840);}
@@ -77,6 +84,6 @@ module.exports=async function test({port,temp,username,password,otherUsername,ot
   release();const revoked=await race;assert.equal(revoked.status,404);assert.equal(revoked.disposition,null);
   assert.equal((await post(page,"/research/v1/auth/logout",{})).status,200);
   assert.equal((await post(page,education,stamp)).status,401);await context.close();
-  console.log("Actual HTTPS browser attachments: exact education XLSX, weekly PNG and seven mobile PNG ZIP entries, stale/scope/origin/logout refusal passed.");
+  console.log("Actual HTTPS browser attachments: exact education/student XLSX cells and embedded marks, two PDF downloads, weekly PNG and seven mobile PNG ZIP entries, stale/scope/origin/logout refusal passed.");
  }finally{if(release)release();if(browser)await browser.close();if(renderer)await renderer.close();if(proxy){proxy.closeAllConnections();if(proxy.listening)await new Promise(ok=>proxy.close(ok));}}
 };

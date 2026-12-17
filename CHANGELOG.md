@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — integrated report and store checks
+
+Corrected branded-workbook HTTPS smoke comparison, extended actual attachment coverage, and added native internal live-store identity/schema read verification with synthetic refusal tests. Exact CI pending; no deployment or database migration.
+
 ## Unreleased — owner direction VC-019 (2026-12-17)
 
 - Added [manual-first V1 and DarsChin convergence roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md). Prioritized professional education and student reports (#152/#153) for V1.0.0; manual runtime-only deployment with preserved security and recovery gates; safe versioned upgrades; incremental convergence with DarsChin. Documentation only; no code, tests, deployment or release claims.

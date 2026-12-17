@@ -188,6 +188,38 @@ pub fn reserve_fresh_store(dir: &Path, scope: &MatchedScope) -> io::Result<()> {
     File::open(parent)?.sync_all()
 }
 
+/// Validate the actual internal identity and schema in a single read transaction.
+/// This never initializes a store, migrates, grants authorization or opens a listener.
+/// Schema digest: UTF-8 compact JSON array of [type,name,table,sql] rows from
+/// sqlite_schema, ordered by type/name with BINARY collation; SQLite internal objects
+/// are omitted. The independently reviewed expected digest is bound to the scope.
+pub async fn verify_live_store(conn: &laravel::db::Connection, scope: &MatchedScope) -> laravel::Result<()> {
+    conn.transaction(async |tx| {
+        laravel::abort_unless(tx.query("PRAGMA application_id").scalar::<i64>().await? == Some(LIVE_APPLICATION_ID), 409)?;
+        laravel::abort_unless(tx.query("PRAGMA quick_check").scalar::<String>().await?.as_deref() == Some("ok"), 409)?;
+        laravel::abort_unless(tx.query("PRAGMA foreign_keys").scalar::<i64>().await? == Some(1), 409)?;
+        laravel::abort_unless(tx.query("PRAGMA foreign_key_check").select_one().await?.is_none(), 409)?;
+        let rows = tx.query("SELECT id, store_id FROM live_store_identity ORDER BY id LIMIT 2").select().await?;
+        laravel::abort_unless(rows.len() == 1, 409)?;
+        let id = rows[0].try_get::<i64>("id")?;
+        let store_id = rows[0].try_get::<String>("store_id")?;
+        laravel::abort_unless(id == 1 && store_id == scope.store_id(), 409)?;
+        let rows = tx.query("SELECT type AS object_type, name AS object_name, tbl_name AS table_name, COALESCE(sql, '') AS definition FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type COLLATE BINARY, name COLLATE BINARY LIMIT 4097").select().await?;
+        laravel::abort_unless(!rows.is_empty() && rows.len() <= 4096, 409)?;
+        let mut objects = Vec::with_capacity(rows.len());
+        let mut size = 0usize;
+        for row in rows {
+            let item = [row.try_get::<String>("object_type")?, row.try_get::<String>("object_name")?, row.try_get::<String>("table_name")?, row.try_get::<String>("definition")?];
+            size = size.saturating_add(item.iter().map(String::len).sum::<usize>());
+            laravel::abort_unless(size <= 4 * 1024 * 1024, 409)?;
+            objects.push(item);
+        }
+        let bytes = serde_json::to_vec(&objects).map_err(|_| refused())?;
+        laravel::abort_unless(digest(&bytes) == scope.scope.store_schema_sha256, 409)?;
+        Ok(())
+    }).await
+}
+
 /// Header discrimination only; not a full SQLite integrity check.
 pub(crate) fn has_live_database_header(bytes: &[u8]) -> bool {
     bytes.len() >= 100 && bytes.starts_with(b"SQLite format 3\0")
@@ -358,6 +390,42 @@ mod tests {
         fs::create_dir(&existing).unwrap();
         assert!(reserve_fresh_store(&existing, &scope).is_err());
         assert!(fs::read_dir(&existing).unwrap().next().is_none());
+    }
+    #[tokio::test]
+    async fn live_store_identity_and_schema_are_bound_to_scope() -> laravel::Result<()> {
+        // Test-only migrated fixture; no production initializer or conversion path.
+        let (raw, mut trusted) = fixture();
+        let dir = tempfile::tempdir()?;
+        let app = scoped::scoped_app(dir.path(), true, true);
+        app.command("migrate").await.assert_successful();
+        let db = connection(&app).await?;
+        let original = validate_scope(&raw, &trusted)?;
+        assert!(verify_live_store(&db, &original).await.is_err());
+        db.query("PRAGMA application_id = 1447249996").statement().await?;
+        assert!(verify_live_store(&db, &original).await.is_err());
+        db.query("CREATE TABLE live_store_identity (id INTEGER PRIMARY KEY CHECK(id=1), store_id TEXT NOT NULL)").statement().await?;
+        db.query("INSERT INTO live_store_identity VALUES (1, '55555555555555555555555555555555')").statement().await?;
+        let rows = db.query("SELECT type AS object_type, name AS object_name, tbl_name AS table_name, COALESCE(sql, '') AS definition FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type COLLATE BINARY, name COLLATE BINARY").select().await?;
+        let mut objects = Vec::new();
+        for row in rows {
+            objects.push([row.try_get::<String>("object_type")?,row.try_get::<String>("object_name")?,row.try_get::<String>("table_name")?,row.try_get::<String>("definition")?]);
+        }
+        let mut scope: Scope = serde_json::from_slice(&raw).unwrap();
+        scope.store_schema_sha256 = digest(&serde_json::to_vec(&objects).unwrap());
+        trusted.store_schema_sha256 = scope.store_schema_sha256.clone();
+        let mut canonical = serde_json::to_vec(&scope).unwrap(); canonical.push(10);
+        trusted.scope_sha256 = digest(&canonical);
+        let matched = validate_scope(&canonical, &trusted)?;
+        verify_live_store(&db, &matched).await?;
+        db.query("UPDATE live_store_identity SET store_id='ffffffffffffffffffffffffffffffff'").statement().await?;
+        assert!(verify_live_store(&db, &matched).await.is_err());
+        db.query("UPDATE live_store_identity SET store_id='55555555555555555555555555555555'").statement().await?;
+        db.query("CREATE TABLE unexpected_live_schema (id INTEGER)").statement().await?;
+        assert!(verify_live_store(&db, &matched).await.is_err());
+        db.query("DROP TABLE unexpected_live_schema").statement().await?;
+        verify_live_store(&db, &matched).await?;
+        db.close().await;
+        Ok(())
     }
     #[tokio::test]
     async fn database_and_backup_modes_are_separated() -> laravel::Result<()> {

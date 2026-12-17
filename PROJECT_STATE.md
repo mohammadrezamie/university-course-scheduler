@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Integrated report and live-store verification update — #167
+
+Prior report head 6e6a62b passed combined runtime but the actual HTTPS browser smoke compared a branded XLSX to an unbranded byte stream (run 49961498493). Corrected to independent exact-cell/package/media checks, added student XLSX and both PDF downloads. Native live-store verifier now checks internal identity, application domain, SQLite integrity/foreign keys and a bounded canonical schema digest against the trusted scope in one transaction. No initializer, listener, signed startup authorization or real database change. Exact successor CI pending.
+
 **Latest owner decision VC-019 (2026-12-17):** [Manual-first V1 and DarsChin roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md) is the new delivery direction. Prioritize a usable standalone V1.0.0, professional education/student reports, secure manual runtime-only release and safe upgrades; full automatic CD follows later. #152/#153 are now V1 priorities. #143/#155 remain separate existing candidates, no release authorization or issue closure implied. Prior sections are historical where superseded.
 
 ## Integrated V1 candidate — manual-first

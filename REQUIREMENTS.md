@@ -1,5 +1,9 @@
 # Product requirements
 
+## Live database boundary
+
+The live-store verifier requires actual SQLite application identity, singleton internal store ID, integrity/foreign-key checks and reviewed canonical schema digest. This is read verification only; the actual production initializer and startup/revocation enforcement remain required.
+
 **Latest owner decision VC-019 (2026-12-17):** [Manual-first V1 and DarsChin roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md) supersedes previous report deferral and mandatory full CD before V1.0.0. V1 includes reference-aligned editable education XLSX/PDF and readable branded student XLSX/PDF/PNG, including dense schedules; manual runtime-only deployment is permitted after equivalent safety acceptance. Durable storage, migration, backup/restore, permissions, academic and independent review remain mandatory. Incrementally converge with DarsChin without requiring its completion first.
 
 ## Integrated V1 candidate — manual-first

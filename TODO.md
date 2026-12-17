@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## V1 integrated candidate #167
+
+Qualify corrected actual browser XLSX/PDF regression and native internal store identity/schema verifier. Next wire a separately authorized live initializer and runtime; do not enable synthetic-mode publication. Private report print review and manual host rehearsal remain required.
+
 **Latest owner decision VC-019 (2026-12-17):** [Manual-first V1 and DarsChin roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md). Critical path: (1) live runtime/security/persistence and #152/#153 reports, (2) exact-head user journeys, migration/backup/restore and private acceptance, (3) manual verified runtime-only installation and owner release. Defer complete CD automation to later versions; no speculative rewrite. Keep #118/#119 open until equivalent manual acceptance and signoff. See #120 for live evidence.
 
 ## Integrated V1 candidate — manual-first
