@@ -1,0 +1,19 @@
+"use strict";
+const assert=require("node:assert/strict"),{semesterInfo,roomCapacityClass,capacityDemandPreview:preview,ROOM_CEILINGS}=require("../research/laravel-rust-storage/browser/client");
+assert.deepEqual(ROOM_CEILINGS,{small:30,medium:45,large:55});
+for(const [n,c] of [[1,"small"],[30,"small"],[31,"medium"],[45,"medium"],[46,"large"],[55,"large"],[56,null],[0,null],[null,null],[2.5,null]])assert.equal(roomCapacityClass(n),c);
+for(const [input,code,year,season] of [["۴۰۵۱","4051",1405,1],["٤٠٥٢","4052",1405,2],["4053","4053",1405,3],["4031","4031",1403,1]]){
+ const v=semesterInfo(input);assert.equal(v.code,code);assert.equal(v.year,year);assert.equal(v.nextYear,year+1);assert.equal(v.season,season);
+}
+for(const v of ["4054","0001","legacy","405","40511"])assert.equal(semesterInfo(v),null);
+for(const [n,groups] of [[0,0],[1,1],[30,1],[31,1],[45,1],[46,1],[55,1],[56,2],[70,2],[90,2],[110,2],[111,3],[1000000,18182]]){
+ const a=preview(n,[30,45,55]);assert.equal(a.groups,groups);assert.equal(a.unserved,0);assert.equal(a.capacityOnly,true);
+ assert.equal(a.allocation.reduce((sum,x)=>sum+x.groups*x.studentsPerGroup,0),n);
+ assert.equal(a.allocation.reduce((sum,x)=>sum+x.groups,0),groups);
+ assert.ok(a.allocation.every(x=>x.studentsPerGroup<=x.capacity&&x.capacity<=55));assert.ok(a.allocation.length<=2);
+}
+assert.deepEqual(preview(70,[30,45,55]).allocation,[{studentsPerGroup:35,groups:2,capacity:45,roomClass:"medium"}]);
+assert.equal(preview(61,[29,40]).groups,2);assert.equal(preview(60,[29]).groups,3);
+assert.equal(preview(31,[null,0,56]).groups,null);assert.equal(preview(31,[]).unserved,31);
+assert.equal(preview(0,[]).groups,0);assert.throws(()=>preview(-1,[30]));assert.throws(()=>preview(1.5,[30]));assert.throws(()=>preview(1000001,[30]));
+console.log("Capacity-only demand estimates, room classes and semester code contracts passed.");
