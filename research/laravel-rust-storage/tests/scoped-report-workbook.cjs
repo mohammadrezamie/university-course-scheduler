@@ -25,7 +25,19 @@ function verifyBrandedWorkbook(bytes,expected,markCount){
  const parts=workbookEntries(bytes),model=workbookEntries(Buffer.from(expected)),sheetPath="xl/worksheets/sheet2.xml";
  const drawing=parts.get("xl/drawings/drawing1.xml"),links=parts.get("xl/drawings/_rels/drawing1.xml.rels");
  assert.ok(drawing&&links&&parts.has("xl/worksheets/_rels/sheet2.xml.rels"));
- assert.equal([...drawing.matchAll(/<xdr:oneCellAnchor>/g)].length,markCount);
+ const anchors=[...drawing.matchAll(/<xdr:oneCellAnchor>([\s\S]*?)<\/xdr:oneCellAnchor>/g)].map(m=>m[1]);
+ assert.equal(anchors.length,markCount);
+ const names=["واحدچی","aidarc","azad-university","science-research-branch","takin","takinpro","takintech"];
+ assert.deepEqual(anchors.map(a=>a.match(/<xdr:cNvPr id="\d+" name="([^"]+)"/)?.[1]),names.slice(0,markCount));
+ assert.equal(anchors[0].match(/<xdr:row>(\d+)<\/xdr:row>/)?.[1],"0","product header");
+ if(markCount===7){
+  const last=Number(model.get(sheetPath).match(/autoFilter ref="A4:M(\d+)"/)?.[1]);assert.ok(Number.isSafeInteger(last)&&last>=4);
+  for(const [i,a] of anchors.slice(1).entries()){
+   assert.equal(Number(a.match(/<xdr:row>(\d+)<\/xdr:row>/)?.[1]),last,"partner footer row");
+   assert.equal(Number(a.match(/<xdr:col>(\d+)<\/xdr:col>/)?.[1]),2*i,"ordered partner columns");
+  }
+ }
+ for(const [i,a] of anchors.entries())assert.ok(a.includes('r:embed="rId'+(i+1)+'"')&&links.includes('Id="rId'+(i+1)+'"')&&links.includes('Target="../media/mark-'+(i+1)+'.png"'));
  assert.equal([...links.matchAll(/Target="\.\.\/media\/mark-\d+\.png"/g)].length,markCount);
  assert.equal([...parts.keys()].filter(k=>k.startsWith("xl/media/")).length,markCount);
  for(let i=1;i<=markCount;i++)assert.ok(parts.has("xl/media/mark-"+i+".png"));

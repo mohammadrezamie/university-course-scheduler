@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Integrated professional report qualification
+
+- [x] Exact predecessor #172 native/browser/combined/optimized/docs/visual qualification (five workflows) passed; #159 eight workflows passed separately.
+- [ ] Run successor integrated dense print and actual branded XLSX/PNG regression. Inspect both complete PDF artifacts and all branded output, complete private institutional Office/print review, reconcile remaining report differences only if needed. Do not treat predecessor passes as successor evidence. Keep optional 0.4.0 probe independent.
+
 ## #168 batch editor qualification
 
 - [ ] Qualify the new Persian 2–8-session editor against actual HTTPS browser and native process, including preview, cancellation, input invalidation, atomic swap, exact per-file revisions and stale/lock denial. Keep #170 green baseline and #171 optional framework probe intact. Complete automatic candidate generation and private academic acceptance separately.

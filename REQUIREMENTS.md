@@ -1,5 +1,9 @@
 # Product requirements
 
+## Integrated print and branding acceptance
+
+Preserve editable single-sheet scoped XLSX, exact print range and repeated title rows. Student output must include the unchanged canonical product header and six ordered partner marks below, with restrained export-only saturation; education PDF may include partners while education XLSX may retain only the product mark. Validate actual image identities, footer anchors and PDF embedded font, class marker geometry, page dimensions and privacy across both dense audiences. No source asset recoloring, runtime expansion, or private records in CI.
+
 ## Bounded multi-session editor
 
 An authorized manager or representative can select 2–8 unlocked draft sessions from the pinned weekly board of the chosen file, explicitly change timing, room or instructor from the current context, review before/after assignments and commitment outcome, and confirm the same frozen batch once. Every row must change. Preview and cancel write nothing; changing inputs invalidates confirmation. Verify session and per-file revision deltas; reject malformed/stale acknowledgements and never automatically apply. This editor is not an automatic global repair search.

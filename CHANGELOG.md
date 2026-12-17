@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — integrated professional reports and dense print evidence
+
+Reconciled compatible #159 brand controls and #161 dense PDF tests/job with green #172 editor. Added muted ordered partners to PDF/PNG/workbook raster output, exact header/footer validation, education PDF optional partner footer, actual branded workbook evidence and exact identity/anchor regression. Preserved existing single-sheet XLSX contracts and all combined runtime controls. Fresh integrated CI pending; no release.
+
 ## Unreleased — explicit multi-session repair editor
 
 Added scoped 2–8-session draft editor, context-pinned teacher/room/time choices, independent revision-delta validation, before/after review and confirmation invalidation, and actual browser swap regression source. Prior #170 five workflows green; successor exact CI pending. No automatic application or release.
