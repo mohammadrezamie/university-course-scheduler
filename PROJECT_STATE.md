@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Professional report PR reconciliation
+
+The remaining #159 professional-report lane was reviewed file-by-file against this full-stack candidate. Its branding assets, demo/App Script copies, browser client, UI, live profile, education renderer, scoped report client and current HTTP routes are present. The older workbook metadata-sheet/brand implementation and `verifyBrandedDownload` test were superseded by the single-sheet scoped workbook, visible student scope header, actual local PNG mark rasterization, and independent `verifyBrandedWorkbook` ZIP/drawing/relationship checks. Current combined HTTP and browser fixtures assert branded education/student XLSX, weekly/mobile PNG and both PDFs. Restored the one owner export-brand clarification to `docs/BRAND_DESIGN.md`. #159 may close as superseded only; no delivery issue or release acceptance.
+
+
 ## Apps Script generated bundle parity
 
 After synchronizing `examples/pilot-demo.html`, exact `d039041729791c4241bfaf4c82785e9bd68b00b5` CI confirmed the complete npm test suite passed on both Node 22.24 and 26.15, `build:demo` passed its clean-tree check, but `build:apps-script` produced a byte-level mismatch in `deployment/Code.gs` at the embedded student SVG header. Updated the checked-in Apps Script bundle to the same scope-header expression emitted from `src/export-files.js`. A fresh exact-head CI run is required to confirm both generated bundles remain clean. No deployment was performed.

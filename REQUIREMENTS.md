@@ -1,5 +1,10 @@
 # Product requirements
 
+## Student and education export-brand requirements
+
+Honor the full owner clarification in [BRAND_DESIGN.md](BRAND_DESIGN.md): students receive XLSX, PNG and PDF with the exact product mark above and all six partner marks below, including dense/mobile/print; education receives editable single-sheet XLSX and directly downloadable PDF from the same authorized snapshot, with product mark mandatory and six partner marks optional only when clarity is preserved. Export-only partner treatment must preserve assets and rights.
+
+
 ## Generated output parity
 
 The committed demo and Apps Script artifacts must exactly match their respective build generators. Student academic scope must be present in the source SVG renderer and every checked-in generated copy (`examples/pilot-demo.html`, `deployment/Code.gs`). CI runs both generators and requires a clean diff. Do not publish a candidate with stale generated output.

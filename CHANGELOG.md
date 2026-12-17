@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — professional report and brand requirement reconciliation
+
+Restore the owner-directed student/education export-brand requirement and document why the older #159 workbook/test implementation is superseded by the current single-sheet, visible-scope and independently verified branded export path.
+
+
 ## Unreleased — generated output parity
 
 Synchronize the checked-in pilot demo and Apps Script bundles with the student SVG academic-scope header. Previous Node 22/26 tests and demo build passed; rerun Apps Script bundle parity and full candidate CI.

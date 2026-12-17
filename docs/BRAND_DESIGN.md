@@ -1,5 +1,8 @@
 # Vahedchi Version 1 visual direction
 
+**VC-019 owner export-brand requirement (2026-12-17):** Student XLSX, PNG and PDF are mandatory. Every student format must show the exact Vahedchi product mark at the top and all six partner marks at the bottom, including dense, mobile and printed variants. Education requires an editable single-sheet XLSX and directly downloadable print-ready PDF from the same authorized snapshot; the product mark at the top is mandatory, while six subordinate footer marks are optional only when they preserve the official form's clarity. Export-only partner-logo color treatment may be harmonized or desaturated, but must preserve shape, proportions, contrast, original assets and third-party rights. Never recolor or alter the canonical Vahedchi product mark or website assets. PNG rendering uses a reversible export-only 38% saturation treatment and validates all seven decoded marks in order. Keep this requirement distinct from runtime branding and owner visual acceptance.
+
+
 ## Product positioning — VC-020
 
 Canonical product slogan: **واحدچی؛ دستیار هوشمند مدیر گروه** (The intelligent assistant for academic department managers). Use on the public landing and README. It is product positioning, not a claim that every required intelligent workflow has been qualified. Preserve the existing brand identity, prototype warning and all partner assets.

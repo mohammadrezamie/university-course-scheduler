@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## Release blockers — report and branding reconciliation
+
+- [x] Reconcile #159 report, branding and browser implementation with the current refactored single-sheet workbook, branded ZIP acceptance and current XLSX/PNG/PDF routes; restore the owner clarification in `docs/BRAND_DESIGN.md`. #159 is superseded as a review lane, not an issue-acceptance signal.
+- [ ] Exact latest-head report/brand/renderer CI and independent visual review must pass before release. Host/recovery and academic acceptance remain separate.
+
+
 ## Release blockers — generated output parity
 
 - [x] Synchronize `examples/pilot-demo.html` and `deployment/Code.gs` with the academic-scope student SVG header emitted by `src/export-files.js`; exact prior `npm test` passed on Node 22/26 and demo build parity passed.
