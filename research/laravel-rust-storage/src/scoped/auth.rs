@@ -6,6 +6,11 @@ use laravel::hash;
 // Wait outside database transactions; the server already bounds concurrent connections.
 static PASSWORD_WORK:tokio::sync::Semaphore=tokio::sync::Semaphore::const_new(4);
 const MAX_ACCOUNT_SESSIONS:i64=8;
+// Share the password-work ceiling with authenticated administrator resets.
+pub(super) async fn reset_hash(secret:&str)->laravel::Result<String>{
+ let _permit=PASSWORD_WORK.acquire().await.expect("password work semaphore remains open");
+ Ok(hash::make(secret).await?.as_str().to_owned())
+}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
 struct Login{username:String,secret:String}

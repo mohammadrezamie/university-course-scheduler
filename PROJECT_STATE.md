@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## Pending parallel account-reset writer isolation — #105 / #116
+
+Parallel #105/#116 review increment: administrator password reset now performs bounded bcrypt outside the single SQLite writer, after a read-only authorization/generation preflight and before repeating all checks inside the atomic writer. Existing reset/rollback/session invalidation coverage retained; added protected-root and stale-generation reset refusal assertions. Source-level review only; exact hosted checks and integration remain pending. No production authorization or issue closure.
+
 ## Verified combined TLS journey and integrated candidate evidence — #105 / #111 / #112 / #116 / #118
 
 Exact successor `631637495733c27bf026be9ecc8207a42da75a10` passed both push workflows: [combined TLS qualification](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49912696605) and [pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49912696619). Independently downloaded and rehashed evidence ZIP 17052795861 (SHA-256 `2c89e0b1d597c306a807249a424523c037781a3610101cf94ade5652fc0dde7f`), checked all 14 members/CRCs and exact JSON commit. Real transferred renderer/native debug binary through verified HTTPS: 13 direct health/denial probes, eight TLS probes, authenticated report journeys, exact education XLSX, student XLSX/privacy, weekly PNG, seven mobile PNG entries, seven attachment denials, graceful stop. Renderer archive remains `2ae851b0a04960e55a53088a7ab4385b6dd614b3bc91a4f23c3820ca57755d74`; debug binary `6a6e3ddf85deb5fa4c047f0092440f3b2fb56b75338ffea5d854ce1b9529b20c`. No TLS verification bypass or public ingress.
