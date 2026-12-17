@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#189 runtime follow-up:** exact `92192a9` failed receiver acceptance (50165980892) and combined renderer startup (50165980614); independent receiver and renderer still expected the old 28-file payload. Corrected both to the exact 29-file runtime allowlist; fresh qualification pending. No weakened checks or production activation.
+
 **V1 regression:** qualify blank and partial exam metadata across existing outputs, including historical first edition with blank date/time, then later entry and immutable restore. Resolve #189 runtime-only inventory failure (required comparison dependency raises exact payload count to 29). **Post-V1 backlog, explicitly owner-deferred only:** [#190](https://github.com/mohammadrezamie/university-course-scheduler/issues/190) course-level exams, scoped exceptions, separate exam schedule; [#191](https://github.com/mohammadrezamie/university-course-scheduler/issues/191) optional building/room number and separate location schedule. Neither is a new V1 gate; all prior mandatory V1 scope remains.
 
 **#183 historical artifacts successor:** comparison preview and historical XLSX/PDF/PNG download source integrated, runtime dependency inventory and real HTTPS/backup test source updated. Verify exact CI (including package and recovery), actual artifact visual quality, compare UX and privacy. Still implement official finalization, active-round policy, rollback, change tags/removal notices in all five exports, dense retained history; no scope deferral.
