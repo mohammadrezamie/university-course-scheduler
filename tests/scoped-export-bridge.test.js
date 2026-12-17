@@ -96,3 +96,21 @@ assert.ok(sheet.includes("<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rوا
  assert.match(sheet,/ردیف‌های اکسل/);
  assert.doesNotMatch(sheet,/<f(?:\s|>)/);
 }
+
+// Student XLSX uses the same safe projection, with day-group styling, wrapped
+// editable cells, explicit print range and repeatable headings.
+{
+ const multi=structuredClone(student);
+ const next=structuredClone(multi.offerings[0]);next.id+="day2";next.sessions[0].id+="day2";next.sessions[0].day=1;multi.offerings.push(next);
+ const parts=bridge.studentFiles(multi).workbookParts(),xml=parts.get("xl/worksheets/sheet2.xml"),book=parts.get("xl/workbook.xml");
+ assert.match(xml,/r="A2" s="3"/);assert.match(xml,/r="A3" s="4"/);
+ assert.match(xml,/rightToLeft="1" showGridLines="0"/);
+ assert.match(xml,/paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/);
+ assert.match(book,/_xlnm.Print_Titles" localSheetId="1"/);
+ assert.match(book,/\$A\$1:\$M\$3/);
+ assert.match(parts.get("xl/styles.xml"),/wrapText="1" readingOrder="2"/);
+ assert.match(parts.get("xl/worksheets/sheet1.xml"),/رشته \/ مقطع \/ گرایش/);
+ assert.doesNotMatch(xml,/<f(?:\s|>)/);
+ const empty=bridge.studentFiles({...student,offerings:[],externalDeliveries:[]}).workbookParts();
+ assert.match(empty.get("xl/workbook.xml"),/\$A\$1:\$M\$1/);
+}

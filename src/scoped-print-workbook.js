@@ -92,4 +92,29 @@ function scopedPrintWorkbook(meta,rows,widths,name){
  parts.set("xl/workbook.xml",parts.get("xl/workbook.xml").replace(/<sheet name="مشخصات" sheetId="1" r:id="rId1"\/>/,"").replace('sheetId="2"','sheetId="1"').replace("</sheets>","</sheets><definedNames><definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">"+x(quoted+"!$A$1:$O$"+last)+"</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">"+x(quoted+"!$1:$7")+"</definedName></definedNames>"));
  return {workbookParts:()=>new Map(parts),xlsx:()=>zip(parts)};
 }
-module.exports={scopedPrintWorkbook,zipScopedParts:zip};
+// Enhance only the authenticated student workbook, without changing the
+// portable legacy export or the student-safe row projection.
+function scopedStudentWorkbook(workbook,model){
+ const parts=workbook.workbookParts(),days=model.days.flatMap((d,i)=>d.classes.map(()=>i));
+ let seen=0;
+ const name="xl/worksheets/sheet2.xml";
+ let sheet=parts.get(name).replace(/<row r="(\d+)">([\s\S]*?)<\/row>/g,(all,n,cells)=>{
+  if(n==="1")return '<row r="1" ht="32" customHeight="1">'+cells+'</row>';
+  if(Number(n)!==seen+2||seen>=days.length)throw Error("Invalid student workbook rows");
+  const style=days[seen++]%2===0?3:4;
+  return '<row r="'+n+'">'+cells.replace(/<c r="([A-M]\d+)"/g,'<c r="$1" s="'+style+'"')+'</row>';
+ });
+ if(seen!==days.length)throw Error("Incomplete student workbook");
+ sheet=sheet.replace('<sheetViews>','<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews>')
+ .replace('rightToLeft="1"','rightToLeft="1" showGridLines="0"')
+ .replace('</sheetViews>','</sheetViews><sheetFormatPr defaultRowHeight="25"/>')
+ .replace('</worksheet>','<printOptions horizontalCentered="1"/><pageMargins left="0.22" right="0.22" top="0.35" bottom="0.35" header="0.12" footer="0.12"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — برنامه دانشجویان</oddFooter></headerFooter></worksheet>');
+ parts.set(name,sheet);
+ const metaName="xl/worksheets/sheet1.xml";
+ parts.set(metaName,parts.get(metaName).replace('</sheetData>',row(["رشته / مقطع / گرایش",model.scope||""],6,3,height(["رشته / مقطع / گرایش",model.scope||""],[25,70]))+'</sheetData>').replace('A1:B5','A1:B6'));
+ parts.set("xl/styles.xml",styles());
+ const sheetRef=x("'کلاس‌ها'!");
+ parts.set("xl/workbook.xml",parts.get("xl/workbook.xml").replace("</sheets>","</sheets><definedNames><definedName name=\"_xlnm.Print_Area\" localSheetId=\"1\">"+sheetRef+"$A$1:$M$"+(days.length+1)+"</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"1\">"+sheetRef+"$1:$1</definedName></definedNames>"));
+ return {...workbook,workbookParts:()=>new Map(parts),xlsx:()=>zip(parts)};
+}
+module.exports={scopedPrintWorkbook,scopedStudentWorkbook,zipScopedParts:zip};

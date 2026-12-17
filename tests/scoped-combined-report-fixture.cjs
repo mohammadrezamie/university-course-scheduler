@@ -88,7 +88,7 @@ module.exports=async function combinedReports({backend,gateway,candidate,secret,
   const y=await download(student,{...stamp(),format:"xlsx"});
   assert.equal(y.headers["content-type"],x.headers["content-type"]);
   const studentParts=parts(y.bytes);
-  assert.ok(studentParts.has("xl/workbook.xml"));
+  assert.ok(studentParts.has("xl/workbook.xml"));assert.deepEqual(y.bytes,Buffer.from(bridge.studentFiles(st).xlsx()));
   for(const [name,bytes] of studentParts)if(name.endsWith(".xml"))assert.ok(!bytes.includes(Buffer.from("ADMIN_NOTES")));
   const weekly=await download(student,{...stamp(),format:"weekly"});
   assert.equal(weekly.headers["content-type"],"image/png");

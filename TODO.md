@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## VC-019 — styled student workbook implementation
+
+VC-019 student workbook increment (#153): scoped student XLSX retains the exact student-safe row projection and adds Persian RTL wrapped styles, alternating weekday colors, visible borders, hidden grid lines, A4 landscape print settings, repeatable headings, page numbering and scope metadata. Added day-color, empty workbook, print settings and exact authenticated download parity assertions. Legacy exports remain unchanged. Exact-head tests pending; physical Excel/print review, embedded marks, PDF and dense-layout acceptance remain open. No issue closure or production changes.
+
 ## VC-019 — single-sheet education report implementation
 
 VC-019 report increment (#152): the scoped education XLSX now emits one editable RTL worksheet. The existing official 15-column print area, grouped headers, page titles, signature and draft status are retained; all supplementary review metadata is on the same sheet below the print area. Removed the unused worksheet, its relationship and content-type entry; corrected zero-based print defined-name scope. Added package and authenticated-download regression assertions. Base `76ba0b5da56f39aa4fc5b99672de2591f17c9999` (#155); frozen #143/#155 unchanged. Exact-head tests and private Excel/print review pending. Product mark embedding, direct PDF, student output polish and live release acceptance remain open. No issue closure or production changes.
