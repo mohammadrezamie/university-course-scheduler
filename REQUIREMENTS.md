@@ -1,5 +1,7 @@
 # Product requirements
 
+**#168 durable portfolio acceptance:** Structural persisted portfolio and category validation is required at startup/recovery. Do not confuse incomplete academic assignments with corruption; preserve confirmed intent and quota metadata exactly across backup/restore, including advisory semantics and revision.
+
 **#168 quality acceptance:** Never interpret a preferred count as mandatory; manager may independently mark overall course/group ranges as advisory, without weakening confirmed category quotas or institutional hard limits. Preserve existing hard defaults. Report disjoint category and provable commitment/group contradictions without claiming a complete feasibility proof.
 
 **#118 manual first-install inventory:** Stream an off-host, dependency-free read-only check before staging; report only fixed gate booleans, reject unknown observations and existing roots/units. It is not an approval, a capacity benchmark or a live receiver.

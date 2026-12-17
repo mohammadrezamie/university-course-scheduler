@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — teaching portfolio recovery safety
+
+- Validate persisted quota structure, explicit scoped identities and category metadata at startup/recovery; extend encrypted backup/restore regression source with authenticated portfolio creation/read, exact revisions and legitimate deficits. No live-data or release claim.
+
 ## Unreleased — flexible portfolio quality completion
 
 - Independent overall course/group advisory flags, conservative contradiction diagnostics and synthetic two-of-three/eight-course regression source. No fresh CI or release claim.

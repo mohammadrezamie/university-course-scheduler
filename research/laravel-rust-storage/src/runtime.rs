@@ -94,6 +94,7 @@ pub(super) async fn schema(conn:&db::Connection)->laravel::Result<()> {
 // Common relational checks; the caller must independently check the storage
 // domain, exact schema and authorization before entering this transaction.
 pub(crate) async fn check_domain_invariants(tx:&mut db::Transaction<'_>)->laravel::Result<()> {
+  crate::scoped::validate_persisted_choices(tx).await?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND m.active=1").scalar::<i64>().await?==Some(1),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts WHERE role='root'").scalar::<i64>().await?==Some(1),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM members m LEFT JOIN auth_accounts a ON m.id=a.id WHERE a.id IS NULL").scalar::<i64>().await?==Some(0),409)?;

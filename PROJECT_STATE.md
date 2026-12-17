@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**#168 recovery qualification:** Startup/recovery domain validation now rejects structurally malformed persisted portfolio bounds, missing context member identities and malformed/unknown course category metadata while allowing legitimate unmet drafts. Extended encrypted stopped-store recovery test source creates a real authorized portfolio and verifies limits/revision, category and deficit after restoration. Prior #180 CI kept stable; successor fresh CI required. No production data.
+
 **#168 quality completion increment:** Independent advisory/hard global title and physical-group bounds, backward-compatible default hard; explicit disjoint-category and conservative per-course commitment group lower-bound diagnostics; regression source for two-of-three Wednesday choice, advisory global bounds and eight-title composite portfolio. Kept #180 head frozen; changes are on successor #181 for fresh exact CI. No release claim.
 
 **#118 read-only operator handoff:** New standalone live first-install inventory source for fixed paths, reserved ports, unit absence, host architecture and conservative available-memory/disk/inode checks. No dependencies installed, no secrets or raw host inventory emitted, no activation permission. Separate fixture CI; no host operation or qualification claim.

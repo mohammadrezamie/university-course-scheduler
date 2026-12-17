@@ -7,6 +7,7 @@ mod components;
 mod teaching;
 mod commitments;
 mod choices;
+pub(crate) async fn validate_persisted_choices(tx:&mut db::Transaction<'_>)->laravel::Result<()>{choices::validate_persisted(tx).await}
 mod policy;
 mod optimizer;
 mod lifecycle;

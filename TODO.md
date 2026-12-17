@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#168 recovery follow-up:** Added startup integrity guard and authenticated encrypted round-trip fixture for fractional classified course, flexible advisory range and hard lab quota; malformed bounds refusal. Verify actual exact-head Rust/HTTP/storage CI and independent real host recovery; no closure.
+
 **#168 quality tests:** Added two-of-three actual beam regression and eight-title composite workload regression, global advisory checks and additional provable contradiction warnings. Exact successor CI, full HTTP/browser, private academic and deployment acceptance remain required.
 
 **#118 next operator checkpoint:** Read-only live host inventory source and fixture workflow authored separately from in-flight portfolio qualification. Actual authorized host inventory, independent evidence, runtime-only package staging, recovery and ingress remain pending.

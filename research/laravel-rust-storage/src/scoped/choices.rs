@@ -142,6 +142,25 @@ pub(super) async fn load(tx:&mut db::Transaction<'_>,space:&str,term:&str,contex
  }
  Ok(out)
 }
+// Structural validation is distinct from academic feasibility: an intentionally
+// unmet hard requirement is a valid persisted draft and must survive recovery.
+pub(super) async fn validate_persisted(tx:&mut db::Transaction<'_>)->laravel::Result<()>{
+ let rows=tx.query("SELECT limits FROM scoped_teaching_choices").select().await?;
+ for row in rows{
+  let parsed=serde_json::from_str::<Limits>(&row.try_get::<String>("limits")?);
+  laravel::abort_unless(parsed.is_ok_and(|l|l.valid()),409)?;
+ }
+ // Explicit identities must still belong to this context, even if eligibility
+ // has since been withdrawn. Do not treat an unavailable course as corruption.
+ laravel::abort_unless(tx.query("SELECT 1 FROM scoped_teaching_choices t,json_each(t.limits,'$.quotas') q,json_each(q.value,'$.selector.members') m WHERE NOT EXISTS(SELECT 1 FROM scoped_courses c JOIN scoped_context_files f ON f.space=c.space AND f.term=c.term AND f.file=c.file WHERE c.space=t.space AND c.term=t.term AND f.context=t.context AND c.file=json_extract(m.value,'$[0]') AND c.id=json_extract(m.value,'$[1]')) LIMIT 1").select_one().await?.is_none(),409)?;
+ let rows=tx.query("SELECT json_extract(metadata,'$.teachingCategories') AS categories FROM scoped_course_meta WHERE json_type(metadata,'$.teachingCategories') IS NOT NULL").select().await?;
+ for row in rows{
+  let raw:Option<String>=row.try_get("categories")?;
+  let valid=raw.as_deref().and_then(|v|serde_json::from_str::<Vec<String>>(v).ok()).is_some_and(|cats|cats.len()<=7&&cats.iter().all(|c|category_valid(c))&&cats.iter().collect::<BTreeSet<_>>().len()==cats.len());
+  laravel::abort_unless(valid,409)?;
+ }
+ Ok(())
+}
 pub(super) async fn read(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:Read=request.parse()?;let conn=db::default_connection()?;
  let value=conn.transaction(async |tx|{
