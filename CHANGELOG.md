@@ -1,5 +1,10 @@
 # Changelog
 
+## Root-only receiver CI interpreter correction
+
+Fix the root-only receiver test to invoke the interpreter selected by `actions/setup-python` rather than `sudo`'s reset system PATH. Remove the bundle builder's Python 3.11-only `hashlib.file_digest` dependency in favor of bounded streaming SHA-256, keeping the helper compatible with Ubuntu 22.04's Python 3.10. No runtime or server change; exact-head CI rerun pending.
+
+
 ## Deterministic runtime-only transfer bundle
 
 Add an off-host deterministic USTAR/GZIP builder for a previously verified private runtime projection. The builder revalidates the canonical receipt, source archive and commit identities, hashes every file while streaming, rejects source changes, symlinks, extra/missing files and wrong modes, and writes an exclusive mode-0600 bundle under a private mode-0700 parent. The archive contains only the runtime allowlist, receipt and required directories; compressed size is capped at 160 MiB.

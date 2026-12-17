@@ -136,7 +136,10 @@ def pack_runtime_bundle(root, commit, source_archive_sha256, receipt_sha256, des
         with pending.open("rb") as stream:
             bundle_size = os.fstat(stream.fileno()).st_size
             require(0 < bundle_size <= MAX_BUNDLE_BYTES, "Compressed runtime bundle exceeds limit")
-            bundle_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+            digest = hashlib.sha256()
+            while chunk := stream.read(MIB):
+                digest.update(chunk)
+            bundle_sha256 = digest.hexdigest()
         # Re-read the complete source tree after packaging; no write or mode change is performed.
         require(verify_runtime(root, receipt_sha256, source_archive_sha256, commit) == count,
                 "Runtime projection changed after packaging")

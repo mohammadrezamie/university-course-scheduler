@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Root-only receiver CI interpreter correction
+
+The first exact-head receiver job exposed that `sudo` reset PATH and selected Ubuntu's system Python instead of the configured Actions Python. The off-host bundle hash now uses a bounded chunked SHA-256 loop (Python 3.10 compatible), and the root-only receiver test invokes the absolute interpreter selected by `actions/setup-python`. This is a CI harness portability correction, not a production/runtime change. Exact-head qualification after the correction is pending.
+
+
 ## Deterministic runtime-only transfer bundle — implementation added; hosted CI pending
 
 `scripts/scoped_runtime_bundle.py` packages only the previously verified 28-file runtime projection, its receipt and required directories into a reproducible USTAR/GZIP bundle. It rechecks commit/source-archive/receipt identities, streams each source file with no-follow semantics and receipt-bound SHA-256, verifies source metadata did not change, revalidates the full projection after packaging, and creates a 0600 output exclusively in a private 0700 directory. The compressed output is bounded to 160 MiB. No docs, tests, source checkout, lockfiles or toolchains enter the transfer bundle.
