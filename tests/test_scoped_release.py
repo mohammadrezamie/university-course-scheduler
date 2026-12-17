@@ -289,6 +289,11 @@ class ReleaseInputs(unittest.TestCase):
                     for directory, _, _ in os.walk(dest):
                         os.chmod(directory, 0o700)
 
+    def test_renderer_inventory_has_bounded_headless_only_budget(self):
+        import scoped_renderer_inventory as renderer_inventory
+        self.assertEqual(renderer_inventory.MAX_BYTES, 768 * renderer_inventory.MIB)
+        self.assertEqual(renderer_inventory.MAX_FILES, 5000)
+
     def test_renderer_inventory_transfer(self):
         from scoped_renderer_inventory import manifest_bytes, verify, REQUIRED
         commit = "a" * 40

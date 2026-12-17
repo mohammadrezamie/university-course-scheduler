@@ -22,9 +22,10 @@ const workflowContracts = Object.freeze({
       "scoped-notice-candidate-evidence"]),
   }),
   ".github/workflows/scoped-renderer-runtime.yml": Object.freeze({
-    jobs: Object.freeze(["Renderer (a)", "Renderer (b)", "compare-rebuilds"]),
+    jobs: Object.freeze(["Renderer (a)", "Renderer (b)", "compare-rebuilds", "AppArmor profile"]),
     artifactBases: Object.freeze(["scoped-renderer-runtime-evidence-a",
-      "scoped-renderer-runtime-evidence-b", "scoped-renderer-rebuild-comparison"]),
+      "scoped-renderer-runtime-evidence-b", "scoped-renderer-rebuild-comparison",
+      "scoped-renderer-apparmor-profile"]),
   }),
   ".github/workflows/scoped-proxy-rehearsal.yml": Object.freeze({
     jobs: Object.freeze(["proxy"]), artifactBases: Object.freeze([]),

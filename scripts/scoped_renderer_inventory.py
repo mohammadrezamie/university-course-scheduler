@@ -15,8 +15,8 @@ from scoped_candidate_preflight import HEX, COMMIT, MIB, require, no_duplicates
 SCHEMA = "vahedchi-renderer-inventory-v1"
 NODE = "26.15.0"
 PLAYWRIGHT = "1.66.0"
-MAX_FILES = 20000
-MAX_BYTES = 1536 * MIB
+MAX_FILES = 5000
+MAX_BYTES = 768 * MIB
 MAX_MANIFEST = 8 * MIB
 REQUIRED = {"node/bin/node", "node/LICENSE", "node_modules/playwright/package.json",
             "node_modules/playwright/LICENSE", "node_modules/playwright-core/package.json",

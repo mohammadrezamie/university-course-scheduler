@@ -16,6 +16,8 @@ on:
       - 'deploy/scoped/runtime.env.example'
       - 'tests/scoped-host.test.cjs'
       - 'scripts/scoped_renderer_rehearsal.sh'
+      - 'deploy/scoped/apparmor/**'
+      - 'scripts/scoped_apparmor_profile_smoke.sh'
       - 'tests/scoped-renderer-entrypoint-process.cjs'
       - 'scripts/compare_renderer_rebuilds.py'
       - 'deploy/renderer-lock/**'
@@ -104,4 +106,26 @@ jobs:
           name: scoped-renderer-rebuild-comparison-${{ github.run_attempt }}
           path: ${{ runner.temp }}/renderer-rebuild-comparison.json
           if-no-files-found: error
+          retention-days: 7
+  apparmor-profile:
+    name: AppArmor profile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install AppArmor inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apparmor apparmor-utils
+      - name: Verify scoped Chromium user namespace permission without sysctl relaxation
+        run: bash scripts/scoped_apparmor_profile_smoke.sh "${{ runner.temp }}/apparmor-profile-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-renderer-apparmor-profile-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/apparmor-profile-evidence/
+          if-no-files-found: warn
           retention-days: 7
