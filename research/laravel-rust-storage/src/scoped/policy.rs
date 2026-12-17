@@ -36,7 +36,7 @@ struct Read{space:String,term:String,context:String,expected_revision:i64,expect
 pub(super) struct Policy{pub(super) revision:i64,config:Config,cohorts:BTreeMap<Course,BTreeMap<String,bool>>}
 #[derive(Clone)]
 pub(super) struct Fact{
- pub(super) session:String,pub(super) instructor_file:String,pub(super) offering:String,pub(super) component:String,pub(super) instructor:String,pub(super) day:i64,pub(super) start:i64,pub(super) end:i64,pub(super) credits:i64,pub(super) courses:Vec<Course>
+ pub(super) session:String,pub(super) instructor_file:String,pub(super) offering:String,pub(super) component:String,pub(super) instructor:String,pub(super) room:String,pub(super) day:i64,pub(super) start:i64,pub(super) end:i64,pub(super) credits:i64,pub(super) courses:Vec<Course>
 }
 fn valid_template(t:&Template,c:&Config)->bool{
  if !(0..=6).contains(&t.day)||t.start_minute<0||t.end_minute>1440||t.start_minute>=t.end_minute||
@@ -93,6 +93,7 @@ impl Policy{
   }
   laravel::abort_unless(result.is_some(),409)?;Ok(result.flatten())
  }
+ pub(super) fn minimum_gap(&self)->i64{self.config.generation.as_ref().map_or(0,|g|g.minimum_gap())}
  pub(super) fn threshold(&self)->Option<i64>{self.config.minimum_direct_quality.map(|v|v*1000)}
  pub(super) fn credit_cap_ok(&self,cap:Option<i64>,used:i64)->bool{cap.map_or(!self.config.require_known_credit_cap,|v|used<=v)}
  pub(super) fn conflicts(&self,a:&[Course],b:&[Course])->(bool,bool){
@@ -111,7 +112,13 @@ impl Policy{
   json!({"policyRevision":self.revision,"template":t,"teachingMinutes":t.segments.iter().map(|s|s.end_minute-s.start_minute).sum::<i64>(),"occupiedMinutes":t.end_minute-t.start_minute,"creditCapKnown":cap_known,"softCohortConflicts":soft,"syntheticOnly":true,"institutionApproved":false,"officialWorkloadChecked":false,"publicationAllowed":false})
  }
 }
-pub(super) fn overlaps(a:&Fact,b:&Fact)->bool{a.day==b.day&&a.start<b.end&&b.start<a.end}
+// One half-open interval predicate for manual, repair and automatic planning.
+pub(super) fn intervals_conflict(a:(i64,i64,i64),b:(i64,i64,i64),gap:i64)->bool{a.0==b.0&&a.1<b.2+gap&&b.1<a.2+gap}
+pub(super) fn overlaps(a:&Fact,b:&Fact)->bool{intervals_conflict((a.day,a.start,a.end),(b.day,b.start,b.end),0)}
+fn fact_gap(a:&Fact,b:&Fact,p:&Policy)->bool{
+ p.minimum_gap()>0&&!overlaps(a,b)&&intervals_conflict((a.day,a.start,a.end),(b.day,b.start,b.end),p.minimum_gap())&&
+ (a.instructor==b.instructor||a.room==b.room||a.offering==b.offering||p.conflicts(&a.courses,&b.courses).0)
+}
 pub(super) async fn load(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str)->laravel::Result<Option<Policy>>{
  let row=tx.query("SELECT revision,body FROM scoped_teaching_policies WHERE space=? AND term=? AND context=? ORDER BY revision DESC LIMIT 1").bind(space).bind(term).bind(context).select_one().await?;
  if let Some(row)=row{
@@ -209,7 +216,7 @@ pub(super) async fn links(tx:&mut db::Transaction<'_>,space:&str,term:&str,offer
  laravel::abort_unless(!out.is_empty(),409)?;Ok(out)
 }
 pub(super) async fn active(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,p:&Policy)->laravel::Result<Vec<Fact>>{
- let rows=tx.query("SELECT s.id,s.instructor_file,s.offering,s.instructor,s.day,s.start_minute,s.end_minute,e.theory100,e.practical100,e.policy_revision,json_extract(e.body,'$.template.category') AS timing_category,c.component FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id AND e.evidence_revision=(SELECT max(v.evidence_revision) FROM scoped_session_policy v WHERE v.space=s.space AND v.term=s.term AND v.context=s.context AND v.session=s.id) LEFT JOIN scoped_session_components c ON c.space=s.space AND c.term=s.term AND c.context=s.context AND c.session=s.id WHERE s.space=? AND s.term=? AND s.context=? AND s.cancelled=0 ORDER BY s.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
+ let rows=tx.query("SELECT s.id,s.instructor_file,s.offering,s.instructor,s.room,s.day,s.start_minute,s.end_minute,e.theory100,e.practical100,e.policy_revision,json_extract(e.body,'$.template.category') AS timing_category,c.component FROM scoped_draft_sessions s LEFT JOIN scoped_session_policy e ON e.space=s.space AND e.term=s.term AND e.context=s.context AND e.session=s.id AND e.evidence_revision=(SELECT max(v.evidence_revision) FROM scoped_session_policy v WHERE v.space=s.space AND v.term=s.term AND v.context=s.context AND v.session=s.id) LEFT JOIN scoped_session_components c ON c.space=s.space AND c.term=s.term AND c.context=s.context AND c.session=s.id WHERE s.space=? AND s.term=? AND s.context=? AND s.cancelled=0 ORDER BY s.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
  laravel::abort_unless(rows.len()<=1000,422)?;let mut out=Vec::new();
  for row in rows{
   let rr:Option<i64>=row.try_get("policy_revision")?;let c:Option<String>=row.try_get("component")?;
@@ -219,7 +226,7 @@ pub(super) async fn active(tx:&mut db::Transaction<'_>,space:&str,term:&str,cont
   let signature=(row.try_get::<i64>("theory100")?,row.try_get::<i64>("practical100")?);
   let category=p.timing_category(tx,space,term,&courses,signature).await?;
   laravel::abort_unless(row.try_get::<Option<String>>("timing_category")?==category&&p.template(row.try_get("day")?,row.try_get("start_minute")?,row.try_get("end_minute")?,Some(signature),category.as_deref()).is_some(),409)?;
-  out.push(Fact{session:row.try_get("id")?,instructor_file:row.try_get("instructor_file")?,offering,component,instructor:row.try_get("instructor")?,day:row.try_get("day")?,start:row.try_get("start_minute")?,end:row.try_get("end_minute")?,credits:row.try_get::<i64>("theory100")?+row.try_get::<i64>("practical100")?,courses});
+  out.push(Fact{session:row.try_get("id")?,instructor_file:row.try_get("instructor_file")?,offering,component,instructor:row.try_get("instructor")?,room:row.try_get("room")?,day:row.try_get("day")?,start:row.try_get("start_minute")?,end:row.try_get("end_minute")?,credits:row.try_get::<i64>("theory100")?+row.try_get::<i64>("practical100")?,courses});
  }
  Ok(out)
 }
@@ -258,6 +265,7 @@ pub(super) async fn review_active(tx:&mut db::Transaction<'_>,space:&str,term:&s
    if index==j{continue}
    if f.offering==b.offering&&f.component==b.component{codes.insert("duplicate-component");}
    if overlaps(f,b)&&p.conflicts(&f.courses,&b.courses).0{codes.insert("hard-cohort-overlap");}
+   if fact_gap(f,b,p){codes.insert("minimum-session-gap");}
   }
   if !codes.is_empty(){issues.push(json!({"session":f.session,"codes":codes}));}
  }
@@ -297,7 +305,7 @@ pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,r
   }
  }
  let cap=tx.query("SELECT max100 FROM scoped_instructors WHERE space=? AND term=? AND file=? AND id=?").bind(&i.space).bind(&i.term).bind(&i.instructor_file).bind(&i.instructor).select_one().await?.expect("instructor").try_get::<Option<i64>>("max100")?;
- let a=Fact{session:String::new(),instructor_file:i.instructor_file.clone(),offering:i.offering.clone(),component:component.to_owned(),instructor:i.instructor.clone(),day:i.day,start:i.start_minute,end:i.end_minute,credits:t+q,courses};
+ let a=Fact{session:String::new(),instructor_file:i.instructor_file.clone(),offering:i.offering.clone(),component:component.to_owned(),instructor:i.instructor.clone(),room:i.room.clone(),day:i.day,start:i.start_minute,end:i.end_minute,credits:t+q,courses};
  let mut base=active(tx,&i.space,&i.term,&i.context,&p).await?;
  if let Some(id)=excluding{base.retain(|f|f.session!=id);}
  laravel::abort_unless(review_active(tx,&i.space,&i.term,&p,&base).await?.is_empty(),409)?;
@@ -305,6 +313,7 @@ pub(super) async fn check_session(tx:&mut db::Transaction<'_>,i:&SessionCreate,r
  for b in &base{
   laravel::abort_unless(a.offering!=b.offering||a.component!=b.component,409)?;
   if a.instructor==b.instructor{used+=b.credits;}
+  laravel::abort_unless(!fact_gap(&a,b,&p),409)?;
   if overlaps(&a,b){let (hard,warn)=p.conflicts(&a.courses,&b.courses);laravel::abort_unless(!hard,409)?;soft+=usize::from(warn);}
  }
  laravel::abort_unless(p.credit_cap_ok(cap,used),422)?;
