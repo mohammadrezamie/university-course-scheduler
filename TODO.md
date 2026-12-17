@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## #168 automatic proposal increment
+
+- [ ] Qualify native commitment-aware ranking, exact count/fixed matching and apply refusal with actual authenticated fixtures.
+- [ ] Complete UI entry, manual edit/cancel revalidation and repair, shared group semantics and migration/backup checks. Bounded search cannot certify infeasibility.
+
 ## #168 persistence increment
 
 - [ ] Qualify additive commitment migration and scoped read/save/release regression; existing stores need reviewed upgrade/backup, not silent conversion.

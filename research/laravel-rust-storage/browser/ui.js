@@ -21,6 +21,16 @@
   const s=c.state(),p=s.preview?.proposals.find(x=>x.proposal===$("proposals").value),host=$("proposal-detail"),diag=$("proposal-technical");
   clearView(host);diag.textContent="";$("proposal-technical-box").hidden=!s.preview;if(!s.preview)$("proposal-technical-box").open=false;
   const review=proposalReviewSummary(s.preview,p);
+  if(s.preview?.commitmentsSatisfied===false){
+   const warning=document.createElement("p");warning.setAttribute("role","alert");warning.textContent="تعهدات قطعی کامل تأمین نشده‌اند؛ اعمال خودکار برنامه مجاز نیست.";
+   host.append(warning);
+   for(const c of s.preview.commitments||[]){
+    if(c.satisfied===true)continue;
+    const line=document.createElement("p"),teacher=s.details.instructors.find(x=>x.id===c.instructor)?.name||c.instructor,course=s.details.courses?.find(x=>x.id===c.course)?.name||c.course;
+    line.textContent=teacher+" — "+course+": گروه قطعی "+c.requiredGroups+"، تخصیص "+c.assignedGroups+"، کمبود "+c.remainingGroups+"، اضافه "+c.excessGroups+"؛ زمان‌های قطعی "+c.matchedFixedGroups+" از "+c.requiredFixedGroups;
+    host.append(line);
+   }
+  }
   if(s.preview)diag.textContent=JSON.stringify({selectedRank:p?.rank??null,selectedUnassigned:p?.unassignedTargets??null,bestProposalOutcomes:s.preview.bestProposalOutcomes,targets:s.preview.targets},null,2);
   if(p){
    const rows=p.assignments.map(a=>[[...s.details.offerings,...s.batchPicks].find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / ")||"گروه انتخاب‌شده",s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name||("استاد پرونده "+a.assignment.instructorFile.slice(0,8)+" · "+a.assignment.instructor.slice(0,8)),s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name||"اتاق نامشخص",days[a.assignment.slot.day]||"روز نامشخص",clock(a.assignment.slot.startMinute)+" – "+clock(a.assignment.slot.endMinute)]);

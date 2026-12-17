@@ -28,7 +28,7 @@ struct Candidate{target:usize,part:usize,instructor_file:String,instructor:Strin
 struct Occupied{offering:String,instructor:String,room:String,slot:Slot,courses:Vec<Course>,quality:Vec<Option<i64>>}
 #[derive(Clone,Default)]
 struct Node{chosen:Vec<Candidate>,soft_conflicts:i64}
-struct Search{targets:Vec<Target>,base:Vec<Occupied>,proposals:Vec<Node>,quality_enabled:bool,pruned:bool,expansions:usize,diagnostics:Vec<Value>}
+struct Search{targets:Vec<Target>,base:Vec<Occupied>,proposals:Vec<Node>,quality_enabled:bool,pruned:bool,expansions:usize,diagnostics:Vec<Value>,commitment_review:Vec<Value>}
 fn overlap(a:&Slot,b:&Slot)->bool{a.day==b.day&&a.start_minute<b.end_minute&&b.start_minute<a.end_minute}
 fn duration(s:&Slot)->i64{s.end_minute-s.start_minute}
 fn valid_slot(s:&Slot)->bool{(0..=6).contains(&s.day)&&(0..1440).contains(&s.start_minute)&&(1..=1440).contains(&s.end_minute)&&s.start_minute<s.end_minute}
@@ -126,11 +126,66 @@ fn metrics(n:&Node,targets:&[Target],base:&[Occupied],quality:bool)->[i64;5]{
 // VC-020: appointment priority applies to discretionary feasible choices, not
 // permission to violate hard constraints or replace existing sessions. Preserve
 // complete-group coverage before priority; retain comparable quality within tiers.
+// Count distinct physical offerings per instructor/course participation, not meetings.
+// An existing target shares its baseline offering key; each cloned target has its own key.
+#[derive(Clone,Deserialize)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct FixedMeeting{group:i64,day:i64,start_minute:i64,end_minute:i64}
+struct Commitment{instructor:String,course:Course,required:usize,fixed:BTreeMap<i64,BTreeSet<Slot>>}
+type GroupKey=(bool,String);
+fn augment_fixed(i:usize,edges:&[Vec<usize>],seen:&mut [bool],assigned:&mut [Option<usize>])->bool{
+ for &j in &edges[i]{
+  if seen[j]{continue}seen[j]=true;
+  let previous=assigned[j];
+  if previous.is_none_or(|k|augment_fixed(k,edges,seen,assigned)){assigned[j]=Some(i);return true}
+ }
+ false
+}
+fn commitment_counts(n:&Node,targets:&[Target],base:&[Occupied],c:&Commitment)->(usize,usize){
+ let mut groups=BTreeMap::<GroupKey,BTreeSet<Slot>>::new();
+ for b in base.iter().filter(|b|b.instructor==c.instructor&&b.courses.contains(&c.course)){
+  groups.entry((false,b.offering.clone())).or_default().insert(b.slot.clone());
+ }
+ for a in n.chosen.iter().filter(|a|a.instructor==c.instructor&&targets[a.target].parts[a.part].courses.contains(&c.course)){
+  let t=&targets[a.target];
+  let key=if t.new_group{(true,a.target.to_string())}else{(false,t.template.clone())};
+  groups.entry(key).or_default().insert(a.slot.clone());
+ }
+ // Match fixed group ordinals to distinct physical groups; a group cannot
+ // satisfy two fixed ordinals even if it happens to contain both sets of meetings.
+ let edges=c.fixed.values().map(|slots|groups.values().enumerate().filter_map(|(i,g)|slots.is_subset(g).then_some(i)).collect::<Vec<_>>()).collect::<Vec<_>>();
+ let mut assigned=vec![None;groups.len()];let mut matched=0;
+ for i in 0..edges.len(){if augment_fixed(i,&edges,&mut vec![false;groups.len()],&mut assigned){matched+=1;}}
+ (groups.len(),matched)
+}
+fn commitment_penalty(n:&Node,targets:&[Target],base:&[Occupied],commitments:&[Commitment])->(usize,usize){
+ let mut excess=0;let mut deficit=0;
+ for c in commitments{let (count,fixed)=commitment_counts(n,targets,base,c);excess+=count.saturating_sub(c.required);deficit+=c.required.saturating_sub(count)+c.fixed.len()-fixed;}
+ (excess,deficit)
+}
+fn commitment_review(n:&Node,targets:&[Target],base:&[Occupied],commitments:&[Commitment])->Vec<Value>{
+ commitments.iter().map(|c|{let (count,fixed)=commitment_counts(n,targets,base,c);
+ json!({"instructor":c.instructor,"courseFile":c.course.0,"course":c.course.1,"requiredGroups":c.required,"assignedGroups":count,"remainingGroups":c.required.saturating_sub(count),"excessGroups":count.saturating_sub(c.required),"requiredFixedGroups":c.fixed.len(),"matchedFixedGroups":fixed,"satisfied":count==c.required&&fixed==c.fixed.len()})
+ }).collect()
+}
+async fn load_commitments(tx:&mut db::Transaction<'_>,p:&Plan)->laravel::Result<Vec<Commitment>>{
+ let rows=tx.query("SELECT instructor,course_file,course,group_count,fixed_slots FROM scoped_teaching_commitments WHERE space=? AND term=? AND context=? AND group_count>0 ORDER BY instructor,course_file,course LIMIT 101").bind(&p.space).bind(&p.term).bind(&p.context).select().await?;
+ laravel::abort_unless(rows.len()<=100,422)?;
+ let mut out=Vec::new();
+ for row in rows{
+  let required:i64=row.try_get("group_count")?;let slots:Vec<FixedMeeting>=serde_json::from_str(&row.try_get::<String>("fixed_slots")?)?;
+  laravel::abort_unless((1..=100).contains(&required)&&slots.len()<=200,409)?;
+  let mut fixed=BTreeMap::<i64,BTreeSet<Slot>>::new();
+  for s in slots{let slot=Slot{day:s.day,start_minute:s.start_minute,end_minute:s.end_minute};laravel::abort_unless((1..=required).contains(&s.group)&&valid_slot(&slot)&&fixed.entry(s.group).or_default().insert(slot),409)?;}
+  out.push(Commitment{instructor:row.try_get("instructor")?,course:(row.try_get("course_file")?,row.try_get("course")?),required:required as usize,fixed});
+ }
+ Ok(out)
+}
 fn faculty_assignments(n:&Node,teachers:&BTreeMap<String,Teacher>)->usize{
  n.chosen.iter().filter(|c|teachers.get(&c.instructor).is_some_and(|t|t.faculty)).count()
 }
-fn trim(nodes:&mut Vec<Node>,targets:&[Target],base:&[Occupied],teachers:&BTreeMap<String,Teacher>,quality:bool,pruned:&mut bool){
- nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,base,quality);std::cmp::Reverse((m[0],m[1],faculty_assignments(n,teachers),-n.soft_conflicts,m[2],m[3],m[4]))});
+fn trim(nodes:&mut Vec<Node>,targets:&[Target],base:&[Occupied],teachers:&BTreeMap<String,Teacher>,quality:bool,pruned:&mut bool,commitments:&[Commitment]){
+ nodes.sort_by_cached_key(|n|{let m=metrics(n,targets,base,quality);let (excess,deficit)=commitment_penalty(n,targets,base,commitments);std::cmp::Reverse((-(excess as i64),-(deficit as i64),m[0],m[1],faculty_assignments(n,teachers),-n.soft_conflicts,m[2],m[3],m[4]))});
  if nodes.len()>WIDTH{*pruned=true;nodes.truncate(WIDTH);}
 }
 // Expose scarce courses before repeated parallel groups when quality is known.
@@ -146,9 +201,11 @@ fn target_order(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],quality:bool
  }
  order
 }
-fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<String,Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact])->(Vec<Node>,bool,usize){
+fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<String,Teacher>,base:&[Occupied],quality:bool,configured:Option<&policy::Policy>,facts:&[policy::Fact],commitments:&[Commitment])->(Vec<Node>,bool,usize){
  let mut frontier=vec![Node::default()];let mut pruned=false;let mut expansions=0;
- for index in target_order(targets,candidates,quality){
+ let mut order=target_order(targets,candidates,quality);
+ order.sort_by_key(|&i|!targets[i].courses.iter().any(|course|commitments.iter().any(|c|&c.course==course)));
+ for index in order{
   let lists=&candidates[index];
   // Preserve skip alternatives, but admit only complete bundles from this target.
   let mut partial=frontier.clone();
@@ -172,11 +229,11 @@ fn beam(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teachers:&BTreeMap<S
      }
     }
    }
-   trim(&mut next,targets,base,teachers,quality,&mut pruned);
+   trim(&mut next,targets,base,teachers,quality,&mut pruned,commitments);
    partial=next;
    if partial.is_empty(){break}
   }
-  frontier.extend(partial);trim(&mut frontier,targets,base,teachers,quality,&mut pruned);
+  frontier.extend(partial);trim(&mut frontier,targets,base,teachers,quality,&mut pruned,commitments);
  }
  frontier.retain(|n|!n.chosen.is_empty());frontier.truncate(3);
  (frontier,pruned,expansions)
@@ -388,11 +445,17 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
    "unknownRoomCapacity":room_count-rooms.len(),"unknownTimeLimit":rule_count-teachers.len(),
    "resourceBooking":false,"publicationAllowed":false});
   return Ok(Search{targets,base,proposals:Vec::new(),quality_enabled:false,pruned:false,
-   expansions:0,diagnostics:vec![result]});
+   expansions:0,diagnostics:vec![result],commitment_review:Vec::new()});
  }
  quality_enabled&=quality_relevant;
- let (proposals,pruned,expansions)=beam(&targets,&candidates,&teachers,&base,quality_enabled,configured.as_ref(),&facts);
- Ok(Search{targets,base,proposals,quality_enabled,pruned,expansions,diagnostics})
+ let commitments=load_commitments(tx,p).await?;
+ let (mut proposals,pruned,expansions)=beam(&targets,&candidates,&teachers,&base,quality_enabled,configured.as_ref(),&facts,&commitments);
+ let empty=Node::default();
+ let review=commitment_review(proposals.first().unwrap_or(&empty),&targets,&base,&commitments);
+ // An unsatisfied commitment never becomes an applicable automatic proposal.
+ // Bounded search failure is not proof of mathematical infeasibility.
+ proposals.retain(|n|commitment_penalty(n,&targets,&base,&commitments)==(0,0));
+ Ok(Search{targets,base,proposals,quality_enabled,pruned,expansions,diagnostics,commitment_review:review})
 }
 fn proposal_value(p:&Plan,s:&Search,n:&Node)->laravel::Result<Value>{
  let assigned=n.chosen.iter().map(|c|json!({"template":s.targets[c.target].template,"newGroup":s.targets[c.target].new_group,"sourceComponent":s.targets[c.target].parts[c.part].source,"coveragePending":s.targets[c.target].coverage_pending,"componentCount":s.targets[c.target].component_count,"componentPlanStatus":if s.targets[c.target].component_count==0{"missing"}else{"pending"},"institutionApproved":false,"assignment":c})).collect::<Vec<_>>();
@@ -412,7 +475,7 @@ pub(super) async fn preview(request:Request)->laravel::Result<Response>{
    let reason=if assigned{"scheduled-in-best-proposal"}else if d["reason"].is_string(){d["reason"].as_str().expect("reason")}else if best.is_some_and(|n|!clone_budget_available(i,n,&s.targets)){"demand-reserved-by-best-proposal"}else if s.pruned{"not-selected-bounded-search"}else{"not-selected-joint-constraints"};
    json!({"target":i,"assigned":assigned,"reason":reason})
   }).collect::<Vec<_>>();
-  Ok(json!({"bestProposalOutcomes":outcomes,"diagnosticCountsAreStageLocal":true,"revision":p.expected_revision,"proposals":proposals,"targets":s.diagnostics,"qualityRankingEnabled":s.quality_enabled,"searchPruned":s.pruned,"expansions":s.expansions,"publicationAllowed":false,"syntheticOnly":true}))
+  Ok(json!({"commitments":s.commitment_review,"commitmentsSatisfied":s.commitment_review.iter().all(|c|c["satisfied"]==true),"commitmentSearchStatus":if s.commitment_review.iter().all(|c|c["satisfied"]==true){"satisfied"}else if s.pruned{"not-satisfied-bounded-search"}else{"not-satisfied-in-selected-targets"},"bestProposalOutcomes":outcomes,"diagnosticCountsAreStageLocal":true,"revision":p.expected_revision,"proposals":proposals,"targets":s.diagnostics,"qualityRankingEnabled":s.quality_enabled,"searchPruned":s.pruned,"expansions":s.expansions,"publicationAllowed":false,"syntheticOnly":true}))
  }).await?;Ok(reply(v))
 }
 pub(super) async fn apply(request:Request)->laravel::Result<Response>{
@@ -717,7 +780,7 @@ fn quality_search_reserves_strong_teacher_for_scarce_course(){
    candidates.push(vec![list]);
   }
   assert_eq!(targets[target_order(&targets,&candidates,true)[0]].courses,vec![b.clone()]);
-  let (proposals,_,expansions)=beam(&targets,&candidates,&teachers,&base,true,None,&[]);
+  let (proposals,_,expansions)=beam(&targets,&candidates,&teachers,&base,true,None,&[],&[]);
   assert!(expansions<=MAX_EXPANSIONS);
   assert_eq!(metrics(&proposals[0],&targets,&base,true),[5,1_000_000,46_800,50_000,-19_200]);
  }
@@ -825,11 +888,26 @@ fn discretionary_appointment_priority_preserves_quality_and_hard_constraints(){
   teachers.insert(id.to_owned(),Teacher{file:"f".into(),id:id.into(),faculty,eligible:[course.clone()].into_iter().collect(),windows:vec![(0,480,530)],cap:50,credit_cap:None,direct:BTreeMap::new(),overall:None});
   choices.push(Candidate{target:0,part:0,instructor_file:"f".into(),instructor:id.into(),room:"room".into(),slot:slot.clone(),quality:vec![Some(score)],estimated:vec![false],policy_timing:None});
  }
- let pick=|options:Vec<Candidate>,pool:&BTreeMap<String,Teacher>,quality|beam(&targets,&[vec![options]],pool,&[],quality,None,&[]).0[0].chosen[0].instructor.clone();
+ let pick=|options:Vec<Candidate>,pool:&BTreeMap<String,Teacher>,quality|beam(&targets,&[vec![options]],pool,&[],quality,None,&[],&[]).0[0].chosen[0].instructor.clone();
  assert_eq!(pick(choices.clone(),&teachers,true),"faculty90");
  assert_eq!(pick(vec![choices[0].clone(),choices[2].clone()],&teachers,true),"faculty75");
  assert_eq!(pick(choices[2..].to_vec(),&teachers,true),"visiting95");
  assert_eq!(pick(vec![choices[0].clone(),choices[2].clone()],&teachers,false),"faculty75");
  teachers.get_mut("faculty75").unwrap().cap=0;teachers.get_mut("faculty90").unwrap().cap=0;
  assert_eq!(pick(choices,&teachers,true),"visiting95");
+}
+
+#[cfg(test)]
+#[test]
+fn exact_commitments_count_physical_groups_and_distinct_fixed_ordinals(){
+ let course:Course=("f".into(),"c".into());let slot=|start|Slot{day:0,start_minute:start,end_minute:start+30};
+ let fixed=[(1,[slot(480)].into_iter().collect()),(2,[slot(540)].into_iter().collect())].into_iter().collect();
+ let c=Commitment{instructor:"teacher".into(),course:course.clone(),required:3,fixed};
+ let row=|offering:&str,start|Occupied{offering:offering.into(),instructor:"teacher".into(),room:"room".into(),slot:slot(start),courses:vec![course.clone()],quality:vec![None]};
+ let n=Node::default();
+ let base=vec![row("one",480),row("one",540),row("two",600)];
+ assert_eq!(commitment_counts(&n,&[],&base,&c),(2,1));
+ let base=vec![row("one",480),row("two",540),row("three",600),row("three",660)];
+ assert_eq!(commitment_counts(&n,&[],&base,&c),(3,2));
+ assert_eq!(commitment_penalty(&n,&[],&base,&[c]),(0,0));
 }

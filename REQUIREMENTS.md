@@ -1,5 +1,9 @@
 # Product requirements
 
+## Automatic commitment gate
+
+Automatic proposals must not be applicable when recorded counts or fixed group meetings remain unsatisfied; preview reports required/assigned/remaining/excess and fixed matching. Current candidate counts physical offering participation once per instructor/course, pending approval for split/multi-component cases. Manual changes and full editor remain outstanding.
+
 ## VC-020 commitment persistence
 
 Exact counts and optional fixed meetings must remain separate from ordinary teacher rules; explicit release retains history. Candidate API validates scoped access and revisions and reports solverEnforced=false until solver/editor integration. Product slogan identifies an intelligent assistant for academic department managers; no claim of completed V1.

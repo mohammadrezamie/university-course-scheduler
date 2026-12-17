@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — automatic teaching commitment gate
+
+Native preview prioritizes commitment deficits and excludes unsatisfied automatic proposals, reports physical group and fixed-time counts, and adds a browser warning and synthetic matching test. Exact CI and full manual/editor acceptance pending.
+
 ## Unreleased — teaching commitment records
 
 Added additive native storage and scoped revisioned read/save/release endpoints, fixed slot validation and audit, test source for persistence and denial. Updated product slogan and documentation index. Solver/UI and upgrade/recovery acceptance remain pending; no live data changes.

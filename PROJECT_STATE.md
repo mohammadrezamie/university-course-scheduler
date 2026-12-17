@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-020 automatic proposal commitment gate
+
+Native preview ranks exact commitment deficits before discretionary coverage/faculty/quality, counts distinct instructor/course physical offering participation, matches fixed ordinals injectively to groups and excludes unsatisfied alternatives from automatic apply (recomputed under existing revision transaction). Preview returns explicit remaining/excess/fixed counts and browser warning. Bounded search and selected-target restrictions are reported, not proof of infeasibility. Multi-component/shared participation semantics require academic acceptance; manual write revalidation, UI entry, end-to-end/upgrade qualification pending. Exact CI pending.
+
 ## VC-020 persistence and product positioning — #168
 
 Canonical slogan: intelligent assistant for academic department managers. README/landing/brand and contract index updated. Added distinct scoped commitment storage migration and authenticated read/save/release API with revision/audit/eligibility/fixed-window validation; source tests cover exact counts, stale/foreign denial, restart and release. Solver enforcement, UI, upgrade/backup qualification and continuous repair remain pending. Exact CI pending; no server or actual database action.
