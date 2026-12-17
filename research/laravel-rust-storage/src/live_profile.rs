@@ -744,6 +744,182 @@ pub async fn serve_live(dir:&Path,scope:MatchedScope,port:u16)->laravel::Result<
     Ok(())
 }
 
+/// Read a private single-link file with a stable bounded metadata snapshot.
+fn read_private_bounded(path:&Path,minimum:usize,maximum:usize)->io::Result<Vec<u8>> {
+    let before=private_regular(path)?;
+    require(before.len()>=minimum as u64 && before.len()<=maximum as u64)?;
+    let identity=PermitIdentity::from_metadata(&before);
+    let mut file=File::open(path)?;
+    require(PermitIdentity::from_metadata(&file.metadata()?)==identity)?;
+    let mut bytes=Vec::new();
+    (&mut file).take(maximum as u64+1).read_to_end(&mut bytes)?;
+    let after=file.metadata()?;
+    let current=private_regular(path)?;
+    require(bytes.len() as u64==before.len()
+        && PermitIdentity::from_metadata(&after)==identity
+        && PermitIdentity::from_metadata(&current)==identity)?;
+    Ok(bytes)
+}
+/// The existing authenticated envelope size is a rehearsal bound, not a
+/// production capacity guarantee.
+fn read_live_snapshot(path:&Path)->io::Result<Vec<u8>> {
+    read_private_bounded(path,100,MAX_DB)
+}
+fn no_live_sidecars(dir:&Path)->io::Result<()> {
+    for name in ["live.sqlite-wal","live.sqlite-shm","live.sqlite-journal"] {
+        match fs::symlink_metadata(dir.join(name)) {
+            Err(e) if e.kind()==io::ErrorKind::NotFound=>{},
+            _=>return Err(refused()),
+        }
+    }
+    Ok(())
+}
+async fn verify_stopped_snapshot(dir:&Path,scope:&MatchedScope)->laravel::Result<()> {
+    no_live_sidecars(dir)?;
+    let app=offline_live_app(dir,true);
+    app.boot().await?;
+    let conn=crate::connection(&app).await?;
+    let result=conn.transaction(async |tx|{
+        laravel::abort_unless(tx.query("PRAGMA query_only").scalar::<i64>().await?==Some(1),409)?;
+        check_live_startup_tx(tx,scope).await?;
+        Ok::<_,laravel::Error>(())
+    }).await;
+    conn.close().await;drop(app);
+    result?;
+    no_live_sidecars(dir)?;
+    Ok(())
+}
+/// Capture a consistent stopped store into an authenticated encrypted
+/// envelope, under the same exact manual authorization and writer lock.
+/// The caller must protect the key and durably publish the encrypted result
+/// outside the runtime directory; no plaintext export is returned.
+pub async fn capture_stopped_live_backup(dir:&Path,scope:&MatchedScope,guard:&ManualActivationGuard,key:&[u8;32])->laravel::Result<String> {
+    capture_stopped_live_backup_inner(dir,scope,key,||guard.check(scope)).await
+}
+async fn capture_stopped_live_backup_inner(dir:&Path,scope:&MatchedScope,key:&[u8;32],mut check:impl FnMut()->io::Result<()>)->laravel::Result<String> {
+    require(key.iter().any(|b|*b!=0))?;
+    check()?;
+    let _lock=lock_initialized_live_store(dir,scope)?;
+    capture_locked_live_backup(dir,scope,key,&mut check).await
+}
+async fn capture_locked_live_backup(dir:&Path,scope:&MatchedScope,key:&[u8;32],mut check:impl FnMut()->io::Result<()>)->laravel::Result<String> {
+    check()?;
+    let path=dir.join("live.sqlite");
+    let bytes=read_live_snapshot(&path)?;
+    verify_stopped_snapshot(dir,scope).await?;
+    laravel::abort_unless(read_live_snapshot(&path)?==bytes,409)?;
+    check()?;
+    let encrypted=encode_live_backup(key,scope,bytes.clone())?;
+    laravel::abort_unless(decode_live_backup(key,scope,&encrypted)?==bytes,409)?;
+    check()?;
+    Ok(encrypted)
+}
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+pub struct StagedLiveBackup {
+    schema:&'static str,
+    store_id:String,
+    scope_sha256:String,
+    database_sha256:String,
+    envelope_sha256:String,
+    envelope_bytes:usize,
+    off_host_verified:bool,
+    activation_allowed:bool,
+    official_publication:bool,
+}
+/// Stage an encrypted backup in a fresh, separately selected private directory.
+/// The stopped writer lock is retained through authenticated readback and fsync.
+/// A staging receipt is not proof of off-host custody or release authorization.
+pub async fn stage_stopped_live_backup(dir:&Path,destination:&Path,scope:&MatchedScope,guard:&ManualActivationGuard,key:&[u8;32])->laravel::Result<StagedLiveBackup> {
+    stage_stopped_live_backup_inner(dir,destination,scope,key,||guard.check(scope)).await
+}
+async fn stage_stopped_live_backup_inner(dir:&Path,destination:&Path,scope:&MatchedScope,key:&[u8;32],mut check:impl FnMut()->io::Result<()>)->laravel::Result<StagedLiveBackup> {
+    require(key.iter().any(|b|*b!=0))?;
+    check()?;
+    let _lock=lock_initialized_live_store(dir,scope)?;
+    require(destination.is_absolute() && destination.file_name().is_some()
+        && !destination.starts_with(dir) && !dir.starts_with(destination))?;
+    let parent=destination.parent().ok_or_else(refused)?;
+    let meta=fs::symlink_metadata(parent)?;
+    require(parent.canonicalize()?==parent && meta.is_dir()
+        && meta.uid()==fs::metadata("/proc/self")?.uid() && meta.mode() & 0o7777==0o700)?;
+    match fs::symlink_metadata(destination) {
+        Err(e) if e.kind()==io::ErrorKind::NotFound=>{},
+        _=>return Err(refused().into()),
+    }
+    let encrypted=capture_locked_live_backup(dir,scope,key,&mut check).await?;
+    let database_sha256=digest(&decode_live_backup(key,scope,&encrypted)?);
+    check()?;
+    // A failed attempt consumes the directory; never overwrite or silently
+    // delete incomplete encrypted evidence.
+    DirBuilder::new().mode(0o700).create(destination)?;
+    require(destination.canonicalize()?==destination)?;
+    File::open(parent)?.sync_all()?;
+    let path=destination.join("live-backup.enc");
+    write_new(&path,encrypted.as_bytes())?;
+    let readback=read_private_bounded(&path,1,MAX_ENVELOPE)?;
+    require(readback.as_slice()==encrypted.as_bytes())?;
+    let encoded=std::str::from_utf8(&readback).map_err(|_|refused())?;
+    require(digest(&decode_live_backup(key,scope,encoded)?)==database_sha256)?;
+    check()?;
+    let result=StagedLiveBackup{schema:"vahedchi-staged-live-backup-v1",
+        store_id:scope.store_id().to_owned(),scope_sha256:scope.scope_sha256().to_owned(),
+        database_sha256,envelope_sha256:digest(&readback),envelope_bytes:readback.len(),
+        off_host_verified:false,activation_allowed:false,official_publication:false};
+    write_new(&destination.join("backup-staged.json"),&receipt_bytes(&result)?)?;
+    File::open(destination)?.sync_all()?;
+    File::open(parent)?.sync_all()?;
+    check()?;
+    Ok(result)
+}
+#[derive(Serialize)]
+#[serde(rename_all="camelCase")]
+pub struct LiveRecoveryInspection {
+    schema:&'static str,
+    store_id:String,
+    scope_sha256:String,
+    database_sha256:String,
+    bytes:usize,
+    activation_allowed:bool,
+    official_publication:bool,
+}
+/// Authenticate and restore only into an exclusive new private inspection
+/// directory. Never overwrite a runtime store, recreate startup receipts,
+/// reopen writes, or authorize promotion. The caller must choose an isolated
+/// recovery location and separately approve reconciliation/promotion.
+pub async fn inspect_live_recovery_copy(dir:&Path,scope:&MatchedScope,guard:&ManualActivationGuard,key:&[u8;32],encrypted:&str)->laravel::Result<LiveRecoveryInspection> {
+    inspect_live_recovery_copy_inner(dir,scope,key,encrypted,||guard.check(scope)).await
+}
+async fn inspect_live_recovery_copy_inner(dir:&Path,scope:&MatchedScope,key:&[u8;32],encrypted:&str,mut check:impl FnMut()->io::Result<()>)->laravel::Result<LiveRecoveryInspection> {
+    require(key.iter().any(|b|*b!=0))?;
+    check()?;
+    verify_running_binary(scope)?;
+    let bytes=decode_live_backup(key,scope,encrypted)?;
+    require(dir.is_absolute() && dir.file_name().is_some())?;
+    let parent=dir.parent().ok_or_else(refused)?;
+    let meta=fs::symlink_metadata(parent)?;
+    require(parent.canonicalize()?==parent && meta.is_dir()
+        && meta.uid()==fs::metadata("/proc/self")?.uid() && meta.mode() & 0o7777==0o700)?;
+    check()?;
+    // Failures consume this path. Never delete or reuse a partial recovery.
+    DirBuilder::new().mode(0o700).create(dir)?;
+    require(dir.canonicalize()?==dir)?;
+    File::open(parent)?.sync_all()?;
+    let path=dir.join("live.sqlite");
+    write_new(&path,&bytes)?;
+    verify_stopped_snapshot(dir,scope).await?;
+    laravel::abort_unless(read_live_snapshot(&path)?==bytes,409)?;
+    check()?;
+    let result=LiveRecoveryInspection{schema:"vahedchi-live-recovery-inspection-v1",
+        store_id:scope.store_id().to_owned(),scope_sha256:scope.scope_sha256().to_owned(),
+        database_sha256:digest(&bytes),bytes:bytes.len(),activation_allowed:false,official_publication:false};
+    write_new(&dir.join("recovery-inspected.json"),&receipt_bytes(&result)?)?;
+    File::open(dir)?.sync_all()?;
+    File::open(parent)?.sync_all()?;
+    check()?;
+    Ok(result)
+}
+
 /// Header discrimination only; not a full SQLite integrity check.
 pub(crate) fn has_live_database_header(bytes: &[u8]) -> bool {
     bytes.len() >= 100 && bytes.starts_with(b"SQLite format 3\0")
@@ -1076,6 +1252,50 @@ mod tests {
         assert_eq!(conn.query("SELECT count(*) FROM scope_spaces").scalar::<i64>().await?,Some(0));
         conn.query("DELETE FROM auth_sessions").delete().await?;
         conn.close().await;drop(app);drop(held);
+        let original=fs::read(dir.join("live.sqlite"))?;
+        let key=[7u8;32];
+        let encrypted=capture_stopped_live_backup_inner(&dir,&bound,&key,||Ok(())).await?;
+        assert_eq!(decode_live_backup(&key,&bound,&encrypted)?,original);
+        assert!(capture_stopped_live_backup_inner(&dir,&bound,&[0u8;32],||Ok(())).await.is_err());
+        let mut calls=0;
+        assert!(capture_stopped_live_backup_inner(&dir,&bound,&key,||{calls+=1;require(calls<3)}).await.is_err());
+        assert_eq!(fs::read(dir.join("live.sqlite"))?,original);
+        let restored=parent.path().join("recovery-copy");
+        assert!(inspect_live_recovery_copy_inner(&restored,&bound,&[8u8;32],&encrypted,||Ok(())).await.is_err());
+        assert!(!restored.exists());
+        let inspection=inspect_live_recovery_copy_inner(&restored,&bound,&key,&encrypted,||Ok(())).await?;
+        assert!(!inspection.activation_allowed);assert_eq!(inspection.database_sha256,digest(&original));
+        assert_eq!(fs::read(restored.join("live.sqlite"))?,original);
+        assert!(!restored.join("live-initialized.json").exists());
+        assert!(inspect_live_startup(&restored,&bound).await.is_err());
+        assert!(inspect_live_recovery_copy_inner(&restored,&bound,&key,&encrypted,||Ok(())).await.is_err());
+        assert!(inspect_live_recovery_copy_inner(&dir,&bound,&key,&encrypted,||Ok(())).await.is_err());
+        assert_eq!(fs::read(dir.join("live.sqlite"))?,original);
+        // Persist an independently readable authenticated encrypted package.
+        let staging=parent.path().join("backup-stage");
+        let mut calls=0;
+        assert!(stage_stopped_live_backup_inner(&dir,&staging,&bound,&key,||{calls+=1;require(calls<5)}).await.is_err());
+        assert!(!staging.exists());
+        assert!(stage_stopped_live_backup_inner(&dir,&dir.join("nested-backup"),&bound,&key,||Ok(())).await.is_err());
+        assert!(!dir.join("nested-backup").exists());
+        let staged=stage_stopped_live_backup_inner(&dir,&staging,&bound,&key,||Ok(())).await?;
+        assert!(!staged.off_host_verified && !staged.activation_allowed);
+        let saved=fs::read_to_string(staging.join("live-backup.enc"))?;
+        assert_eq!(staged.envelope_sha256,digest(saved.as_bytes()));
+        assert_eq!(staged.database_sha256,digest(&original));
+        assert_eq!(staged.envelope_bytes,saved.len());
+        assert_eq!(decode_live_backup(&key,&bound,&saved)?,original);
+        assert!(staging.join("backup-staged.json").is_file());
+        assert!(!staging.join("live.sqlite").exists());
+        assert!(stage_stopped_live_backup_inner(&dir,&staging,&bound,&key,||Ok(())).await.is_err());
+        assert_eq!(fs::read_to_string(staging.join("live-backup.enc"))?,saved);
+        let partial=parent.path().join("backup-partial");
+        let mut calls=0;
+        assert!(stage_stopped_live_backup_inner(&dir,&partial,&bound,&key,||{calls+=1;require(calls<6)}).await.is_err());
+        assert!(partial.join("live-backup.enc").is_file());
+        assert!(!partial.join("backup-staged.json").exists());
+        assert!(stage_stopped_live_backup_inner(&dir,&partial,&bound,&key,||Ok(())).await.is_err());
+        assert_eq!(fs::read(dir.join("live.sqlite"))?,original);
         // Wrong expected schema must roll back every migration and marker,
         // and the consumed reservation must never be reused.
         spec.store_schema_sha256="9".repeat(64);trusted.store_schema_sha256=spec.store_schema_sha256.clone();
