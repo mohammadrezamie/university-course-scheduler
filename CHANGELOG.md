@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — guarded inactive provisioning
+
+Extend the fixed offline operator with explicit fresh initialization and one-shot root bootstrap, protected generated credential input, precommit authorization and rollback/consumed-attempt negative regressions. Native and integrated qualification pending; no listener, host action or release.
+
+
 ## Unreleased — protected offline operator adapter
 
 Add a separate non-activating `live-offline` command with exact protected inputs, binary/permit validation, bounded key custody input, authenticated recovery digest and strict action shapes; retain synthetic isolation. Negative test source added. Exact successor CI pending; no live operation or publication.

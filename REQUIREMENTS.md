@@ -1,5 +1,10 @@
 # Product requirements
 
+## Protected inactive provisioning
+
+The offline operator may initialize only a fresh inactive store and bootstrap its root exactly once, under independently controlled canonical action request, exact binary/scope and current permit. Recheck authorization inside each transaction before commit and before completion receipt. Precommit withdrawal rolls back data changes, consumes reserved attempt, and refuses retry in place. Postcommit withdrawal does not undo committed data. Root credential is independently generated and retained through protected custody, never returned or written to the data directory. Neither operation activates a listener or approves publication.
+
+
 ## Protected offline live operator inputs
 
 The offline adapter accepts exactly `live-offline` with no synthetic-mode environment flag or extra arguments. Fixed root-owned non-writable-ancestor files bind canonical scope, independently retained trusted identities, action and paths; no caller environment paths or key material. Require an exact binary and current root-owned permit. Separate bounded backup key input and independently pinned encrypted recovery digest; recheck input identity/bytes and permit throughout staging/recovery. Only inspect, stage-backup and inspect-recovery are exposed; no migration, root initialization, live listener or recovery promotion.

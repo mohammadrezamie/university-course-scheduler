@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## Inactive provisioning successor
+
+- [x] Wire protected initialize and bootstrap-root actions, precommit guard checks and rollback regression source.
+- [ ] Qualify exact successor with the existing #179 integration; review actual protected input, one-shot credential retirement and failure recovery; then complete live listener and renderer/proxy. No activation or issue closure from implementation alone.
+
+
 ## Protected offline operator successor
 
 - [x] Implement fixed root-controlled command, scope, trust and key inputs, distinct from the synthetic dispatcher.
