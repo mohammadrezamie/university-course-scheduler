@@ -1,6 +1,6 @@
 # Project state — current authoritative handoff
 
-**VC-019 parallel print qualification candidate:** `validation/vc019-dense-pdf-acceptance` is stacked on PDF PR #157 at `b7cdb8a4331ed3277ff148f1a676f92b8b7fb8ee`. It adds a synthetic 54-class, seven-day dense/multipage fixture, actual PDF text/geometry/font/privacy checks and a dedicated locked Chromium/Poppler CI workflow. Tests and visual review pending; no issue closure, institutional acceptance, merge or release authorization. Reconcile only the new test/workflow with #157/#159; leave frozen #143 and live runtime #155 unchanged.
+**VC-019 parallel print qualification candidate:** `validation/vc019-dense-pdf-acceptance` is stacked on PDF PR #157 at `b7cdb8a4331ed3277ff148f1a676f92b8b7fb8ee`. It adds a synthetic 54-class, seven-day dense/multipage fixture, actual PDF text/geometry/font/privacy checks and a separate locked Chromium/Poppler job within the existing combined-runtime workflow. Education PDF now embeds the approved product header/footer and six partner marks, validates seven footer assets and preserves row pagination. Initial standalone workflow run 49959681967 failed before jobs; moved the qualification to the existing workflow and resolved job-level runner path expression. New exact-head CI and actual visual review pending; no issue closure, institutional acceptance, merge or release authorization. Reconcile the renderer, test and combined workflow with #157/#159/#155; leave frozen #143 and live runtime #155 unchanged.
 
 ## Printable report candidate — PR #157
 
