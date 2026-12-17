@@ -51,3 +51,8 @@ The first session response now includes a context-wide review of current teachin
 ## Resource repair increment
 
 The weekly board offers separate time, room and selected-file instructor alternatives for a single unlocked session. Room/instructor modes retain exact original timing, component and offering; all alternatives pass the same server edit-preview and revision pins, with explicit non-worsening commitment evidence for resource changes. Confirmation is mandatory. Instructor options are currently limited to the selected file, not the entire context; combined/multi-session repairs and complete write qualification remain open. No automatic application.
+
+
+## Cross-file instructor repair increment
+
+Instructor alternatives are now collected from each active file of the selected teaching context using its own revision pin, not from an unscoped catalog or inferred names. Aggregate limit 1000 instructors; preserve source file and stable identity, label choices with source file, and submit all affected instructor/participant pins. Actual shared-context browser regression source covers changing a single instructor without changing timing or unrelated sessions. Exact CI and multi-session repair remain pending.

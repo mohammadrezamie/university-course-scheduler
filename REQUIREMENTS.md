@@ -1,5 +1,9 @@
 # Product requirements
 
+## Cross-file repair
+
+Discover instructor alternatives across active files in the authorized context, with revision-pinned per-file reads and stable file/instructor identity. Resource changes preserve original timing and component, reject worsening commitments and retain explicit confirmation. No global repair or automatic application.
+
 ## Targeted resource repair
 
 Support single-session time, room and selected-file instructor alternatives; preserve unrelated sessions and require explicit confirmation. Resource alternatives must have non-worsening commitment evidence and pass existing capacity, policy, workload and conflict checks. Unknown or absent evidence is not a guarantee of feasibility. Cross-file instructor discovery and multi-session repair remain required.

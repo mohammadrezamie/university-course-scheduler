@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-020 cross-file instructor repair
+
+Weekly-board teacher alternatives now enumerate active files of the authorized teaching context at their individual pinned revisions, preserve file/instructor identity and show file names. Preview/apply retains both instructor-file pins and all participants; no cross-context discovery. Added actual shared-context browser repair source checking unchanged other sessions, timing and component. Aggregate catalog capped at 1000 instructors. Exact CI pending; combined/multi-session repair and upgrade/recovery acceptance remain open.
+
 ## VC-020 resource repair alternatives
 
 Weekly board now supports separate time, room and selected-file instructor alternatives for one unlocked session. Resource alternatives preserve exact timing/component and use current revision-pinned server edit validation, affected file pins and non-worsening commitment evidence; explicit selection and confirmation required. Cross-file instructor discovery and multi-session repair remain open. Actual browser room-preview/cancel regression source added; exact CI pending.

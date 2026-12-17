@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## #168 cross-file repair increment
+
+- [ ] Qualify shared-context instructor reassignment and unrelated-session preservation in actual browser; qualify earlier room/teacher preview denial cases.
+- [ ] Complete bounded multi-session repair, migration/recovery qualification and academic shared-group semantics.
+
 ## #168 resource repair increment
 
 - [ ] Qualify room and selected-file instructor alternatives, browser confirmation and actual write regressions; test locked and commitment-conflicting candidates.

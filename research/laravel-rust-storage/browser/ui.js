@@ -74,7 +74,7 @@
  }
  function repairLabel(option,mode,s){
   if(mode==="room")return "اتاق: "+(s.details?.context?.rooms.find(r=>r.id===option.room)?.name||option.room);
-  if(mode==="teacher")return "استاد: "+(s.moveBoard?.instructors.find(t=>t.id===option.instructor)?.name||option.instructor);
+  if(mode==="teacher"){const t=s.moveBoard?.instructors.find(t=>t.id===option.instructor&&t.instructorFile===option.instructorFile);return "استاد: "+(t?t.name+" · "+t.fileName:option.instructor);}
   return days[option.day]+"، "+clock(option.startMinute)+" تا "+clock(option.endMinute);
  }
  function chooseMove(index){const s=c.state(),review=s.moveReview,option=review?.options[index];if(running||!option)return;
@@ -98,11 +98,11 @@
   if(!board){$("move-status").textContent="برنامه کامل پرونده را دریافت کنید؛ هیچ تغییری خودکار ثبت نمی‌شود.";return;}
   const writable=!s.stale&&!s.file.archived&&!s.term.archived;
   const search=$("move-search").value.trim().toLocaleLowerCase("fa"),dayFilter=$("move-day-filter").value;
-  const groups=new Map(board.offerings.map(o=>[o.id,o])),teachers=new Map(board.instructors.map(x=>[x.id,x]));
+  const groups=new Map(board.offerings.map(o=>[o.id,o])),teachers=new Map(board.instructors.map(x=>[JSON.stringify([x.instructorFile,x.id]),x]));
   const roomNames=new Map(d.context.rooms.map(x=>[x.id,x.name]));
   const rows=board.sessions.filter(x=>{
    if(review)return true;
-   const o=groups.get(x.offering),hay=[...o.courses.map(y=>y.name+" "+y.code),teachers.get(x.instructor)?.name||"",roomNames.get(x.room)||""].join(" ").toLocaleLowerCase("fa");
+   const o=groups.get(x.offering),hay=[...o.courses.map(y=>y.name+" "+y.code),teachers.get(JSON.stringify([x.instructorFile,x.instructor]))?.name||"",roomNames.get(x.room)||""].join(" ").toLocaleLowerCase("fa");
    return (dayFilter==="all"||String(x.day)===dayFilter)&&hay.includes(search);
   });
   $("move-status").textContent=review?review.options.length.toLocaleString("fa-IR")+" مقصد بررسی‌شده در این صفحه؛ "+(review.examined-review.options.length).toLocaleString("fa-IR")+" مقصد قابل انتقال نبود. هیچ تغییری هنوز ثبت نشده است.":
@@ -113,7 +113,7 @@
    for(const x of rows.filter(y=>y.day===day)){
     const o=groups.get(x.offering),b=document.createElement("button"),label=document.createElement("strong"),detail=document.createElement("span"),meta=document.createElement("span");
     b.type="button";b.className="move-source";b.dataset.moveSession=x.id;label.textContent=o.courses.map(y=>y.name).join(" / ");
-    detail.textContent=clock(x.startMinute)+" – "+clock(x.endMinute)+" · "+(teachers.get(x.instructor)?.name||"استاد پرونده دیگر");
+    detail.textContent=clock(x.startMinute)+" – "+clock(x.endMinute)+" · "+(teachers.get(JSON.stringify([x.instructorFile,x.instructor]))?.name||"استاد پرونده دیگر");
     meta.textContent=(o.courses.length===1?((o.courses[0].theory100+o.courses[0].practical100)/100).toLocaleString("fa-IR")+" واحد · ":"")+
      (roomNames.get(x.room)||"اتاق نامشخص")+(x.locked?" · قفل‌شده":"");
     b.append(label,detail,meta);b.disabled=!writable||x.locked||!x.component||!x.policyTiming?.template||o.state!=="draft"||!d.policy;

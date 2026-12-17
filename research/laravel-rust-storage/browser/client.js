@@ -687,8 +687,18 @@
     }
     const offerings=await collect(async after=>pinned(await api("offering/page",{stamp:pin,limit:LIMIT,after}),pin,true),LIMIT,1000,
      o=>rev(o.revision)&&["draft","cancelled"].includes(o.state)&&Array.isArray(o.courses)&&o.courses.length>0&&o.courses.every(y=>typeof y.name==="string"&&Number.isSafeInteger(y.theory100)&&Number.isSafeInteger(y.practical100)));
-    const instructors=await collect(async after=>pinned(await api("catalog/page",{stamp:pin,kind:"instructor",limit:LIMIT,after}),pin,true),LIMIT,1000,
-     x=>typeof x.name==="string",false); // Catalog v1 returns revision/fileRevision, not termRevision/publicationAllowed; pinned request is enforced by server context.
+    // Enumerate each active context file at its own pinned revision. Never merge
+    // teachers by display name, and never search outside this authorized context.
+    need(context.files.length<=100,"Too many context files");
+    const instructors=[];
+    for(const f of context.files.filter(f=>!f.archived)){
+     need(rev(f.revision),"Invalid context file revision");
+     const source={...pin,file:f.file,expectedFileRevision:f.revision};
+     const rows=await collect(async after=>pinned(await api("catalog/page",{stamp:source,kind:"instructor",limit:LIMIT,after}),source,true),LIMIT,1000,
+      x=>typeof x.name==="string",false);
+     need(instructors.length+rows.length<=1000,"Context instructor catalog exceeds supported bound");
+     instructors.push(...rows.map(t=>({...t,instructorFile:f.file,fileName:f.name||f.file})));
+    }
     const sessions=await collect(async after=>{
      const v=pinned(await api("teaching/sessions",{...at,limit:100,after}),pin);
      received(v.context===context.id&&v.resourceBooking===false);return v;
@@ -725,10 +735,10 @@
     slots.sort((a,b)=>a.day-b.day||a.startMinute-b.startMinute||a.endMinute-b.endMinute);
     // Change one dimension at a time; room and instructor alternatives preserve
     // the exact original timing and component. Instructor catalog is scoped to
-    // the selected file; cross-file alternatives are not inferred from names.
+    // the active authorized context; cross-file alternatives retain source identity.
     const original={day:x.day,startMinute:x.startMinute,endMinute:x.endMinute};
     const candidates=mode==="time"?slots:mode==="room"?details.context.rooms.filter(r=>r.id!==x.room).map(r=>({...original,room:r.id})):
-      board.instructors.filter(t=>x.instructorFile!==pin.file||t.id!==x.instructor).map(t=>({...original,instructorFile:pin.file,instructor:t.id}));
+      board.instructors.filter(t=>x.instructorFile!==t.instructorFile||t.id!==x.instructor).map(t=>({...original,instructorFile:t.instructorFile,instructor:t.id}));
     need(candidates.length<=1000&&(offset===0||offset<candidates.length));
     const page=candidates.slice(offset,offset+32),choices=[];
     for(const target of page){

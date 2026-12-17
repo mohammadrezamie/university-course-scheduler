@@ -493,9 +493,29 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#commitment-current").filter({hasText:"تمام تعهدات ثبت‌شده"}).waitFor();
   const afterCommitment=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr);
   assert.equal(afterCommitment.revision,corrected.revision+2);
+  // Cross-file resource repair: give an eligible second-file instructor the exact
+  // same existing shared session. Other sessions and time/component stay intact.
+  const secondFile=await call("file/read",{space:space.id,term:term.id,id:bb.id},mgr);
+  const secondTeacher=await call("catalog/instructor/create",{stamp:{space:space.id,term:term.id,file:bb.id,expectedRevision:afterCommitment.revision,expectedTermRevision:afterCommitment.termRevision,expectedFileRevision:secondFile.file.revision},name:"Synthetic cross-file repair teacher",appointment:"visiting",max100:500,external:false,department:null},mgr);
+  const secondRule=await call("teaching/rules/create",{space:space.id,term:term.id,context:beforePolicyCtx.context.id,expectedRevision:secondTeacher.revision,expectedTermRevision:afterCommitment.termRevision,files:[{file:aa.id,expectedFileRevision:afterCommitment.file.revision},{file:bb.id,expectedFileRevision:secondTeacher.fileRevision}],instructorFile:bb.id,instructor:secondTeacher.instructor.id,eligible:[{file:aa.id,course:ca2},{file:bb.id,course:cb2}],availability:[{day:0,startMinute:480,endMinute:960},{day:1,startMinute:480,endMinute:960}],maxOccupiedMinutes:300},mgr);
+  const repairAt={space:space.id,term:term.id,context:beforePolicyCtx.context.id,expectedRevision:secondRule.revision,expectedTermRevision:afterCommitment.termRevision,limit:100,after:null};
+  const beforeRepair=(await call("teaching/sessions",repairAt,mgr)).items;
+  const targetRepair=beforeRepair.find(x=>x.offering===splitId&&x.instructor===ti&&x.state==="draft"&&!x.locked);assert.ok(targetRepair);
+  await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a,aa.id);
+  if(await a.locator("#move-board").getAttribute("open")===null)await a.locator("#move-board summary").click();
+  await a.locator("#move-load").click();await wait(a,"برنامه هفتگی خوانده شد");
+  await a.locator("#move-mode").selectOption("teacher");
+  await a.locator("#move-week [data-move-session='"+targetRepair.id+"']").click();await wait(a,"مقصدهای مجاز بررسی شدند");
+  const alternate=a.locator("#move-week [data-move-option]").filter({hasText:"Synthetic cross-file repair teacher"});assert.equal(await alternate.count(),1);
+  await alternate.click();await a.locator("#move-confirm").click();await wait(a,"جلسه ویرایش شد");
+  const repairedFile=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr);
+  assert.equal(repairedFile.revision,secondRule.revision+1);
+  const afterRepair=(await call("teaching/sessions",{...repairAt,expectedRevision:repairedFile.revision},mgr)).items;
+  assert.equal(afterRepair.length,beforeRepair.length);
+  for(const old of beforeRepair){const current=afterRepair.find(x=>x.id===old.id);assert.ok(current);if(old.id!==targetRepair.id){assert.deepEqual(current,old);continue;}assert.equal(current.instructor,secondTeacher.instructor.id);assert.equal(current.instructorFile,bb.id);assert.equal(current.revision,old.revision+1);for(const field of ["offering","component","day","startMinute","endMinute","room"])assert.equal(current[field],old[field]);}
   // Actual HTTP fixture: more than 200 additional files, traverse every revision-pinned page,
   // then return to the previous page, filter a Persian/mixed-script name and verify a stale cursor.
-  let listRev=afterCommitment.revision;
+  let listRev=repairedFile.revision;
   const created=new Set();for(let i=0;i<205;i++){const v=await call("file/create",{space:space.id,term:term.id,expectedRevision:listRev,expectedTermRevision:corrected.termRevision,name:"پرونده مصنوعی "+String(i).padStart(3,"0")+" کد"},mgr);listRev=v.revision;created.add(v.file.id);}
   await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a);
   const seen=new Set(),pageIDs=()=>a.locator("#files option").evaluateAll(xs=>xs.map(x=>x.value).filter(Boolean));let pages=0,prior=[];

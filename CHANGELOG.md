@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — cross-file resource alternatives
+
+Extended instructor repair discovery to active authorized context files, with individual revision pins, source labels and shared-session browser regression source. Existing preview/write gates retained; exact CI pending.
+
 ## Unreleased — targeted resource repair
 
 Extended weekly board edit preview from time-only to separate room and selected-file instructor choices at fixed timing. Added browser room preview/cancel test source. Existing pinned writes and commitment checks preserved. Exact CI pending; no deployment.
