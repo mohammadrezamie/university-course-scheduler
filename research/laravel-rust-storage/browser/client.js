@@ -13,6 +13,27 @@
  const digits=value=>String(value).trim().replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/٫/g,".");
  function credits100(value){const s=digits(value);need(/^\d{1,5}(\.\d{1,2})?$/.test(s),"Invalid exact credits");const [a,b=""]=s.split(".");const n=Number(a)*100+Number(b.padEnd(2,"0"));need(n<=1000000);return n;}
  function nullableInt(value){const s=digits(value);if(!s)return null;need(/^\d{1,7}$/.test(s),"Invalid integer");const n=Number(s);need(n<=1000000);return n;}
+ // Capacity-only advisory; never claim availability or create groups from this result.
+ const ROOM_CEILINGS=Object.freeze({small:30,medium:45,large:55});
+ function roomCapacityClass(capacity){if(!Number.isSafeInteger(capacity)||capacity<=0)return null;return capacity<=30?"small":capacity<=45?"medium":capacity<=55?"large":null;}
+ function semesterInfo(value){
+  const code=digits(value);if(!/^\d{3}[123]$/.test(code)||Number(code.slice(0,3))===0)return null;
+  const year=1000+Number(code.slice(0,3)),season=Number(code[3]);
+  return {code,year,nextYear:year+1,season,label:code+" — "+["","نیمسال اول","نیمسال دوم","تابستان"][season]+" "+year+"–"+(year+1)};
+ }
+ function capacityDemandPreview(students,capacities){
+  need(Number.isSafeInteger(students)&&students>=0&&students<=1000000,"Invalid student headcount");
+  need(Array.isArray(capacities)&&capacities.length<=100,"Invalid room capacities");
+  const usable=[...new Set(capacities.filter(c=>roomCapacityClass(c)!==null))].sort((a,b)=>a-b);
+  if(students===0)return {students,groups:0,allocation:[],unserved:0,capacityOnly:true};
+  if(!usable.length)return {students,groups:null,allocation:[],unserved:students,capacityOnly:true};
+  const groups=Math.ceil(students/usable.at(-1)),low=Math.floor(students/groups),highCount=students%groups,allocation=[];
+  for(const [size,count] of [[low+1,highCount],[low,groups-highCount]])if(count){
+   const capacity=usable.find(c=>c>=size);need(capacity!==undefined,"Invalid group estimate");
+   allocation.push({studentsPerGroup:size,groups:count,capacity,roomClass:roomCapacityClass(capacity)});
+  }
+  return {students,groups,allocation,unserved:0,capacityOnly:true};
+ }
  // The user explicitly supplies the shared credit signature; residuals are arithmetic only.
  function splitComponents(participants,theory100,practical100){
   need(Array.isArray(participants)&&participants.length===2&&Number.isSafeInteger(theory100)&&Number.isSafeInteger(practical100)&&theory100>=0&&practical100>=0&&theory100+practical100>0,"Explicit positive common credit required");
@@ -929,6 +950,6 @@
    download:(kind,format="weekly")=>run(async()=>{need(["student","education"].includes(kind)&&["weekly","mobile","xlsx","pdf"].includes(format));need(kind==="student"||["weekly","xlsx","pdf"].includes(format));const p=stamp(),res=await send("/scoped/v1/download/"+kind,kind==="student"||format==="pdf"?{...p,format}:p,true),type=res.headers.get("content-type"),suffix=format==="pdf"?(type==="application/pdf"?"pdf":null):(kind==="education"||format==="xlsx")&&type==="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"?"xlsx":kind==="student"&&format==="weekly"&&type==="image/png"?"png":kind==="student"&&(format==="mobile"||format==="weekly"&&res.headers.get("x-vahedchi-image-mode")==="daily")&&type==="application/zip"?"zip":null;received(suffix);const name="vahedchi-"+kind+"-r"+p.expectedRevision+"."+suffix;received(res.headers.get("content-disposition")==='attachment; filename="'+name+'"');const blob=await res.blob();received(blob.size>0&&blob.size<=64*1024*1024+64*512);return {blob,name};})
   };
  }
- global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,minute,clock,ApiError,splitComponents,explicitComponents,planDeltas,parseRuleWindows,shiftTemplate,instructorGroups,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary};
+ global.VahedchiScopedClient={createScopedBrowserClient,credits100,nullableInt,semesterInfo,roomCapacityClass,capacityDemandPreview,ROOM_CEILINGS,minute,clock,ApiError,splitComponents,explicitComponents,planDeltas,parseRuleWindows,shiftTemplate,instructorGroups,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary};
  if(typeof module!=="undefined"&&module.exports)module.exports=global.VahedchiScopedClient;
 })(globalThis);
