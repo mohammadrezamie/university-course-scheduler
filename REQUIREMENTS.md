@@ -1,5 +1,9 @@
 # Product requirements
 
+## Integrated repair, download and authentication acceptance
+
+Preserve atomic batch repair preview/apply with individual commitment protection and rollback; require PDF reauthorization after rendering for both audiences, with no cross-audience slot or attachment leakage. Root rotation tests must preserve the same persistent authentication quota as runtime; a stopped disposable fixture may observe counters and wait for normal expiry, never reset them or relax the limits. No change in product scope.
+
 ## Account concurrency and offline upgrade safeguards
 
 Password reset must not hold the SQLite writer during password work; repeat all authorization/generation checks at commit, invalidate old sessions atomically, and audit the single winning change. For additive upgrades, require private stopped-copy reconciliation of typed rows and migration history, integrity/FK checks and retired sessions. A legitimate transforming migration requires separately reviewed invariants. No new release authority or runtime package additions.

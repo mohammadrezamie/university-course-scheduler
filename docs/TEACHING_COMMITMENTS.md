@@ -56,3 +56,8 @@ The weekly board offers separate time, room and selected-file instructor alterna
 ## Cross-file instructor repair increment
 
 Instructor alternatives are now collected from each active file of the selected teaching context using its own revision pin, not from an unscoped catalog or inferred names. Aggregate limit 1000 instructors; preserve source file and stable identity, label choices with source file, and submit all affected instructor/participant pins. Actual shared-context browser regression source covers changing a single instructor without changing timing or unrelated sessions. Exact CI and multi-session repair remain pending.
+
+
+## Bounded batch repair increment
+
+A new scoped 2–8 session batch API checks all original revisions and locks, stages only selected rows inside one transaction, reuses the ordinary assignment validators and audit, and rejects any final worsening of commitments. Preview uses a savepoint and rolls back all staged edits/audits before returning; apply repeats validation, committing all or none. It is an explicit repair mechanism, not a global automatic optimizer. Browser integration and exact native tests remain required.

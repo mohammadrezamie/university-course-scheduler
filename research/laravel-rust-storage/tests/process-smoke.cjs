@@ -169,6 +169,22 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   assert.equal(fs.statSync(path.join(dir,"root-recovery-credential")).mode&0o777,0o600);
   fs.unlinkSync(path.join(dir,"root-recovery-credential"));
   cli(["root-recover"],false,opts);
+  // The original private fixture store retains authentication quotas across
+  // restarts. Random synthetic usernames can share the root hash bucket.
+  // Reserve room for the two exact rotation assertions without clearing or
+  // modifying any rate-limit row, credential, or runtime security setting.
+  const rootBucket=require("node:crypto").createHash("sha256").update("root").digest()[0]+1;
+  const rateDb=new DatabaseSync(path.join(dir,"scope.sqlite"),{readOnly:true});
+  let rate;
+  try{
+   rate=rateDb.prepare("SELECT unixepoch() AS now, coalesce((SELECT attempts FROM scoped_auth_limits WHERE bucket=0 AND window=unixepoch()/60),0) AS globalAttempts, coalesce((SELECT attempts FROM scoped_auth_limits WHERE bucket=? AND window=unixepoch()/60),0) AS bucketAttempts").get(rootBucket);
+  }finally{rateDb.close();}
+  if(rate.globalAttempts>58||rate.bucketAttempts>8){
+   const delay=(60-rate.now%60)*1000+100;
+   assert.ok(delay>0&&delay<=60100);
+   console.log("Synthetic root rotation: waiting for the existing authentication quota window to expire.");
+   await wait(delay);
+  }
   await start();
   cli(["backup"],false,{...opts,VAHEDCHI_BACKUP_PATH:path.join(backupDir,"locked-source.vch")});cli(["root-info"],false,opts);
   await post("/research/v1/auth/login",{username:"root",secret:rootSecret},undefined,401);

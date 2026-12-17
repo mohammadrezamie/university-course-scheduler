@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Integrated qualification continuation
+
+- [ ] Qualify exact combined candidate with #169 batch transactions and #164 PDF race checks registered in npm test; repeat both optimized builds and root recovery assertions with the unmodified persistent rate limiter. Preserve #169 green predecessor and #161 print lane; complete browser batch UI, real print and academic acceptance before closure.
+
 ## Integrated #160 / #162 acceptance
 
 - [ ] Run exact integrated native, combined, optimized and documentation qualification; verify competing reset/reset and reset/disable plus independent read/write, and strict offline recovery/reconciliation. Predecessor lanes passed separately; no inherited exact-head pass. Reconcile with #169 and remaining report lanes before any final merge. Refs #105 #116 #118 #119.
