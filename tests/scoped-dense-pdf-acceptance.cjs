@@ -67,6 +67,7 @@ async function inspectPrintLayout(browser,education,student){
     await document.fonts.ready;await Promise.all([...document.images].map(img=>img.decode()));
     const dates=[...document.querySelectorAll("td")].filter(cell=>cell.textContent==="1405/01/01");
     const singleLine=dates.every(cell=>{
+     if(getComputedStyle(cell).whiteSpace!=="nowrap")return false;
      const range=document.createRange();range.selectNodeContents(cell);
      const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0),box=cell.getBoundingClientRect();
      return rects.length>0&&rects.every(r=>Math.abs(r.top-rects[0].top)<1&&r.left>=box.left-1&&r.right<=box.right+1);
