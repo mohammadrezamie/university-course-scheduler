@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-019 — single-sheet education report implementation
+
+VC-019 report increment (#152): the scoped education XLSX now emits one editable RTL worksheet. The existing official 15-column print area, grouped headers, page titles, signature and draft status are retained; all supplementary review metadata is on the same sheet below the print area. Removed the unused worksheet, its relationship and content-type entry; corrected zero-based print defined-name scope. Added package and authenticated-download regression assertions. Base `76ba0b5da56f39aa4fc5b99672de2591f17c9999` (#155); frozen #143/#155 unchanged. Exact-head tests and private Excel/print review pending. Product mark embedding, direct PDF, student output polish and live release acceptance remain open. No issue closure or production changes.
+
 ## Live runtime identity binding — implementation added; exact-head CI pending
 
 The native v2 live-profile validator now exposes the independently trusted runtime-binary digest and origin. A bounded streaming verifier hashes `/proc/self/exe`, checks executable metadata stability during the read, and requires the digest to match the trusted scope. A combined identity check also requires the configured store ID and origin to match the scope. Regression tests cover the correct binary, a separately signed-but-wrong binary digest, wrong store identity and wrong origin.

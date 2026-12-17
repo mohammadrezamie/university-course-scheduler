@@ -1,6 +1,6 @@
 "use strict";
-// Scoped-only printable workbook. Reuse the established safe workbook's package/metadata;
-// replace its printable sheet, styles and defined names, then write a bounded STORE ZIP.
+// Scoped-only single-sheet printable workbook. Reuse the safe OOXML package,
+// retain review metadata below the official print area and write a bounded STORE ZIP.
 const {createScheduleWorkbook}=require("./export-files");
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',NS="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const x=v=>[...String(v??"")].filter(c=>{const n=c.codePointAt(0);return n===9||n===10||n===13||n>=32&&n<=0xd7ff||n>=0xe000&&n<=0xfffd||n>=0x10000&&n<=0x10ffff}).join("").replace(/_x([0-9a-f]{4})_/gi,"_x005F_x$1_").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
@@ -76,11 +76,20 @@ function scopedPrintWorkbook(meta,rows,widths,name){
  const last=8+data.length;let body=full("واحدچی | گزارش برنامه درسی آموزش",1,2,38)+full(label(info.slice(0,1)),2,3,height([label(info.slice(0,1))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(1,4)),3,3,height([label(info.slice(1,4))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(4)),4,3,height([label(info.slice(4))],[W.reduce((a,b)=>a+b,0)]))+full("پیش‌نویس؛ نیازمند تأیید | نسخه "+(m.get("نسخه")||"—")+" | ظرفیت هر گروه فقط یک بار درج شده است؛ خانه خالی نامشخص یا تکراری است.",5,5,34)+row(header[0],6,1,44)+row(header[1],7,1,28);
  data.forEach((r,i)=>body+=row(r,i+8,4,height(r)));
  body+=full("نام و امضای مدیر گروه:  ....................................      بررسی و تأیید آموزش:  ....................................",last,3,38);
- const merges=["A1:O1","A2:O2","A3:O3","A4:O4","A5:O5","H6:I6","A"+last+":O"+last,...Array.from({length:15},(_,i)=>i).filter(i=>i!==7&&i!==8).map(i=>String.fromCharCode(65+i)+"6:"+String.fromCharCode(65+i)+"7")];
- parts.set("xl/worksheets/sheet2.xml",XML+'<worksheet xmlns="'+NS+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:O'+last+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="1" showGridLines="0"><pane ySplit="7" topLeftCell="A8" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="30"/><cols>'+W.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData><mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join("")+'</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.22" right="0.22" top="0.35" bottom="0.35" header="0.12" footer="0.12"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس</oddFooter></headerFooter></worksheet>');
+ // Keep the editable review metadata in this same worksheet, outside the official print area.
+ const reviewTitle=last+2;
+ body+=full("بازبینی و مشخصات تکمیلی (خارج از محدوده چاپ رسمی)",reviewTitle,1,32);
+ summary.forEach(([key,value],i)=>{const label=String(key)+": "+String(value??"");body+=full(label,reviewTitle+i+1,3,height([label],[W.reduce((a,b)=>a+b,0)]));});
+ const sheetLast=reviewTitle+summary.length;
+ const merges=["A"+reviewTitle+":O"+reviewTitle,...summary.map((_,i)=>"A"+(reviewTitle+i+1)+":O"+(reviewTitle+i+1)),"A1:O1","A2:O2","A3:O3","A4:O4","A5:O5","H6:I6","A"+last+":O"+last,...Array.from({length:15},(_,i)=>i).filter(i=>i!==7&&i!==8).map(i=>String.fromCharCode(65+i)+"6:"+String.fromCharCode(65+i)+"7")];
+ parts.set("xl/worksheets/sheet2.xml",XML+'<worksheet xmlns="'+NS+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:O'+sheetLast+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="1" showGridLines="0"><pane ySplit="7" topLeftCell="A8" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="30"/><cols>'+W.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData><mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join("")+'</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.22" right="0.22" top="0.35" bottom="0.35" header="0.12" footer="0.12"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس</oddFooter></headerFooter></worksheet>');
  parts.set("xl/styles.xml",styles());
  const quoted="'"+String(name).replace(/'/g,"''")+"'";
- parts.set("xl/workbook.xml",parts.get("xl/workbook.xml").replace("</sheets>","</sheets><definedNames><definedName name=\"_xlnm.Print_Area\" localSheetId=\"1\">"+x(quoted+"!$A$1:$O$"+last)+"</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"1\">"+x(quoted+"!$1:$7")+"</definedName></definedNames>"));
+ // The surviving worksheet keeps its established part path; workbook indices are zero-based.
+ parts.delete("xl/worksheets/sheet1.xml");
+ parts.set("[Content_Types].xml",parts.get("[Content_Types].xml").replace(/<Override PartName="\/xl\/worksheets\/sheet1\.xml"[^>]*\/>/,""));
+ parts.set("xl/_rels/workbook.xml.rels",parts.get("xl/_rels/workbook.xml.rels").replace(/<Relationship Id="rId1"[^>]*\/>/,""));
+ parts.set("xl/workbook.xml",parts.get("xl/workbook.xml").replace(/<sheet name="مشخصات" sheetId="1" r:id="rId1"\/>/,"").replace('sheetId="2"','sheetId="1"').replace("</sheets>","</sheets><definedNames><definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">"+x(quoted+"!$A$1:$O$"+last)+"</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">"+x(quoted+"!$1:$7")+"</definedName></definedNames>"));
  return {workbookParts:()=>new Map(parts),xlsx:()=>zip(parts)};
 }
 module.exports={scopedPrintWorkbook,zipScopedParts:zip};

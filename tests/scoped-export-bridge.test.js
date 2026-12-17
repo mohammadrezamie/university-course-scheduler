@@ -75,3 +75,24 @@ console.log("Scoped export bridge checks passed ("+(http?"actual synthetic HTTP 
 
 // Footer sections use canonical left-to-right control order for spreadsheet readers.
 assert.ok(sheet.includes("<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس</oddFooter>"));
+
+// VC-019: official education form has exactly one editable sheet. Keep review
+// metadata on that sheet, but outside its print area; preserve all package links.
+{
+ const parts=edu.workbookParts(),book=parts.get("xl/workbook.xml"),rel=parts.get("xl/_rels/workbook.xml.rels");
+ assert.equal([...book.matchAll(/<sheet\s/g)].length,1);
+ assert.ok(!parts.has("xl/worksheets/sheet1.xml"));
+ assert.doesNotMatch(parts.get("[Content_Types].xml"),/sheet1\.xml/);
+ assert.doesNotMatch(rel,/sheet1\.xml/);
+ assert.match(rel,/Id="rId2"[^>]*Target="worksheets\/sheet2\.xml"/);
+ assert.match(book,/<sheet name="گزارش آموزش" sheetId="1" r:id="rId2"\/>/);
+ assert.equal([...book.matchAll(/localSheetId="0"/g)].length,2);
+ const printEnd=Number(book.match(/\$O\$(\d+)/)[1]);
+ const sheetEnd=Number(sheet.match(/<dimension ref="A1:O(\d+)"/)[1]);
+ assert.ok(sheetEnd>printEnd);
+ assert.match(sheet,/بازبینی و مشخصات تکمیلی/);
+ assert.match(sheet,/توضیح بازبینی/);
+ assert.match(sheet,/ردیف‌های منطقی/);
+ assert.match(sheet,/ردیف‌های اکسل/);
+ assert.doesNotMatch(sheet,/<f(?:\s|>)/);
+}

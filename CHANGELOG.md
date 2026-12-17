@@ -1,5 +1,9 @@
 # Changelog
 
+## VC-019 — single-sheet education report implementation
+
+VC-019 report increment (#152): the scoped education XLSX now emits one editable RTL worksheet. The existing official 15-column print area, grouped headers, page titles, signature and draft status are retained; all supplementary review metadata is on the same sheet below the print area. Removed the unused worksheet, its relationship and content-type entry; corrected zero-based print defined-name scope. Added package and authenticated-download regression assertions. Base `76ba0b5da56f39aa4fc5b99672de2591f17c9999` (#155); frozen #143/#155 unchanged. Exact-head tests and private Excel/print review pending. Product mark embedding, direct PDF, student output polish and live release acceptance remain open. No issue closure or production changes.
+
 ## Live runtime identity binding
 
 Add bounded, streaming SHA-256 verification of the currently running executable against the trusted v2 live scope, plus origin/store identity checks and regression coverage. No live listener, review-journal enforcement or activation.

@@ -1,5 +1,9 @@
 # Product requirements
 
+## VC-019 — single-sheet education report implementation
+
+VC-019 report increment (#152): the scoped education XLSX now emits one editable RTL worksheet. The existing official 15-column print area, grouped headers, page titles, signature and draft status are retained; all supplementary review metadata is on the same sheet below the print area. Removed the unused worksheet, its relationship and content-type entry; corrected zero-based print defined-name scope. Added package and authenticated-download regression assertions. Base `76ba0b5da56f39aa4fc5b99672de2591f17c9999` (#155); frozen #143/#155 unchanged. Exact-head tests and private Excel/print review pending. Product mark embedding, direct PDF, student output polish and live release acceptance remain open. No issue closure or production changes.
+
 ## Admission snapshot and revocation boundary — implementation added
 
 The off-host CD preflight authenticates the signed journal and external checkpoint before remote CI collection, reopens all private inputs afterward, rejects changed inputs and rechecks the journal and expiry with the current time. Scope bytes now use the same descriptor-pinned private-parent, single-link, bounded reader as review evidence; malformed UTF-8 is refused. Regressions cover disabled policy without network access, mid-collection policy change, withdrawal, expiry, exposed parent, links and oversized scope. Hosted exact-head verification pending. No new dependency, runtime payload, live listener, store or activation permission. Ref #154.
