@@ -184,23 +184,56 @@ async fn load_commitments(tx:&mut db::Transaction<'_>,space:&str,term:&str,conte
 // Current schedule review uses the same counting and fixed-slot matching as preview.
 // It is read-only and covers all active sessions, not only the current UI page.
 pub(super) async fn current_commitments(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str)->laravel::Result<Vec<Value>>{
+ Ok(review_commitment_change(tx,space,term,context,None).await?["after"].as_array().expect("review array").clone())
+}
+// Simulate only the selected session in memory. All other active sessions, including
+// locked ones, are unchanged. This runs inside the existing revision-pinned validator.
+pub(super) async fn review_commitment_change(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,edit:Option<(&str,&SessionCreate)>)->laravel::Result<Value>{
  let commitments=load_commitments(tx,space,term,context).await?;
- if commitments.is_empty(){return Ok(Vec::new())}
- let rows=tx.query("SELECT d.offering,d.instructor,d.room,d.day,d.start_minute,d.end_minute,c.component FROM scoped_draft_sessions d LEFT JOIN scoped_session_components c ON c.space=d.space AND c.term=d.term AND c.context=d.context AND c.session=d.id WHERE d.space=? AND d.term=? AND d.context=? AND d.cancelled=0 ORDER BY d.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
+ if commitments.is_empty(){return Ok(json!({"before":[],"after":[],"worsens":false,"improves":false}))}
+ let rows=tx.query("SELECT d.id,d.offering,d.instructor,d.room,d.day,d.start_minute,d.end_minute,c.component FROM scoped_draft_sessions d LEFT JOIN scoped_session_components c ON c.space=d.space AND c.term=d.term AND c.context=d.context AND c.session=d.id WHERE d.space=? AND d.term=? AND d.context=? AND d.cancelled=0 ORDER BY d.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
  laravel::abort_unless(rows.len()<=1000,422)?;
- let mut base=Vec::new();
+ let mut base=Vec::new();let mut changed=Vec::new();
  for row in rows{
   let instructor:String=row.try_get("instructor")?;
-  if !commitments.iter().any(|c|c.instructor==instructor){continue}
+  let id:String=row.try_get("id")?;
+  let selected=edit.is_some_and(|(target,_)|target==id);
+  if !selected&&!commitments.iter().any(|c|c.instructor==instructor){continue}
   let offering:String=row.try_get("offering")?;
   let component:Option<String>=row.try_get("component")?;
   let courses=if let Some(component)=component{policy::links(tx,space,term,&offering,&component).await?}else{
    let links=tx.query("SELECT file,course FROM scoped_participations WHERE space=? AND term=? AND offering=? ORDER BY file,course").bind(space).bind(term).bind(&offering).select().await?;
    let mut values=Vec::new();for link in links{values.push((link.try_get::<String>("file")?,link.try_get::<String>("course")?));}values
   };
+  if let Some((_,input))=edit.filter(|_|selected){
+   changed.push(Occupied{offering:offering.clone(),instructor:input.instructor.clone(),room:input.room.clone(),slot:Slot{day:input.day,start_minute:input.start_minute,end_minute:input.end_minute},courses:courses.clone(),quality:Vec::new()});
+  }else{
+   changed.push(Occupied{offering:offering.clone(),instructor:instructor.clone(),room:row.try_get("room")?,slot:Slot{day:row.try_get("day")?,start_minute:row.try_get("start_minute")?,end_minute:row.try_get("end_minute")?},courses:courses.clone(),quality:Vec::new()});
+  }
   base.push(Occupied{offering,instructor,room:row.try_get("room")?,slot:Slot{day:row.try_get("day")?,start_minute:row.try_get("start_minute")?,end_minute:row.try_get("end_minute")?},courses,quality:Vec::new()});
  }
- Ok(commitment_review(&Node::default(),&[],&base,&commitments))
+ let before=commitment_review(&Node::default(),&[],&base,&commitments);
+ let after=commitment_review(&Node::default(),&[],&changed,&commitments);
+ let (worsens,improves)=commitment_delta(&before,&after);
+ Ok(json!({"before":before,"after":after,"worsens":worsens,"improves":improves}))
+}
+fn commitment_delta(before:&[Value],after:&[Value])->(bool,bool){
+ let mut worsens=false;let mut improves=false;
+ for (a,b) in before.iter().zip(after){
+  for key in ["remainingGroups","excessGroups"]{
+   let old=a[key].as_u64().expect("count");let new=b[key].as_u64().expect("count");worsens|=new>old;improves|=new<old;
+  }
+  let old=a["matchedFixedGroups"].as_u64().expect("count");let new=b["matchedFixedGroups"].as_u64().expect("count");worsens|=new<old;improves|=new>old;
+ }
+ (worsens,improves)
+}
+#[cfg(test)]
+#[test]
+fn commitment_repair_cannot_trade_one_broken_promise_for_another(){
+ let row=|remaining,excess,fixed|json!({"remainingGroups":remaining,"excessGroups":excess,"matchedFixedGroups":fixed});
+ assert_eq!(commitment_delta(&[row(1,0,0),row(0,0,1)],&[row(0,0,1),row(1,0,0)]),(true,true));
+ assert_eq!(commitment_delta(&[row(1,0,0)],&[row(0,0,1)]),(false,true));
+ assert_eq!(commitment_delta(&[row(0,0,1)],&[row(0,0,1)]),(false,false));
 }
 fn faculty_assignments(n:&Node,teachers:&BTreeMap<String,Teacher>)->usize{
  n.chosen.iter().filter(|c|teachers.get(&c.instructor).is_some_and(|t|t.faculty)).count()

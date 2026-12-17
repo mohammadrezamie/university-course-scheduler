@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — commitment-aware time repair
+
+Added read-only per-obligation impact to edit preview, filtered worsening time-move suggestions and ranked improving options; added regression for tradeoffs between obligations. No automatic application or production changes. Exact CI pending.
+
 ## Unreleased — commitment editor and current schedule review
 
 Added Persian commitment input and release, scoped cross-file eligible course choices, current-schedule exact count/fixed meeting review and deficit display after refresh. Added native readback assertion. Exact CI and full browser acceptance pending.

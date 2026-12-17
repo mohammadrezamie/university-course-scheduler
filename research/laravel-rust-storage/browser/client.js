@@ -351,7 +351,7 @@
   function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
    workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
   }
-  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,commitmentEditor,coord,reportDetail,catalogDetail,reuse,moveBoard,moveReview:moveReview?{id:moveReview.id,offset:moveReview.offset,total:moveReview.total,examined:moveReview.examined,options:moveReview.choices.map(({body,evidence})=>({day:body.session.day,startMinute:body.session.startMinute,endMinute:body.session.endMinute,conditional:evidence.capacityUnresolved||!evidence.eligibilityAvailabilityChecked||!evidence.occupiedLimitKnown||!evidence.policyTiming.creditCapKnown||evidence.policyTiming.softCohortConflicts>0,capacityUnresolved:evidence.capacityUnresolved,availabilityChecked:evidence.eligibilityAvailabilityChecked,occupiedLimitKnown:evidence.occupiedLimitKnown,creditCapKnown:evidence.policyTiming.creditCapKnown,softCohortConflicts:evidence.policyTiming.softCohortConflicts}))}:null,preview:preview?.value??null});
+  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,commitmentEditor,coord,reportDetail,catalogDetail,reuse,moveBoard,moveReview:moveReview?{id:moveReview.id,offset:moveReview.offset,total:moveReview.total,examined:moveReview.examined,options:moveReview.choices.map(({body,evidence})=>({day:body.session.day,startMinute:body.session.startMinute,endMinute:body.session.endMinute,commitmentImproves:evidence.commitmentImpact?.improves===true,commitmentChecked:evidence.commitmentImpact?.worsens===false,conditional:evidence.commitmentImpact?.worsens!==false||evidence.capacityUnresolved||!evidence.eligibilityAvailabilityChecked||!evidence.occupiedLimitKnown||!evidence.policyTiming.creditCapKnown||evidence.policyTiming.softCohortConflicts>0,capacityUnresolved:evidence.capacityUnresolved,availabilityChecked:evidence.eligibilityAvailabilityChecked,occupiedLimitKnown:evidence.occupiedLimitKnown,creditCapKnown:evidence.policyTiming.creditCapKnown,softCohortConflicts:evidence.policyTiming.softCohortConflicts}))}:null,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -736,9 +736,13 @@
        typeof evidence.policyTiming?.creditCapKnown==="boolean"&&Number.isSafeInteger(evidence.policyTiming.softCohortConflicts)&&evidence.policyTiming.softCohortConflicts>=0&&
        evidence.policyTiming?.template?.day===target.day&&evidence.policyTiming.template.startMinute===target.startMinute&&
        evidence.policyTiming.template.endMinute===target.endMinute&&shape(evidence.policyTiming.template)===same);
+      // Recommendations never worsen any individual confirmed obligation.
+      // Older/mocked responses without evidence remain explicitly unknown.
+      if(evidence.commitmentImpact?.worsens===true)continue;
       choices.push({body,evidence});
      }catch(e){if(!(e instanceof ApiError)||![409,422].includes(e.status))throw e;}
     }
+    choices.sort((a,b)=>Number(b.evidence.commitmentImpact?.improves===true)-Number(a.evidence.commitmentImpact?.improves===true));
     const current=pinned(await api("teaching/sessions",{...base(),context:details.context.id,limit:1,after:null}),pin);
     received(current.termRevision===pin.expectedTermRevision&&Array.isArray(current.items));
     moveReview={id,offset,total:slots.length,examined:page.length,pin,choices};return choices.length;

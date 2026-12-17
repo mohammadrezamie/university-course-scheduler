@@ -74,11 +74,11 @@
  }
  function chooseMove(index){const s=c.state(),review=s.moveReview,option=review?.options[index];if(running||!option)return;
   chosenMove=index;for(const b of $("move-week").querySelectorAll("[data-move-option]"))b.setAttribute("aria-pressed",String(Number(b.dataset.moveOption)===index));
-  $("move-confirm-text").textContent="انتقال به "+days[option.day]+"، "+clock(option.startMinute)+" تا "+clock(option.endMinute)+(option.conditional?"؛ "+moveWarnings(option).join(" · "):"؛ بررسی قیود ثبت‌شده موفق");
+  $("move-confirm-text").textContent="انتقال به "+days[option.day]+"، "+clock(option.startMinute)+" تا "+clock(option.endMinute)+(option.conditional||option.commitmentImproves?"؛ "+moveWarnings(option).join(" · "):"؛ بررسی قیود ثبت‌شده موفق");
   $("move-confirm").disabled=false;$("move-confirm").focus();
  }
  function moveWarnings(x){
-  return [x.capacityUnresolved?"ظرفیت نامشخص":null,!x.availabilityChecked?"شرایط حضور یا صلاحیت بررسی نشده":null,
+  return [!x.commitmentChecked?"اثر بر تعهدات بررسی نشده":null,x.commitmentImproves?"بهبود تعهدات قطعی":null,x.capacityUnresolved?"ظرفیت نامشخص":null,!x.availabilityChecked?"شرایط حضور یا صلاحیت بررسی نشده":null,
    !x.occupiedLimitKnown?"سقف زمانی نامشخص":null,!x.creditCapKnown?"سقف واحد نامشخص":null,
    x.softCohortConflicts?"هشدار تداخل ورودی: "+x.softCohortConflicts.toLocaleString("fa-IR"):null].filter(Boolean);
  }

@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## #168 targeted repair increment
+
+- [ ] Qualify per-commitment time-move simulation, browser filtering and explicit apply; test fixed-slot loss and stale preview in actual HTTP.
+- [ ] Extend automatic review to mutable policy/eligibility/workload and targeted instructor/room/group repairs; migration/recovery and academic acceptance remain open.
+
 ## #168 editor and review increment
 
 - [ ] Qualify browser commitment entry/release, context-wide post-edit count review and native regression.

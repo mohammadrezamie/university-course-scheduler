@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-020 targeted time-repair preview
+
+Existing revision-pinned single-session move validator now simulates exact commitment effects without writes, compares each obligation before/after, and excludes worsening moves from browser recommendations. Improvements rank first within each bounded page. Locked/unrelated sessions remain untouched; explicit confirmation and existing hard validation remain. Manual direct edits may still produce visibly invalid drafts. New synthetic delta regression; actual browser/HTTP and exact CI pending. No global repair or release claim.
+
 ## VC-020 commitment editor and current-schedule review
 
 Added Persian scoped editor for confirmed counts and optional fixed meetings, revisioned read/save/release, eligible cross-file course choices and full-context review after session refresh. Current schedule review shares the optimizer's physical-group/fixed matching; manual edits still follow existing hard constraints and may leave an explicitly flagged invalid draft. No automatic repair or final publication. Exact successor CI and browser journey qualification pending.

@@ -36,3 +36,8 @@ The candidate counts each distinct physical offering in which the instructor tea
 ## Editor and current schedule review increment
 
 The scoped Persian browser editor reads the selected instructor's eligible and previously recorded courses, writes exact counts and optional fixed meeting rows, or explicitly releases the selected record with confirmation. Current session first-page responses include full-context commitment review independent of pagination; refresh after successful edits displays deficits/excess/fixed matching. This is diagnostic and does not automatically repair or approve invalid drafts. Browser and exact native CI pending.
+
+
+## Targeted time-repair increment
+
+The existing read-only edit preview now simulates the proposed replacement for one active session against all current commitments. The browser excludes recommendations that worsen any individual remaining/excess count or fixed ordinal match and prioritizes improvements within each bounded page. Existing scoped revisions, lock refusal, resource constraints and explicit confirmation remain. This is not a global repair solver; direct manual edits are still draft operations and review after refresh remains essential. Exact CI and actual fixed-slot HTTP/browser regression pending.

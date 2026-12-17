@@ -1,5 +1,9 @@
 # Product requirements
 
+## Commitment-aware repair options
+
+Single-session time-move previews expose per-obligation before/after counts and worsening/improvement. Recommendations must not worsen any existing commitment even if another improves; rank improvements ahead of neutral choices within the examined page. Existing revision/lock and hard constraints apply. Full multi-session repair, other mutation checks and final acceptance remain required.
+
 ## Commitment editor and current schedule
 
 Manager/representative can read and explicitly save/release commitments through the scoped editor. The first page of current sessions includes all-context count/fixed-time review independent of visible pagination; the UI displays deficits and excess after reload. Repair proposals, stronger manual mutation gates and split teaching acceptance remain required.

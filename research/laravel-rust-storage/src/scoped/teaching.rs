@@ -285,7 +285,9 @@ async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreat
   let (rules_checked,limit_known)=teacher_checks(tx,input,excluding).await?;
   let policy_evidence=policy::check_session(tx,input,rules_checked,edit.map(|(id,_)|id)).await?;
   if preview {
+   let commitment_impact=if let Some((id,_))=edit{Some(optimizer::review_commitment_change(tx,&input.space,&input.term,&input.context,Some((id,input))).await?)}else{None};
    return Ok(json!({
+    "commitmentImpact":commitment_impact,
     "revision":rev,"termRevision":tr,"publicationAllowed":false,"resourceBooking":false,
     "capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),
     "eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,
