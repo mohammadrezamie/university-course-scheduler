@@ -110,10 +110,10 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await loginUI(a,g.username,password);await select(a);
   await submit(a,"new-file",{name:"Synthetic UI file"},"پرونده ثبت شد");const id=await a.locator("#files").inputValue();assert.ok(id);
   await submit(a,"new-course",{code:"001",name:"Synthetic UI mixed course",theory:"۱٫۵",practical:"۰٫۵"},"درس ثبت شد");
-  await submit(a,"new-teacher",{name:"Synthetic UI teacher",cap:"5"},"استاد ثبت شد");const course=await a.locator("#demand select option").nth(1).getAttribute("value");assert.ok(course);
+  await submit(a,"new-teacher",{name:"Synthetic UI teacher",cap:"5"},"استاد ثبت شد");const course=await a.locator("#demand select[name=course] option").nth(1).getAttribute("value");assert.ok(course);
   await submit(a,"demand",{course,requested:"2"},"تقاضا ثبت شد");
   await visualMatrix(a,"manager","#overview","#new-course button");
-  await loginUI(b,rep.username,repPassword);await select(b,id);assert.ok((await b.locator("#courses").textContent()).includes("Synthetic UI mixed course"));await visualMatrix(b,"representative","#overview","#demand button");
+  await loginUI(b,rep.username,repPassword);await select(b,id);assert.ok((await b.locator("#courses").textContent()).includes("Synthetic UI mixed course"));await visualMatrix(b,"representative","#overview","#demand button:not([type=button])");
   await submit(b,"demand",{course,requested:"۰"},"تقاضا ثبت شد");
   await submit(a,"demand",{course,requested:"4"},"اطلاعات تغییر کرده");assert.equal(await a.locator("#details").isVisible(),false);assert.equal(await a.locator("#courses tr").count(),0);assert.equal(await a.locator("#demand input[name=requested]").inputValue(),"");
   assert.ok(observations.some(x=>x.path==="/scoped/v1/demand/save"&&x.status===409));
