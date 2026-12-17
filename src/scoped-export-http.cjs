@@ -9,10 +9,11 @@ class HttpError extends Error{constructor(status){super("Scoped export refused")
 const requireStatus=(ok,status)=>{if(!ok)throw new HttpError(status);};
 const oneHeader=(req,name)=>req.rawHeaders.filter((_,i)=>i%2===0&&req.rawHeaders[i].toLowerCase()===name).length===1;
 function stamp(body,audience){
- const keys=["space","term","file","expectedRevision","expectedTermRevision","expectedFileRevision",...(audience==="student"||Object.hasOwn(body||{},"format")?["format"]:[])];
+ const historical=Object.hasOwn(body||{},"seq");
+ const keys=["space","term","file",...(historical?["seq"]:["expectedRevision","expectedTermRevision","expectedFileRevision"]),...(audience==="student"||Object.hasOwn(body||{},"format")?["format"]:[])];
  requireStatus(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).length===keys.length&&keys.every(k=>Object.hasOwn(body,k)),422);
  for(const k of keys.slice(0,3))requireStatus(typeof body[k]==="string"&&/^[a-f0-9]{64}$/.test(body[k]),422);
- for(const k of keys.slice(3,6))requireStatus(Number.isSafeInteger(body[k])&&body[k]>=1,422);
+ for(const k of (historical?["seq"]:["expectedRevision","expectedTermRevision","expectedFileRevision"]))requireStatus(Number.isSafeInteger(body[k])&&body[k]>=1,422);
  if(audience==="student")requireStatus(["weekly","mobile","xlsx","pdf"].includes(body.format),422);
  else if(Object.hasOwn(body,"format"))requireStatus(["xlsx","pdf"].includes(body.format),422);
  const {format,...rest}=body;return {format,query:{...rest,audience}};
@@ -27,7 +28,7 @@ async function boundedBody(req){
 function snapshot(port,host,origin,cookie,query,signal){
  return new Promise((resolve,reject)=>{
   const data=JSON.stringify(query);
-  const req=http.request({hostname:"127.0.0.1",port,path:"/scoped/v1/report/snapshot",method:"POST",signal,headers:{host,origin,cookie,"content-type":"application/json","content-length":Buffer.byteLength(data),accept:"application/json"}},res=>{
+  const req=http.request({hostname:"127.0.0.1",port,path:Object.hasOwn(query,"seq")?"/scoped/v1/registration/snapshot":"/scoped/v1/report/snapshot",method:"POST",signal,headers:{host,origin,cookie,"content-type":"application/json","content-length":Buffer.byteLength(data),accept:"application/json"}},res=>{
    const upstreamFailure=()=>reject(new HttpError(502));
    res.on("error",upstreamFailure);res.on("aborted",upstreamFailure);
    if(res.statusCode!==200){res.resume();return reject(new HttpError([401,403,404,409,422,429].includes(res.statusCode)?res.statusCode:502));}
@@ -42,7 +43,11 @@ function snapshot(port,host,origin,cookie,query,signal){
    res.on("end",()=>{try{
     requireStatus(res.complete,502);
     const x=JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    requireStatus(x.schema==="scoped-report-v1"&&x.publicationAllowed===false&&x.audience===query.audience&&x.space===query.space&&x.term===query.term&&x.file===query.file&&x.revision===query.expectedRevision&&x.termRevision===query.expectedTermRevision&&x.fileRevision===query.expectedFileRevision,502);
+    if(Object.hasOwn(query,"seq")){
+     const m=x.manifest,b=x.snapshot,hash=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v),rev=v=>Number.isSafeInteger(v)&&v>0;
+     requireStatus(x.publicationAllowed===false&&hash(x.reviewDigest)&&hash(x.snapshotDigest)&&m?.schema==="registration-checkpoint-v1"&&m.status==="internal-review-checkpoint"&&m.publicationAllowed===false&&m.seq===query.seq&&m.space===query.space&&m.term===query.term&&rev(m.sourceRevision)&&rev(m.termRevision)&&rev(m.edition)&&Number.isSafeInteger(m.roundIndex)&&m.roundIndex>=0&&m.roundIndex<1000&&typeof m.round?.label==="string"&&m.round.label.length<=120&&["main","supplementary","addDrop"].includes(m.round.phase)&&Array.isArray(m.files)&&m.files.length<=250,502);
+     requireStatus(b?.schema==="scoped-report-v1"&&b.publicationAllowed===false&&b.archived===false&&b.space===query.space&&b.term===query.term&&b.file===query.file&&b.audience===query.audience&&b.revision===m.sourceRevision&&b.termRevision===m.termRevision&&rev(b.fileRevision)&&m.files.filter(f=>f.file===query.file).length===1&&m.files.some(f=>f.file===query.file&&f.fileRevision===b.fileRevision&&f.digests?.[query.audience]===x.snapshotDigest),502);
+    }else requireStatus(x.schema==="scoped-report-v1"&&x.publicationAllowed===false&&x.audience===query.audience&&x.space===query.space&&x.term===query.term&&x.file===query.file&&x.revision===query.expectedRevision&&x.termRevision===query.expectedTermRevision&&x.fileRevision===query.expectedFileRevision,502);
     resolve(x);
    }catch(e){reject(e instanceof HttpError?e:new HttpError(502));}});
   });req.on("error",()=>reject(new HttpError(502)));req.end(data);
@@ -120,19 +125,22 @@ function createHandler({backendPort,browser,origin,liveCheck}){
    const {format,query}=stamp(await boundedBody(req),audience);req.setTimeout(0);
    if(liveCheck)await liveCheck(controller.signal);
    const first=await snapshot(backendPort,host,origin,cookies[0],query,controller.signal);
+   const historical=Object.hasOwn(query,"seq"),body=historical?{...first.snapshot,registrationEdition:{seq:first.manifest.seq,edition:first.manifest.edition,roundLabel:first.manifest.round.label,phase:first.manifest.round.phase}}:first;
+   const rev=historical?body.revision:query.expectedRevision;
    let out;
-   if(format==="pdf")out={bytes:await scopedPdf(browser,first,{audience,signal:controller.signal}),type:"application/pdf",name:"vahedchi-"+audience+"-r"+query.expectedRevision+".pdf"};
-   else if(audience==="education"||format==="xlsx")out=await attachment(browser,audience,first,query.expectedRevision,controller.signal);
+   if(format==="pdf")out={bytes:await scopedPdf(browser,body,{audience,signal:controller.signal}),type:"application/pdf",name:"vahedchi-"+audience+"-r"+rev+".pdf"};
+   else if(audience==="education"||format==="xlsx")out=await attachment(browser,audience,body,rev,controller.signal);
    else{
-    const result=await studentPng(browser,first,{format,signal:controller.signal});
-    if(result.files.length===1)out={bytes:result.files[0].bytes,type:"image/png",name:"vahedchi-student-r"+query.expectedRevision+".png"};
+    const result=await studentPng(browser,body,{format,signal:controller.signal});
+    if(result.files.length===1)out={bytes:result.files[0].bytes,type:"image/png",name:"vahedchi-student-r"+rev+".png"};
     else{
      requireStatus(result.mode===(format==="weekly"?"daily":"mobile"),422);
      headers["x-vahedchi-image-mode"]=result.mode;
      const parts=new Map();for(const x of result.files){requireStatus(/^(?:mobile-)?day-[0-6](?:-part-[1-9][0-9]*)?\.png$/.test(x.name)&&!parts.has(x.name),422);parts.set(x.name,x.bytes);}
-     out={bytes:zipScopedParts(parts,{maxEntryBytes:25_000_000,maxTotalBytes:MAX_OUTPUT,maxEntries:64}),type:"application/zip",name:"vahedchi-student-r"+query.expectedRevision+".zip"};
+     out={bytes:zipScopedParts(parts,{maxEntryBytes:25_000_000,maxTotalBytes:MAX_OUTPUT,maxEntries:64}),type:"application/zip",name:"vahedchi-student-r"+rev+".zip"};
     }
    }
+   if(historical)out.name=out.name.replace("-r"+rev+".","-edition"+query.seq+"-r"+rev+".");
    controller.signal.throwIfAborted();
    requireStatus(Buffer.isBuffer(out.bytes)&&out.bytes.length>0&&out.bytes.length<=MAX_OUTPUT,422);
    // A render can be slow. Reauthorize the exact pinned projection just before
