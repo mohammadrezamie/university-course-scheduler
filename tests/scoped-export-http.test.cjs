@@ -1,6 +1,6 @@
 "use strict";
 // Fast isolated HTTP boundary test; real Rust/Chromium scope and image tests run separately.
-const http=require("node:http"),assert=require("node:assert/strict"),{once}=require("node:events"),bridge=require("../src/scoped-export-bridge"),{createScopedExportHandler,renderScopedPage}=require("../src/scoped-export-http.cjs");
+const http=require("node:http"),assert=require("node:assert/strict"),{once}=require("node:events"),bridge=require("../src/scoped-export-bridge"),{createScopedExportHandler,createLiveScopedExportHandler,renderScopedPage}=require("../src/scoped-export-http.cjs");
 // Isolate only browser rasterization here; the full runtime tests use real Chromium.
 const fixturePng=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=","base64");
 const browser={newContext:async()=>({newPage:async()=>({route:async()=>{},setContent:async()=>{},evaluate:async()=>[fixturePng.toString("base64")]}),close:async()=>{}})};
@@ -20,9 +20,16 @@ const cookie="__Host-vahedchi-research="+"d".repeat(64),route="/scoped/v1/downlo
 async function listen(server){server.listen(0,"127.0.0.1");await once(server,"listening");return server.address().port;}
 async function close(server){if(server?.listening){server.closeAllConnections();await new Promise(ok=>server.close(ok));}}
 (async()=>{
- let backend,gateway,calls=0,mode="ok",expectedOrigin="https://example.invalid";
+ let backend,gateway,calls=0,mode="ok",expectedOrigin="https://example.invalid",healthCalls=0,healthMode="live";
  try{
   backend=http.createServer(async(req,res)=>{
+   if(req.url==="/health"){
+    healthCalls++;
+    assert.equal(req.headers.host,"vahedchi.ir");assert.equal(req.headers.cookie,undefined);
+    if(healthMode==="withdrawn"||(healthMode==="second-withdrawal"&&healthCalls===2)){res.writeHead(503).end();return;}
+    const body=JSON.stringify({ok:true,syntheticOnly:healthMode==="synthetic",publicationAllowed:false});
+    res.writeHead(200,{"content-type":"application/json","cache-control":healthMode==="cache"?"public":"no-store"}).end(body);return;
+   }
    assert.equal(req.url,"/scoped/v1/report/snapshot");assert.equal(req.headers.cookie,cookie);assert.equal(req.headers.origin,expectedOrigin);assert.equal(req.headers.host,new URL(expectedOrigin).host);
    let text="";for await(const b of req)text+=b;
    assert.deepEqual(JSON.parse(text),{...stamp,audience:"education"});calls++;
@@ -67,6 +74,30 @@ async function close(server){if(server?.listening){server.closeAllConnections();
   assert.equal(calls,0);
   assert.equal((await post(stamp,{host:"vahedchi.ir",origin:expectedOrigin})).status,200);
   assert.equal(calls,2);
-  console.log("Scoped attachment boundary: bounded request, exact workbook, second-snapshot change/revocation refusal passed.");
+  // Live-only branch: explicit custody, matching backend mode, checks before
+  // and after render, no attachment after withdrawal, irreversible latch.
+  assert.throws(()=>createLiveScopedExportHandler({backendPort:port,browser}));
+  let custody=true,checks=0;
+  const newLive=()=>createLiveScopedExportHandler({backendPort:port,browser,verifyLiveCustody:async()=>{checks++;return custody;}});
+  const livePost=()=>post(stamp,{host:"vahedchi.ir",origin:expectedOrigin});
+  handle=newLive();calls=healthCalls=checks=0;
+  assert.equal((await livePost()).status,200);assert.equal(calls,2);assert.equal(healthCalls,2);assert.equal(checks,4);
+  for(const bad of ["synthetic","cache","withdrawn","second-withdrawal"]){
+   handle=newLive();healthMode=bad;calls=healthCalls=checks=0;
+   const denied=await livePost();assert.equal(denied.status,503);assert.equal(denied.headers["content-disposition"],undefined);
+   assert.equal(calls,bad==="second-withdrawal"?2:0);
+   healthMode="live";const prior=healthCalls;
+   assert.equal((await livePost()).status,503);assert.equal(healthCalls,prior);
+  }
+  handle=newLive();custody=false;calls=healthCalls=0;
+  assert.equal((await livePost()).status,503);assert.equal(calls,0);assert.equal(healthCalls,0);
+  custody=true;assert.equal((await livePost()).status,503);
+  handle=createLiveScopedExportHandler({backendPort:port,browser,verifyLiveCustody:async()=>{throw Error("withdrawn");}});
+  assert.equal((await livePost()).status,503);
+  handle=createLiveScopedExportHandler({backendPort:port,browser,verifyLiveCustody:async()=>++checks<3});
+  calls=healthCalls=checks=0;
+  const late=await livePost();assert.equal(late.status,503);assert.equal(late.headers["content-disposition"],undefined);
+  assert.equal(calls,2);assert.equal(healthCalls,1);
+  console.log("Scoped attachment boundary: bounded request, exact workbook, second-snapshot change/revocation and live custody refusal passed.");
  }finally{await close(gateway);await close(backend);}
 })().catch(error=>{console.error(error.message);process.exitCode=1;});

@@ -1,10 +1,11 @@
 "use strict";
-// Explicit synthetic-only HTTP attachment boundary; the Rust service owns all
-// authorization and projections. No public student URL or arbitrary input HTML.
+// Scoped HTTP attachment boundary; the Rust service owns authorization and
+// projections. Live mode additionally requires an independent pinned custody gate.
+// No public student URL or arbitrary input HTML.
 const http=require("node:http"),{educationFiles,studentFiles}=require("./scoped-export-bridge"),{studentPng,scopedPdf,workbookMarks}=require("./scoped-student-png.cjs"),{zipScopedParts,brandWorkbook}=require("./scoped-print-workbook");
 const ORIGIN="https://example.invalid",COOKIE="__Host-vahedchi-research",MAX_REQUEST=4096,MAX_SNAPSHOT=8*1024*1024,MAX_OUTPUT=64*1024*1024+64*512;
 const ROUTES=new Map([["/scoped/v1/download/education","education"],["/scoped/v1/download/student","student"]]);
-class HttpError extends Error{constructor(status){super("Synthetic export refused");this.status=status;}}
+class HttpError extends Error{constructor(status){super("Scoped export refused");this.status=status;}}
 const requireStatus=(ok,status)=>{if(!ok)throw new HttpError(status);};
 const oneHeader=(req,name)=>req.rawHeaders.filter((_,i)=>i%2===0&&req.rawHeaders[i].toLowerCase()===name).length===1;
 function stamp(body,audience){
@@ -52,9 +53,49 @@ async function attachment(browser,audience,body,rev,signal){
  const marks=await workbookMarks(browser,audience,signal);
  return {bytes:zipScopedParts(brandWorkbook(report.workbookParts(),audience,marks)),type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",name:"vahedchi-"+audience+"-r"+rev+".xlsx"};
 }
+// A separate live-only health probe distinguishes the guarded live graph from
+// a rehearsal backend using the same origin. Never treat a health result alone
+// as authorization; the operator-supplied custody check is mandatory too.
+function liveHealth(port,host,signal){
+ return new Promise((resolve,reject)=>{
+  const refuse=()=>reject(new HttpError(503));
+  const req=http.get({hostname:"127.0.0.1",port,path:"/health",signal,headers:{host,accept:"application/json"}},res=>{
+   res.on("error",refuse);res.on("aborted",refuse);
+   if(res.statusCode!==200||!oneHeader(res,"cache-control")||res.headers["cache-control"]!=="no-store"||
+      !oneHeader(res,"content-type")||String(res.headers["content-type"]).split(";")[0].trim().toLowerCase()!=="application/json"||
+      res.headers["set-cookie"]!==undefined||res.headers["content-disposition"]!==undefined){res.destroy();refuse();return;}
+   let length=0;const chunks=[];
+   res.on("data",chunk=>{length+=chunk.length;if(length>4096){res.destroy();refuse();}else chunks.push(chunk);});
+   res.on("end",()=>{try{
+    const value=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if(!res.complete||value?.ok!==true||value.syntheticOnly!==false||value.publicationAllowed!==false)return refuse();
+    resolve();
+   }catch{refuse();}});
+  });req.on("error",refuse);
+ });
+}
 function createScopedExportHandler({backendPort,browser,syntheticOnly,origin=ORIGIN}){
  if(syntheticOnly!==true||!Number.isInteger(backendPort)||backendPort<1024||backendPort>65535||!browser)throw Error("Explicit disposable export boundary required");
  if(origin!==ORIGIN&&origin!=="https://vahedchi.ir")throw Error("Unsupported rehearsal origin");
+ return createHandler({backendPort,browser,origin,liveCheck:null});
+}
+// Library-only live boundary. No synthetic flag can select it. A future
+// protected renderer entrypoint must supply a separately verified custody
+// check and exact runtime identity; this function does not establish custody.
+function createLiveScopedExportHandler({backendPort,browser,verifyLiveCustody}){
+ if(!Number.isInteger(backendPort)||backendPort<1024||backendPort>65535||!browser||typeof verifyLiveCustody!=="function")throw Error("Explicit live custody gate required");
+ let revoked=false;
+ const liveCheck=async signal=>{
+  if(revoked)throw new HttpError(503);
+  try{
+   requireStatus(await verifyLiveCustody(signal)===true,503);
+   await liveHealth(backendPort,"vahedchi.ir",signal);
+   requireStatus(await verifyLiveCustody(signal)===true&&!revoked,503);
+  }catch{revoked=true;throw new HttpError(503);}
+ };
+ return createHandler({backendPort,browser,origin:"https://vahedchi.ir",liveCheck});
+}
+function createHandler({backendPort,browser,origin,liveCheck}){
  const host=new URL(origin).host;
  let busy=false;
  return async function handle(req,res){
@@ -77,6 +118,7 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly,origin=ORI
    // The containing server must set a finite request timeout as well.
    req.setTimeout(10000,()=>req.destroy());
    const {format,query}=stamp(await boundedBody(req),audience);req.setTimeout(0);
+   if(liveCheck)await liveCheck(controller.signal);
    const first=await snapshot(backendPort,host,origin,cookies[0],query,controller.signal);
    let out;
    if(format==="pdf")out={bytes:await scopedPdf(browser,first,{audience,signal:controller.signal}),type:"application/pdf",name:"vahedchi-"+audience+"-r"+query.expectedRevision+".pdf"};
@@ -97,6 +139,7 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly,origin=ORI
    // sending any attachment, so a change/revocation during rendering fails closed.
    const last=await snapshot(backendPort,host,origin,cookies[0],query,controller.signal);
    requireStatus(JSON.stringify(first)===JSON.stringify(last),409);
+   if(liveCheck)await liveCheck(controller.signal);
    controller.signal.throwIfAborted();
    if(!res.destroyed)await new Promise(resolve=>{
     // Retain the single bounded export slot until the socket hands off the
@@ -133,4 +176,4 @@ function renderScopedPage(index,route,typed=false){
  return page;
 }
 
-module.exports={createScopedExportHandler,renderScopedPage};
+module.exports={createScopedExportHandler,createLiveScopedExportHandler,renderScopedPage};
