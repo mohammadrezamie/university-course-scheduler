@@ -26,7 +26,7 @@ module.exports=async function reportRecovery({temp,cli,start,stop,post,login,acc
  advance(await call("report/details/save",meta("header",null,header,0)));
  const pending={notes:"ADMIN_PENDING",capacity:0};
  advance(await call("report/details/save",meta("pending",course.id,pending,0)));
- const group={notes:"ADMIN_NOTES",examDate:"1405/01/01",examTime:"09:30",groupNumber:"007",equivalents:[]};
+ const group={notes:"ADMIN_NOTES",examDate:null,examTime:null,groupNumber:"007",equivalents:[]};
  advance(await call("report/details/save",meta("offering",off.offering.id,group,0)));
  const names={givenName:"Synthetic given",familyName:"Synthetic family"};
  advance(await call("report/details/save",meta("session",session.session.id,names,0)));
@@ -55,6 +55,8 @@ module.exports=async function reportRecovery({temp,cli,start,stop,post,login,acc
  }
  const historicalRead=async(seq,audience)=>call("registration/snapshot",{space:space.id,term:term.id,file:file.file.id,seq,audience});
  const firstManifest=await checkpoint(0,"main1"),first={e:await historicalRead(1,"education"),s:await historicalRead(1,"student")};
+ const blank=bridge.educationModel(first.e.snapshot);assert.equal(blank.rows[0].offerings[0].examDate,"");assert.equal(blank.rows[0].offerings[0].examTime,"");
+ advance(await call("report/details/save",meta("offering",off.offering.id,{...group,examDate:"1405/01/01",examTime:"09:30"},1)));
  advance(await call("report/details/save",meta("header",null,{...header,major:"Engineering revised",registrationInstruction:"ADMIN_ROUND_CHANGE"},1)));
  const secondManifest=await checkpoint(1,"supp1"),second={e:await historicalRead(2,"education"),s:await historicalRead(2,"student")};
  assert.equal(first.e.snapshot.header.major,"Engineering");assert.equal(second.s.snapshot.header.major,"Engineering revised");assert.ok(!JSON.stringify(second.s).includes("ADMIN_ROUND_CHANGE"));
@@ -68,7 +70,7 @@ module.exports=async function reportRecovery({temp,cli,start,stop,post,login,acc
  const check=new DatabaseSync(path.join(dir,"scope.sqlite"));
  try{
   assert.equal(check.prepare("SELECT count(*) n FROM scoped_report_details").get().n,4);
-  assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveReportDetails'").get().n,5);
+  assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveReportDetails'").get().n,6);
   check.exec("CREATE TRIGGER reject_report_audit BEFORE INSERT ON scope_events WHEN NEW.operation='saveReportDetails' BEGIN SELECT RAISE(ABORT,'synthetic rollback'); END");
  }finally{check.close();}
  await start(env);root=await login("root",secret);
