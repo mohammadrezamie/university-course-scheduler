@@ -283,3 +283,44 @@ async fn scoped_fractional_catalog_and_private_manual_evaluation()->laravel::Res
  browser(&reopened,"/scoped/v1/evaluation/read").cookie(SESSION_COOKIE,&manager).json(read(archived,&c3)).await.assert_ok().assert_json(json!({"archived":true,"overallScore":50.0,"effectiveScore":50.0}));
  db.close().await;Ok(())
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn demand_modes_keep_original_values_and_audit_scope()->laravel::Result<()>{
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
+ let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
+ macro_rules! post {($who:expr,$path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,$who).json($body).await};}
+ let a=post!(&root,"/scoped/v1/workspace/create",json!({"name":"A"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
+ let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
+ let t=post!(&root,"/scoped/v1/term/publish",json!({"name":"4051"}));t.assert_ok();let t=t.json()["id"].as_str().unwrap().to_owned();
+ let invite=post!(&root,"/scoped/v1/invite",json!({"space":b,"expectedRevision":1,"role":"manager","name":"Other"}));invite.assert_ok();let other=auth::fixture_accept_login(&app,&invite.json()).await;
+ let file=post!(&root,"/scoped/v1/file/create",json!({"space":a,"term":t,"expectedRevision":1,"expectedTermRevision":1,"name":"F"}));file.assert_ok();let file=file.json()["file"]["id"].as_str().unwrap().to_owned();
+ let stamp=|r:i64,fr:i64|json!({"space":a,"term":t,"file":file,"expectedRevision":r,"expectedTermRevision":1,"expectedFileRevision":fr});
+ let course=post!(&root,"/scoped/v1/catalog/course/create",json!({"stamp":stamp(2,1),"code":"001","name":"Synthetic course","theory100":100,"practical100":0}));course.assert_ok();let course=course.json()["course"]["id"].as_str().unwrap().to_owned();
+ let body=|r:i64,fr:i64,dr:i64,mode:&str,groups:Option<i64>,students:Option<i64>,confirm:bool|json!({"stamp":stamp(r,fr),"course":course,"expectedDemandRevision":dr,"mode":mode,"requested":groups,"requestedStudents":students,"confirmModeChange":confirm});
+ post!(&other,"/scoped/v1/demand/save",body(3,2,0,"students",None,Some(70),false)).assert_status(404);
+ post!(&root,"/scoped/v1/demand/save",body(3,2,0,"students",Some(2),Some(70),false)).assert_status(422);
+ post!(&root,"/scoped/v1/demand/save",body(3,2,0,"groups",Some(2),None,false)).assert_ok();
+ post!(&root,"/scoped/v1/demand/save",body(4,3,1,"students",None,Some(70),false)).assert_status(409);
+ post!(&root,"/scoped/v1/demand/save",body(4,3,1,"students",None,Some(70),true)).assert_ok().assert_json(json!({"demand":{"mode":"students","requested":null,"requestedStudents":70,"revision":2}}));
+ post!(&root,"/scoped/v1/demand/save",body(4,3,1,"students",None,Some(80),false)).assert_status(409);
+ post!(&root,"/scoped/v1/demand/save",json!({"stamp":stamp(5,4),"course":course,"expectedDemandRevision":2,"requested":1})).assert_status(409);
+ let offering=post!(&root,"/scoped/v1/offering/create",json!({"space":a,"term":t,"expectedRevision":5,"expectedTermRevision":1,"capacity":30,"participants":[{"file":file,"course":course,"expectedFileRevision":4,"kind":"main","seats":30,"coverage":"common","approvalRef":"Synthetic","approver":"Synthetic","programLabel":"Program","cohortLabel":"Cohort"}]}));offering.assert_ok();
+ let page=post!(&root,"/scoped/v1/demand/page",json!({"stamp":stamp(6,5),"limit":10,"after":null}));page.assert_ok();
+ assert_eq!(page.json()["items"][0]["remainingStudents"],40);
+ assert_eq!(page.json()["items"][0]["knownSeats"],30);
+ assert_eq!(page.json()["items"][0]["draftGroups"],1);
+ let snapshot=|audience:&str|json!({"space":a,"term":t,"file":file,"expectedRevision":6,"expectedTermRevision":1,"expectedFileRevision":5,"audience":audience});
+ let e=post!(&root,"/scoped/v1/report/snapshot",snapshot("education"));e.assert_ok();assert_eq!(e.json()["demand"][0]["requestedStudents"],70);
+ let s=post!(&root,"/scoped/v1/report/snapshot",snapshot("student"));s.assert_ok();assert_eq!(s.json()["demand"],json!([]));
+ post!(&root,"/scoped/v1/demand/save",body(6,5,2,"students",None,Some(0),false)).assert_ok();
+ post!(&root,"/scoped/v1/demand/save",body(7,6,3,"students",None,None,false)).assert_ok();
+ let event=db.query("SELECT before_value,after_value FROM scope_events WHERE space=? AND revision=8").bind(&a).select_one().await?.unwrap();
+ let before:Value=serde_json::from_str(&event.try_get::<String>("before_value")?)?;let after:Value=serde_json::from_str(&event.try_get::<String>("after_value")?)?;
+ assert_eq!(before["record"]["requestedStudents"],0);assert!(after["record"]["requestedStudents"].is_null());
+ db.close().await;drop(app);
+ let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;
+ let row=db.query("SELECT demand_mode,requested_students,requested,revision FROM scoped_course_demand WHERE space=? AND term=? AND file=? AND course=?").bind(&a).bind(&t).bind(&file).bind(&course).select_one().await?.unwrap();
+ assert_eq!(row.try_get::<String>("demand_mode")?,"students");assert_eq!(row.try_get::<Option<i64>>("requested_students")?,None);assert_eq!(row.try_get::<Option<i64>>("requested")?,None);assert_eq!(row.try_get::<i64>("revision")?,4);
+ db.close().await;Ok(())
+}
