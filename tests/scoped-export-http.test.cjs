@@ -3,7 +3,7 @@
 const http=require("node:http"),assert=require("node:assert/strict"),{once}=require("node:events"),bridge=require("../src/scoped-export-bridge"),{createScopedExportHandler,createLiveScopedExportHandler,renderScopedPage}=require("../src/scoped-export-http.cjs");
 // Isolate only browser rasterization here; the full runtime tests use real Chromium.
 const fixturePng=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=","base64");
-const browser={newContext:async()=>({newPage:async()=>({route:async()=>{},setContent:async()=>{},evaluate:async()=>[fixturePng.toString("base64")]}),close:async()=>{}})};
+const browser={newContext:async()=>({newPage:async()=>{let images=0;return {route:async()=>{},setContent:async html=>{images=(html.match(/<img src=/g)||[]).length;},evaluate:async()=>Array(images).fill(fixturePng.toString("base64"))};},close:async()=>{}})};
 const {brandWorkbook,zipScopedParts}=require("../src/scoped-print-workbook");
 const index=require("node:fs").readFileSync(require("node:path").join(__dirname,"../research/laravel-rust-storage/browser/index.html"),"utf8");
 assert.equal(renderScopedPage(index,"/"),index);
@@ -85,7 +85,7 @@ async function close(server){if(server?.listening){server.closeAllConnections();
    assert.equal(out.status,200);assert.equal(calls,2);assert.equal(out.headers["content-disposition"],'attachment; filename="vahedchi-'+audience+'-edition3-r7.xlsx"');
    const model={...historicalSnapshot,audience,registrationEdition:{seq:3,edition:1,roundLabel:"Synthetic supplementary",phase:"supplementary"}};
    const report=audience==="education"?bridge.educationFiles(model):bridge.studentFiles(model);
-   assert.deepEqual(out.bytes,zipScopedParts(brandWorkbook(report.workbookParts(),audience,[fixturePng])));
+   assert.deepEqual(out.bytes,zipScopedParts(brandWorkbook(report.workbookParts(),audience,Array(audience==="student"?7:1).fill(fixturePng))));
    const meta=audience==="education"?bridge.educationModel(model).metadata.term:bridge.studentModel(model).term;
    assert.match(meta,/نسخه داخلی تاریخی 3/);assert.match(meta,/انتشار رسمی نشده/);
   }
