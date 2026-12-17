@@ -2,7 +2,7 @@
 // Synthetic-only print acceptance. Run against the exact integrated candidate.
 // No real snapshots, credentials or institutional reference documents are read.
 const assert=require("node:assert/strict");
-const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
+const fs=require("node:fs"),path=require("node:path");
 const {execFileSync}=require("node:child_process"),crypto=require("node:crypto");
 const {scopedPdf}=require("../src/scoped-student-png.cjs");
 const {educationModel,studentModel}=require("../src/scoped-export-bridge");
@@ -33,19 +33,19 @@ function inspect(file,audience){
  for(let i=0;i<54;i++)assert.ok(text.includes("TCH"+String(i).padStart(3,"0")),audience+" missing instructor "+i);
  assert.equal(text.includes(privateMarker),audience==="education","audience-specific private marker");
  const boxes=command("pdftotext",["-bbox",file,"-"]);
- let seen=0;
+ const seen=new Set();
  for(const page of boxes.matchAll(/<page width="([\d.]+)" height="([\d.]+)">([\s\S]*?)<\/page>/g)){
   const [,width,height,body]=page;
   for(const word of body.matchAll(/<word xMin="([-\d.]+)" yMin="([-\d.]+)" xMax="([-\d.]+)" yMax="([-\d.]+)">([^<]*)<\/word>/g)){
    const [,x0,y0,x1,y1,label]=word;
    if(!/^(?:CSE|TCH)\d{3}$/.test(label))continue;
-   seen++;
+   seen.add(label);
    assert.ok(+x0>=-0.5&&+y0>=-0.5&&+x1<=+width+0.5&&+y1<=+height+0.5,"marker outside page: "+label);
   }
  }
- assert.ok(seen>=108,"expected course and instructor marker bounding boxes");
- const fonts=command("pdffonts",[file]);assert.match(fonts,/Estedad/i,"expected embedded local font family");
- return {pages:count,markerBoxes:seen,sha256:crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")};
+ for(let i=0;i<54;i++)for(const prefix of ["CSE","TCH"])assert.ok(seen.has(prefix+String(i).padStart(3,"0")),"missing marker geometry "+prefix+i);
+ const fonts=command("pdffonts",[file]);assert.ok(fonts.split("\n").some(line=>/Estedad/i.test(line)&&/\byes\s+yes\s+(?:yes|no)\s+\d+\s+\d+\s*$/.test(line)),"expected embedded/subset local Estedad font");
+ return {pages:count,markerBoxes:seen.size,sha256:crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")};
 }
 async function main(){
  assert.equal(process.versions.node,"26.15.0");
