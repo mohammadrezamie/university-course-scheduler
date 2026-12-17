@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — runtime contract follow-up
+
+- Synchronize independent receiver allowlist and renderer receipt cardinality with the required registration delta runtime module (29 files). Preserve exact checks and previous failure evidence; fresh CI required.
+
 ## Unreleased — optional examination metadata regression and runtime contract
 
 - Exercise missing and partial exam dates/times, preserve blank values and independent weekly reports, and test actual historical five-format downloads from a checkpoint before exam entry. Correct exact runtime-only allowlist and 29-file count for comparison module. CI pending. Record owner-approved post-V1 enhancements #190 (course exam defaults/exceptions and separate exam timetable) and #191 (building/room fields and separate location report); no prior V1 requirement deferred.
