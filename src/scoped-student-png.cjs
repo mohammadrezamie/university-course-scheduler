@@ -24,13 +24,29 @@ function shell(model,body,title,mobile=false){
  const mark=data("branding/vahedchi-icon.svg","image/svg+xml"),font=data("fonts/estedad/Estedad-variable.woff2","font/woff2");
  return '<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'"><style>@font-face{font-family:Estedad;src:url('+font+') format("woff2");font-weight:100 900}*{box-sizing:border-box}html,body{direction:ltr;margin:0}body{display:flex;justify-content:flex-start;align-items:flex-start;background:#F3F8FA;color:#0F1F5C;font-family:Estedad,Tahoma,sans-serif;font-size:15px;line-height:1.55}.paper{direction:rtl;flex:none;width:max-content;padding:20px;min-width:480px}header{display:flex;align-items:center;gap:14px;background:white;border-radius:12px;padding:14px 20px;margin-bottom:12px}header img{width:48px;height:48px}h1{font-size:23px;margin:0}header p{margin:2px 0;max-width:1000px;overflow-wrap:anywhere}.draft{color:#80520d;font-weight:700}.grid{display:flex;gap:4px;direction:rtl}.axis{width:76px;position:relative;flex:none;margin-top:44px}.axis span{position:absolute;right:4px;transform:translateY(-50%);direction:ltr;font-size:12px}.day{flex:none}.day h2{margin:0;height:44px;text-align:center;padding:8px;background:#A7E9E1;border-radius:7px;font-size:16px}.track{position:relative;background:white;border:1px solid #D0DFE2}.line{position:absolute;left:0;right:0;border-top:1px dashed #D0DFE2}.event{position:absolute;border:1px solid #D2AC6C;background:#FFF6E5;border-radius:7px;padding:6px;overflow:hidden;font-size:13px;overflow-wrap:anywhere;line-height:1.4}.event>*{display:block}.event strong{font-size:15px}.time{font-variant-numeric:tabular-nums}.detail{width:960px}.entry{margin:5px 0;padding:12px;background:white;border:1px solid #C8D8DA;border-radius:7px;display:grid;grid-template-columns:150px 1fr 1fr;gap:6px 12px;overflow-wrap:anywhere}.entry strong{font-size:17px}.entry .time{font-size:15px}.empty{padding:20px;background:white;border-radius:7px}footer{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:20px;background:white;border-radius:10px;padding:12px}footer img{width:64px;height:48px;object-fit:contain}footer .product{width:48px;height:48px}footer .partner{filter:saturate(.38);opacity:.94}.paper.mobile{min-width:0;width:420px;padding:12px;font-size:16px}.paper.mobile .detail{width:100%;min-width:0}.paper.mobile .entry{grid-template-columns:minmax(0,1fr);gap:4px;padding:10px}.paper.mobile .entry>*{min-width:0;overflow-wrap:anywhere}.paper.mobile .entry strong{font-size:18px}.paper.mobile header{padding:12px;gap:10px}.paper.mobile header>div{min-width:0}.paper.mobile header img{flex:none;width:40px;height:40px}.paper.mobile h1{font-size:20px}.paper.mobile footer{flex-wrap:wrap;gap:8px;padding:12px}.paper.mobile footer img{width:44px;height:36px}.paper.mobile footer .product{width:40px;height:36px}</style></head><body><main class="paper'+(mobile?" mobile":"")+'"><header><img alt="واحدچی" src="'+mark+'"><div><h1>واحدچی | '+esc(title)+'</h1><p>'+esc(model.term)+'</p><p>'+esc(model.scope||"")+' <span class="draft">پیش‌نویس</span></p></div></header>'+body+'<footer><img class="product" alt="واحدچی" src="'+mark+'">'+MARKS.map(m=>'<img class="partner" alt="'+m+'" src="'+data("branding/"+m+".webp","image/webp")+'">').join("")+'</footer></main></body></html>';
 }
-function timeline(model,days){
+function changesHtml(changes,notices=changes?.notices??[],part=""){
+ if(!changes)return "";
+ const names={added:"#166534",removed:"#991b1b",moved:"#92400e",changed:"#1e40af"};
+ return '<section class="registration-changes" style="max-width:960px;min-width:0;margin:12px 0;padding:12px;background:white;border:1px solid #C8D8DA;overflow-wrap:anywhere;white-space:pre-wrap"><h2>تغییرات نسبت به نسخه '+esc(changes.baselineSeq)+esc(part)+'</h2><p>موارد حذف شده جزء برنامه فعال نیستند.</p>'+(notices.length?notices.map(n=>'<article class="registration-notice" style="border-top:1px solid #C8D8DA;padding:9px;color:'+names[n.type]+'">'+esc(n.text)+'</article>').join(""):'<p>بدون تغییر</p>')+'</section>';
+}
+function changePages(changes){
+ if(!changes)return [];
+ const seg=new Intl.Segmenter("fa",{granularity:"grapheme"}),chunks=[];
+ for(const n of changes.notices){
+  let part="",count=0;
+  for(const {segment} of seg.segment(n.text)){if(count>=800){chunks.push({type:n.type,text:part});part="ادامه: ";count=0;}part+=segment;count++;}
+  if(part)chunks.push({type:n.type,text:part});
+ }
+ const pages=[];for(let i=0;i<chunks.length;i+=6)pages.push(chunks.slice(i,i+6));
+ return pages.length?pages:[[]];
+}
+function timeline(model,days,includeChanges=false){
  const min=Math.min(60,...days.flatMap(d=>d.classes.map(c=>c.duration))),scale=Math.max(1.6,112/min),height=Math.ceil((model.end-model.start)*scale),lane=240;
  const lines=[];for(let t=model.start;t<=model.end;t+=60)lines.push({t,y:(t-model.start)*scale});
  if(lines.at(-1)?.t!==model.end)lines.push({t:model.end,y:height});
  const axis='<div class="axis" style="height:'+height+'px">'+lines.map(t=>'<span style="top:'+t.y+'px">'+fmt(t.t)+'</span>').join("")+'</div>';
  const body=days.map(d=>{const width=Math.max(1,d.lanes)*lane;return '<section class="day" style="width:'+width+'px"><h2>'+esc(d.label)+'</h2><div class="track" style="height:'+height+'px">'+lines.map(t=>'<div class="line" style="top:'+t.y+'px"></div>').join("")+d.classes.map(c=>{const w=width/Math.max(1,c.clusterLanes||d.lanes);return '<article class="event" style="right:'+(c.lane*w+3)+'px;top:'+(c.offset*scale+2)+'px;width:'+(w-6)+'px;height:'+Math.max(1,c.duration*scale-4)+'px">'+card(c)+'</article>';}).join("")+'</div></section>';}).join("");
- return shell(model,'<div class="grid">'+axis+body+'</div>',days.length===7?"برنامه هفتگی دروس":"برنامه "+days[0].label);
+ return shell(model,'<div class="grid">'+axis+body+'</div>'+(includeChanges?changesHtml(model.registrationChanges):''),days.length===7?"برنامه هفتگی دروس":"برنامه "+days[0].label);
 }
 function detail(model,d,items,index,total,mobile=false){
  return shell(model,'<section class="detail"><h2>'+esc(d.label+" — فهرست کامل، بخش "+index+" از "+total)+'</h2><p>'+(mobile?"نمای روزانه برای مطالعه در گوشی؛ ساعت‌های مشترک نشان‌دهنده هم‌پوشانی هستند.":"نمای جایگزین برای برنامه متراکم؛ ساعت‌های مشترک نشان‌دهنده هم‌پوشانی هستند.")+'</p>'+(items.length?items.map(c=>'<article class="entry">'+card(c)+'</article>').join(""):'<p class="empty">کلاسی ثبت نشده است.</p>')+'</section>',"برنامه دروس",mobile);
@@ -65,11 +81,11 @@ async function studentPng(browser,snapshot,{format="weekly",signal}={}){
  const abort=()=>{void context.close().catch(()=>{});};signal?.addEventListener("abort",abort,{once:true});
  let page;try{
   signal?.throwIfAborted();page=await context.newPage();await page.route("**/*",route=>route.abort());
-  async function shot(html,name,expectedEvents){
+  async function shot(html,name,expectedEvents,expectedNotices=0){
    signal?.throwIfAborted();await page.setContent(html,{waitUntil:"load"});
-   const metrics=await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));const p=document.querySelector(".paper"),b=p.getBoundingClientRect();return {w:Math.ceil(b.width),h:Math.ceil(b.height),marks:document.querySelectorAll("footer img").length,headerMark:document.querySelectorAll("header img").length===1&&document.querySelector("header img").getAttribute("alt")==="واحدچی"&&document.querySelector("header img").src===document.querySelector("footer .product")?.src,partners:[...document.querySelectorAll("footer .partner")].map(i=>({name:i.alt,filter:getComputedStyle(i).filter,valid:i.naturalWidth>0&&i.naturalHeight>0&&i.getBoundingClientRect().width>0&&i.getBoundingClientRect().height>0})),events:document.querySelectorAll(".event,.entry").length,font:document.fonts.check("15px Estedad"),overflow:[...document.querySelectorAll(".event,.entry")].some(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1)};});
+   const metrics=await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));const p=document.querySelector(".paper"),b=p.getBoundingClientRect();return {w:Math.ceil(b.width),h:Math.ceil(b.height),marks:document.querySelectorAll("footer img").length,headerMark:document.querySelectorAll("header img").length===1&&document.querySelector("header img").getAttribute("alt")==="واحدچی"&&document.querySelector("header img").src===document.querySelector("footer .product")?.src,partners:[...document.querySelectorAll("footer .partner")].map(i=>({name:i.alt,filter:getComputedStyle(i).filter,valid:i.naturalWidth>0&&i.naturalHeight>0&&i.getBoundingClientRect().width>0&&i.getBoundingClientRect().height>0})),events:document.querySelectorAll(".event,.entry").length,notices:document.querySelectorAll(".registration-notice").length,font:document.fonts.check("15px Estedad"),overflow:[...document.querySelectorAll(".event,.entry")].some(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1)};});
    if(metrics.marks!==7||!metrics.headerMark||metrics.partners.length!==MARKS.length||metrics.partners.some((p,i)=>p.name!==MARKS[i]||!p.valid||p.filter!=="saturate(0.38)")||!metrics.font)throw Error("Required local brand assets unavailable");
-   if(metrics.events!==expectedEvents)throw Error("Student image event count mismatch");
+   if(metrics.events!==expectedEvents||metrics.notices!==expectedNotices)throw Error("Student image event/notice count mismatch");
    if(metrics.overflow||metrics.w*2>12000||metrics.h*2>12000||metrics.w*metrics.h*4>24_000_000)return null;
    // Expand viewport to the entire intrinsic RTL paper, but anchor it physically
    // at x=0 using a left-to-right outer shell. Avoid element screenshots whose
@@ -78,7 +94,7 @@ async function studentPng(browser,snapshot,{format="weekly",signal}={}){
    await page.setViewportSize({width:metrics.w,height:metrics.h});
    const layout=await page.evaluate(()=>{
     const paper=document.querySelector(".paper"),b=paper.getBoundingClientRect();
-    const nodes=[...document.querySelectorAll("header,footer,.day,.track,.event,.entry,footer img")];
+    const nodes=[...document.querySelectorAll("header,footer,.day,.track,.event,.entry,.registration-changes,.registration-notice,footer img")];
     const inside=nodes.every(n=>{const r=n.getBoundingClientRect();return r.left>=b.left-.5&&r.right<=b.right+.5&&r.top>=b.top-.5&&r.bottom<=b.bottom+.5;});
     const points=[...document.querySelectorAll(".day h2")].map((e,i)=>{const r=e.getBoundingClientRect();return {x:r.left+12,y:r.top+8,rgb:[167,233,225],label:"weekday "+i};});
     for(const [i,e] of [...document.querySelectorAll(".event,.entry")].entries()){const r=e.getBoundingClientRect();points.push({x:r.left+3,y:r.top+Math.min(12,r.height/2),rgb:e.classList.contains("event")?[255,246,229]:[255,255,255],label:"class "+i});}
@@ -93,7 +109,7 @@ async function studentPng(browser,snapshot,{format="weekly",signal}={}){
    return {name,bytes,...size};
   }
   const total=model.days.reduce((n,d)=>n+d.classes.length,0);
-  if(format==="weekly"){const whole=await shot(timeline(model,model.days),"weekly.png",total);if(whole)return {mode:"weekly",files:[whole]};}
+  if(format==="weekly"&&(!model.registrationChanges||model.registrationChanges.notices.length<=12)){const whole=await shot(timeline(model,model.days,true),"weekly.png",total,model.registrationChanges?.notices.length??0);if(whole)return {mode:"weekly",files:[whole]};}
   const files=[];
   for(const [i,d] of model.days.entries()){
    if(format==="weekly"){const single=await shot(timeline(model,[d]),"day-"+i+".png",d.classes.length);if(single){files.push(single);continue;}}
@@ -103,6 +119,7 @@ async function studentPng(browser,snapshot,{format="weekly",signal}={}){
     const result=await shot(detail(model,d,items,j+1,batches.length,format==="mobile"),(format==="mobile"?"mobile-":"")+"day-"+i+"-part-"+(j+1)+".png",items.length);if(!result)throw Error("Dense image layout exceeds safe bounds; use complete XLSX/HTML");files.push(result);
    }
   }
+  const pages=changePages(model.registrationChanges);for(const [i,notices] of pages.entries()){const result=await shot(shell(model,changesHtml(model.registrationChanges,notices," · بخش "+(i+1)+" از "+pages.length),"تغییرات برنامه",format==="mobile"),"changes-part-"+(i+1)+".png",0,notices.length);if(!result)throw Error("Change image exceeds safe layout bounds");files.push(result);}
   return {mode:format==="mobile"?"mobile":"daily",files};
  }finally{signal?.removeEventListener("abort",abort);await context.close();}
 }
@@ -114,14 +131,16 @@ function studentPrintHtml(model){
  const body=model.days.map(d=>'<section class="print-day"><h2>'+esc(d.label)+'</h2><table>'+heading+'<tbody>'+
  (d.classes.length?d.classes.map(c=>'<tr class="print-class"><td dir="ltr">'+esc(c.start+" – "+c.end)+'</td><td><strong>'+esc(c.course)+'</strong></td><td>'+esc(c.instructor)+'</td><td>'+esc(c.group?(c.group+(c.groupProvisional?" (پیشنهادی)":"")):"نامشخص")+'</td><td>'+esc(credits(c))+'</td><td>'+esc([c.room||"محل نامشخص",...c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom,a.entryThrough].filter(Boolean).join(" · ")),...(c.segments.length>1?["بخش‌ها: "+c.segments.map(s=>s.join(" – ")).join(" / ")]:[])].join(" | "))+'</td></tr>').join(""):'<tr><td colspan="6">کلاسی ثبت نشده است.</td></tr>')+'</tbody></table></section>').join("");
  const css='@page{size:A4 landscape;margin:10mm}html,body{display:block;width:auto;background:white}main.paper{width:100%;min-width:0;padding:0;max-width:none}header,footer{border:1px solid #D0DFE2;break-inside:avoid}header p{max-width:none}.print-day{margin:0 0 12px}.print-day h2{background:#A7E9E1;padding:5px 9px;margin:0;font-size:15px;break-after:avoid}.print-day table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;line-height:1.55}.print-day th,.print-day td{border:1px solid #C8D8DA;padding:6px;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}.print-day th{background:#0F1F5C;color:white;text-align:right}.print-day th:nth-child(1){width:14%}.print-day th:nth-child(2){width:24%}.print-day th:nth-child(3){width:19%}.print-day th:nth-child(4),.print-day th:nth-child(5){width:10%}.print-day thead{display:table-header-group}.print-class{break-inside:avoid}.print-class:nth-child(even){background:#F3F8FA}footer{flex-wrap:wrap;gap:12px}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}';
- return shell(model,body,"برنامه هفتگی دروس — نسخه چاپی").replace("</style>",css+"</style>");
+ return shell(model,body+changesHtml(model.registrationChanges),"برنامه هفتگی دروس — نسخه چاپی").replace("</style>",css+"</style>");
 }
 function educationPrintHtml(snapshot){
  const {educationModel}=require("./scoped-export-bridge"),{renderEducationReport}=require("./education-report");
  const fontData=data("fonts/estedad/Estedad-variable.woff2","font/woff2"),mark=data("branding/vahedchi-icon.svg","image/svg+xml");
- return renderEducationReport(educationModel(snapshot),{fontData})
+ const model=educationModel(snapshot);
+ return renderEducationReport(model,{fontData})
   .replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'">')
   .replace('<div class="brand">','<div class="brand"><img alt="واحدچی" style="width:28px;height:28px;vertical-align:middle;margin-left:8px" src="'+mark+'">')
+  .replace('<div class="sign">',()=>changesHtml(model.registrationChanges)+'<div class="sign">')
   .replace('<div class="foot">','<div class="education-marks" aria-label="نشان‌های سازمانی"><img alt="واحدچی" src="'+mark+'">'+MARKS.map(m=>'<img class="partner" alt="'+m+'" src="'+data("branding/"+m+".webp","image/webp")+'">').join("")+'</div><div class="foot">')
   .replace("</style>",".education-marks{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;padding:8px;break-inside:avoid}.education-marks img{width:48px;height:36px;object-fit:contain}.education-marks .partner{filter:saturate(.38);opacity:.94}@media print{tbody{break-inside:auto}tr{break-inside:avoid}}"+ "</style>");
 }
