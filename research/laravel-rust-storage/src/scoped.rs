@@ -110,12 +110,19 @@ async fn create_space(request:Request)->laravel::Result<Response>{
         Ok(value)
     }).await?;Ok(reply(v))
 }
+// Canonicalize valid four-digit Iranian term codes without renaming legacy labels.
+fn semester_code(name:&str)->Option<String>{
+    let s:String=name.chars().map(|c|match c{'۰'..='۹'=>char::from(b'0'+(c as u32-'۰' as u32) as u8),'٠'..='٩'=>char::from(b'0'+(c as u32-'٠' as u32) as u8),_=>c}).collect();
+    let b=s.as_bytes();
+    if b.len()==4&&b.iter().all(|c|c.is_ascii_digit())&&&b[..3]!=b"000"&&matches!(b[3],b'1'|b'2'|b'3'){Some(s)}else{None}
+}
 async fn publish(request:Request)->laravel::Result<Response>{
-    let token=session(&request)?;let input:Named=request.parse()?;let name=label(&input.name)?;
+    let token=session(&request)?;let input:Named=request.parse()?;let raw=label(&input.name)?;let code=semester_code(&raw);let name=code.clone().unwrap_or(raw);
     let conn=db::default_connection()?;
     let v=conn.transaction(async |tx|{
         writer(tx).await?;let (actor,role)=actor(tx,&token).await?;laravel::abort_unless(role=="root",403)?;
         laravel::abort_unless(tx.query("SELECT id FROM scope_terms WHERE name=?").bind(&name).select_one().await?.is_none(),409)?;
+        if let Some(code)=&code{for row in tx.query("SELECT name FROM scope_terms WHERE length(name)=4").select().await?{let prior:String=row.try_get("name")?;laravel::abort_unless(semester_code(&prior).as_ref()!=Some(code),409)?;}}
         let id=accounts::random();let value=json!({"id":id,"name":name,"archived":false,"revision":1});
         tx.query("INSERT INTO scope_terms VALUES(?,?,0,1)").bind(&id).bind(&name).insert().await?;
         event(tx,None,Some(&id),1,&actor,&role,"publishTerm",&id,Value::Null,value.clone()).await?;Ok(value)
@@ -402,6 +409,22 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
 }
 async fn health()->Response{reply(json!({"ok":true,"syntheticOnly":true,"publicationAllowed":false}))}
 async fn live_health()->Response{reply(json!({"ok":true,"syntheticOnly":false,"publicationAllowed":false}))}
+#[cfg(test)]
+#[tokio::test]
+async fn semester_codes_are_canonical_and_duplicate_safe()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);
+    app.command("migrate").await.assert_successful();
+    let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;
+    let root=accounts::login_token(&app,"root",&secret).await;
+    assert_eq!(semester_code("۴۰٥۱").as_deref(),Some("4051"));
+    assert_eq!(semester_code("4053").as_deref(),Some("4053"));
+    assert_eq!(semester_code("Legacy term"),None);
+    let response=browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"۴۰۵۱"})).await;
+    response.assert_ok();assert_eq!(response.json()["name"],"4051");
+    browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"٤٠٥١"})).await.assert_status(409);
+    browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"4052"})).await.assert_ok();
+    Ok(())
+}
 #[cfg(test)]
 #[tokio::test]
 async fn global_terms_scoped_invites_205_files_and_restart()->laravel::Result<()>{
