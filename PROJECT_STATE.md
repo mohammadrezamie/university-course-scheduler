@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Combined report fixture correction — current student sheet contract
+
+The exact `a695d2a23ae9413b46a94a83b8c49129972707c6` combined runtime fixture correctly generated the new student XLSX scope row, but its older assertion still expected the table filter at row 4. Updated the real gateway/download fixture to require filter row 5, frozen pane at row 6 and visible Engineering/Bachelor/Systems scope. The combined run otherwise reached the exact XLSX assertion; new exact-head CI must rerun the full combined, optimized, browser and deployment contracts.
+
+
 ## VC-020 unresolved appointment guard — candidate successor
 
 The optimizer previously collapsed appointment into a boolean `faculty`, so `unknown` could be considered in the visiting/assistant tier. Added an explicit `known_appointment` flag: only faculty, visiting and assistant may enter automatic candidate generation; unknown is rejected with `appointment-unresolved`, displayed in Persian plan diagnostics, and must be corrected by an authorized manager. Added Rust regression for hard refusal and a missing-rating comparison proving absent scores do not create a visiting advantage. Existing tests continue to cover faculty 75 vs visiting 95, faculty 75 vs faculty 90, visiting vs assistant rating, exact visiting commitments and fixed-group deficits. Exact Rust/browser/full candidate CI pending; no issue closure or production data.

@@ -1,5 +1,11 @@
 # Roadmap — active work only
 
+## Release blockers — student export fixture
+
+- [x] Update the combined authenticated download fixture to assert the visible academic scope, row-5 filter and row-6 frozen data pane; retain branded ZIP validation and privacy checks.
+- [ ] Fresh exact-head combined runtime, optimized Rust and full V1 CI must pass before treating the student export and VC-020 priority guard as qualified.
+
+
 ## VC-020 release gate — unresolved appointment
 
 - [x] Prevent unknown appointment from entering automatic candidates; return explicit `appointment-unresolved` reason and render a Persian diagnostic. Add missing-rating regression while retaining priority/commitment tests.
