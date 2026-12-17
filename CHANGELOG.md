@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — PDF authorization races
+
+- PDF authorization race regression (VC-019, #152/#153): a separate validation lane based on #157 adds a deterministic HTTP test with a gated synthetic renderer for both audiences. It checks post-render logout/revocation/revision changes, cross-audience busy refusal, renderer failure, slot reuse, attachment headers and invalid formats. No actual PDF layout or production authorization is implied; hosted execution and integration with #159/#161 pending.
+
 ## Unreleased — printable PDF candidate (#157)
 
 Added education/student PDF format selection, local branded print rendering and browser download buttons; added synthetic attachment and client regression cases. Exact CI and visual/print inspection pending. No schema or deployment changes.
