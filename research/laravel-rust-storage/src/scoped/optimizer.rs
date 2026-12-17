@@ -7,7 +7,7 @@ const MAX_EXPANSIONS:usize=50_000;
 type Course=(String,String);
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct TargetInput{offering:String,new_groups:i64}
+struct TargetInput{offering:String,new_groups:i64,#[serde(default)] auto_demand:bool}
 #[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq,PartialOrd,Ord)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Slot{day:i64,start_minute:i64,end_minute:i64}
@@ -382,7 +382,7 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
  laravel::abort_unless(slots.len()==p.slots.len()&&slots.iter().all(valid_slot),422)?;
  let mut seen=BTreeSet::new();let mut targets=Vec::new();let mut remaining:BTreeMap<Course,Option<i64>>=BTreeMap::new();let mut headcount=BTreeSet::<Course>::new();
  for t in &p.targets{
-  laravel::abort_unless(seen.insert(t.offering.clone())&&(0..=12).contains(&t.new_groups),422)?;
+  laravel::abort_unless(seen.insert(t.offering.clone())&&(0..=12).contains(&t.new_groups)&&(!t.auto_demand||(p.targets.len()==1&&t.new_groups>0)),422)?;
   let offering=offerings::value(tx,&p.space,&p.term,&t.offering).await?;
   let mut courses=Vec::new();let mut target_files=BTreeSet::new();
   let parts=offering["participants"].as_array().expect("participants");
@@ -424,7 +424,13 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
   }
   if component_count==0{parts.push(ComponentTask{source:None,courses:courses.clone(),signature:None});}
   let clone_limits=courses.iter().map(|k|(k.clone(),remaining[k].unwrap_or(0))).collect::<BTreeMap<_,_>>();
-  for ordinal in 0..t.new_groups.max(1){
+  // Auto mode derives the count from the exact pinned demand and template shares.
+  // The caller's count remains a bounded ceiling; no room or teacher is invented.
+  let requested_clones=if t.auto_demand{
+   let needed=courses.iter().map(|k|{let cost=seat_costs.get(k).copied().unwrap_or(1);let left=clone_limits[k].max(0);if cost>0{left/cost+i64::from(left%cost>0)}else{0}}).min().unwrap_or(0);
+   needed.min(t.new_groups).min((32/parts.len().max(1)) as i64)
+  }else{t.new_groups};
+  for ordinal in 0..requested_clones.max(1){
    laravel::abort_unless(targets.len()<12,422)?;
    let blocked=if cancelled{Some("offering-cancelled")}else if configured.is_some()&&component_count==0{Some("policy-requires-components")}else if t.new_groups==0&&component_count>0&&unbound>0{Some("unbound-existing-session")}else if !capacity_known{Some("capacity-unknown-or-zero")}else if !demand_known{Some("demand-unknown")}else if excess{Some("existing-demand-excess")}else if t.new_groups==0&&((component_count==0&&has_session)||parts.is_empty()){Some("already-scheduled")}else if t.new_groups>0&&courses.iter().any(|k|{let cost=seat_costs.get(k).copied().unwrap_or(1);cost<=0||clone_limits[k]<=ordinal.saturating_mul(cost)}){Some("no-remaining-demand")}else{None};
    targets.push(Target{template:t.offering.clone(),new_group:t.new_groups>0,capacity,courses:courses.clone(),files:target_files.clone(),clone_limits:clone_limits.clone(),seat_costs:seat_costs.clone(),blocked,coverage_pending:true,component_count,parts:parts.clone()});
@@ -564,7 +570,7 @@ fn proposal_value(p:&Plan,s:&Search,n:&Node)->laravel::Result<Value>{
  let assigned=n.chosen.iter().map(|c|json!({"template":s.targets[c.target].template,"newGroup":s.targets[c.target].new_group,"sourceComponent":s.targets[c.target].parts[c.part].source,"coveragePending":s.targets[c.target].coverage_pending,"componentCount":s.targets[c.target].component_count,"componentPlanStatus":if s.targets[c.target].component_count==0{"missing"}else{"pending"},"institutionApproved":false,"assignment":c})).collect::<Vec<_>>();
  let rank=metrics(n,&s.targets,&s.base,s.quality_enabled);
  let quality_metrics=if s.quality_enabled{json!({"enabled":true,"basis":"direct-measured-course-scores","minimumCourseMean":rank[2] as f64/1000.0,"overallMean":rank[3] as f64/1000.0,"crossCourseSpread":(-rank[4]) as f64/1000.0})}else{json!({"enabled":false,"basis":null,"minimumCourseMean":null,"overallMean":null,"crossCourseSpread":null,"withinCourseSpread":null})};
- let mut value=json!({"space":p.space,"term":p.term,"context":p.context,"revision":p.expected_revision,"termRevision":p.expected_term_revision,"assignments":assigned,"rank":rank,"studentCoverage":seat_rank(n,&s.targets).0,"qualityMetrics":quality_metrics,"softCohortConflicts":n.soft_conflicts,"qualityRankingEnabled":s.quality_enabled,"unassignedTargets":s.targets.len()-n.chosen.iter().map(|c|c.target).collect::<BTreeSet<_>>().len(),"publicationAllowed":false,"officialWorkloadChecked":false});
+ let mut value=json!({"space":p.space,"term":p.term,"context":p.context,"revision":p.expected_revision,"termRevision":p.expected_term_revision,"assignments":assigned,"rank":rank,"studentCoverage":seat_rank(n,&s.targets).0,"studentSurplusSeats":-seat_rank(n,&s.targets).1,"qualityMetrics":quality_metrics,"softCohortConflicts":n.soft_conflicts,"qualityRankingEnabled":s.quality_enabled,"unassignedTargets":s.targets.len()-n.chosen.iter().map(|c|c.target).collect::<BTreeSet<_>>().len(),"publicationAllowed":false,"officialWorkloadChecked":false});
  let id=digest(&serde_json::to_string(&value)?);value["proposal"]=json!(id);Ok(value)
 }
 pub(super) async fn preview(request:Request)->laravel::Result<Response>{
