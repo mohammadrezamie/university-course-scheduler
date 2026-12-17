@@ -13,6 +13,17 @@ const report=bridge.educationModel(education);assert.equal(report.rows.length,2)
 const edu=bridge.educationFiles(education),sheet=edu.workbookParts().get("xl/worksheets/sheet2.xml");
 assert.ok(!edu.workbookParts().has("xl/worksheets/sheet1.xml"));assert.equal([...edu.workbookParts().get("xl/workbook.xml").matchAll(/<sheet /g)].length,1);assert.match(edu.workbookParts().get("xl/workbook.xml"),/localSheetId="0"/);assert.match(sheet,/کنترل تکمیل اطلاعات و مشخصات گزارش/);
 assert.ok(sheet.includes('O1')&&sheet.includes('rightToLeft="1"')&&sheet.includes('=Main &lt;course&gt;')&&sheet.includes('r="H8" s="4"><v>0</v>')&&!sheet.includes("<f>"));assert.ok(sheet.includes('mergeCell ref="H6:I6"')&&sheet.includes('paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"')&&sheet.includes('&amp;P'));assert.ok(edu.workbookParts().get("xl/workbook.xml").includes("_xlnm.Print_Titles"));if(http){assert.equal(report.metadata.programCode,"0017");assert.equal(report.rows[0].offerings[0].examTime,"09:30");assert.equal(report.rows[0].offerings[0].equivalents[0].programCode,"0009");assert.equal(report.rows[1].offerings[0].mainCapacity,0);assert.ok(sheet.includes("0017")&&sheet.includes("0009")&&sheet.includes("Synthetic Family"));}assert.deepEqual([...edu.xlsx().slice(0,4)],[80,75,3,4]);
+// Missing or partly entered exam fields never block the weekly schedule.
+for(const [examDate,examTime] of [[null,null],["1405/01/01",null],[null,"09:30"]]){
+ const e=structuredClone(education);
+ for(const g of e.offerings)g.details={...(g.details||{}),examDate,examTime};
+ const model=bridge.educationModel(e);
+ assert.equal(model.rows[0].offerings[0].examDate,examDate??"");assert.equal(model.rows[0].offerings[0].examTime,examTime??"");
+ const files=bridge.educationFiles(e);assert.ok(files.xlsx().length>0);
+ const s=structuredClone(student);for(const g of s.offerings)g.details={examDate,examTime};
+ assert.deepEqual(bridge.studentModel(s),bridge.studentModel(student));
+ assert.deepEqual(bridge.studentFiles(s).xlsx(),bridge.studentFiles(student).xlsx());
+}
 const st=bridge.studentModel(student),st2=bridge.studentModel(student2);assert.equal(st.days.length,7);assert.equal(st.days[0].classes.length,1);assert.equal(st2.days[0].classes.length,2);assert.equal(st2.days[0].classes[0].group,st2.days[0].classes[1].group);assert.equal(st2.days[0].classes[0].theoryCredits,1.5);assert.equal(st2.days[0].classes[0].segments.length,0);
 if(http){assert.equal(st.scope,"Engineering · Bachelor · Systems");assert.equal(st.days[0].classes[0].group,"007");assert.equal(st.days[0].classes[0].groupProvisional,false);assert.equal(st2.days[0].classes[0].groupProvisional,true);}
 const scopedStudent={...student,header:{major:"Engineering",degree:"Bachelor",track:"Systems"}};
