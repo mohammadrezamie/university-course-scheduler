@@ -284,3 +284,38 @@ fn exact_fractional_segments_and_cohort_modes(){
  let p=Policy::new(1,config);let c=|f:&str,c:&str|vec![(f.to_owned(),c.to_owned())];
  assert_eq!(p.conflicts(&c("a","1"),&c("b","2")),(true,false));assert_eq!(p.conflicts(&c("a","1"),&c("a","1")),(false,false));assert_eq!(p.conflicts(&c("a","3"),&c("b","4")),(false,true));assert_eq!(p.conflicts(&c("a","1"),&c("b","5")),(false,false));assert!(!p.credit_cap_ok(None,0));assert!(p.credit_cap_ok(Some(200),200));assert!(!p.credit_cap_ok(Some(199),200));
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn generated_policy_preview_is_scoped_read_only_and_exact()->laravel::Result<()>{
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
+ let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
+ macro_rules! post {($who:expr,$path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,$who).json($body).await};}
+ let a=post!(&root,"/scoped/v1/workspace/create",json!({"name":"Synthetic calendar A"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
+ let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"Synthetic calendar B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
+ let t=post!(&root,"/scoped/v1/term/publish",json!({"name":"Synthetic term"}));t.assert_ok();let t=t.json()["id"].as_str().unwrap().to_owned();
+ let invite=post!(&root,"/scoped/v1/invite",json!({"space":b,"expectedRevision":1,"role":"manager","name":"Other"}));invite.assert_ok();let other=auth::fixture_accept_login(&app,&invite.json()).await;
+ let file=post!(&root,"/scoped/v1/file/create",json!({"space":a,"term":t,"expectedRevision":1,"expectedTermRevision":1,"name":"F"}));file.assert_ok();let file=file.json()["file"]["id"].as_str().unwrap().to_owned();
+ let pins=|fr:i64|json!([{"file":file,"expectedFileRevision":fr}]);
+ let ctx=post!(&root,"/scoped/v1/teaching/context/create",json!({"space":a,"term":t,"expectedRevision":2,"expectedTermRevision":1,"name":"Calendar","files":pins(1),"rooms":[]}));ctx.assert_ok();let ctx=ctx.json()["context"]["id"].as_str().unwrap().to_owned();
+ let source=json!({"days":[{"day":2,"startMinute":540,"endMinute":780,"breaks":[{"startMinute":600,"endMinute":615,"kind":"protected"},{"startMinute":690,"endMinute":705,"kind":"protected"}]}],"rules":[{"theory100":150,"practical100":50,"theoryMinutes":null,"practicalMinutes":null,"mode":"manual","breakBehavior":"split","spacingMinutes":0,"days":[2],"starts":[{"day":2,"minute":570}],"excludedStarts":[],"pauses":[{"afterTeachingMinutes":30,"minutes":10}]}]});
+ let policy=json!({"evidenceReference":"Synthetic","minutesPerTheoryCredit":40,"minutesPerPracticalCredit":80,"requireKnownCreditCap":false,"minimumDirectQuality":null,"templates":[],"cohorts":[],"generation":source});
+ let body=json!({"space":a,"term":t,"context":ctx,"expectedRevision":3,"expectedTermRevision":1,"expectedPolicyRevision":0,"files":pins(2),"policy":policy});
+ post!(&other,"/scoped/v1/teaching/policy/compile",body.clone()).assert_status(404);
+ let mut stale=body.clone();stale["expectedRevision"]=json!(2);post!(&root,"/scoped/v1/teaching/policy/compile",stale).assert_status(409);
+ let preview=post!(&root,"/scoped/v1/teaching/policy/compile",body.clone());preview.assert_ok();let preview=preview.json();
+ assert_eq!(preview["policyRevision"],0);assert_eq!(preview["activationBlocked"],false);
+ let tpl=&preview["policy"]["templates"][0];assert_eq!(tpl["startMinute"],570);assert_eq!(tpl["endMinute"],685);
+ assert_eq!(tpl["breaks"],json!([{"startMinute":600,"endMinute":615}]));
+ assert_eq!(db.query("SELECT count(*) FROM scoped_teaching_policies").scalar::<i64>().await?,Some(0));
+ let mut invalid=body.clone();invalid["policy"]=preview["policy"].clone();invalid["policy"]["templates"][0]["endMinute"]=json!(686);
+ post!(&root,"/scoped/v1/teaching/policy/save",invalid).assert_status(422);
+ let mut save=body.clone();save["policy"]=preview["policy"].clone();
+ post!(&root,"/scoped/v1/teaching/policy/save",save.clone()).assert_ok();
+ post!(&root,"/scoped/v1/teaching/policy/save",save).assert_status(409);
+ let read=post!(&root,"/scoped/v1/teaching/policy/read",json!({"space":a,"term":t,"context":ctx,"expectedRevision":4,"expectedTermRevision":1}));read.assert_ok();assert_eq!(read.json()["record"]["policy"],preview["policy"]);
+ db.transaction(async |tx|validate_persisted(tx).await).await?;
+ db.close().await;drop(app);
+ let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;
+ db.transaction(async |tx|validate_persisted(tx).await).await?;db.close().await;Ok(())
+}
