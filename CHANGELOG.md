@@ -1,5 +1,11 @@
 # Changelog
 
+## Native live-profile foundations — #154
+
+Implement the canonical v2 activation-scope contract in Rust, binding all independently retained identities and exact bytes with a regression against the versioned schema. Reserve only a new private inactive store directory with `live.sqlite`, a writer-lock file and a non-activating reservation receipt; never reuse an existing synthetic directory. Define an isolated authenticated live-backup format and SQLite application identity `0x5643484c`; reject that database domain at synthetic schema and backup checks. Tests cover exact scope bytes, invalid identities, no-replace reservations, an actual migrated SQLite header, wrong-key/store and tampered backups, and cross-mode denial. No new dependency or lock change.
+
+No live CLI, listener, database migration/identity writer, real-data intake, production restore or signed runtime authorization is enabled. The in-memory backup primitive still needs independently verified internal store identity, full stopped-writer checks, separate key custody, and measured production capacity before use. The 8 MiB / 64 MiB limits are rehearsal bounds only. Fresh exact-head hosted qualification required; no host action or closure.
+
 ## Live activation scope v2 identity binding
 
 Strengthen the off-host live activation scope with a versioned JSON Schema and executable drift check; bind the runtime executable/manifest, renderer, proxy, service unit, TLS and host profile, fresh store schema, backup/recovery policy, real-intake scope, academic policy, migration and rollback identities to independently held digests. Reject legacy v1 and incomplete or substituted scopes. The validator continues to return `activationAllowed=false`; no live runtime, deployment or host behavior is enabled.

@@ -65,8 +65,10 @@ fn lock(dir:&Path)->io::Result<File>{
  }
  Ok(lock)
 }
-async fn schema(conn:&db::Connection)->laravel::Result<()> {
+pub(super) async fn schema(conn:&db::Connection)->laravel::Result<()> {
  conn.transaction(async |tx|{
+  // Synthetic databases must never open a distinct live application domain.
+  laravel::abort_unless(tx.query("PRAGMA application_id").scalar::<i64>().await?==Some(0),409)?;
   laravel::abort_unless(tx.query("PRAGMA quick_check").scalar::<String>().await?.as_deref()==Some("ok"),409)?;
   laravel::abort_unless(tx.query("PRAGMA foreign_keys").scalar::<i64>().await?==Some(1),409)?;
   laravel::abort_unless(tx.query("PRAGMA foreign_key_check").select_one().await?.is_none(),409)?;

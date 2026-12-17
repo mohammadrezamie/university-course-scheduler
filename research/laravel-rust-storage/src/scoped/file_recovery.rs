@@ -11,7 +11,7 @@ pub(crate) const MAX_ENVELOPE:usize=64*1024*1024;
 struct Backup {format:String,sha256:String,bytes:Vec<u8>}
 fn hash(bytes:&[u8])->String{hex::encode(Sha256::digest(bytes))}
 fn validate(b:&Backup)->laravel::Result<()>{
-    laravel::abort_unless(b.format==FORMAT&&b.bytes.len()<=MAX_DB&&b.bytes.starts_with(b"SQLite format 3\0")&&b.sha256==hash(&b.bytes),422)?;
+    laravel::abort_unless(b.format==FORMAT&&b.bytes.len()<=MAX_DB&&b.bytes.starts_with(b"SQLite format 3\0")&&!crate::live_profile::has_live_database_header(&b.bytes)&&b.sha256==hash(&b.bytes),422)?;
     Ok(())
 }
 // Caller must have stopped all writers and closed the source connection. Sidecar checks

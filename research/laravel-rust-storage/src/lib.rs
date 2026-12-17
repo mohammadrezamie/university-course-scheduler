@@ -17,6 +17,7 @@ mod scoped_migrations;
 mod faculty_quality;
 mod catalog_text;
 mod runtime;
+pub mod live_profile;
 pub use runtime::run;
 const MAX_REV:i64=9_007_199_254_740_991;
 #[cfg(test)]
