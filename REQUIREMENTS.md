@@ -1,5 +1,9 @@
 # Product requirements
 
+## Dense print artifact provenance
+
+Each combined or dense print artifact must use the authoritative current GitHub Actions API attempt, including rerun/failure evidence. Keep the explicit resolver-count and artifact-name contract; never relax it to accept static or stale-context names. No deployment permission changes.
+
 ## Integrated print and branding acceptance
 
 Preserve editable single-sheet scoped XLSX, exact print range and repeated title rows. Student output must include the unchanged canonical product header and six ordered partner marks below, with restrained export-only saturation; education PDF may include partners while education XLSX may retain only the product mark. Validate actual image identities, footer anchors and PDF embedded font, class marker geometry, page dimensions and privacy across both dense audiences. No source asset recoloring, runtime expansion, or private records in CI.

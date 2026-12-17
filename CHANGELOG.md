@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — dense PDF artifact provenance
+
+Add canonical API run-attempt resolver for the new dense print job and strengthen the resolver-count contract to cover both combined jobs. Fixes exact prior contract failure 50092197804 without weakening artifact or runtime gates. Fresh CI pending.
+
 ## Unreleased — integrated professional reports and dense print evidence
 
 Reconciled compatible #159 brand controls and #161 dense PDF tests/job with green #172 editor. Added muted ordered partners to PDF/PNG/workbook raster output, exact header/footer validation, education PDF optional partner footer, actual branded workbook evidence and exact identity/anchor regression. Preserved existing single-sheet XLSX contracts and all combined runtime controls. Fresh integrated CI pending; no release.

@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const contracts = [
-  [".github/workflows/scoped-combined-runtime.yml", 1],
+  [".github/workflows/scoped-combined-runtime.yml", 2],
   [".github/workflows/scoped-optimized-qualification.yml", 3],
   [".github/workflows/scoped-renderer-runtime.yml", 3],
 ];
@@ -33,4 +33,4 @@ for (const [relative, expectedResolvers] of contracts) {
   }
   assert.ok(artifactCount > 0, relative + " must retain artifact evidence");
 }
-console.log("Workflow attempt contract: 3 workflows, 7 resolver jobs and all artifact names use the authoritative GitHub API attempt.");
+console.log("Workflow attempt contract: 3 workflows, 8 resolver jobs and all artifact names use the authoritative GitHub API attempt.");

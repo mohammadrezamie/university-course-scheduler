@@ -155,10 +155,19 @@ jobs:
           mkdir -p "$output"
           git rev-parse HEAD > "$output/source-commit.txt"
           node tests/scoped-dense-pdf-acceptance.cjs "$output"
+      - name: Resolve authoritative current workflow attempt
+        if: always()
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: synthetic-dense-pdf-print-evidence
+          name: synthetic-dense-pdf-print-evidence-${{ steps.attempt.outputs.value }}
           path: ${{ runner.temp }}/dense-pdf-evidence
           retention-days: 7
           if-no-files-found: warn

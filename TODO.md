@@ -1,5 +1,9 @@
 # Roadmap — active work only
 
+## Integrated CI artifact correction
+
+- [ ] Verify the successor runtime-only contract with two combined-workflow resolver jobs and exact attempt-qualified dense print artifacts; require all unchanged native, combined, optimized and dense PDF checks. Previous failure 50092197804 was artifact provenance, not a demonstrated rendering failure. Optional #171 supply-chain passed, performance comparison remains pending.
+
 ## Integrated professional report qualification
 
 - [x] Exact predecessor #172 native/browser/combined/optimized/docs/visual qualification (five workflows) passed; #159 eight workflows passed separately.
