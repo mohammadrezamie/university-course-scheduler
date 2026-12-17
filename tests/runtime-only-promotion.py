@@ -50,7 +50,7 @@ class RuntimePromotionTests(unittest.TestCase):
             "deploy/scoped/export-rehearsal.cjs", "deploy/scoped/check-health.cjs",
         }
         self.assertEqual(preflight.RUNTIME_FILES, expected)
-        self.assertEqual(len(expected), 28)
+        self.assertEqual(len(expected), 29)
         self.assertLess(expected, preflight.RELEASE_FILES)
         self.assertEqual(preflight.RUNTIME_RECEIPT, "runtime-receipt.json")
 
