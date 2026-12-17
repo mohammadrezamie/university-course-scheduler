@@ -21,7 +21,7 @@ ssh -T "$DEPLOY_TARGET" \
   < deploy/scoped/receive_synthetic_candidate.py
 ```
 
-This is protocol documentation only; no SSH key, host key, sudoers rule, group, directory, secret or deployment workflow has been created or used. The receiver verifies the bundle and stages one immutable commit directory only; it refuses non-synthetic/publication-enabled receipts, existing commits and any `current` pointer. It never activates, starts a service, changes DNS/CDN or migrates data. On successful staging the receiver unlinks the incoming archive and fsyncs its private parent; if verification fails, the archive remains for operator inspection and retry.
+This is protocol documentation only; no SSH key, host key, sudoers rule, group, directory, secret or deployment workflow has been created or used. The receiver verifies the bundle against the exact 28-path runtime allowlist and stages one immutable commit directory only; it refuses non-synthetic/publication-enabled receipts, existing commits and any `current` pointer. It never activates, starts a service, changes DNS/CDN or migrates data. On successful staging the receiver unlinks the incoming archive and fsyncs its private parent; if verification fails, the archive remains for operator inspection and retry.
 
 
 ## Off-host runtime-only transfer bundle

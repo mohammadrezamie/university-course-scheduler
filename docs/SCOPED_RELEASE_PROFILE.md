@@ -14,7 +14,7 @@ python3 scripts/scoped_runtime_bundle.py /absolute/private/vahedchi-scoped-candi
   --destination /absolute/private-transfer/vahedchi-runtime.tar.gz
 ```
 
-The archive contains only the allowlisted runtime files, receipt and required directories; no Git checkout, docs, tests, lockfiles, compiler or build tools. It remains `syntheticOnly=true` and `publicationAllowed=false`. This builder does not upload, persist, install or execute anything on a server. The synthetic-only inactive receiver is documented separately below. A production live-mode receiver, live runtime/store, atomic activation and compatible rollback remain separate blockers. The synthetic receiver removes its temporary incoming archive after a successful inactive stage.
+The archive contains only the allowlisted runtime files, receipt and required directories; no Git checkout, docs, tests, lockfiles, compiler or build tools. It remains `syntheticOnly=true` and `publicationAllowed=false`. This builder does not upload, persist, install or execute anything on a server. The synthetic-only inactive receiver is documented separately below. The standalone receiver independently embeds the same exact 28-path runtime allowlist and rejects a substituted path even when an archive and its receipt digest are recomputed; it does not rely on the file count alone. A production live-mode receiver, live runtime/store, atomic activation and compatible rollback remain separate blockers. The synthetic receiver removes its temporary incoming archive after a successful inactive stage.
 
 
 ## Ubuntu 24.04 renderer sandbox and runtime-size gate

@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Exact runtime-path allowlist enforcement — implementation added; hosted CI pending
+
+The standalone synthetic receiver now embeds the canonical 28-path runtime allowlist and compares the complete receipt path set against it. A correct count alone is no longer sufficient: an independently rehashed receipt and archive that replace a required runtime file with an arbitrary executable/path are rejected before staging. A new negative test rebuilds a structurally valid archive with an unapproved path and recomputes its receipt digest, proving the refusal is due to the allowlist contract. No production receiver, server, transfer or activation was introduced. Exact-head hosted CI is pending.
+
+
 ## Runtime-only transfer artifact cleanup
 
 After a candidate has been fully verified, immutably mapped, atomically committed and the candidate-root parent fsynced, the receiver now reopens the original incoming bundle with no-follow semantics, verifies its inode and metadata have not changed, unlinks it, and fsyncs the private incoming directory. On any verification/staging failure the archive remains for operator inspection/retry. This prevents a second copy of the runtime bundle from lingering on the host. The positive test asserts deletion; negative tests assert preservation.

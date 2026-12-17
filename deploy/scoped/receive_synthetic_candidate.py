@@ -27,7 +27,23 @@ MAX_RECEIPT = 128 * 1024
 MAX_BINARY = 512 * MIB
 MAX_FILE = 8 * MIB
 MAX_TOTAL = 600 * MIB
-EXPECTED_RUNTIME_FILE_COUNT = 28
+EXPECTED_RUNTIME_FILES = frozenset({
+    BIN, "LICENSE", "licenses/DarsChin-MIT.txt", "licenses/rust-notices.txt",
+    "assets/fonts/estedad/OFL.txt", "assets/fonts/estedad/Estedad-variable.woff2",
+    *( "assets/branding/" + name for name in (
+        "vahedchi-icon.svg", "aidarc.webp", "azad-university.webp",
+        "science-research-branch.webp", "takin.webp", "takinpro.webp", "takintech.webp")),
+    *( "research/laravel-rust-storage/browser/" + name for name in (
+        "client.js", "ui.js", "index.html", "style.css")),
+    *( "research/laravel-rust-storage/typed-ui/dist/" + name for name in (
+        "typed-views.js", "typed-views.css")),
+    "research/laravel-rust-storage/typed-ui/typed-runtime-notices.txt",
+    *( "src/" + name for name in (
+        "scoped-export-http.cjs", "scoped-student-png.cjs", "scoped-export-bridge.js",
+        "scoped-print-workbook.js", "education-report.js", "export-files.js")),
+    "deploy/scoped/export-rehearsal.cjs", "deploy/scoped/check-health.cjs",
+})
+EXPECTED_RUNTIME_FILE_COUNT = len(EXPECTED_RUNTIME_FILES)
 HEX = re.compile(r"^[a-f0-9]{64}$")
 COMMIT = re.compile(r"^[a-f0-9]{40}$")
 COMPONENT = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -145,6 +161,7 @@ def validate_receipt(raw, expected_sha, commit, source_archive_sha):
         require(total <= MAX_TOTAL, "Runtime projection exceeds total byte limit")
         by_path[name] = item
     require(list(by_path) == sorted(by_path), "Runtime receipt file list must be sorted")
+    require(set(by_path) == EXPECTED_RUNTIME_FILES, "Runtime receipt path allowlist mismatch")
     require(BIN in by_path, "Exact runtime executable is missing")
     return receipt, by_path, total
 

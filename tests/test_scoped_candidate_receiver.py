@@ -62,15 +62,29 @@ def make_fixture(parent):
             "bundle": bundle, "bundle_sha": bundle_sha, "candidate_root": candidate_root}
 
 
-def repack(source, destination, mutate=None, extra=None, symlink=False):
+def repack(source, destination, mutate=None, extra=None, symlink=False, unapproved_path=False):
+    receipt_override = None
+    if unapproved_path:
+        with tarfile.open(source, "r:gz") as source_archive:
+            raw_receipt = source_archive.extractfile(ROOT + "/" + RUNTIME_RECEIPT).read()
+        receipt = json.loads(raw_receipt)
+        target = next(item for item in receipt["files"] if item["path"] == "LICENSE")
+        target["path"] = "UNAPPROVED.txt"
+        receipt["files"] = sorted(receipt["files"], key=lambda item: item["path"])
+        receipt_override = json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()
     with tarfile.open(source, "r:gz") as original, destination.open("xb") as raw:
         with gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0, compresslevel=9) as compressed:
             with tarfile.open(fileobj=compressed, mode="w|", format=tarfile.USTAR_FORMAT) as output:
                 for member in original.getmembers():
-                    if member.isfile():
+                    if member.name == ROOT + "/" + RUNTIME_RECEIPT and receipt_override is not None:
+                        member.size = len(receipt_override)
+                        output.addfile(member, io.BytesIO(receipt_override))
+                    elif member.isfile():
                         data = original.extractfile(member).read()
                         if mutate and mutate in member.name:
                             data = bytes([data[0] ^ 1]) + data[1:]
+                        if unapproved_path and member.name == ROOT + "/LICENSE":
+                            member.name = ROOT + "/UNAPPROVED.txt"
                         output.addfile(member, io.BytesIO(data))
                     else:
                         output.addfile(member)
@@ -161,6 +175,20 @@ class CandidateReceiverTests(unittest.TestCase):
                                       f["receipt"], f["candidate_root"], RUNTIME_GID)
                 self.assertEqual(list(f["candidate_root"].iterdir()), [])
                 self.assertTrue(destination.exists())
+
+    def test_rejects_unapproved_runtime_path_even_with_recomputed_receipt_hash(self):
+        with tempfile.TemporaryDirectory(dir="/root") as temporary:
+            f = make_fixture(Path(temporary))
+            destination = f["incoming"] / "unapproved-path.tar.gz"
+            bundle_sha = repack(f["bundle"], destination, unapproved_path=True)
+            with tarfile.open(destination, "r:gz") as archive:
+                receipt_bytes = archive.extractfile(ROOT + "/" + RUNTIME_RECEIPT).read()
+            receipt_sha = hashlib.sha256(receipt_bytes).hexdigest()
+            with self.assertRaisesRegex(ValueError, "allowlist"):
+                receive_candidate(destination, bundle_sha, COMMIT, SOURCE_ARCHIVE,
+                                  receipt_sha, f["candidate_root"], RUNTIME_GID)
+            self.assertEqual(list(f["candidate_root"].iterdir()), [])
+            self.assertTrue(destination.exists())
 
     def test_requires_dedicated_root_and_non_root_runtime_group(self):
         with tempfile.TemporaryDirectory(dir="/root") as temporary:

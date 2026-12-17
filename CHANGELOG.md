@@ -1,5 +1,10 @@
 # Changelog
 
+## Exact runtime-path allowlist enforcement
+
+Embed the canonical 28-file runtime path set in the standalone synthetic receiver and reject receipts that match only the count but substitute an unapproved path. Add a hostile archive regression with a canonical receipt and recomputed digest to exercise this independent allowlist boundary. No live release or host change; exact-head CI pending.
+
+
 ## Runtime-only transfer artifact cleanup
 
 After the immutable inactive candidate is committed and fsynced, the receiver safely reopens the incoming bundle without following links, verifies its original inode/metadata, unlinks it and fsyncs the private incoming directory. Failed verification leaves the bundle for controlled retry/investigation. This avoids leaving duplicate runtime payloads on the host.
