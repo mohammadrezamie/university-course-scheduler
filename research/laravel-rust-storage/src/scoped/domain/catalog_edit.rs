@@ -90,7 +90,7 @@ pub(crate) async fn change_course(request:Request)->laravel::Result<Response>{
   let mut after=course_json(&input.id,&code,&name,t,p);
   let base_changed=before["code"]!=after["code"]||before["name"]!=after["name"]||before["theory100"]!=after["theory100"]||before["practical100"]!=after["practical100"];
   // A category change must not reinterpret a live generated-policy session.
-  let category_changed=before["metadata"].get("teachingCategories").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])!=after["metadata"].get("teachingCategories").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+  let category_changed=before["metadata"].get("teachingCategories").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])!=meta.get("teachingCategories").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
   if category_changed{
    let used=tx.query("SELECT 1 FROM scoped_participations p JOIN scoped_draft_sessions s ON s.space=p.space AND s.term=p.term AND s.offering=p.offering AND s.cancelled=0 WHERE p.space=? AND p.term=? AND p.file=? AND p.course=? AND EXISTS(SELECT 1 FROM scoped_teaching_policies q WHERE q.space=s.space AND q.term=s.term AND q.context=s.context AND json_type(q.body,'$.generation')='object' AND q.revision=(SELECT max(v.revision) FROM scoped_teaching_policies v WHERE v.space=q.space AND v.term=q.term AND v.context=q.context)) LIMIT 1").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.id).select_one().await?;
    laravel::abort_unless(used.is_none(),409)?;
