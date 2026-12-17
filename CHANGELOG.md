@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — flexible portfolio quality completion
+
+- Independent overall course/group advisory flags, conservative contradiction diagnostics and synthetic two-of-three/eight-course regression source. No fresh CI or release claim.
+
 ## Unreleased — read-only live host inventory
 
 - Add a standalone first-install inventory and fixture workflow for manual operator handoff. No host changes, secret intake, package transfer or activation.

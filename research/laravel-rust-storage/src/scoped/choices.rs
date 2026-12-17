@@ -65,6 +65,8 @@ pub(super) struct Limits {
  pub max_groups:Option<usize>,
  #[serde(default)] pub min_groups:Option<usize>,
  #[serde(default)] pub quotas:Vec<Quota>,
+ #[serde(default)] pub advisory_courses:bool,
+ #[serde(default)] pub advisory_groups:bool,
 }
 impl Limits {
  pub fn valid(&self)->bool {
@@ -75,28 +77,33 @@ impl Limits {
    && self.quotas.iter().map(|q|q.label.trim()).collect::<BTreeSet<_>>().len()==self.quotas.len()
  }
  pub fn excess(&self,courses:usize,groups:usize)->usize {
-  courses.saturating_sub(self.max_courses.unwrap_or(usize::MAX))
-   +groups.saturating_sub(self.max_groups.unwrap_or(usize::MAX))
+  (if self.advisory_courses{0}else{courses.saturating_sub(self.max_courses.unwrap_or(usize::MAX))})
+   +(if self.advisory_groups{0}else{groups.saturating_sub(self.max_groups.unwrap_or(usize::MAX))})
  }
- pub fn deficit(&self,courses:usize)->usize {self.min_courses.unwrap_or(0).saturating_sub(courses)}
+ pub fn deficit(&self,courses:usize)->usize {if self.advisory_courses{0}else{self.min_courses.unwrap_or(0).saturating_sub(courses)}}
  pub fn counts(w:&Workload)->(usize,usize){(w.values().flatten().collect::<BTreeSet<_>>().len(),w.len())}
  pub fn evaluate(&self,w:&Workload)->(usize,usize,usize){
-  let (c,g)=Self::counts(w);let mut e=self.excess(c,g);let mut d=self.deficit(c)+self.min_groups.unwrap_or(0).saturating_sub(g);let mut soft=0;
+  let (c,g)=Self::counts(w);let mut e=self.excess(c,g);let mut d=self.deficit(c);let mut soft=0;
+  if self.advisory_courses{soft+=c.saturating_sub(self.max_courses.unwrap_or(usize::MAX))+self.min_courses.unwrap_or(0).saturating_sub(c);}
+  if self.advisory_groups{soft+=g.saturating_sub(self.max_groups.unwrap_or(usize::MAX))+self.min_groups.unwrap_or(0).saturating_sub(g);}else{d+=self.min_groups.unwrap_or(0).saturating_sub(g);}
   for q in &self.quotas{let (qe,qd)=q.penalty(w);if q.advisory{soft+=qe+qd}else{e+=qe;d+=qd}}
   (e,d,soft)
  }
  fn warnings(&self,eligible:&BTreeSet<Course>)->Vec<String>{
   let mut out=Vec::new();
-  if self.min_courses.is_some_and(|n|n>eligible.len()){out.push("eligible-courses-below-minimum".into());}
+  if !self.advisory_courses&&self.min_courses.is_some_and(|n|n>eligible.len()){out.push("eligible-courses-below-minimum".into());}
   for q in self.quotas.iter().filter(|q|!q.advisory){
    let available=q.resolved.intersection(eligible).count();
    if q.min.is_some_and(|n|n>0&&(available==0||(q.unit=="courses"&&available<n))){out.push(format!("eligible-courses-below-quota:{}",q.label));}
-   let global=if q.unit=="courses"{self.max_courses}else{self.max_groups};
+   let global=if q.unit=="courses"{if self.advisory_courses{None}else{self.max_courses}}else if self.advisory_groups{None}else{self.max_groups};
    if q.min.zip(global).is_some_and(|(min,max)|min>max){out.push(format!("quota-exceeds-global-maximum:{}",q.label));}
    for other in self.quotas.iter().filter(|o|!o.advisory&&o.unit==q.unit){
     if q.min.zip(other.max).is_some_and(|(min,max)|min>max)&&q.resolved.is_subset(&other.resolved){out.push(format!("quota-conflict:{}:{}",q.label,other.label));}
    }
   }
+  // Distinct, disjoint course categories cannot share an academic identity.
+  // Do not sum group quotas: one shared physical group can cover both categories.
+  if !self.advisory_courses{if let Some(max)=self.max_courses{for (i,q) in self.quotas.iter().enumerate().filter(|(_,q)|!q.advisory&&q.unit=="courses"){for other in self.quotas.iter().skip(i+1).filter(|o|!o.advisory&&o.unit=="courses"){if q.resolved.is_disjoint(&other.resolved)&&q.min.unwrap_or(0)+other.min.unwrap_or(0)>max{out.push(format!("disjoint-quotas-exceed-course-maximum:{}:{}",q.label,other.label));}}}}}
   out.sort();out.dedup();out
  }
  pub fn review(&self,id:&str,w:&Workload)->Value{
@@ -177,10 +184,11 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   let eligible:BTreeSet<Course>=if let Some(row)=row{serde_json::from_str(&row.try_get::<String>("eligible")?)?}else{BTreeSet::new()};
   let warnings=validated.warnings(&eligible);
   let commitments=tx.query("SELECT course_file,course,group_count FROM scoped_teaching_commitments WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=? AND group_count>0").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select().await?;
-  let mut promised=BTreeSet::<Course>::new();for r in commitments{promised.insert((r.try_get("course_file")?,r.try_get("course")?));}
+  let mut promised=BTreeMap::<Course,usize>::new();for r in commitments{let count:i64=r.try_get("group_count")?;laravel::abort_unless((1..=100).contains(&count),409)?;promised.insert((r.try_get("course_file")?,r.try_get("course")?),count as usize);}
   let mut warnings=warnings;
-  if validated.max_courses.is_some_and(|n|promised.len()>n){warnings.push("commitments-exceed-course-maximum".to_owned());}
-  for q in validated.quotas.iter().filter(|q|!q.advisory&&q.unit=="courses"){if q.max.is_some_and(|n|promised.intersection(&q.resolved).count()>n){warnings.push(format!("commitments-exceed-quota:{}",q.label));}}
+  if !validated.advisory_courses&&validated.max_courses.is_some_and(|n|promised.len()>n){warnings.push("commitments-exceed-course-maximum".to_owned());}
+  if !validated.advisory_groups&&validated.max_groups.is_some_and(|n|promised.values().any(|count|*count>n)){warnings.push("commitments-exceed-group-maximum".to_owned());}
+  for q in validated.quotas.iter().filter(|q|!q.advisory){let matching=promised.iter().filter(|(c,_)|q.resolved.contains(*c));let lower=if q.unit=="courses"{matching.count()}else{matching.map(|(_,n)|*n).max().unwrap_or(0)};if q.max.is_some_and(|n|lower>n){warnings.push(format!("commitments-exceed-quota:{}",q.label));}}
   // Preserve the confirmed intent for review rather than silently relaxing an infeasible request.
   let encoded=serde_json::to_string(&limits)?;
   if prior==0{
@@ -236,8 +244,8 @@ pub(super) fn worsens_upper(before:&[Value],after:&[Value])->bool{
    let old=b["quotas"].as_array().into_iter().flatten().find(|old|old["label"]==q["label"]);
    q["excess"].as_u64().unwrap_or(0)>old.and_then(|o|o["excess"].as_u64()).unwrap_or(0)
   })||
-  ["maxCourses","maxGroups"].iter().zip(["assignedCourses","assignedGroups"]).any(|(k,count)|{
-    a["limits"][*k].as_u64().is_some_and(|max|a[count].as_u64().unwrap_or(0).saturating_sub(max)>b[count].as_u64().unwrap_or(0).saturating_sub(max))
+  [("maxCourses","assignedCourses","advisoryCourses"),("maxGroups","assignedGroups","advisoryGroups")].into_iter().any(|(k,count,advisory)|{
+    a["limits"][advisory]!=true&&a["limits"][k].as_u64().is_some_and(|max|a[count].as_u64().unwrap_or(0).saturating_sub(max)>b[count].as_u64().unwrap_or(0).saturating_sub(max))
   })
  })
 }
@@ -256,6 +264,23 @@ mod tests{
   let s=Selector{total100:Some(150),kind:Some("mixed".into()),..Selector::default()};
   assert!(s.matches(&("f".into(),"x".into()),100,50,&BTreeSet::new()));assert!(!s.matches(&("f".into(),"x".into()),150,0,&BTreeSet::new()));
   let lab=Selector{category:Some("laboratory".into()),..Selector::default()};assert!(!lab.matches(&("f".into(),"x".into()),0,100,&BTreeSet::new()));assert!(lab.matches(&("f".into(),"x".into()),0,100,&BTreeSet::from(["laboratory".into()])));
+ }
+ #[test]
+ fn global_advisory_bounds_never_block_manual_or_automatic_assignment(){
+  let w=Workload::from([((false,"g".into()),BTreeSet::from([("f".into(),"c".into())]))]);
+  let l=Limits{max_courses:Some(0),min_groups:Some(2),advisory_courses:true,advisory_groups:true,..Limits::default()};
+  assert_eq!(l.evaluate(&w),(0,0,2));assert!(!worsens_upper(&[l.review("t",&Workload::new())],&[l.review("t",&w)]));
+  let hard=Limits{max_courses:Some(0),..Limits::default()};assert!(worsens_upper(&[hard.review("t",&Workload::new())],&[hard.review("t",&w)]));
+  let old:Limits=serde_json::from_str(r#"{"maxCourses":2}"#).unwrap();assert!(!old.advisory_courses&&!old.advisory_groups);
+ }
+ #[test]
+ fn composite_eight_course_portfolio_and_overlap(){
+  let ids=(0..8).map(|n|("f".into(),format!("c{n}"))).collect::<Vec<Course>>();
+  let quota=|label:&str,indexes:&[usize]|{let set=indexes.iter().map(|i|ids[*i].clone()).collect::<BTreeSet<_>>();Quota{label:label.into(),selector:Selector{members:set.clone(),..Selector::default()},unit:"courses".into(),min:Some(2),max:Some(2),advisory:false,resolved:set}};
+  let mut l=Limits{min_courses:Some(8),max_courses:Some(8),quotas:vec![quota("three-credit",&[0,1]),quota("two-credit",&[2,3]),quota("laboratory",&[4,5]),quota("one-credit",&[6,7])],..Limits::default()};
+  let mut w=ids.iter().enumerate().map(|(i,c)|((false,format!("g{i}")),BTreeSet::from([c.clone()]))).collect::<Workload>();
+  assert_eq!(l.evaluate(&w),(0,0,0));w.remove(&(false,"g5".into()));assert_eq!(l.evaluate(&w),(0,2,0));
+  l.max_courses=Some(3);l.min_courses=None;assert!(l.warnings(&ids.iter().cloned().collect()).iter().any(|s|s.starts_with("disjoint-quotas")));
  }
  #[test]
  fn optional_bounds_keep_distinct_units_and_zero(){

@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**#168 quality tests:** Added two-of-three actual beam regression and eight-title composite workload regression, global advisory checks and additional provable contradiction warnings. Exact successor CI, full HTTP/browser, private academic and deployment acceptance remain required.
+
 **#118 next operator checkpoint:** Read-only live host inventory source and fixture workflow authored separately from in-flight portfolio qualification. Actual authorized host inventory, independent evidence, runtime-only package staging, recovery and ingress remain pending.
 
 **#168 qualification follow-up:** Fix browser form collection misuse after failed public shell run, add multi-course eligibility editing and actual browser portfolio save/read/clear test source. Await exact-head build/browser/recovery qualification; complex contradictions remain bounded diagnostics.

@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**#168 quality completion increment:** Independent advisory/hard global title and physical-group bounds, backward-compatible default hard; explicit disjoint-category and conservative per-course commitment group lower-bound diagnostics; regression source for two-of-three Wednesday choice, advisory global bounds and eight-title composite portfolio. Kept #180 head frozen; changes are on successor #181 for fresh exact CI. No release claim.
+
 **#118 read-only operator handoff:** New standalone live first-install inventory source for fixed paths, reserved ports, unit absence, host architecture and conservative available-memory/disk/inode checks. No dependencies installed, no secrets or raw host inventory emitted, no activation permission. Separate fixture CI; no host operation or qualification claim.
 
 **#168 browser corrections and integration test source:** Exact predecessor public shell CI 50141591670 failed because login panel remained inert. Corrected portfolio form collection access (`form()` returns controls, not the form element), including read/change paths. Local teacher eligibility editor now accepts multiple courses in one save, preserves existing off-page selections, and auto-preview renders unsatisfied portfolio diagnostics. Actual browser shared-context portfolio save/read/clear regression authored. Fresh CI required; no closure.

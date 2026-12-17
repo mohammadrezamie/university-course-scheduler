@@ -1046,3 +1046,19 @@ fn flexible_choice_counts_distinct_courses_not_meetings_or_groups(){
  assert_eq!(choice_penalty(&Node::default(),&[],&base,&limits),(0,0,0));
  assert_eq!(choice_penalty(&Node::default(),&[],&base[..3],&limits),(0,1,0));
 }
+
+#[cfg(test)]
+#[test]
+fn flexible_teacher_can_choose_two_of_three_without_preselecting_titles(){
+ let courses=(0..3).map(|i|("f".to_owned(),format!("c{i}"))).collect::<Vec<Course>>();
+ let slots=(0..3).map(|i|Slot{day:4,start_minute:810+60*i,end_minute:860+60*i}).collect::<Vec<_>>();
+ let targets=courses.iter().enumerate().map(|(i,c)|Target{template:format!("g{i}"),new_group:true,capacity:Some(20),courses:vec![c.clone()],files:["f".to_owned()].into_iter().collect(),clone_limits:[(c.clone(),1)].into_iter().collect(),blocked:None,coverage_pending:true,component_count:1,parts:vec![ComponentTask{source:Some(format!("part{i}")),courses:vec![c.clone()],signature:Some((100,0))}]}).collect::<Vec<_>>();
+ let teachers=BTreeMap::from([("t".into(),Teacher{file:"f".into(),id:"t".into(),faculty:true,known_appointment:true,eligible:courses.iter().cloned().collect(),windows:vec![(4,810,990)],cap:150,credit_cap:None,direct:BTreeMap::new(),overall:None})]);
+ let candidates=(0..3).map(|i|vec![slots.iter().map(|slot|Candidate{target:i,part:0,instructor_file:"f".into(),instructor:"t".into(),room:"r".into(),slot:slot.clone(),quality:vec![Some(80_000)],estimated:vec![false],policy_timing:None}).collect::<Vec<_>>()]).collect::<Vec<_>>();
+ let limits=BTreeMap::from([("t".into(),choices::Limits{min_courses:Some(2),max_courses:Some(2),..choices::Limits::default()})]);
+ let (plans,_,_)=beam_with_choices(&targets,&candidates,&teachers,&[],true,None,&[],&[],&limits);
+ assert!(!plans.is_empty());assert_eq!(choice_counts(&plans[0],&targets,&[],"t"),(2,2));assert_eq!(choice_penalty(&plans[0],&targets,&[],&limits),(0,0,0));
+ let preferred=BTreeMap::from([("t".into(),choices::Limits{max_courses:Some(2),advisory_courses:true,..choices::Limits::default()})]);
+ let (plans,_,_)=beam_with_choices(&targets,&candidates,&teachers,&[],true,None,&[],&[],&preferred);
+ assert_eq!(choice_counts(&plans[0],&targets,&[],"t"),(3,3));assert_eq!(choice_penalty(&plans[0],&targets,&[],&preferred),(0,0,1));
+}
