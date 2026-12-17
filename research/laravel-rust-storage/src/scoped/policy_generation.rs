@@ -25,6 +25,9 @@ struct Pause{after_teaching_minutes:i64,minutes:i64}
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Rule{
  theory100:i64,practical100:i64,
+ #[serde(default,skip_serializing_if="Option::is_none")] category:Option<String>,
+ #[serde(default,skip_serializing_if="Option::is_none")] minutes_per_theory_credit:Option<i64>,
+ #[serde(default,skip_serializing_if="Option::is_none")] minutes_per_practical_credit:Option<i64>,
  theory_minutes:Option<i64>,practical_minutes:Option<i64>,
  mode:String,break_behavior:String,spacing_minutes:i64,
  days:Vec<i64>,starts:Vec<Start>,excluded_starts:Vec<Start>,pauses:Vec<Pause>
@@ -38,9 +41,9 @@ fn useful(credit:i64,rate:i64,override_minutes:Option<i64>)->Option<i64>{
  ((credit==0&&minutes==0)||(credit>0&&(1..=1440).contains(&minutes))).then_some(minutes)
 }
 impl Generation{
- pub(super) fn useful_minutes(&self,t:i64,p:i64,rt:i64,rp:i64)->Option<(i64,i64)>{
-  let r=self.rules.iter().find(|r|(r.theory100,r.practical100)==(t,p))?;
-  Some((useful(t,rt,r.theory_minutes)?,useful(p,rp,r.practical_minutes)?))
+ pub(super) fn useful_minutes(&self,t:i64,p:i64,category:Option<&str>,rt:i64,rp:i64)->Option<(i64,i64)>{
+  let r=self.rules.iter().find(|r|(r.theory100,r.practical100,r.category.as_deref())==(t,p,category))?;
+  Some((useful(t,r.minutes_per_theory_credit.unwrap_or(rt),r.theory_minutes)?,useful(p,r.minutes_per_practical_credit.unwrap_or(rp),r.practical_minutes)?))
  }
 }
 // Intervals are half-open. A class reserves the full occupied interval,
@@ -73,7 +76,7 @@ fn slot(day:&Day,r:&Rule,start:i64,t:i64,p:i64)->Option<Template>{
   taught+=1;at+=1;
   if segments.len()>20||gaps.len()>19{return None}
  }
- Some(Template{day:day.day,start_minute:start,end_minute:at,theory100:r.theory100,practical100:r.practical100,segments,breaks:gaps})
+ Some(Template{day:day.day,start_minute:start,end_minute:at,theory100:r.theory100,practical100:r.practical100,category:r.category.clone(),segments,breaks:gaps})
 }
 fn excluded(r:&Rule,day:i64,start:i64)->bool{r.excluded_starts.iter().any(|s|s.day==day&&s.minute==start)}
 fn try_manual(day:&Day,r:&Rule,start:i64,t:i64,p:i64)->Option<Template>{
@@ -98,9 +101,13 @@ pub(super) fn compile(g:&Generation,rt:i64,rp:i64)->laravel::Result<Vec<Template
  }
  let mut signatures=BTreeSet::new();let mut out=Vec::new();
  for r in &g.rules{
-  let t=useful(r.theory100,rt,r.theory_minutes);let p=useful(r.practical100,rp,r.practical_minutes);
+  ensure(r.category.as_ref().is_none_or(|c|super::super::choices::category_valid(c)))?;
+  // A categorized practical component cannot silently inherit the generic
+  // practical rate. The manager must explicitly supply its rate or total.
+  ensure(r.category.is_none()||((r.practical100==0||r.minutes_per_practical_credit.is_some()||r.practical_minutes.is_some())&&(r.theory100==0||r.practical100>0||r.minutes_per_theory_credit.is_some()||r.theory_minutes.is_some())))?;
+  let t=useful(r.theory100,r.minutes_per_theory_credit.unwrap_or(rt),r.theory_minutes);let p=useful(r.practical100,r.minutes_per_practical_credit.unwrap_or(rp),r.practical_minutes);
   ensure(t.is_some()&&p.is_some())?;let (t,p)=(t.unwrap(),p.unwrap());let total=t+p;
-  ensure(total>0&&total<=1440&&signatures.insert((r.theory100,r.practical100))&&matches!(r.mode.as_str(),"auto"|"manual"|"mixed")&&matches!(r.break_behavior.as_str(),"split"|"reject"|"shift"|"continue")&&(0..=1440).contains(&r.spacing_minutes)&&!r.days.is_empty()&&r.days.len()<=7&&r.starts.len()<=200&&r.excluded_starts.len()<=200&&r.pauses.len()<=19)?;
+  ensure(total>0&&total<=1440&&signatures.insert((r.theory100,r.practical100,r.category.as_deref()))&&matches!(r.mode.as_str(),"auto"|"manual"|"mixed")&&matches!(r.break_behavior.as_str(),"split"|"reject"|"shift"|"continue")&&(0..=1440).contains(&r.spacing_minutes)&&!r.days.is_empty()&&r.days.len()<=7&&r.starts.len()<=200&&r.excluded_starts.len()<=200&&r.pauses.len()<=19)?;
   let rd=r.days.iter().copied().collect::<BTreeSet<_>>();
   ensure(rd.len()==r.days.len()&&rd.is_subset(&days))?;
   let mut previous=0;
@@ -139,7 +146,7 @@ pub(super) fn compile(g:&Generation,rt:i64,rp:i64)->laravel::Result<Vec<Template
   ensure(!result.is_empty()&&out.len()+result.len()<=200)?;
   out.extend(result);
  }
- out.sort_by_key(|x|(x.day,x.start_minute,x.end_minute,x.theory100,x.practical100));
+ out.sort_by(|a,b|(a.day,a.start_minute,a.end_minute,a.theory100,a.practical100,&a.category).cmp(&(b.day,b.start_minute,b.end_minute,b.theory100,b.practical100,&b.category)));
  Ok(out)
 }
 
