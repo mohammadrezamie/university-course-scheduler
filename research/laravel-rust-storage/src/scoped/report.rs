@@ -2,13 +2,17 @@
 use super::*;
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct ExportRequest{space:String,term:String,file:String,expected_revision:i64,expected_term_revision:i64,expected_file_revision:i64,audience:String}
+pub(super) struct ExportRequest{pub(super) space:String,pub(super) term:String,pub(super) file:String,pub(super) expected_revision:i64,pub(super) expected_term_revision:i64,pub(super) expected_file_revision:i64,pub(super) audience:String}
 pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:ExportRequest=request.parse()?;
+ let conn=db::default_connection()?;
+ let value=conn.transaction(async |tx|project(tx,&token,&input).await).await?;Ok(reply(value))
+}
+// Reuse the exact audience privacy boundary inside a caller-owned transaction.
+pub(super) async fn project(tx:&mut db::Transaction<'_>,token:&str,input:&ExportRequest)->laravel::Result<Value>{
  laravel::abort_unless(matches!(input.audience.as_str(),"education"|"student"),422)?;
- let education=input.audience=="education";let conn=db::default_connection()?;
- let value=conn.transaction(async |tx|{
-  let (_,_,rev)=access(tx,&token,&input.space).await?;
+ let education=input.audience=="education";
+  let (_,_,rev)=access(tx,token,&input.space).await?;
   let file=file_value(tx,&input.space,&input.term,&input.file).await?;
   let term=tx.query("SELECT name,revision,archived FROM scope_terms WHERE id=?").bind(&input.term).select_one().await?.expect("file term");
   let tr:i64=term.try_get("revision")?;let fr=file["revision"].as_i64().expect("file revision");
@@ -70,7 +74,6 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
   let v=json!({"externalDeliveries":external,"header":safe_header,"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":term.try_get::<String>("name")?,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
   laravel::abort_unless(serde_json::to_vec(&v)?.len()<=4*1024*1024,422)?;
   Ok(v)
- }).await?;Ok(reply(value))
 }
 #[cfg(test)]
 #[tokio::test]
