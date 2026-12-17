@@ -1,18 +1,19 @@
 "use strict";
 // Explicit synthetic-only HTTP attachment boundary; the Rust service owns all
 // authorization and projections. No public student URL or arbitrary input HTML.
-const http=require("node:http"),{educationFiles,studentFiles}=require("./scoped-export-bridge"),{studentPng,workbookMarks}=require("./scoped-student-png.cjs"),{zipScopedParts,brandWorkbook}=require("./scoped-print-workbook");
+const http=require("node:http"),{educationFiles,studentFiles}=require("./scoped-export-bridge"),{studentPng,workbookMarks,scopedPdf}=require("./scoped-student-png.cjs"),{zipScopedParts,brandWorkbook}=require("./scoped-print-workbook");
 const ORIGIN="https://example.invalid",COOKIE="__Host-vahedchi-research",MAX_REQUEST=4096,MAX_SNAPSHOT=8*1024*1024,MAX_OUTPUT=64*1024*1024+64*512;
 const ROUTES=new Map([["/scoped/v1/download/education","education"],["/scoped/v1/download/student","student"]]);
 class HttpError extends Error{constructor(status){super("Synthetic export refused");this.status=status;}}
 const requireStatus=(ok,status)=>{if(!ok)throw new HttpError(status);};
 const oneHeader=(req,name)=>req.rawHeaders.filter((_,i)=>i%2===0&&req.rawHeaders[i].toLowerCase()===name).length===1;
 function stamp(body,audience){
- const keys=["space","term","file","expectedRevision","expectedTermRevision","expectedFileRevision",...(audience==="student"?["format"]:[])];
+ const keys=["space","term","file","expectedRevision","expectedTermRevision","expectedFileRevision",...(audience==="student"||Object.hasOwn(body||{},"format")?["format"]:[])];
  requireStatus(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).length===keys.length&&keys.every(k=>Object.hasOwn(body,k)),422);
  for(const k of keys.slice(0,3))requireStatus(typeof body[k]==="string"&&/^[a-f0-9]{64}$/.test(body[k]),422);
  for(const k of keys.slice(3,6))requireStatus(Number.isSafeInteger(body[k])&&body[k]>=1,422);
- if(audience==="student")requireStatus(["weekly","mobile","xlsx"].includes(body.format),422);
+ if(audience==="student")requireStatus(["weekly","mobile","xlsx","pdf"].includes(body.format),422);
+ else if(Object.hasOwn(body,"format"))requireStatus(["xlsx","pdf"].includes(body.format),422);
  const {format,...rest}=body;return {format,query:{...rest,audience}};
 }
 async function boundedBody(req){
@@ -73,7 +74,8 @@ function createScopedExportHandler({backendPort,browser,syntheticOnly,origin=ORI
    const {format,query}=stamp(await boundedBody(req),audience);req.setTimeout(0);
    const first=await snapshot(backendPort,host,origin,cookies[0],query,controller.signal);
    let out;
-   if(audience==="education"||format==="xlsx"){
+   if(format==="pdf")out={bytes:await scopedPdf(browser,first,{audience,signal:controller.signal}),type:"application/pdf",name:"vahedchi-"+audience+"-r"+query.expectedRevision+".pdf"};
+   else if(audience==="education"||format==="xlsx"){
     const files=audience==="education"?educationFiles(first):studentFiles(first);
     const marks=await workbookMarks(browser,audience,controller.signal);
     const parts=brandWorkbook(files.workbookParts(),audience,marks);

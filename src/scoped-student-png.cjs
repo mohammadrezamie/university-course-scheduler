@@ -133,4 +133,39 @@ async function workbookMarks(browser,audience,signal){
   return encoded.map(({name,png})=>({name,bytes:Buffer.from(png,"base64")}));
  }finally{signal?.removeEventListener("abort",abort);await context.close();}
 }
-module.exports={studentPng,pngSize,verifyPixels,batchBudget,workbookMarks};
+function studentPrintHtml(model){
+ const heading='<thead><tr>'+["ساعت","درس","استاد","گروه","واحد","محل / توضیحات"].map(t=>'<th scope="col">'+t+'</th>').join("")+'</tr></thead>';
+ const body=model.days.map(d=>'<section class="print-day"><h2>'+esc(d.label)+'</h2><table>'+heading+'<tbody>'+
+ (d.classes.length?d.classes.map(c=>'<tr class="print-class"><td dir="ltr">'+esc(c.start+" – "+c.end)+'</td><td><strong>'+esc(c.course)+'</strong></td><td>'+esc(c.instructor)+'</td><td>'+esc(c.group?(c.group+(c.groupProvisional?" (پیشنهادی)":"")):"نامشخص")+'</td><td>'+esc(credits(c))+'</td><td>'+esc([c.room||"محل نامشخص",...c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom,a.entryThrough].filter(Boolean).join(" · ")),...(c.segments.length>1?["بخش‌ها: "+c.segments.map(s=>s.join(" – ")).join(" / ")]:[])].join(" | "))+'</td></tr>').join(""):'<tr><td colspan="6">کلاسی ثبت نشده است.</td></tr>')+'</tbody></table></section>').join("");
+ const css='@page{size:A4 landscape;margin:10mm}html,body{display:block;width:auto;background:white}main.paper{width:100%;min-width:0;padding:0;max-width:none}header,footer{border:1px solid #D0DFE2;break-inside:avoid}header p{max-width:none}.print-day{margin:0 0 12px}.print-day h2{background:#A7E9E1;padding:5px 9px;margin:0;font-size:15px;break-after:avoid}.print-day table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;line-height:1.55}.print-day th,.print-day td{border:1px solid #C8D8DA;padding:6px;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}.print-day th{background:#0F1F5C;color:white;text-align:right}.print-day th:nth-child(1){width:14%}.print-day th:nth-child(2){width:24%}.print-day th:nth-child(3){width:19%}.print-day th:nth-child(4),.print-day th:nth-child(5){width:10%}.print-day thead{display:table-header-group}.print-class{break-inside:avoid}.print-class:nth-child(even){background:#F3F8FA}footer{flex-wrap:wrap;gap:12px}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}';
+ return shell(model,body,"برنامه هفتگی دروس — نسخه چاپی").replace("</style>",css+"</style>");
+}
+function educationPrintHtml(snapshot){
+ const {educationModel}=require("./scoped-export-bridge"),{renderEducationReport}=require("./education-report");
+ const fontData=data("fonts/estedad/Estedad-variable.woff2","font/woff2"),mark=data("branding/vahedchi-icon.svg","image/svg+xml");
+ return renderEducationReport(educationModel(snapshot),{fontData})
+  .replace('<head>','<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; font-src data:; style-src \'unsafe-inline\'">')
+  .replace('<div class="brand">','<div class="brand"><img alt="واحدچی" style="width:28px;height:28px;vertical-align:middle;margin-left:8px" src="'+mark+'">')
+  .replace("</style>","@media print{tbody{break-inside:auto}tr{break-inside:auto}}"+ "</style>");
+}
+async function scopedPdf(browser,snapshot,{audience,signal}={}){
+ signal?.throwIfAborted();
+ if(!["student","education"].includes(audience))throw Error("Invalid PDF audience");
+ const model=audience==="student"?studentModel(snapshot):null;
+ const html=model?studentPrintHtml(model):educationPrintHtml(snapshot);
+ if(Buffer.byteLength(html)>16*1024*1024)throw Error("PDF source exceeds size limit");
+ const context=await browser.newContext({viewport:{width:1080,height:740},javaScriptEnabled:true});
+ const abort=()=>{void context.close().catch(()=>{});};signal?.addEventListener("abort",abort,{once:true});
+ try{
+  signal?.throwIfAborted();const page=await context.newPage();await page.route("**/*",route=>route.abort());
+  await page.setContent(html,{waitUntil:"load",timeout:15000});await page.emulateMedia({media:"print"});
+  const metrics=await page.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()));
+   return {font:document.fonts.check("12px Estedad")&&[...document.fonts].some(f=>f.family==="Estedad"&&f.status==="loaded"),images:document.images.length,classes:document.querySelectorAll(".print-class").length,days:document.querySelectorAll(".print-day").length,overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1};
+  });
+  if(!metrics.font||metrics.overflow||metrics.images!==(model?8:1)||model&&(metrics.days!==7||metrics.classes!==model.days.reduce((n,d)=>n+d.classes.length,0)))throw Error("PDF layout validation failed");
+  signal?.throwIfAborted();const bytes=Buffer.from(await page.pdf({preferCSSPageSize:true,printBackground:true,timeout:20000}));
+  signal?.throwIfAborted();if(bytes.length<100||bytes.length>32*1024*1024||bytes.subarray(0,5).toString()!=="%PDF-"||!bytes.subarray(-32).toString().includes("%%EOF"))throw Error("PDF size or signature invalid");
+  return bytes;
+ }finally{signal?.removeEventListener("abort",abort);await context.close();}
+}
+module.exports={studentPng,pngSize,verifyPixels,batchBudget,workbookMarks,scopedPdf,studentPrintHtml,educationPrintHtml};

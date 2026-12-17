@@ -56,11 +56,11 @@ function renderEducationReport(report,{fontData=""}={}){
  const cell=(v,cls="",span=1)=>'<td'+(cls?' class="'+cls+'"':'')+(span>1?' rowspan="'+span+'"':'')+'>'+esc(v)+'</td>';
  let total=0,pending=0;const bodies=report.rows.map((r,j)=>{
   if(!Array.isArray(r.offerings)||!r.offerings.length||r.offerings.length>100)throw Error("زیرردیف نامعتبر.");
-  return '<tbody>'+r.offerings.map(o=>{
+  return '<tbody>'+r.offerings.map((o,oi)=>{
    total++;if(o.pending)pending++;
    if(!Array.isArray(o.equivalents)||o.equivalents.length>100)throw Error("تعداد معادل نامعتبر.");
    const eq=o.equivalents.length?o.equivalents:[{}],n=eq.length;
-   return eq.map((e,k)=>'<tr class="'+(o.pending?"pending":"ready")+'">'+(k===0?cell(fa(r.number??j+1),"num",n)+cell(r.notes,"notes",n)+cell(r.course,"course",n):"")+cell(e.title,"alias")+cell(e.type)+cell(e.programCode,"num")+(k===0?cell(credits(r.credits),"num",n)+cell(cap(o.mainCapacity),"num",n):"")+cell(cap(e.capacity),"num")+(k===0?cell(o.familyName,"",n)+cell(o.givenName,"",n)+cell(o.examDate,"num",n)+cell(o.examTime,"num",n)+cell(o.day,"",n)+cell(o.time,"clock",n):"")+'</tr>').join("");
+   return eq.map((e,k)=>'<tr class="'+(o.pending?"pending":"ready")+'">'+(k===0?cell(fa(r.number??j+1),"num",n)+cell([oi===0?r.firstRowNote:"",r.notes].filter(Boolean).join("؛ "),"notes",n)+cell(r.course,"course",n):"")+cell(e.title,"alias")+cell(e.type)+cell(e.programCode,"num")+(k===0?cell(credits(r.credits),"num",n)+cell(cap(o.mainCapacity),"num",n):"")+cell(cap(e.capacity),"num")+(k===0?cell(o.familyName,"",n)+cell(o.givenName,"",n)+cell(o.examDate,"num",n)+cell(o.examTime,"num",n)+cell(o.day,"",n)+cell(o.time,"clock",n):"")+'</tr>').join("");
   }).join("")+'</tbody>';
  }).join("");
  const font=/^data:font\/woff2;base64,[A-Za-z0-9+/=]+$/.test(fontData)&&fontData.length<300000?'@font-face{font-family:Estedad;src:url('+fontData+') format("woff2");font-weight:100 900;font-display:swap;}':"";
