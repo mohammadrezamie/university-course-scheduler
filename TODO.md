@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## #168 persistence increment
+
+- [ ] Qualify additive commitment migration and scoped read/save/release regression; existing stores need reviewed upgrade/backup, not silent conversion.
+- [ ] Wire authenticated browser entry and full solver constraints, group counting, continuous revalidation and repair. Scope remains mandatory for V1.
+
 ## V1 release blocker #168 — VC-020
 
 - [ ] Persist confirmed exact group commitments with fixed/flexible slots, revisions and permissions; additive migration and recovery coverage.

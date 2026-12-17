@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-020 persistence and product positioning — #168
+
+Canonical slogan: intelligent assistant for academic department managers. README/landing/brand and contract index updated. Added distinct scoped commitment storage migration and authenticated read/save/release API with revision/audit/eligibility/fixed-window validation; source tests cover exact counts, stale/foreign denial, restart and release. Solver enforcement, UI, upgrade/backup qualification and continuous repair remain pending. Exact CI pending; no server or actual database action.
+
 ## VC-020 — mandatory V1 teaching commitments and allocation priority (#168)
 
 Owner clarified confirmed exact group counts (including fixed or flexible times) independently of appointment, faculty-first discretionary assignments with evaluation within tiers, authorized manager/representative edits and automatic conflict/deficit detection. See [contract](docs/TEACHING_COMMITMENTS.md). Native beam ranking now uses faculty count after complete-group coverage and before soft conflicts/comparable quality; existing hard constraints unchanged. Regression source added; exact CI pending. Persistent commitments, missing-rating localized comparison, UI, manual edit revalidation/repair and migration/backup acceptance remain open. No release authorization.

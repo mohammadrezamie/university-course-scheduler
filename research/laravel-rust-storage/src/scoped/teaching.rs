@@ -432,11 +432,19 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  post!(&manager,"/scoped/v1/teaching/session/create",session(rev,aid,&three,f3,&teachers[2],altroom,570,630,vec![fr(f3,6)])).assert_ok();
  let final_rev=rev+1;
  post!(&manager,"/scoped/v1/demand/page",progress(f3,final_rev,7)).assert_ok().assert_json(json!({"items":[{"id":cs[2],"draftGroups":1,"groupsWithDraftSession":1,"groupsWithoutDraftSession":0,"fulfilledGroups":null}]}));
+ let commitment=json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"files":[fr(f1,10),fr(f2,9)],"instructorFile":f1,"instructor":teachers[0],"courseFile":f1,"course":cs[0],"expectedCommitmentRevision":0,"groupCount":3,"fixedSlots":[{"group":1,"day":0,"startMinute":480,"endMinute":540}]});
+ post!(&other_token,"/scoped/v1/teaching/commitments/save",commitment.clone()).assert_status(404);
+ let mut invalid=commitment.clone();invalid["fixedSlots"][0]["group"]=json!(4);post!(&manager,"/scoped/v1/teaching/commitments/save",invalid).assert_status(422);
+ post!(&manager,"/scoped/v1/teaching/commitments/save",commitment.clone()).assert_ok().assert_json(json!({"commitment":{"groupCount":3,"active":true,"revision":1},"solverEnforced":false}));
+ post!(&manager,"/scoped/v1/teaching/commitments/save",commitment).assert_status(409);
+ let final_rev=final_rev+1;
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(4));
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=auth::fixture_login(&reopened,&m).await;
  browser(&reopened,"/scoped/v1/teaching/sessions").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"limit":1})).await.assert_ok().assert_json(json!({"totalPhysicalOccupiedMinutes":150}));
+ browser(&reopened,"/scoped/v1/teaching/commitments/read").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"instructorFile":f1,"instructor":teachers[0]})).await.assert_ok().assert_json(json!({"items":[{"groupCount":3,"active":true,"revision":1}],"solverEnforced":false}));
+ browser(&reopened,"/scoped/v1/teaching/commitments/save").cookie(SESSION_COOKIE,&manager).json(json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"files":[fr(f1,11),fr(f2,10)],"instructorFile":f1,"instructor":teachers[0],"courseFile":f1,"course":cs[0],"expectedCommitmentRevision":1,"groupCount":0,"fixedSlots":[]})).await.assert_ok().assert_json(json!({"commitment":{"groupCount":0,"active":false,"revision":2}}));
  db.close().await;Ok(())
 }
 

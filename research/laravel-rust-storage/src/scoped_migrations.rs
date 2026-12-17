@@ -72,6 +72,7 @@ registry! {
     migration_15 => ("2026_12_15_000015_report_details", "../migrations-scoped/2026_12_15_000015_report_details.rs"),
     migration_16 => ("2026_12_15_000016_external_delivery", "../migrations-scoped/2026_12_15_000016_external_delivery.rs"),
     migration_17 => ("2026_12_15_000017_teaching_policy", "../migrations-scoped/2026_12_15_000017_teaching_policy.rs"),
+    migration_18 => ("2026_12_17_000018_teaching_commitments", "../migrations-scoped/2026_12_17_000018_teaching_commitments.rs"),
 }
 
 #[cfg(test)]

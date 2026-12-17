@@ -5,6 +5,7 @@ mod offerings;
 mod offering_review;
 mod components;
 mod teaching;
+mod commitments;
 mod policy;
 mod optimizer;
 mod lifecycle;
@@ -364,6 +365,8 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/teaching/session/edit-preview",teaching::preview_edit_session);
             route.post("/scoped/v1/teaching/rules/create",teaching::create_rules);
             route.post("/scoped/v1/teaching/rules/read",teaching::read_rules);
+            route.post("/scoped/v1/teaching/commitments/read",commitments::read);
+            route.post("/scoped/v1/teaching/commitments/save",commitments::save);
             route.post("/scoped/v1/teaching/rules/change",teaching::change_rules);
             route.post("/scoped/v1/teaching/policy/save",policy::save);
             route.post("/scoped/v1/teaching/policy/read",policy::read);

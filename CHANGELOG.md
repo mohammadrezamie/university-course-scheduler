@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — teaching commitment records
+
+Added additive native storage and scoped revisioned read/save/release endpoints, fixed slot validation and audit, test source for persistence and denial. Updated product slogan and documentation index. Solver/UI and upgrade/recovery acceptance remain pending; no live data changes.
+
 ## Unreleased — VC-020 allocation priority
 
 Added native discretionary faculty preference after complete group coverage and before soft conflict/quality ranking; synthetic regression source covers faculty vs nonfaculty, within-tier score and workload denial. Owner scope for explicit exact commitments and automatic edit revalidation recorded in #168; these remaining capabilities are not yet implemented. Exact CI pending.

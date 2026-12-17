@@ -1,5 +1,9 @@
 # Product requirements
 
+## VC-020 commitment persistence
+
+Exact counts and optional fixed meetings must remain separate from ordinary teacher rules; explicit release retains history. Candidate API validates scoped access and revisions and reports solverEnforced=false until solver/editor integration. Product slogan identifies an intelligent assistant for academic department managers; no claim of completed V1.
+
 ## VC-020 — teaching commitments and assignment priority (V1 mandatory)
 
 [Teaching commitments](docs/TEACHING_COMMITMENTS.md), #168, child acceptance of #109/#111. Confirmed exact group count and optional exact slots must be distinct from eligibility/availability, independently of appointment. Prefer faculty among feasible discretionary options, then comparable ratings within the same priority tier. Automatic conflict/deficit revalidation after edits and authorized manual repair required. No fabricated ratings, silent commitment loss or automatic overwrite.

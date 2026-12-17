@@ -1,6 +1,8 @@
 # Documentation index
 
 ## Current contracts
+- [Teaching commitments and allocation priority (VC-020)](TEACHING_COMMITMENTS.md) — mandatory V1
+- [Manual-first V1 and DarsChin convergence](MANUAL_V1_DARSCHIN_ROADMAP.md)
 - [Product requirements](../REQUIREMENTS.md) and [MVP workflow](MVP.md)
 - [Accounts and academic scope](ACCOUNT_AND_ACADEMIC_SCOPE.md)
 - [Data durability](DATA_DURABILITY.md)

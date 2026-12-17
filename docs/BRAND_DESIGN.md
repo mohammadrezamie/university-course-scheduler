@@ -1,5 +1,9 @@
 # Vahedchi Version 1 visual direction
 
+## Product positioning — VC-020
+
+Canonical product slogan: **واحدچی؛ دستیار هوشمند مدیر گروه** (The intelligent assistant for academic department managers). Use on the public landing and README. It is product positioning, not a claim that every required intelligent workflow has been qualified. Preserve the existing brand identity, prototype warning and all partner assets.
+
 ## Owner-directed header/footer hierarchy and repository hygiene
 
 Use the exact Vahedchi mark as the primary header brand and a larger footer lockup. Public navigation links to features, workflow, about, privacy and sign-in; preserve the authenticated workspace navigation and route/security semantics. Display the six unchanged institutional and Takin marks together in a subordinate row immediately above the copyright; identify the owners as Artificial Intelligence and Data Analysis Research Center, Islamic Azad University Science and Research Branch, and Takin Noavaran Ayandeh Company, in Persian using the owner-supplied names. Preserve MIT source license and separate brand rights. Add browser assertions at all four widths for the navigation, logo hierarchy, footer placement and names. No new assets, external services, dependencies or private data. Exact visual and authenticated checks pending; no owner visual acceptance claimed. Superseded #137–#142 and legacy Node-only #16 were closed without merging, retaining historical branches. #143 alone targets main and includes #142 as an ancestor; #16's unique historical Node-only proposal is not integrated and its actual deployment gate remains #118. Do not inflate delivery counts from PR cleanup. No release authorization.
