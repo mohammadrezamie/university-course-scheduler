@@ -1,0 +1,32 @@
+# Off-host template only; do not install or start without independent approval.
+[Unit]
+Description=Vahedchi reviewed live SQLite runtime
+After=network.target
+
+[Service]
+Type=simple
+SupplementaryGroups=vahedchi-live-code vahedchi-live-control
+UnsetEnvironment=VAHEDCHI_SYNTHETIC_ONLY VAHEDCHI_REHEARSAL_ORIGIN NODE_OPTIONS NODE_PATH PLAYWRIGHT_BROWSERS_PATH
+Restart=no
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+LimitCORE=0
+User=vahedchi-live-writer
+Group=vahedchi-live-writer
+WorkingDirectory=/opt/vahedchi-live/releases/@REVIEWED_COMMIT@
+ExecStart=/opt/vahedchi-live/releases/@REVIEWED_COMMIT@/bin/vahedchi-laravel-storage-research live-serve
+PrivateDevices=yes
+ReadWritePaths=/var/lib/vahedchi-live
+InaccessiblePaths=-/etc/vahedchi-live/backup.key -/etc/vahedchi-live/root-bootstrap.secret -/var/lib/vahedchi-live-keys -/var/lib/vahedchi-live-backups -/mnt/vahedchi-live-backups
+MemoryHigh=256M
+MemoryMax=512M
+CPUQuota=50%
+TasksMax=64

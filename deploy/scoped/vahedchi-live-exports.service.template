@@ -1,0 +1,31 @@
+# Off-host template only; do not install or start without independent approval.
+[Unit]
+Description=Vahedchi reviewed live report renderer
+BindsTo=vahedchi-live.service
+After=vahedchi-live.service
+
+[Service]
+Type=simple
+SupplementaryGroups=vahedchi-live-code vahedchi-live-control
+UnsetEnvironment=VAHEDCHI_SYNTHETIC_ONLY VAHEDCHI_REHEARSAL_ORIGIN NODE_OPTIONS NODE_PATH PLAYWRIGHT_BROWSERS_PATH
+Restart=no
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+LimitCORE=0
+User=vahedchi-live-renderer
+Group=vahedchi-live-renderer
+WorkingDirectory=/opt/vahedchi-live/releases/@REVIEWED_COMMIT@
+ExecStart=/opt/vahedchi-live/renderers/@REVIEWED_RENDERER_SHA256@/node/bin/node /opt/vahedchi-live/releases/@REVIEWED_COMMIT@/deploy/scoped/export-rehearsal.cjs live
+InaccessiblePaths=-/etc/vahedchi-live/backup.key -/etc/vahedchi-live/root-bootstrap.secret -/etc/vahedchi-live/offline-request.json -/var/lib/vahedchi-live -/var/lib/vahedchi-live-keys -/var/lib/vahedchi-live-backups -/mnt/vahedchi-live-backups
+MemoryHigh=512M
+MemoryMax=768M
+CPUQuota=75%
+TasksMax=128

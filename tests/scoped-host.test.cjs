@@ -102,3 +102,21 @@ test("live renderer request binds exact permit and scope, with fixed paths and p
  assert.throws(()=>validateRendererInputs({...raw,evidence:Buffer.from("changed")},150));
  assert.throws(()=>validateRendererInputs({...raw,permit:encode({...permit,decision:"withdrawn"})},150));
 });
+
+test("live host templates remain inactive and isolate writer, renderer and offline credentials",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const read=name=>fs.readFileSync(path.join(__dirname,"../deploy/scoped",name),"utf8");
+ const writer=read("vahedchi-live.service.template"),renderer=read("vahedchi-live-exports.service.template"),profile=read("apparmor/vahedchi-live-chromium-headless.template");
+ for(const [source,id] of [[writer,"vahedchi-live-writer"],[renderer,"vahedchi-live-renderer"]]){
+  for(const line of ["User="+id,"Group="+id,"SupplementaryGroups=vahedchi-live-code vahedchi-live-control","Restart=no","ProtectSystem=strict","NoNewPrivileges=yes","IPAddressDeny=any","IPAddressAllow=localhost","LimitCORE=0"])assert.ok(source.split("\n").includes(line));
+  for(const secret of ["/etc/vahedchi-live/backup.key","/etc/vahedchi-live/root-bootstrap.secret","/var/lib/vahedchi-live-keys","/var/lib/vahedchi-live-backups"])assert.ok(source.split("\n").find(l=>l.startsWith("InaccessiblePaths=")&&l.includes(secret)));
+  assert.ok(!source.includes("[Install]")&&!source.includes("/current/")&&!source.includes("EnvironmentFile=")&&!source.includes("--no-sandbox"));
+ }
+ assert.ok(writer.includes("/releases/@REVIEWED_COMMIT@/bin/vahedchi-laravel-storage-research live-serve\n"));
+ assert.ok(writer.includes("ReadWritePaths=/var/lib/vahedchi-live\n"));
+ assert.ok(renderer.includes("BindsTo=vahedchi-live.service\n")&&!renderer.includes("ReadWritePaths="));
+ assert.ok(renderer.includes("-/var/lib/vahedchi-live ")&&renderer.includes("-/etc/vahedchi-live/offline-request.json"));
+ assert.ok(renderer.includes("/renderers/@REVIEWED_RENDERER_SHA256@/node/bin/node ")&&renderer.includes("/deploy/scoped/export-rehearsal.cjs live\n"));
+ assert.ok(profile.includes("/renderers/@REVIEWED_RENDERER_SHA256@/browsers/chromium_headless_shell-@REVIEWED_CHROMIUM_REVISION@/")&&!profile.includes("**")&&profile.includes("userns,"));
+ assert.ok(read("vahedchi.ir.conf.template").includes("deny all;"));
+});
