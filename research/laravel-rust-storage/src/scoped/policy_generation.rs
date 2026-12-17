@@ -185,6 +185,14 @@ mod tests{
   assert_eq!(slots[0].segments[0].kind,"theory");assert_eq!(slots[0].segments[1].kind,"practical");
  }
  #[test]
+ fn multiple_breaks_and_different_weekday_windows(){
+  let mut r=rule(0,200,"manual","split");r["days"]=json!([0,2]);r["starts"]=json!([{"day":0,"minute":480},{"day":2,"minute":600}]);
+  let g=gen(json!({"days":[{"day":0,"startMinute":480,"endMinute":780,"breaks":[{"startMinute":530,"endMinute":545,"kind":"protected"},{"startMinute":600,"endMinute":620,"kind":"protected"}]},{"day":2,"startMinute":600,"endMinute":900,"breaks":[]}],"rules":[r]}));
+  let slots=compile(&g,50,100).unwrap();assert_eq!(pairs(&slots),vec![(480,715),(600,800)]);
+  assert_eq!(slots[0].breaks.len(),2);assert!(slots[1].breaks.is_empty());
+  assert!(slots.iter().all(|s|s.segments.iter().map(|x|x.end_minute-x.start_minute).sum::<i64>()==200));
+ }
+ #[test]
  fn categorized_practical_rates_are_independent_and_explicit(){
   let mut lab=rule(0,50,"manual","split");lab["category"]=json!("laboratory");lab["minutesPerPracticalCredit"]=json!(100);lab["starts"]=json!([{"day":0,"minute":480}]);
   let mut workshop=lab.clone();workshop["category"]=json!("workshop");workshop["minutesPerPracticalCredit"]=json!(160);
