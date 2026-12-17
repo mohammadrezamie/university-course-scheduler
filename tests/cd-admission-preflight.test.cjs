@@ -7,7 +7,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { authorities, signedBytes, initializeCheckpoint, journal } = require("../scripts/review-gates.cjs");
 const { checkAdmission, requiredWorkflowPaths, workflowContracts,
-  expectedArtifacts } = require("../scripts/cd-admission-preflight.cjs");
+  expectedArtifacts, readAdmissionInputs, runAdmission } = require("../scripts/cd-admission-preflight.cjs");
 const { identities } = require("../scripts/live-activation-scope.cjs");
 
 const now = 2000000000;
@@ -115,4 +115,75 @@ test("missing required jobs or evidence artifacts refuse admission", t => {
     artifactEvidence: run.artifactEvidence.map(item => ({ ...item, artifactId: ciEvidence[1].artifactEvidence[0].artifactId })) } : run);
   for (const evidence of [noJobs, noArtifacts, badDigest, missingByteProof, wrongByteHash, wrongByteCount, duplicateArtifact])
     assert.throws(() => checkAdmission({ ...f.args(), ciEvidence: evidence }));
+});
+
+function privateInputs(f) {
+  const args = f.args();
+  const outside = path.join(path.dirname(args.decisions), "external");
+  fs.mkdirSync(outside, { mode: 0o700 });
+  const files = { decisions: args.decisions };
+  for (const [name, value] of Object.entries({ scopeFile: args.rawScope,
+    trustedFile: args.trustedScope, trustFile: args.trust,
+    checkpointFile: args.checkpoint, policyFile: args.policy })) {
+    files[name] = path.join(outside, name);
+    fs.writeFileSync(files[name], Buffer.isBuffer(value) ? value : JSON.stringify(value) + "\n",
+      { mode: 0o600, flag: "wx" });
+  }
+  return files;
+}
+
+test("private admission rechecks current approvals and inputs after remote collection", async t => {
+  const f = fixture(t); f.approve();
+  const files = privateInputs(f);
+  let calls = 0;
+  const collect = async request => {
+    calls++;
+    assert.equal(request.commit, scope.commit);
+    assert.deepEqual(request.requiredPaths, requiredWorkflowPaths);
+    return ciEvidence;
+  };
+  const accepted = await runAdmission(files, collect, () => now);
+  assert.equal(accepted.activationAllowed, false);
+  assert.equal(calls, 1);
+  await assert.rejects(runAdmission(files, async () => {
+    fs.writeFileSync(files.policyFile, JSON.stringify({ ...policy, enabled: false }) + "\n");
+    return ciEvidence;
+  }, () => now), /changed during collection/);
+  await assert.rejects(runAdmission(files, collect, () => now));
+  assert.equal(calls, 1);
+  fs.writeFileSync(files.policyFile, JSON.stringify(policy) + "\n");
+  let time = now;
+  await assert.rejects(runAdmission(files, async () => {
+    time += 100;
+    return ciEvidence;
+  }, () => time));
+  await assert.rejects(runAdmission(files, async () => {
+    f.append("security", "withdrawn", now - 1);
+    fs.writeFileSync(files.checkpointFile, JSON.stringify(f.args().checkpoint) + "\n");
+    return ciEvidence;
+  }, () => now));
+  await assert.rejects(runAdmission(files, collect, () => now));
+  assert.equal(calls, 1, "withdrawn review must not initiate network collection");
+});
+
+test("scope uses the same private descriptor and bounded read rules as review inputs", t => {
+  const f = fixture(t); f.approve();
+  const files = privateInputs(f);
+  assert.deepEqual(readAdmissionInputs(files).rawScope, rawScope);
+  const original = files.scopeFile, outside = path.dirname(original);
+  const link = path.join(outside, "scope-link");
+  fs.symlinkSync(original, link);
+  assert.throws(() => readAdmissionInputs({ ...files, scopeFile: link }));
+  const hard = path.join(outside, "scope-hardlink");
+  fs.linkSync(original, hard);
+  assert.throws(() => readAdmissionInputs(files));
+  fs.unlinkSync(hard);
+  fs.chmodSync(outside, 0o755);
+  assert.throws(() => readAdmissionInputs(files));
+  fs.chmodSync(outside, 0o700);
+  fs.writeFileSync(original, Buffer.alloc(16385));
+  assert.throws(() => readAdmissionInputs(files));
+  fs.writeFileSync(original, rawScope);
+  fs.writeFileSync(files.policyFile, Buffer.concat([Buffer.from('{"bad":"'), Buffer.from([255]), Buffer.from('"}\n')]));
+  assert.throws(() => readAdmissionInputs(files));
 });

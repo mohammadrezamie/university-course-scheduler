@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { validateLiveScope } = require("./live-activation-scope.cjs");
-const { journal, readPrivate } = require("./review-gates.cjs");
+const { journal, readPrivate, readPrivateBytes } = require("./review-gates.cjs");
 
 const repository = "mohammadrezamie/university-course-scheduler";
 const workflowContracts = Object.freeze({
@@ -89,8 +89,7 @@ function verifyCiEvidence(commit, evidence, requiredPaths, requireBytes = true) 
   assert.equal(seen.size, requiredPaths.length);
   return [...runIds].sort((a, b) => a - b);
 }
-function checkAdmission({ rawScope, trustedScope, trust, decisions, checkpoint,
-  ciEvidence, policy, now = Math.floor(Date.now() / 1000) }) {
+function validateReviewInputs({ rawScope, trustedScope, trust, decisions, checkpoint, policy, now }) {
   assert.ok(Number.isSafeInteger(now) && now > 0);
   assert.deepEqual(Object.keys(policy).sort(), ["enabled", "requiredWorkflows", "schema"]);
   assert.equal(policy.schema, "vahedchi-cd-preflight-policy-v1");
@@ -98,29 +97,20 @@ function checkAdmission({ rawScope, trustedScope, trust, decisions, checkpoint,
   const bound = validateLiveScope(rawScope, trustedScope);
   const expected = { commit: bound.commit, archiveSha256: bound.archiveSha256,
     scopeSha256: bound.scopeSha256 };
-  const runs = verifyCiEvidence(expected.commit, ciEvidence, policy.requiredWorkflows);
+  assert.ok(Array.isArray(policy.requiredWorkflows));
+  assert.deepEqual([...policy.requiredWorkflows].sort(), [...requiredWorkflowPaths].sort());
   journal(expected, trust, decisions, checkpoint, undefined, now);
   assert.match(checkpoint.sha256, hex);
-  return Object.freeze({ schema: "vahedchi-cd-preflight-v1", ...expected,
-    checkpointSha256: checkpoint.sha256, qualificationRuns: runs,
-    checkedAt: now, reviewAndCiMatched: true,
-    transferAllowed: false, activationAllowed: false });
+  return expected;
 }
 
-function readScope(file) {
-  assert.equal(file, fs.realpathSync(file));
-  const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
-  try {
-    const before = fs.fstatSync(fd);
-    assert.ok(before.isFile() && before.uid === process.getuid() &&
-      before.nlink === 1 && (before.mode & 0o777) === 0o600 &&
-      before.size > 0 && before.size <= 16384);
-    const raw = fs.readFileSync(fd);
-    const after = fs.fstatSync(fd);
-    assert.equal(raw.length, before.size);
-    for (const field of ["size", "mtimeMs", "ctimeMs"]) assert.equal(after[field], before[field]);
-    return raw;
-  } finally { fs.closeSync(fd); }
+function checkAdmission({ ciEvidence, now = Math.floor(Date.now() / 1000), ...inputs }) {
+  const expected = validateReviewInputs({ ...inputs, now });
+  const runs = verifyCiEvidence(expected.commit, ciEvidence, inputs.policy.requiredWorkflows);
+  return Object.freeze({ schema: "vahedchi-cd-preflight-v1", ...expected,
+    checkpointSha256: inputs.checkpoint.sha256, qualificationRuns: runs,
+    checkedAt: now, reviewAndCiMatched: true,
+    transferAllowed: false, activationAllowed: false });
 }
 
 function privateExternal(file, decisions) {
@@ -130,27 +120,41 @@ function privateExternal(file, decisions) {
   return file;
 }
 
+function readAdmissionInputs({ scopeFile, trustedFile, trustFile, decisions, checkpointFile, policyFile }) {
+  assert.equal(decisions, fs.realpathSync(decisions));
+  const files = [scopeFile, trustedFile, trustFile, checkpointFile, policyFile]
+    .map(file => privateExternal(file, decisions));
+  assert.equal(new Set(files).size, files.length);
+  return { rawScope: readPrivateBytes(scopeFile, 16384),
+    trustedScope: readPrivate(trustedFile), trust: readPrivate(trustFile),
+    decisions, checkpoint: readPrivate(checkpointFile), policy: readPrivate(policyFile) };
+}
+
+// No network collection for invalid reviews. Reopen all private inputs and
+// recheck the authenticated journal and expiry after remote I/O.
+async function runAdmission(files, collect, clock = () => Math.floor(Date.now() / 1000)) {
+  const first = readAdmissionInputs(files);
+  const expected = validateReviewInputs({ ...first, now: clock() });
+  const ciEvidence = await collect({ commit: expected.commit,
+    requiredPaths: [...first.policy.requiredWorkflows] });
+  const second = readAdmissionInputs(files);
+  assert.deepEqual(second, first, "Private admission inputs changed during collection");
+  return checkAdmission({ ...second, ciEvidence, now: clock() });
+}
+
 module.exports = { checkAdmission, verifyCiEvidence, requiredWorkflowPaths,
-  workflowContracts, expectedArtifacts };
+  workflowContracts, expectedArtifacts, readAdmissionInputs, runAdmission };
 if (require.main === module) {
   (async () => {
     const { collectCiEvidence, githubReader } = require("./cd-github-evidence.cjs");
     const [scopeFile, trustedFile, trustFile, decisions, checkpointFile, policyFile, ...rest] = process.argv.slice(2);
     assert.equal(rest.length, 0);
-    assert.equal(decisions, fs.realpathSync(decisions));
-    const files = [scopeFile, trustedFile, trustFile, checkpointFile, policyFile]
-      .map(file => privateExternal(file, decisions));
-    assert.equal(new Set(files).size, files.length);
-    const rawScope = readScope(scopeFile), trustedScope = readPrivate(trustedFile);
-    const policy = readPrivate(policyFile);
-    assert.equal(policy.enabled, true);
-    const bound = validateLiveScope(rawScope, trustedScope);
-    const read = await githubReader(process.env.GITHUB_TOKEN);
-    const ciEvidence = await collectCiEvidence({ commit: bound.commit,
-      requiredPaths: policy.requiredWorkflows, read });
-    console.log(JSON.stringify(checkAdmission({ rawScope, trustedScope,
-      trust: readPrivate(trustFile), decisions, checkpoint: readPrivate(checkpointFile),
-      ciEvidence, policy })));
+    const files = { scopeFile, trustedFile, trustFile, decisions, checkpointFile, policyFile };
+    const result = await runAdmission(files, async input => {
+      const read = await githubReader(process.env.GITHUB_TOKEN);
+      return collectCiEvidence({ ...input, read });
+    });
+    console.log(JSON.stringify(result));
   })().catch(() => {
     console.error("Deployment admission preflight refused.");
     process.exitCode = 1;

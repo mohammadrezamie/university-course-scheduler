@@ -1,5 +1,10 @@
 # Changelog
 
+## Admission snapshot and revocation boundary — implementation added
+
+The off-host CD preflight authenticates the signed journal and external checkpoint before remote CI collection, reopens all private inputs afterward, rejects changed inputs and rechecks the journal and expiry with the current time. Scope bytes now use the same descriptor-pinned private-parent, single-link, bounded reader as review evidence; malformed UTF-8 is refused. Regressions cover disabled policy without network access, mid-collection policy change, withdrawal, expiry, exposed parent, links and oversized scope. Hosted exact-head verification pending. No new dependency, runtime payload, live listener, store or activation permission. Ref #154.
+
+
 ## Artifact-attempt identity hardening
 
 Resolve the authoritative GitHub Actions run attempt through the read-only REST API in the combined, optimized and renderer evidence workflows. Use the same resolved attempt for artifact uploads and downloads, including matrix replicas and independent comparison jobs. Add a pinned workflow contract test to prevent stale attempt-context naming on selective reruns. Exact-head qualification pending.

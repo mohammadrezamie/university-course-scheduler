@@ -1,5 +1,10 @@
 # Project state — current authoritative handoff
 
+## Admission snapshot and revocation boundary — implementation added
+
+The off-host CD preflight authenticates the signed journal and external checkpoint before remote CI collection, reopens all private inputs afterward, rejects changed inputs and rechecks the journal and expiry with the current time. Scope bytes now use the same descriptor-pinned private-parent, single-link, bounded reader as review evidence; malformed UTF-8 is refused. Regressions cover disabled policy without network access, mid-collection policy change, withdrawal, expiry, exposed parent, links and oversized scope. Hosted exact-head verification pending. No new dependency, runtime payload, live listener, store or activation permission. Ref #154.
+
+
 ## Artifact-attempt identity hardening — implementation added; exact-head CI pending
 
 A selective retry exposed a GitHub Actions context mismatch: run 49951207486 reported workflow attempt 3 through the REST API while the optimized matrix uploaded replica B as attempt 2. The comparison job correctly refused to combine evidence with different attempt identities. This was an artifact-attempt mismatch, not a binary build failure, and the incomplete run is not qualification evidence.

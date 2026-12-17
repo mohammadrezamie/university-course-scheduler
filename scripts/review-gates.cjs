@@ -47,41 +47,50 @@ function privateParent(directory) {
   }
 }
 
-function readPrivateAt(parentDescriptor, name) {
+function readPrivateBytesAt(parentDescriptor, name, limit = 65536) {
+  assert.ok(Number.isSafeInteger(limit) && limit > 0 && limit <= 65536);
   assert.ok(typeof name === "string" && name.length > 0 && name !== "." && name !== ".." &&
     !name.includes("/") && !name.includes("\\"));
   const descriptor = fs.openSync(procFd(parentDescriptor) + "/" + name, fileFlags);
   try {
     const before = fs.fstatSync(descriptor);
     assert.ok(before.isFile() && before.nlink === 1 && before.uid === process.getuid() &&
-      (before.mode & 0o777) === 0o600 && before.size > 0 && before.size <= 65536);
+      (before.mode & 0o777) === 0o600 && before.size > 0 && before.size <= limit);
     const bytes = Buffer.alloc(before.size);
     assert.equal(fs.readSync(descriptor, bytes, 0, bytes.length, null), bytes.length);
     assert.equal(fs.readSync(descriptor, Buffer.alloc(1), 0, 1, null), 0);
     const after = fs.fstatSync(descriptor);
     for (const field of ["dev", "ino", "nlink", "mode", "uid", "size", "mtimeMs", "ctimeMs"])
       assert.equal(after[field], before[field], "Private file changed while being read (" + field + ")");
-    const text = bytes.toString("utf8");
-    const value = JSON.parse(text);
-    assert.equal(JSON.stringify(value), text.trim());
-    return value;
+    return bytes;
   } finally {
     fs.closeSync(descriptor);
   }
 }
 
-function readPrivate(file) {
+function parsePrivateJson(bytes) {
+  const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  const value = JSON.parse(text);
+  assert.equal(JSON.stringify(value), text.trim());
+  return value;
+}
+function readPrivateAt(parentDescriptor, name) {
+  return parsePrivateJson(readPrivateBytesAt(parentDescriptor, name));
+}
+function readPrivateBytes(file, limit = 65536) {
   assert.equal(file, fs.realpathSync(file), "Private file path must be canonical");
   const parent = openCanonicalDirectory(path.dirname(file));
   try {
     const stat = fs.fstatSync(parent);
     assert.equal(stat.mode & 0o077, 0,
       "Private file parent must not be accessible by group or other users");
-    return readPrivateAt(parent, path.basename(file));
+    return readPrivateBytesAt(parent, path.basename(file), limit);
   } finally {
     fs.closeSync(parent);
   }
 }
+
+function readPrivate(file) { return parsePrivateJson(readPrivateBytes(file)); }
 
 function signedBytes(record) {
   return Buffer.from(JSON.stringify(fields.slice(0, -1).map(key => record[key])));
@@ -274,7 +283,7 @@ function readCheckpoint(file, directory) {
   return readPrivate(file);
 }
 
-module.exports = { authorities, signedBytes, verifyReviews, readPrivate, journal, initializeCheckpoint, reviewStatus };
+module.exports = { authorities, signedBytes, verifyReviews, readPrivate, readPrivateBytes, journal, initializeCheckpoint, reviewStatus };
 if (require.main === module) {
   try {
     const [commit, archiveSha256, scopeSha256, registry, reviews, mode, checkpointFile, appendFlag, incoming, ...rest] = process.argv.slice(2);
