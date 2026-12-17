@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**VC-019 parallel print qualification candidate:** `validation/vc019-dense-pdf-acceptance` is stacked on PDF PR #157 at `b7cdb8a4331ed3277ff148f1a676f92b8b7fb8ee`. It adds a synthetic 54-class, seven-day dense/multipage fixture, actual PDF text/geometry/font/privacy checks and a dedicated locked Chromium/Poppler CI workflow. Tests and visual review pending; no issue closure, institutional acceptance, merge or release authorization. Reconcile only the new test/workflow with #157/#159; leave frozen #143 and live runtime #155 unchanged.
+
 ## Printable report candidate — PR #157
 
 Stacked on frozen #143. Added authenticated education and student PDF downloads with local assets, isolated browser, same pinned projection and reauthorization before delivery. Student PDF uses grouped day tables with repeating headers; existing weekly PNG stays unchanged. Source and regression cases committed; exact CI and actual PDF multi-page/private reference inspection pending. #152/#153/#112/#117 remain open. No live release or database change.
