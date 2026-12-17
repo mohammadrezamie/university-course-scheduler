@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-019 report reconciliation candidate
+
+The eight PR workflows passed for PDF predecessor #157 `b7cdb8a4331ed3277ff148f1a676f92b8b7fb8ee`; all eight passed for live-profile #155 `0850829ea746c916d13807824e4d1855f16741bc`. This draft reconciliation layers PDF routes, client actions, regenerated legacy bundle and combined positive/negative tests onto #159 `c8a411b0570ebae2adbea00d23cf7968f57594b2` without dropping branded workbook or PNG behavior. Fresh exact-head qualification required; live-profile divergence and private print/independent review remain open. No merge to main, release or closure.
+
 ## VC-019 — branded workbook print and artifact verification
 
 VC-019 workbook print/QA increment (#152/#153): repeat the student term, scope and draft status on the printable sheet itself using the already-escaped metadata, with a merged wrapped metadata row and unchanged safe class rows. Added fast independent drawing-anchor, print range/filter, empty schedule, wrong/missing PNG and source immutability tests; authenticated checks independently inspect drawing and media relationships. The actual Chromium report artifact job now emits branded education.xlsx and two branded student workbooks rather than only an unbranded education sample. Predecessor fb93436704562c6ab2d1364ebe811619b323cd36 passed Node 22/26 pilot push and PR (49959107082, 49959113196), docs, shared header and public shell; combined/storage/optimized were in progress when observed. New exact-head CI and actual Excel/print visual review remain required. No issue closure or deployment.

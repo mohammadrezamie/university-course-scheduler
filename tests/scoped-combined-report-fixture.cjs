@@ -91,6 +91,13 @@ module.exports=async function combinedReports({backend,gateway,candidate,secret,
   const studentParts=parts(y.bytes);
   assert.ok(studentParts.has("xl/workbook.xml"));verifyBrandedDownload(y.bytes,bridge.studentFiles(st).xlsx(),"student");
   for(const [name,bytes] of studentParts)if(name.endsWith(".xml"))assert.ok(!bytes.includes(Buffer.from("ADMIN_NOTES")));
+  for(const [route,kind] of [[edu,"education"],[student,"student"]]){
+   const pdf=await download(route,{...stamp(),format:"pdf"});
+   assert.equal(pdf.headers["content-type"],"application/pdf");
+   assert.equal(pdf.headers["content-disposition"],'attachment; filename="vahedchi-'+kind+'-r'+rev+'.pdf"');
+   assert.equal(pdf.bytes.subarray(0,5).toString(),"%PDF-");
+   assert.ok(pdf.bytes.subarray(-32).toString().includes("%%EOF"));
+  }
   const weekly=await download(student,{...stamp(),format:"weekly"});
   assert.equal(weekly.headers["content-type"],"image/png");
   assert.ok(pngSize(weekly.bytes).width>=800);
@@ -99,6 +106,10 @@ module.exports=async function combinedReports({backend,gateway,candidate,secret,
   const mobileParts=parts(mobile.bytes);assert.equal(mobileParts.size,7);
   for(const [name,bytes] of mobileParts){assert.match(name,/^mobile-day-[0-6]-part-1\.png$/);assert.equal(pngSize(bytes).width,840);}
   await download(edu,stamp(),null,401);
+  await download(edu,{...stamp(),format:"pdf"},null,401);
+  await download(student,{...stamp(),format:"pdf"},outsider,404);
+  await download(student,{...stamp(),format:"pdf",expectedRevision:rev-1},manager,409);
+  await download(edu,{...stamp(),format:"mobile"},manager,422);
   await download(edu,stamp(),outsider,404);
   await download(edu,{...stamp(),expectedRevision:rev-1},manager,409);
   await download(student,{...stamp(),format:"invalid"},manager,422);
@@ -107,5 +118,5 @@ module.exports=async function combinedReports({backend,gateway,candidate,secret,
   await download(edu,stamp(),manager,404);
   inspect(await postRequest(backend,"/research/v1/auth/logout",{},manager),200,"logout");
   await download(edu,stamp(),manager,401);
-  return {educationXlsxExact:true,studentXlsx:true,weeklyPng:true,mobilePngEntries:7,denials:7,studentProjectionPrivate:true};
+  return {educationXlsxExact:true,studentXlsx:true,weeklyPng:true,mobilePngEntries:7,educationPdf:true,studentPdf:true,denials:11,studentProjectionPrivate:true};
 };

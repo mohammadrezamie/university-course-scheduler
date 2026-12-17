@@ -746,5 +746,6 @@
  };
  const download=(kind,format)=>act(async()=>{const result=await c.download(kind,format),url=URL.createObjectURL(result.blob),a=document.createElement("a");a.href=url;a.download=result.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},"فایل دریافت شد");
  $("student-xlsx").onclick=()=>download("student","xlsx");
+ $("student-pdf").onclick=()=>download("student","pdf");$("education-pdf").onclick=()=>download("education","pdf");
  $("png").onclick=()=>download("student");$("mobile-png").onclick=()=>download("student","mobile");$("xlsx").onclick=()=>download("education");render();$("login-panel").inert=false;
 })();

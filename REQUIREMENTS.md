@@ -1,5 +1,9 @@
 # Product requirements
 
+## VC-019 report acceptance clarification
+
+The combined candidate must demonstrate PDF and branded XLSX/PNG from the same authorized revision, preserving pre/post-render authorization, all seven days, dense schedule readability, and explicit refusal of stale/unauthorized or unsupported requests. Predecessor CI is not combined-head acceptance; private visual and institutional review remains required.
+
 ## VC-019 — branded workbook print and artifact verification
 
 VC-019 workbook print/QA increment (#152/#153): repeat the student term, scope and draft status on the printable sheet itself using the already-escaped metadata, with a merged wrapped metadata row and unchanged safe class rows. Added fast independent drawing-anchor, print range/filter, empty schedule, wrong/missing PNG and source immutability tests; authenticated checks independently inspect drawing and media relationships. The actual Chromium report artifact job now emits branded education.xlsx and two branded student workbooks rather than only an unbranded education sample. Predecessor fb93436704562c6ab2d1364ebe811619b323cd36 passed Node 22/26 pilot push and PR (49959107082, 49959113196), docs, shared header and public shell; combined/storage/optimized were in progress when observed. New exact-head CI and actual Excel/print visual review remain required. No issue closure or deployment.

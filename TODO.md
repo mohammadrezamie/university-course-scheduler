@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Active VC-019 report integration
+
+- [x] Reconcile tested #157 PDF implementation with #159 branded workbook/PNG sources, including legacy generated files and combined HTTP denials.
+- [ ] Qualify the exact combined head, inspect generated PDF/XLSX print output, reconcile latest #155 and obtain protected acceptance. Do not close #152/#153 yet.
+
 ## VC-019 — branded workbook print and artifact verification
 
 VC-019 workbook print/QA increment (#152/#153): repeat the student term, scope and draft status on the printable sheet itself using the already-escaped metadata, with a merged wrapped metadata row and unchanged safe class rows. Added fast independent drawing-anchor, print range/filter, empty schedule, wrong/missing PNG and source immutability tests; authenticated checks independently inspect drawing and media relationships. The actual Chromium report artifact job now emits branded education.xlsx and two branded student workbooks rather than only an unbranded education sample. Predecessor fb93436704562c6ab2d1364ebe811619b323cd36 passed Node 22/26 pilot push and PR (49959107082, 49959113196), docs, shared header and public shell; combined/storage/optimized were in progress when observed. New exact-head CI and actual Excel/print visual review remain required. No issue closure or deployment.
