@@ -37,9 +37,10 @@ async function close(server){if(server?.listening){server.closeAllConnections();
    assert.ok(["/scoped/v1/report/snapshot","/scoped/v1/registration/snapshot"].includes(req.url));assert.equal(req.headers.cookie,cookie);assert.equal(req.headers.origin,expectedOrigin);assert.equal(req.headers.host,new URL(expectedOrigin).host);
    let text="";for await(const b of req)text+=b;
    if(req.url==="/scoped/v1/registration/snapshot"){
-    const input=JSON.parse(text);assert.ok(["education","student"].includes(input.audience));assert.deepEqual(input,{...historicalQuery,audience:input.audience});calls++;
+    const input=JSON.parse(text);assert.ok(["education","student"].includes(input.audience));assert.ok([2,3].includes(input.seq));assert.deepEqual(input,{...historicalQuery,seq:input.seq,audience:input.audience});calls++;
     if(mode==="revoked"&&calls===2){res.writeHead(404).end();return;}
-    const v=historical(input.audience);
+    const v=historical(input.audience);if(input.seq===2){v.manifest.seq=2;v.manifest.previous=1;v.manifest.sourceRevision=5;v.snapshot.revision=5;v.manifest.round.label="Synthetic baseline";v.snapshot.header={major:"Earlier major"};}
+    if(mode==="baseline-revoked"&&calls===4){res.writeHead(404).end();return;}
     if(mode==="wrong-edition")v.manifest.seq=4;
     if(mode==="wrong-digest")v.snapshotDigest="9".repeat(64);
     if(mode==="wrong-audience")v.snapshot.audience="education";
@@ -92,6 +93,15 @@ async function close(server){if(server?.listening){server.closeAllConnections();
    mode=next;calls=0;const x=await post({...historicalQuery,format:"xlsx"},{},"/scoped/v1/download/student");assert.equal(x.status,status);assert.equal(calls,count);assert.equal(x.headers["content-disposition"],undefined);
   }
   mode="ok";calls=0;assert.equal((await post({...historicalQuery,expectedRevision:12})).status,422);assert.equal(calls,0);
+  const comparison={...historicalQuery,baselineSeq:2,format:"changes"};
+  for(const audience of ["education","student"]){
+   calls=0;const out=await post(comparison,{},"/scoped/v1/download/"+audience);assert.equal(out.status,200);assert.equal(calls,4);assert.equal(out.headers["content-disposition"],undefined);assert.equal(out.headers["cache-control"],"no-store");
+   const v=JSON.parse(out.bytes);assert.equal(v.schema,"registration-comparison-v1");assert.equal(v.baseline.seq,2);assert.equal(v.target.seq,3);assert.equal(v.delta.audience,audience);assert.equal(v.delta.baselineRevision,5);assert.equal(v.delta.targetRevision,7);assert.equal(v.delta.changes.length,1);assert.equal(v.delta.changes[0].before.major,"Earlier major");assert.equal(v.delta.changes[0].after.major,null);
+  }
+  for(const [next,status,count] of [["wrong-edition",502,1],["wrong-audience",502,1],["baseline-revoked",404,4]]){
+   mode=next;calls=0;const out=await post(comparison,{},"/scoped/v1/download/student");assert.equal(out.status,status);assert.equal(calls,count);assert.equal(out.headers["content-disposition"],undefined);
+  }
+  mode="ok";calls=0;assert.equal((await post({...comparison,baselineSeq:3})).status,422);assert.equal((await post({...stamp,format:"changes"})).status,422);assert.equal(calls,0);
   assert.equal((await post()).status,200,"Export slot released after malformed upstream responses");
   assert.equal(calls,2);
   expectedOrigin="https://vahedchi.ir";
