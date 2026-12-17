@@ -46,3 +46,8 @@ The existing read-only edit preview now simulates the proposed replacement for o
 ## Continuous schedule review increment
 
 The first session response now includes a context-wide review of current teaching eligibility, availability, occupied minutes, physical overlaps and (when evidence is current) credit, direct-quality and cohort policy. Missing rules/limits or stale policy evidence are explicitly reported; the entire policy review is incomplete if any active evidence is stale. No automatic changes are made. The Persian UI displays affected sessions after normal refresh. Exact CI, further repair and recovery acceptance remain open.
+
+
+## Resource repair increment
+
+The weekly board offers separate time, room and selected-file instructor alternatives for a single unlocked session. Room/instructor modes retain exact original timing, component and offering; all alternatives pass the same server edit-preview and revision pins, with explicit non-worsening commitment evidence for resource changes. Confirmation is mandatory. Instructor options are currently limited to the selected file, not the entire context; combined/multi-session repairs and complete write qualification remain open. No automatic application.

@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## #168 resource repair increment
+
+- [ ] Qualify room and selected-file instructor alternatives, browser confirmation and actual write regressions; test locked and commitment-conflicting candidates.
+- [ ] Complete cross-file instructor discovery and multi-session repair; qualify migration/recovery and private academic acceptance.
+
 ## #168 automatic current-schedule review
 
 - [ ] Qualify context-wide review of current teaching rules, overlaps and policy evidence; actual browser warning and affected-session tests.

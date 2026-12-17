@@ -351,7 +351,7 @@
   function adoptMembership(v,p,target,role,active){received(v.revision===p.expectedRevision+1&&v.membership?.actor===target&&v.membership.role===role&&v.membership.active===active);
    workspace.revision=v.revision;workspaces=workspaces.map(x=>x.id===p.space?{...x,revision:v.revision}:x);membershipPage=null;selectedAccount=null;terms=[];termAfter=null;clearTerm();
   }
-  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,commitmentEditor,coord,reportDetail,catalogDetail,reuse,moveBoard,moveReview:moveReview?{id:moveReview.id,offset:moveReview.offset,total:moveReview.total,examined:moveReview.examined,options:moveReview.choices.map(({body,evidence})=>({day:body.session.day,startMinute:body.session.startMinute,endMinute:body.session.endMinute,commitmentImproves:evidence.commitmentImpact?.improves===true,commitmentChecked:evidence.commitmentImpact?.worsens===false,conditional:evidence.commitmentImpact?.worsens!==false||evidence.capacityUnresolved||!evidence.eligibilityAvailabilityChecked||!evidence.occupiedLimitKnown||!evidence.policyTiming.creditCapKnown||evidence.policyTiming.softCohortConflicts>0,capacityUnresolved:evidence.capacityUnresolved,availabilityChecked:evidence.eligibilityAvailabilityChecked,occupiedLimitKnown:evidence.occupiedLimitKnown,creditCapKnown:evidence.policyTiming.creditCapKnown,softCohortConflicts:evidence.policyTiming.softCohortConflicts}))}:null,preview:preview?.value??null});
+  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,commitmentEditor,coord,reportDetail,catalogDetail,reuse,moveBoard,moveReview:moveReview?{id:moveReview.id,mode:moveReview.mode,offset:moveReview.offset,total:moveReview.total,examined:moveReview.examined,options:moveReview.choices.map(({body,evidence})=>({day:body.session.day,startMinute:body.session.startMinute,endMinute:body.session.endMinute,instructor:body.session.instructor,instructorFile:body.session.instructorFile,room:body.session.room,commitmentImproves:evidence.commitmentImpact?.improves===true,commitmentChecked:evidence.commitmentImpact?.worsens===false,conditional:evidence.commitmentImpact?.worsens!==false||evidence.capacityUnresolved||!evidence.eligibilityAvailabilityChecked||!evidence.occupiedLimitKnown||!evidence.policyTiming.creditCapKnown||evidence.policyTiming.softCohortConflicts>0,capacityUnresolved:evidence.capacityUnresolved,availabilityChecked:evidence.eligibilityAvailabilityChecked,occupiedLimitKnown:evidence.occupiedLimitKnown,creditCapKnown:evidence.policyTiming.creditCapKnown,softCohortConflicts:evidence.policyTiming.softCohortConflicts}))}:null,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -704,9 +704,9 @@
    }),
    // Enumerate only policy templates that preserve the existing component, occupied duration and relative segments/breaks.
    // A negative preview is not a stale-state signal by itself; re-pin the scope after the bounded read-only scan.
-   moveOptions:(id,offset=0)=>run(async()=>{
+   moveOptions:(id,offset=0,mode="time")=>run(async()=>{
     moveReview=null;const pin=writable(),board=moveBoard,x=board?.sessions.find(x=>x.id===id),source=x?.policyTiming?.template;
-    need(board&&JSON.stringify(pin)===JSON.stringify(board.pin),"Load the current complete weekly board first");
+    need(board&&JSON.stringify(pin)===JSON.stringify(board.pin)&&["time","room","teacher"].includes(mode),"Load the current complete weekly board first");
     need(x?.state==="draft"&&!x.locked&&source&&x.component&&details.policy&&Number.isSafeInteger(offset)&&offset>=0&&offset%32===0);
     const o=pinned(await api("offering/read",{...base(),id:x.offering}),pin).offering;
     received(o?.id===x.offering&&o.state==="draft"&&o.publicationAllowed===false&&Array.isArray(o.participants)&&
@@ -723,10 +723,17 @@
      seen.add(key);slots.push({day:t.day,startMinute:t.startMinute,endMinute:t.endMinute});
     }
     slots.sort((a,b)=>a.day-b.day||a.startMinute-b.startMinute||a.endMinute-b.endMinute);
-    need(slots.length<=200&&(offset===0||offset<slots.length));
-    const page=slots.slice(offset,offset+32),choices=[];
+    // Change one dimension at a time; room and instructor alternatives preserve
+    // the exact original timing and component. Instructor catalog is scoped to
+    // the selected file; cross-file alternatives are not inferred from names.
+    const original={day:x.day,startMinute:x.startMinute,endMinute:x.endMinute};
+    const candidates=mode==="time"?slots:mode==="room"?details.context.rooms.filter(r=>r.id!==x.room).map(r=>({...original,room:r.id})):
+      board.instructors.filter(t=>x.instructorFile!==pin.file||t.id!==x.instructor).map(t=>({...original,instructorFile:pin.file,instructor:t.id}));
+    need(candidates.length<=1000&&(offset===0||offset<candidates.length));
+    const page=candidates.slice(offset,offset+32),choices=[];
     for(const target of page){
      const input={...base(),context:details.context.id,files:pins,offering:x.offering,component:x.component,instructorFile:x.instructorFile,instructor:x.instructor,room:x.room,...target};
+     input.files=contextPins([x.instructorFile,input.instructorFile,...o.participants.map(p=>p.file)]);
      const body={id,expectedSessionRevision:x.revision,session:input};
      try{
       const evidence=pinned(await api("teaching/session/edit-preview",body),input);
@@ -738,14 +745,14 @@
        evidence.policyTiming.template.endMinute===target.endMinute&&shape(evidence.policyTiming.template)===same);
       // Recommendations never worsen any individual confirmed obligation.
       // Older/mocked responses without evidence remain explicitly unknown.
-      if(evidence.commitmentImpact?.worsens===true)continue;
+      if(evidence.commitmentImpact?.worsens===true||(mode!=="time"&&evidence.commitmentImpact?.worsens!==false))continue;
       choices.push({body,evidence});
      }catch(e){if(!(e instanceof ApiError)||![409,422].includes(e.status))throw e;}
     }
     choices.sort((a,b)=>Number(b.evidence.commitmentImpact?.improves===true)-Number(a.evidence.commitmentImpact?.improves===true));
     const current=pinned(await api("teaching/sessions",{...base(),context:details.context.id,limit:1,after:null}),pin);
     received(current.termRevision===pin.expectedTermRevision&&Array.isArray(current.items));
-    moveReview={id,offset,total:slots.length,examined:page.length,pin,choices};return choices.length;
+    moveReview={id,mode,offset,total:candidates.length,examined:page.length,pin,choices};return choices.length;
    }),
    clearMoveReview:()=>{need(!busy);moveReview=null;},
    applyMove:(id,index)=>run(async()=>{

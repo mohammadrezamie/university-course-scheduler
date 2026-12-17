@@ -163,6 +163,15 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const moveCard=a.locator("#move-week [data-move-session]").filter({hasText:"Synthetic UI mixed course"});
   assert.equal(await moveCard.count(),1);
   const beforeMove=await call("file/read",{space:space.id,term:term.id,id},mgr);
+  // Room repair is a read-only alternative at the original time; cancel it
+  // so existing time-move and report revision assertions remain unchanged.
+  await a.locator("#move-mode").selectOption("room");await moveCard.click();await wait(a,"مقصدهای مجاز بررسی شدند");
+  const roomDestination=a.locator("#move-week [data-move-option]");assert.equal(await roomDestination.count(),1);
+  assert.match(await roomDestination.textContent(),/اتاق:/);
+  await roomDestination.click();assert.equal(await a.locator("#move-confirm").isDisabled(),false);
+  await a.locator("#move-cancel").click();
+  const afterRoomPreview=await call("file/read",{space:space.id,term:term.id,id},mgr);assert.equal(afterRoomPreview.revision,beforeMove.revision);
+  await a.locator("#move-mode").selectOption("time");
   await moveCard.click();await wait(a,"مقصدهای مجاز بررسی شدند");
   const destination=a.locator("#move-week [data-move-option]");assert.equal(await destination.count(),1);
   assert.equal(await a.locator("#move-confirm").isDisabled(),true);

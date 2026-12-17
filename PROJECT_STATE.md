@@ -1,5 +1,9 @@
 # Project state — current authoritative handoff
 
+## VC-020 resource repair alternatives
+
+Weekly board now supports separate time, room and selected-file instructor alternatives for one unlocked session. Resource alternatives preserve exact timing/component and use current revision-pinned server edit validation, affected file pins and non-worsening commitment evidence; explicit selection and confirmation required. Cross-file instructor discovery and multi-session repair remain open. Actual browser room-preview/cancel regression source added; exact CI pending.
+
 ## VC-020 continuous schedule review
 
 First session page now automatically recomputes context-wide current teacher eligibility, availability, occupied workload and physical overlaps, and reuses policy review for current credit/quality/cohort constraints where all policy evidence is current. Missing/stale evidence is explicitly incomplete, not valid. Persian UI displays affected sessions after ordinary reloads. Bounded to 1000 active sessions; no full multi-session repair, no final publication, exact CI pending.

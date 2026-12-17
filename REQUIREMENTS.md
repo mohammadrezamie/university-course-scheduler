@@ -1,5 +1,9 @@
 # Product requirements
 
+## Targeted resource repair
+
+Support single-session time, room and selected-file instructor alternatives; preserve unrelated sessions and require explicit confirmation. Resource alternatives must have non-worsening commitment evidence and pass existing capacity, policy, workload and conflict checks. Unknown or absent evidence is not a guarantee of feasibility. Cross-file instructor discovery and multi-session repair remain required.
+
 ## Continuous draft review
 
 Recompute current teaching rules and policy evidence on the first schedule response, across the entire context regardless of pagination. Flag affected session IDs and reasons; missing rules, unknown caps or stale policy evidence must not imply a valid schedule. Keep the existing write gates, locks and history unchanged.

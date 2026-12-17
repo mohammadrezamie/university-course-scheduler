@@ -65,16 +65,21 @@
   }
   $("component-check").textContent=message;
  }
- async function previewMove(id,offset=0,keyboard=false){chosenMove=null;await act(()=>c.moveOptions(id,offset),"مقصدهای مجاز بررسی شدند");
+ async function previewMove(id,offset=0,keyboard=false,mode=$("move-mode").value){chosenMove=null;await act(()=>c.moveOptions(id,offset,mode),"مقصدهای مجاز بررسی شدند");
   if(c.state().moveReview?.id===id){
    const buttons=[...$("move-week").querySelectorAll("[data-move-session]")];
    const focus=keyboard?$("move-week").querySelector("[data-move-option]")||$("move-cancel"):buttons.find(b=>b.dataset.moveSession===id);
    focus?.focus({preventScroll:!keyboard});
   }
  }
+ function repairLabel(option,mode,s){
+  if(mode==="room")return "اتاق: "+(s.details?.context?.rooms.find(r=>r.id===option.room)?.name||option.room);
+  if(mode==="teacher")return "استاد: "+(s.moveBoard?.instructors.find(t=>t.id===option.instructor)?.name||option.instructor);
+  return days[option.day]+"، "+clock(option.startMinute)+" تا "+clock(option.endMinute);
+ }
  function chooseMove(index){const s=c.state(),review=s.moveReview,option=review?.options[index];if(running||!option)return;
   chosenMove=index;for(const b of $("move-week").querySelectorAll("[data-move-option]"))b.setAttribute("aria-pressed",String(Number(b.dataset.moveOption)===index));
-  $("move-confirm-text").textContent="انتقال به "+days[option.day]+"، "+clock(option.startMinute)+" تا "+clock(option.endMinute)+(option.conditional||option.commitmentImproves?"؛ "+moveWarnings(option).join(" · "):"؛ بررسی قیود ثبت‌شده موفق");
+  $("move-confirm-text").textContent="تغییر به "+repairLabel(option,review.mode,s)+(option.conditional||option.commitmentImproves?"؛ "+moveWarnings(option).join(" · "):"؛ بررسی قیود ثبت‌شده موفق");
   $("move-confirm").disabled=false;$("move-confirm").focus();
  }
  function moveWarnings(x){
@@ -88,8 +93,8 @@
   $("move-cancel").hidden=!review;$("move-previous").hidden=!review||review.offset===0;
   $("move-next").hidden=!review||review.offset+review.examined>=review.total;
   $("move-filters").hidden=!board;$("move-load").disabled=!visible||!!review;
-  $("move-search").disabled=$("move-day-filter").disabled=!!review;
-  if(!visible){$("move-search").value="";$("move-day-filter").value="all";return;}
+  $("move-search").disabled=$("move-day-filter").disabled=$("move-mode").disabled=!!review;
+  if(!visible){$("move-search").value="";$("move-day-filter").value="all";$("move-mode").value="time";return;}
   if(!board){$("move-status").textContent="برنامه کامل پرونده را دریافت کنید؛ هیچ تغییری خودکار ثبت نمی‌شود.";return;}
   const writable=!s.stale&&!s.file.archived&&!s.term.archived;
   const search=$("move-search").value.trim().toLocaleLowerCase("fa"),dayFilter=$("move-day-filter").value;
@@ -112,17 +117,17 @@
     meta.textContent=(o.courses.length===1?((o.courses[0].theory100+o.courses[0].practical100)/100).toLocaleString("fa-IR")+" واحد · ":"")+
      (roomNames.get(x.room)||"اتاق نامشخص")+(x.locked?" · قفل‌شده":"");
     b.append(label,detail,meta);b.disabled=!writable||x.locked||!x.component||!x.policyTiming?.template||o.state!=="draft"||!d.policy;
-    b.setAttribute("aria-pressed",String(review?.id===x.id));b.draggable=!b.disabled&&review?.id===x.id;
+    b.setAttribute("aria-pressed",String(review?.id===x.id));b.draggable=!b.disabled&&review?.id===x.id&&review.mode==="time";
     b.onclick=e=>previewMove(x.id,0,e.detail===0);
     b.ondragstart=e=>{if(!b.draggable){e.preventDefault();return;}e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",x.id);};
     entries.push({at:x.startMinute,kind:0,key:x.id,node:b});
    }
    for(const [index,x] of (review?.options||[]).entries())if(x.day===day){
     const b=document.createElement("button");b.type="button";b.className="move-target"+(x.conditional?" conditional":"");b.dataset.moveOption=String(index);
-    b.setAttribute("aria-pressed","false");b.textContent=(x.conditional?"مقصد با هشدار":"مقصد بررسی‌شده")+" · "+clock(x.startMinute)+" – "+clock(x.endMinute);
+    b.setAttribute("aria-pressed","false");b.textContent=(x.conditional?"مقصد با هشدار":"مقصد بررسی‌شده")+" · "+repairLabel(x,review.mode,s);
     for(const warning of moveWarnings(x)){const span=document.createElement("span");span.textContent=warning;b.append(span);}
-    b.onclick=()=>chooseMove(index);b.ondragover=e=>{if(!running&&review?.id){e.preventDefault();e.dataTransfer.dropEffect="move";}};
-    b.ondrop=e=>{e.preventDefault();if(e.dataTransfer.getData("text/plain")===review?.id)chooseMove(index);};
+    b.onclick=()=>chooseMove(index);b.ondragover=e=>{if(!running&&review?.id&&review.mode==="time"){e.preventDefault();e.dataTransfer.dropEffect="move";}};
+    b.ondrop=e=>{e.preventDefault();if(review?.mode==="time"&&e.dataTransfer.getData("text/plain")===review.id)chooseMove(index);};
     entries.push({at:x.startMinute,kind:1,key:String(index),node:b});
    }
    for(const entry of entries.sort((a,b)=>a.at-b.at||a.kind-b.kind||a.key.localeCompare(b.key)))col.append(entry.node);
@@ -133,8 +138,8 @@
  for(const id of ["move-search","move-day-filter"])$(id).addEventListener("input",()=>{if(!running&&!c.state().moveReview)renderMoveBoard(c.state());});
  $("move-confirm").onclick=()=>{const review=c.state().moveReview,index=chosenMove;if(review&&index!==null)act(()=>c.applyMove(review.id,index),"جلسه ویرایش شد",()=>c.loadMoveBoard());};
  $("move-cancel").onclick=()=>{if(!running){const id=c.state().moveReview?.id;c.clearMoveReview();renderMoveBoard(c.state());const source=[...$("move-week").querySelectorAll("[data-move-session]")].find(b=>b.dataset.moveSession===id);(source||$("move-load")).focus();}};
- $("move-next").onclick=()=>{const r=c.state().moveReview;if(r)previewMove(r.id,r.offset+32,true);};
- $("move-previous").onclick=()=>{const r=c.state().moveReview;if(r)previewMove(r.id,r.offset-32,true);};
+ $("move-next").onclick=()=>{const r=c.state().moveReview;if(r)previewMove(r.id,r.offset+32,true,r.mode);};
+ $("move-previous").onclick=()=>{const r=c.state().moveReview;if(r)previewMove(r.id,r.offset-32,true,r.mode);};
  function renderPlanning(s){const d=s.details,ok=!!d&&!s.file.archived&&!s.term.archived,local=ok&&d.context?.files.length===1&&d.context.files[0].file===s.file.id,o=s.selectedOffering;
   for(const id of ["evaluation","new-offering","teacher-rule","teaching-policy"])opts(form(id).course,d?.courses||[]);
   for(const id of ["evaluation","teacher-rule","edit-session"])opts(form(id).instructor,d?.instructors||[]);

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — targeted resource repair
+
+Extended weekly board edit preview from time-only to separate room and selected-file instructor choices at fixed timing. Added browser room preview/cancel test source. Existing pinned writes and commitment checks preserved. Exact CI pending; no deployment.
+
 ## Unreleased — automatic current-schedule review
 
 Added context-wide read-only current teaching rule, workload, physical overlap and policy review on the first schedule page with localized affected-session warnings; incomplete evidence is explicit. Added synthetic HTTP assertion; exact CI pending.
