@@ -1,5 +1,7 @@
 # Changelog
 
+- Added an isolated offline SQLite additive-upgrade comparison rehearsal ([scope and evidence](research/upgrade-preservation/README.md)); nine synthetic local tests passed. No runtime, release or migration implementation changes. Hosted verification and actual scoped-store migration qualification pending.
+
 ## Unreleased — owner direction VC-019 (2026-12-17)
 
 - Added [manual-first V1 and DarsChin convergence roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md). Prioritized professional education and student reports (#152/#153) for V1.0.0; manual runtime-only deployment with preserved security and recovery gates; safe versioned upgrades; incremental convergence with DarsChin. Documentation only; no code, tests, deployment or release claims.
