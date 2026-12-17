@@ -1,5 +1,9 @@
 # Vahedchi Version 1 release readiness
 
+## Review-journal custody hardening — local pass; hosted CI pending
+
+The signed review journal now uses a pinned directory descriptor, no-follow file opens, exclusive append and fsync, and refuses journals or private evidence files whose immediate parent is not operator-owned and private. Exact local regression coverage passed; the new commit must pass hosted exact-head qualification before this change is treated as release-qualified. This does not change the synthetic-only publication boundary or authorize production activation.
+
 ## Latest exact-head status — synthetic qualification complete
 
 On source commit `3cce52718545dfbc9cc22902acaa9ee277f00190` (`validation/v1-live-profile`), all five required synthetic gates passed: runtime-only [49947445174](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445174), combined runtime/browser [49947445255](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445255), renderer/AppArmor/rebuild [49947445169](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445169), TLS proxy [49947445151](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445151), and optimized binary/notices/separate rebuild comparison [49947445186](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445186). The two optimized builds match at binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`. Supporting Rust audit [49947452712](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947452712) and SQLite research [49947452782](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947452782) passed.

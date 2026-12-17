@@ -34,8 +34,10 @@ assert.throws(() => verifyReviews(candidate, trust, records, 9));
 assert.throws(() => verifyReviews(candidate, { ...trust, owner: trust.operator }, records, 12));
 assert.throws(() => verifyReviews({ ...candidate, commit: "0".repeat(40) }, trust, records, 12));
 const fs = require("node:fs"), path = require("node:path"), os = require("node:os");
-const { journal, initializeCheckpoint, reviewStatus } = require("../scripts/review-gates.cjs");
-const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "synthetic-decisions-"));
+const { readPrivate, journal, initializeCheckpoint, reviewStatus } = require("../scripts/review-gates.cjs");
+const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "synthetic-decisions-"));
+const dir = path.join(root, "journal");
+fs.mkdirSync(dir, { mode: 0o700 });
 try {
   let checkpoint = initializeCheckpoint(candidate, trust, dir, 14);
   assert.equal(checkpoint.entries, 0);
@@ -98,6 +100,18 @@ try {
   verify();
   fs.unlinkSync(path.join(dir, "00000001.json"));
   assert.throws(verify);
+
+  const exposedParent = path.join(root, "exposed-parent");
+  fs.mkdirSync(exposedParent, { mode: 0o755 });
+  const exposedJournal = path.join(exposedParent, "journal");
+  fs.mkdirSync(exposedJournal, { mode: 0o700 });
+  assert.throws(() => initializeCheckpoint(candidate, trust, exposedJournal, 14));
+  const exposedFile = path.join(exposedParent, "checkpoint.json");
+  fs.writeFileSync(exposedFile, JSON.stringify({ schema: "fixture" }) + "\n", { mode: 0o600 });
+  assert.throws(() => readPrivate(exposedFile));
+  const alias = path.join(root, "journal-alias");
+  fs.symlinkSync(dir, alias);
+  assert.throws(() => initializeCheckpoint(candidate, trust, alias, 14));
 } finally {
-  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(root, { recursive: true, force: true });
 }

@@ -14,22 +14,72 @@ const authorities = Object.freeze({
 const hash = /^[a-f0-9]{64}$/;
 const fields = ["schema", "gate", "decision", "commit", "archiveSha256", "scopeSha256",
   "evidenceSha256", "issuedAt", "expiresAt", "signature"];
+const directoryFlags = fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
+const fileFlags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK;
+const procFd = fd => "/proc/self/fd/" + fd;
 
-function readPrivate(file) {
-  const descriptor = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+
+function openCanonicalDirectory(directory) {
+  assert.equal(directory, path.resolve(directory), "Directory path must be absolute and normalized");
+  assert.equal(directory, fs.realpathSync(directory), "Directory path must not contain symlinks");
+  const descriptor = fs.openSync(directory, directoryFlags);
   try {
     const stat = fs.fstatSync(descriptor);
-    assert.ok(stat.isFile() && stat.nlink === 1 && stat.uid === process.getuid() &&
-      (stat.mode & 0o777) === 0o600 && stat.size > 0 && stat.size <= 65536);
-    const bytes = Buffer.alloc(stat.size);
+    assert.ok(stat.isDirectory() && stat.uid === process.getuid());
+    assert.equal(fs.realpathSync(procFd(descriptor)), directory,
+      "Opened directory identity differs from its canonical path");
+    return descriptor;
+  } catch (error) {
+    fs.closeSync(descriptor);
+    throw error;
+  }
+}
+
+function privateParent(directory) {
+  const parentPath = path.dirname(directory);
+  const parent = openCanonicalDirectory(parentPath);
+  try {
+    const stat = fs.fstatSync(parent);
+    assert.equal(stat.mode & 0o077, 0,
+      "Private state parent must not be accessible by group or other users");
+  } finally {
+    fs.closeSync(parent);
+  }
+}
+
+function readPrivateAt(parentDescriptor, name) {
+  assert.ok(typeof name === "string" && name.length > 0 && name !== "." && name !== ".." &&
+    !name.includes("/") && !name.includes("\\"));
+  const descriptor = fs.openSync(procFd(parentDescriptor) + "/" + name, fileFlags);
+  try {
+    const before = fs.fstatSync(descriptor);
+    assert.ok(before.isFile() && before.nlink === 1 && before.uid === process.getuid() &&
+      (before.mode & 0o777) === 0o600 && before.size > 0 && before.size <= 65536);
+    const bytes = Buffer.alloc(before.size);
     assert.equal(fs.readSync(descriptor, bytes, 0, bytes.length, null), bytes.length);
     assert.equal(fs.readSync(descriptor, Buffer.alloc(1), 0, 1, null), 0);
+    const after = fs.fstatSync(descriptor);
+    for (const field of ["dev", "ino", "nlink", "mode", "uid", "size", "mtimeMs", "ctimeMs"])
+      assert.equal(after[field], before[field], "Private file changed while being read (" + field + ")");
     const text = bytes.toString("utf8");
     const value = JSON.parse(text);
     assert.equal(JSON.stringify(value), text.trim());
     return value;
   } finally {
     fs.closeSync(descriptor);
+  }
+}
+
+function readPrivate(file) {
+  assert.equal(file, fs.realpathSync(file), "Private file path must be canonical");
+  const parent = openCanonicalDirectory(path.dirname(file));
+  try {
+    const stat = fs.fstatSync(parent);
+    assert.equal(stat.mode & 0o077, 0,
+      "Private file parent must not be accessible by group or other users");
+    return readPrivateAt(parent, path.basename(file));
+  } finally {
+    fs.closeSync(parent);
   }
 }
 
@@ -97,55 +147,91 @@ function checkpointFor(expected, records) {
     entries: records.length, sha256: digest.digest("hex") };
 }
 
-function scanJournal(expected, trust, directory, now) {
-  const keys = trustedKeys(expected, trust);
-  const stat = fs.lstatSync(directory);
-  assert.ok(directory === fs.realpathSync(directory) && stat.isDirectory() &&
-    stat.uid === process.getuid() && (stat.mode & 0o777) === 0o700);
-  const names = fs.readdirSync(directory).sort();
-  const filename = n => String(n).padStart(8, "0") + ".json";
-  const latest = new Map(), records = [];
-  function accept(record) {
-    authenticate(record, expected, keys, now);
-    assert.ok((latest.get(record.gate)?.issuedAt ?? 0) < record.issuedAt);
-    latest.set(record.gate, record);
-    records.push(record);
+function openJournalDirectory(directory) {
+  const descriptor = openCanonicalDirectory(directory);
+  try {
+    const stat = fs.fstatSync(descriptor);
+    assert.equal(stat.mode & 0o777, 0o700,
+      "Review journal directory must be owned and mode 0700");
+    privateParent(directory);
+    return descriptor;
+  } catch (error) {
+    fs.closeSync(descriptor);
+    throw error;
   }
-  names.forEach((name, i) => {
-    assert.equal(name, filename(i));
-    accept(readPrivate(path.join(directory, name)));
-  });
-  assert.deepEqual(fs.readdirSync(directory).sort(), names);
-  return { records, latest, accept, filename, checkpoint: checkpointFor(expected, records) };
+}
+
+function scanJournal(expected, trust, directory, now, existingDescriptor) {
+  const ownsDescriptor = existingDescriptor === undefined;
+  const descriptor = ownsDescriptor ? openJournalDirectory(directory) : existingDescriptor;
+  try {
+    assert.equal(fs.realpathSync(procFd(descriptor)), directory,
+      "Review journal directory identity changed");
+    const stat = fs.fstatSync(descriptor);
+    assert.ok(stat.isDirectory() && stat.uid === process.getuid() &&
+      (stat.mode & 0o777) === 0o700);
+    const names = fs.readdirSync(procFd(descriptor)).sort();
+    const filename = n => String(n).padStart(8, "0") + ".json";
+    const latest = new Map(), records = [];
+    const keys = trustedKeys(expected, trust);
+    function accept(record) {
+      authenticate(record, expected, keys, now);
+      assert.ok((latest.get(record.gate)?.issuedAt ?? 0) < record.issuedAt);
+      latest.set(record.gate, record);
+      records.push(record);
+    }
+    names.forEach((name, i) => {
+      assert.equal(name, filename(i));
+      accept(readPrivateAt(descriptor, name));
+    });
+    assert.deepEqual(fs.readdirSync(procFd(descriptor)).sort(), names,
+      "Review journal changed while being read");
+    return { records, latest, accept, filename, directoryDescriptor: descriptor,
+      close: () => { if (ownsDescriptor) fs.closeSync(descriptor); },
+      checkpoint: checkpointFor(expected, records) };
+  } catch (error) {
+    if (ownsDescriptor) fs.closeSync(descriptor);
+    throw error;
+  }
 }
 
 // Initialization is explicit and allowed only for a newly created empty journal.
 // Never reinitialize a previously used journal; external custody is indispensable.
 function initializeCheckpoint(expected, trust, directory, now = Math.floor(Date.now() / 1000)) {
   const scanned = scanJournal(expected, trust, directory, now);
-  assert.equal(scanned.records.length, 0);
-  return scanned.checkpoint;
+  try {
+    assert.equal(scanned.records.length, 0);
+    return scanned.checkpoint;
+  } finally {
+    scanned.close();
+  }
 }
 
 function journal(expected, trust, directory, checkpoint, incoming, now = Math.floor(Date.now() / 1000)) {
   const scanned = scanJournal(expected, trust, directory, now);
-  assert.deepEqual(checkpoint, scanned.checkpoint);
-  if (incoming !== undefined) {
-    const next = scanned.filename(scanned.records.length);
-    scanned.accept(incoming);
-    const handle = fs.openSync(path.join(directory, next), "wx", 0o600);
-    try {
-      fs.writeFileSync(handle, JSON.stringify(incoming) + "\n");
-      fs.fsyncSync(handle);
-    } finally { fs.closeSync(handle); }
-    const parent = fs.openSync(directory, fs.constants.O_DIRECTORY);
-    try { fs.fsyncSync(parent); } finally { fs.closeSync(parent); }
-    const receipt = checkpointFor(expected, scanned.records);
-    assert.deepEqual(scanJournal(expected, trust, directory, now).checkpoint, receipt);
-    return receipt;
+  try {
+    assert.deepEqual(checkpoint, scanned.checkpoint);
+    if (incoming !== undefined) {
+      const next = scanned.filename(scanned.records.length);
+      scanned.accept(incoming);
+      const descriptor = fs.openSync(procFd(scanned.directoryDescriptor) + "/" + next,
+        fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
+      try {
+        fs.writeFileSync(descriptor, JSON.stringify(incoming) + "\n");
+        fs.fsyncSync(descriptor);
+      } finally { fs.closeSync(descriptor); }
+      fs.fsyncSync(scanned.directoryDescriptor);
+      const receipt = checkpointFor(expected, scanned.records);
+      const verified = scanJournal(expected, trust, directory, now, scanned.directoryDescriptor);
+      assert.deepEqual(verified.checkpoint, receipt);
+      return receipt;
+    }
+    verifyReviews(expected, trust, [...scanned.latest.values()], now);
+    const verified = scanJournal(expected, trust, directory, now, scanned.directoryDescriptor);
+    assert.deepEqual(verified.checkpoint, checkpoint);
+  } finally {
+    scanned.close();
   }
-  verifyReviews(expected, trust, [...scanned.latest.values()], now);
-  assert.deepEqual(scanJournal(expected, trust, directory, now).checkpoint, checkpoint);
 }
 
 // Status is informational only: authenticate the full journal and trusted checkpoint
@@ -168,11 +254,16 @@ function summarizeReviewStatus(latest, now) {
 
 function reviewStatus(expected, trust, directory, checkpoint, now = Math.floor(Date.now() / 1000)) {
   const scanned = scanJournal(expected, trust, directory, now);
-  assert.deepEqual(checkpoint, scanned.checkpoint);
-  const result = summarizeReviewStatus(scanned.latest, now);
-  if (result.ready) verifyReviews(expected, trust, [...scanned.latest.values()], now);
-  assert.deepEqual(scanJournal(expected, trust, directory, now).checkpoint, checkpoint);
-  return result;
+  try {
+    assert.deepEqual(checkpoint, scanned.checkpoint);
+    const result = summarizeReviewStatus(scanned.latest, now);
+    if (result.ready) verifyReviews(expected, trust, [...scanned.latest.values()], now);
+    const verified = scanJournal(expected, trust, directory, now, scanned.directoryDescriptor);
+    assert.deepEqual(verified.checkpoint, checkpoint);
+    return result;
+  } finally {
+    scanned.close();
+  }
 }
 
 // Read the externally retained checkpoint, never a file inside the journal.

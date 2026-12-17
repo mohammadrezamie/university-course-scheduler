@@ -1,5 +1,10 @@
 # Changelog
 
+## Signed review-journal filesystem boundary
+
+Pin the private journal directory with a no-follow directory descriptor; require an operator-owned mode-0700 journal under a private parent; read entries relative to the pinned descriptor; append exclusively and fsync both record and directory. Require trust, decision and checkpoint files to be private single-link regular files in private operator-owned directories, and verify metadata around reads. Add refusal coverage for exposed parents and symlinked journal paths. Local review, checkpoint, status-matrix and admission regressions pass; exact-head hosted CI pending. No live runtime or host operation.
+
+
 ## Unreleased — exact-head synthetic qualification completed
 
 - All five required V1 synthetic qualification workflows passed on `3cce52718545dfbc9cc22902acaa9ee277f00190`; the optimized build A/B comparison also passed with matching binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`.

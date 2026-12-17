@@ -1,5 +1,11 @@
 # Product requirements
 
+## Signed review-journal filesystem boundary — implementation added; hosted CI pending
+
+The off-host Ed25519 review journal now pins its canonical mode-0700 directory through an open directory descriptor and performs enumeration, no-follow reads, exclusive append and fsync through that descriptor. Its immediate parent must be owned by the operator and inaccessible to group/other users. Trust registries, incoming decisions and independently retained checkpoints must be single-link regular files with mode 0600 inside similarly private operator-owned directories. Reads recheck file identity and metadata; symlinked paths, unsafe parents, unexpected entries and noncanonical JSON fail closed.
+
+Local regression command: node --test tests/review-gates.test.cjs tests/checkpoint-cli.test.cjs tests/review-status-matrix.test.cjs tests/cd-admission-preflight.test.cjs — 8/8 Node test cases passed, including 66 journal scenarios / 522 matrix assertions and 34 checkpoint CLI checks. This is local evidence only; hosted exact-head CI is pending. No runtime payload, server, transfer or activation change.
+
 ## Latest exact-head qualification — 2026-12-17
 
 Qualified source commit: `3cce52718545dfbc9cc22902acaa9ee277f00190` on `validation/v1-live-profile`. All five required synthetic qualification workflows completed successfully on this exact commit:

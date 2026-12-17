@@ -35,9 +35,11 @@ const ciEvidence = requiredWorkflowPaths.map((workflow, i) => {
 const policy = { schema: "vahedchi-cd-preflight-policy-v1", enabled: true, requiredWorkflows: [...requiredWorkflowPaths] };
 
 function fixture(t) {
-  const decisions = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vahedchi-cd-")));
-  t.after(() => fs.rmSync(decisions, { recursive: true, force: true }));
-  fs.chmodSync(decisions, 0o700);
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "vahedchi-cd-"));
+  fs.chmodSync(parent, 0o700);
+  const decisions = path.join(parent, "decisions");
+  fs.mkdirSync(decisions, { mode: 0o700 });
+  t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
   const keys = {}, trust = {};
   for (const role of new Set(Object.values(authorities))) {
     keys[role] = crypto.generateKeyPairSync("ed25519");
