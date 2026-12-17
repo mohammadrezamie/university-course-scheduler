@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Guarded HTTP compile correction
+
+- [x] Exact #176 f9989cd passed six workflows.
+- [ ] Requalify #177 successor after E0308 closure correction and required pagination fixture. Predecessor native builds failed before live HTTP regression could execute; do not claim its success. Continue protected operator adapter and recovery after native evidence.
+
 ## Guarded live HTTP successor
 
 - [ ] Qualify actual live-route HTTP test, synthetic regression and optimized package; verify prior #176 exact evidence before consolidation.

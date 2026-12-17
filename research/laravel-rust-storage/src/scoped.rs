@@ -324,7 +324,7 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
         });
     // Never register migration commands on the live route graph.
     let builder=if let Some(gate)=gate {
-        builder.with_middleware(move |middleware,_|middleware.prepend(crate::live_profile::enforce_live_permit(gate)))
+        builder.with_middleware(move |middleware,_|{middleware.prepend(crate::live_profile::enforce_live_permit(gate));})
     }else{builder.with_migrations(scope_migrations())};
     builder.with_routing(move |routing,_|{routing.routes(|route|{
             if live {route.get("/health",live_health);}else{route.get("/health",health);}

@@ -1,5 +1,9 @@
 # Product requirements
 
+## Guarded HTTP compatibility correction
+
+Middleware registration must conform to pinned framework 0.3.0's unit-returning callback. Live workspace discovery regression must use the actual bounded pagination request and verify empty root readback. Keep the same request permit checks, scope isolation and denial assertions.
+
 ## Live HTTP authorization boundary
 
 Reuse the scoped route graph against an already initialized live.sqlite in rw-only mode, with exact live browser origin, no automatic migration, held exclusive writer lock throughout loopback listener lifetime, validated session retirement and global permit check before and after each handler. Latch any observed authorization failure until restart. Reject new operations and suppress responses after detected withdrawal; do not claim rollback of in-flight writes. Keep existing per-operation account/scope authorization and publication prohibition. Independently reviewed operator adapter, real host/proxy/renderer and recovery remain prerequisites.

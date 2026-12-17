@@ -1049,7 +1049,7 @@ mod tests {
         let response=app.post("/research/v1/auth/login").header("origin","https://vahedchi.ir").json(&login).await;
         response.assert_ok();
         let token=response.cookie(crate::SESSION_COOKIE).expect("live test session");
-        app.post("/scoped/v1/workspace/page").header("origin","https://vahedchi.ir").cookie(crate::SESSION_COOKIE,&token).json(json!({})).await.assert_ok();
+        app.post("/scoped/v1/workspace/page").header("origin","https://vahedchi.ir").cookie(crate::SESSION_COOKIE,&token).json(json!({"limit":20,"after":null})).await.assert_ok().assert_json(json!({"items":[],"globalRole":"root"}));
         permit.store(false,Ordering::SeqCst);
         app.get("/health").await.assert_status(503);
         app.post("/scoped/v1/workspace/create").header("origin","https://vahedchi.ir").cookie(crate::SESSION_COOKIE,&token).json(json!({"name":"Denied synthetic workspace"})).await.assert_status(503);

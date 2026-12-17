@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — guarded HTTP compile correction
+
+Correct pinned middleware registration callback return type (E0308) and live workspace pagination test request. No runtime authorization change. Exact #176 prior head fully green; #177 successor CI pending.
+
 ## Unreleased — guarded live HTTP library
 
 Share scoped route graph with dedicated live connection and configured origin, held writer lock and pre/post request permit gate with irreversible per-instance denial latch. Retire old sessions before loopback listen; add actual in-process live HTTP regression. No CLI or deployment; exact CI pending. In-flight commit rollback not implied.
