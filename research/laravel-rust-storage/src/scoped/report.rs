@@ -111,6 +111,10 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  post!(&other,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_status(404);
  post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
  post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_status(409);
+ let mut invalid=header.clone();invalid["registrationCodeSeries"]=json!(1234);
+ post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,invalid,rev,fr1,1)).assert_status(422);
+ let mut legacy=header.clone();legacy.as_object_mut().unwrap().remove("registrationCodeSeries");legacy.as_object_mut().unwrap().remove("registrationInstruction");legacy["headName"]=json!("Synthetic Head Revised");
+ let legacy_save=post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,legacy,rev,fr1,1));legacy_save.assert_ok();assert_eq!(legacy_save.json()["record"]["fields"]["registrationCodeSeries"],"00X-۰۱");rev+=1;fr1+=1;
  let group=json!({"notes":"Synthetic administrative note","examDate":"1405/10/20","examTime":"09:30","groupNumber":"007","registrationCodeSeries":"00Y","registrationInstruction":null,"equivalents":[{"file":f2,"course":cb,"type":"Theory","programCode":"0009"}]});
  let mut bad=group.clone();bad["examTime"]=json!("25:00");post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(422);
  let mut bad=group.clone();bad["equivalents"][0]["course"]=json!(ca);post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(404);
