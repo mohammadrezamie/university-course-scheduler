@@ -1,5 +1,12 @@
 # Roadmap — active work only
 
+## Release critical path (no optional expansion)
+
+- [ ] Requalify #177 after E0373 inner route callback ownership fix. Previous native builds failed before HTTP tests; no success claim.
+- [ ] Complete protected operator entrypoint, live backup/restore and actual production renderer/proxy integration, with tests.
+- [ ] Consolidate the tested stack into one reviewable candidate and verify exact immutable runtime-only package.
+- [ ] Private academic/Office/print/device review, independent security/notice approval, controlled host/recovery rehearsal and owner approval before V1 tag/activation. No dates inferred from CI counts; full CD and optional framework upgrade deferred.
+
 ## Guarded HTTP compile correction
 
 - [x] Exact #176 f9989cd passed six workflows.

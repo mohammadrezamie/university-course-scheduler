@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — static live routing callback correction
+
+Capture immutable live mode by value in Laravel's inner static routes callback (E0373). Preserve all routes and guards. Exact successor CI pending. Release-critical work remains protected operator, recovery, renderer/proxy and independent acceptance; no optional expansion.
+
 ## Unreleased — guarded HTTP compile correction
 
 Correct pinned middleware registration callback return type (E0308) and live workspace pagination test request. No runtime authorization change. Exact #176 prior head fully green; #177 successor CI pending.

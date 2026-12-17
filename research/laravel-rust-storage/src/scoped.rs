@@ -326,7 +326,7 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
     let builder=if let Some(gate)=gate {
         builder.with_middleware(move |middleware,_|{middleware.prepend(crate::live_profile::enforce_live_permit(gate));})
     }else{builder.with_migrations(scope_migrations())};
-    builder.with_routing(move |routing,_|{routing.routes(|route|{
+    builder.with_routing(move |routing,_|{routing.routes(move |route|{
             if live {route.get("/health",live_health);}else{route.get("/health",health);}
             route.post("/research/v1/auth/login",auth::login);
             route.post("/scoped/v1/auth/accept-invitation",auth::accept);
