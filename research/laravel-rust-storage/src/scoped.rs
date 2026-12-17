@@ -15,6 +15,8 @@ mod account_lifecycle;
 mod auth;
 pub(crate) mod file_recovery;
 mod report;
+mod registration;
+pub(crate) async fn validate_registration_history(tx:&mut db::Transaction<\'_>)->laravel::Result<()>{registration::validate_persisted(tx).await}
 mod legacy_archive;
 #[cfg(test)]
 db::migrations!(fn scope_migrations = "migrations-scoped");
@@ -398,6 +400,12 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
             route.post("/scoped/v1/teaching/policy/revalidate",policy::revalidate);
             route.post("/scoped/v1/teaching/sessions",teaching::sessions);
             route.post("/scoped/v1/report/snapshot",report::snapshot);
+            route.post("/scoped/v1/registration/read",registration::read);
+            route.post("/scoped/v1/registration/configure",registration::configure);
+            route.post("/scoped/v1/registration/preview",registration::preview);
+            route.post("/scoped/v1/registration/checkpoint",registration::checkpoint);
+            route.post("/scoped/v1/registration/history",registration::history);
+            route.post("/scoped/v1/registration/snapshot",registration::snapshot);
             route.post("/scoped/v1/report/details/read",domain::report_meta::read);
             route.post("/scoped/v1/report/details/save",domain::report_meta::save);
             route.post("/scoped/v1/plan/options",optimizer::options);
