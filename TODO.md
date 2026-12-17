@@ -1,5 +1,10 @@
 # Roadmap — active work only
 
+## Guarded live HTTP successor
+
+- [ ] Qualify actual live-route HTTP test, synthetic regression and optimized package; verify prior #176 exact evidence before consolidation.
+- [ ] Implement protected operator adapter, guarded live backup/restore, production renderer/proxy and controlled deployment rehearsal. Review in-flight revocation boundary and independent approvals; no activation or production data.
+
 ## Live runtime authorization preparation
 
 - [x] Exact #174, #175 and #176 prior heads fully green (4/4, 4/4, 6/6).

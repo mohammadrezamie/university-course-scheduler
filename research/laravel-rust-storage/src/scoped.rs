@@ -307,15 +307,27 @@ async fn history(request:Request)->laravel::Result<Response>{
 }
 
 pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Application{
+    scoped_app_inner(path,create,testing,None)
+}
+pub(crate) fn live_app(path:&std::path::Path,gate:crate::live_profile::RequestGate)->Application{
+    scoped_app_inner(path,false,false,Some(gate))
+}
+fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<crate::live_profile::RequestGate>)->Application{
     let base=path.to_owned();
-    Application::configure().replace_env(Env::from_iter([("APP_ENV",if testing{"testing"}else{"local"}),("APP_DEBUG","false")]))
+    let live=gate.is_some();
+    let builder=Application::configure().replace_env(Env::from_iter([("APP_ENV",if testing{"testing"}else{"local"}),("APP_DEBUG","false")]))
         .with_config(move |config,_|{
-            config.app.url=browser_origin().to_owned();config.app.debug=false;config.server.max_connections=64;config.hashing.rounds=if testing{4}else{12};config.app.base_path=base.clone();
+            config.app.url=if live {"https://vahedchi.ir".to_owned()}else{browser_origin().to_owned()};config.app.debug=false;config.server.max_connections=64;config.hashing.rounds=if testing{4}else{12};config.app.base_path=base.clone();
             config.app.key=Some(Encrypter::generate_key(Cipher::Aes256Cbc));config.database.default="primary".into();
-            let mut connection=ConnectionConfig::new(if create{"sqlite://scope.sqlite?mode=rwc&journal_mode=wal&synchronous=full&busy_timeout=5000"}else{"sqlite://scope.sqlite?mode=rw&journal_mode=wal&synchronous=full&busy_timeout=5000"}).initialize("PRAGMA foreign_keys=ON");
+            let mut connection=ConnectionConfig::new(if live{"sqlite://live.sqlite?mode=rw&journal_mode=delete&synchronous=full&busy_timeout=5000"}else if create{"sqlite://scope.sqlite?mode=rwc&journal_mode=wal&synchronous=full&busy_timeout=5000"}else{"sqlite://scope.sqlite?mode=rw&journal_mode=wal&synchronous=full&busy_timeout=5000"}).initialize("PRAGMA foreign_keys=ON");
             connection.max_connections=1;config.database.connections.insert("primary".into(),connection);
-        }).with_migrations(scope_migrations()).with_routing(|routing,_|{routing.routes(|route|{
-            route.get("/health",health);
+        });
+    // Never register migration commands on the live route graph.
+    let builder=if let Some(gate)=gate {
+        builder.with_middleware(move |middleware,_|middleware.prepend(crate::live_profile::enforce_live_permit(gate)))
+    }else{builder.with_migrations(scope_migrations())};
+    builder.with_routing(move |routing,_|{routing.routes(|route|{
+            if live {route.get("/health",live_health);}else{route.get("/health",health);}
             route.post("/research/v1/auth/login",auth::login);
             route.post("/scoped/v1/auth/accept-invitation",auth::accept);
             route.post("/research/v1/auth/logout",accounts::logout);
@@ -385,6 +397,7 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
         });}).create()
 }
 async fn health()->Response{reply(json!({"ok":true,"syntheticOnly":true,"publicationAllowed":false}))}
+async fn live_health()->Response{reply(json!({"ok":true,"syntheticOnly":false,"publicationAllowed":false}))}
 #[cfg(test)]
 #[tokio::test]
 async fn global_terms_scoped_invites_205_files_and_restart()->laravel::Result<()>{

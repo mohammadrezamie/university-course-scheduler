@@ -1,5 +1,9 @@
 # Product requirements
 
+## Live HTTP authorization boundary
+
+Reuse the scoped route graph against an already initialized live.sqlite in rw-only mode, with exact live browser origin, no automatic migration, held exclusive writer lock throughout loopback listener lifetime, validated session retirement and global permit check before and after each handler. Latch any observed authorization failure until restart. Reject new operations and suppress responses after detected withdrawal; do not claim rollback of in-flight writes. Keep existing per-operation account/scope authorization and publication prohibition. Independently reviewed operator adapter, real host/proxy/renderer and recovery remain prerequisites.
+
 ## Manual authorization and stopped session retirement
 
 The first-release manual activation decision must be independently reviewed, root-controlled and bound to exact scope, binary, store and review evidence, with canonical bytes and bounded expiry. The non-root runtime must re-read the pinned permit and refuse on removal, change, expiry or withdrawal. Retire previous sessions only in a locked, validated stopped-store transaction; revoke before commit rolls back; a later revocation denies continuation. Preparation remains non-activating. No request-level listener enforcement or cancellation is implied yet.

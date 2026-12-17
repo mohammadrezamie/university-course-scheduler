@@ -30,7 +30,7 @@ fn browser_origin() -> &'static str { SCOPED_ORIGIN.get().copied().unwrap_or(ORI
 const SESSION_COOKIE: &str = "__Host-vahedchi-research";
 fn browser_guard(request: &Request) -> laravel::Result<()> {
     laravel::abort_unless(request.headers().get_all("origin").iter().count()==1
-        && request.header("origin")==Some(browser_origin()),403)?;
+        && request.header("origin")==Some(laravel::config().app.url.as_str()),403)?;
     laravel::abort_unless(request.header("content-type").and_then(|v|v.split(';').next()).is_some_and(|v|v.trim().eq_ignore_ascii_case("application/json")),415)?;
     laravel::abort_unless(!request.headers().contains_key("authorization"),401)?;
     Ok(())

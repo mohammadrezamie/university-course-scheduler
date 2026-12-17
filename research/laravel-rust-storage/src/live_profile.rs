@@ -1,4 +1,4 @@
-//! Native inactive live-profile foundations and fresh offline initialization; no CLI, listener or authorization.
+//! Native live-profile foundations; listener library API only, no live CLI or deployment.
 use crate::{Cipher, Encrypter};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -651,6 +651,81 @@ async fn prepare_live_startup_inner(dir:&Path,scope:&MatchedScope,mut check:impl
     Ok(preparation)
 }
 
+/// Once a permit check fails, this application instance cannot resume even
+/// if an identical file reappears. Restart with independently reviewed custody.
+#[derive(Clone)]
+pub(crate) struct RequestGate {
+    check:std::sync::Arc<dyn Fn()->io::Result<()>+Send+Sync>,
+    revoked:std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+impl RequestGate {
+    fn new(check:impl Fn()->io::Result<()>+Send+Sync+'static)->Self {
+        Self{check:std::sync::Arc::new(check),revoked:std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))}
+    }
+    fn verify(&self)->io::Result<()> {
+        use std::sync::atomic::Ordering::SeqCst;
+        require(!self.revoked.load(SeqCst))?;
+        if (self.check)().is_err(){
+            self.revoked.store(true,SeqCst);
+            return Err(refused());
+        }
+        require(!self.revoked.load(SeqCst))
+    }
+}
+#[laravel::http::middleware]
+pub(crate) async fn enforce_live_permit(request:crate::Request,next:laravel::http::Next,gate:RequestGate)->crate::Response {
+    fn denied()->crate::Response {
+        use laravel::http::IntoResponse;
+        (laravel::http::StatusCode::SERVICE_UNAVAILABLE,crate::Json(serde_json::json!({"ok":false}))).into_response()
+            .with_header("cache-control","no-store")
+    }
+    if gate.verify().is_err(){return denied();}
+    let response=next.run(request).await;
+    // Do not deliver a response after detected withdrawal. A request that
+    // already entered its handler can have committed; this is not rollback.
+    if gate.verify().is_err(){return denied();}
+    response
+}
+
+/// Library-only loopback service. No CLI invokes this function yet.
+/// The actual deployment adapter must independently verify host, proxy,
+/// renderer and recovery evidence before invoking it.
+pub async fn serve_live(dir:&Path,scope:MatchedScope,port:u16)->laravel::Result<()> {
+    require(port>=1024)?;
+    let guard=ManualActivationGuard::acquire(&scope)?;
+    let _lock=lock_initialized_live_store(dir,&scope)?;
+    guard.check(&scope)?;
+    let scope=std::sync::Arc::new(scope);
+    let gate={
+        let scope=scope.clone();
+        RequestGate::new(move ||guard.check(&scope))
+    };
+    let db_path=dir.join("live.sqlite");
+    let original=private_regular(&db_path)?;
+    require(original.len()>100)?;
+    let app=crate::scoped::live_app(dir,gate.clone());
+    app.boot().await?;
+    let conn=crate::connection(&app).await?;
+    let result=conn.transaction(async |tx|{
+        check_live_startup_tx(tx,&scope).await?;
+        gate.verify()?;
+        tx.query("DELETE FROM auth_sessions").delete().await?;
+        laravel::abort_unless(tx.query("SELECT count(*) FROM auth_sessions").scalar::<i64>().await?==Some(0),409)?;
+        gate.verify()?;
+        Ok(())
+    }).await;
+    if let Err(error)=result {conn.close().await;return Err(error);}
+    let after=private_regular(&db_path)?;
+    require(after.dev()==original.dev() && after.ino()==original.ino())?;
+    File::open(&db_path)?.sync_all()?;
+    File::open(dir)?.sync_all()?;
+    gate.verify()?;
+    let served=app.serve(("127.0.0.1",port)).await;
+    conn.close().await;
+    served?;
+    Ok(())
+}
+
 /// Header discrimination only; not a full SQLite integrity check.
 pub(crate) fn has_live_database_header(bytes: &[u8]) -> bool {
     bytes.len() >= 100 && bytes.starts_with(b"SQLite format 3\0")
@@ -957,6 +1032,32 @@ mod tests {
         let prepared=prepare_live_startup_inner(&dir,&bound,||Ok(())).await?;
         assert_eq!(prepared.retired_sessions,1);assert!(!prepared.activation_allowed);
         assert_eq!(inspect_live_startup(&dir,&bound).await?.session_count,0);
+        // Exercise the actual live route graph without a socket or root-owned
+        // host permit. The injected check is private to this source module.
+        use laravel::testing::MakesHttpRequests;
+        use std::sync::{Arc,atomic::{AtomicBool,Ordering}};
+        let permit=Arc::new(AtomicBool::new(true));
+        let probe=permit.clone();
+        let gate=RequestGate::new(move ||require(probe.load(Ordering::SeqCst)));
+        let held=lock_initialized_live_store(&dir,&bound)?;
+        let app=crate::scoped::live_app(&dir,gate);
+        app.boot().await?;
+        let conn=crate::connection(&app).await?;
+        app.get("/health").await.assert_ok().assert_json(json!({"syntheticOnly":false,"publicationAllowed":false}));
+        let login=json!({"username":"root","secret":secret.as_str()});
+        app.post("/research/v1/auth/login").header("origin","https://example.invalid").json(&login).await.assert_status(403);
+        let response=app.post("/research/v1/auth/login").header("origin","https://vahedchi.ir").json(&login).await;
+        response.assert_ok();
+        let token=response.cookie(crate::SESSION_COOKIE).expect("live test session");
+        app.post("/scoped/v1/workspace/page").header("origin","https://vahedchi.ir").cookie(crate::SESSION_COOKIE,&token).json(json!({})).await.assert_ok();
+        permit.store(false,Ordering::SeqCst);
+        app.get("/health").await.assert_status(503);
+        app.post("/scoped/v1/workspace/create").header("origin","https://vahedchi.ir").cookie(crate::SESSION_COOKIE,&token).json(json!({"name":"Denied synthetic workspace"})).await.assert_status(503);
+        permit.store(true,Ordering::SeqCst);
+        app.get("/health").await.assert_status(503);
+        assert_eq!(conn.query("SELECT count(*) FROM scope_spaces").scalar::<i64>().await?,Some(0));
+        conn.query("DELETE FROM auth_sessions").delete().await?;
+        conn.close().await;drop(app);drop(held);
         // Wrong expected schema must roll back every migration and marker,
         // and the consumed reservation must never be reused.
         spec.store_schema_sha256="9".repeat(64);trusted.store_schema_sha256=spec.store_schema_sha256.clone();

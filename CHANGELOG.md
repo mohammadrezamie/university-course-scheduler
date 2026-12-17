@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — guarded live HTTP library
+
+Share scoped route graph with dedicated live connection and configured origin, held writer lock and pre/post request permit gate with irreversible per-instance denial latch. Retire old sessions before loopback listen; add actual in-process live HTTP regression. No CLI or deployment; exact CI pending. In-flight commit rollback not implied.
+
 ## Unreleased — manual permit pin and stopped session retirement
 
 Add fixed root-owned bounded manual permit and exact pin revalidation; share stopped-store checks with transactional session retirement and deny on revocation. Native negative and rollback test source added. Prior three exact heads fully green; successor CI pending. No CLI, listener or production activation.

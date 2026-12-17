@@ -1,5 +1,9 @@
 # Runtime-only deployment contract
 
+## Guarded live HTTP library foundation
+
+The library listener binds only 127.0.0.1, requires exact independently controlled manual permit and verified stopped live store, retains exclusive writer lock through serving, uses rw-only live.sqlite with DELETE/FULL journaling and no migration registry, and retires existing sessions transactionally. Global middleware rechecks the pinned permit before and after handlers and latches observed revocation. Requests already executing may have committed; denying a later response does not undo them. The service must not be exposed via the CLI or host unit before protected adapter, renderer/proxy, recovery and independent approvals are qualified. Tests use disposable data and private in-process gate seam only. No actual host change.
+
 ## Manual permit and stopped session retirement foundation
 
 For the manual-first path, a separately reviewed root-owned `/etc/vahedchi-live/activation.json` (0640, canonical root-controlled non-writable ancestors, dedicated service read group) binds exact scope, commit, binary, store, independently retained review evidence and an approval window of at most 24 hours. No permit has been created. The library refuses root runtime identity, malformed/noncanonical/expired/withdrawn permit and changes to the pinned bytes. Stopped-store preparation rechecks the permit under the existing writer lock and before committing session retirement; it returns no activation permission. After-commit withdrawal still denies continuation without reviving retired sessions. This is not a host procedure or proof of independent reviews; request-level guard enforcement, held lock across listener lifetime, protected input, live renderer/proxy and recovery remain required. Native CI pending.
