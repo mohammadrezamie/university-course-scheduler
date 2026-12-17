@@ -61,7 +61,18 @@ function singleSheet(parts){
  parts.set("[Content_Types].xml",types.replace(/<Override PartName="\/xl\/worksheets\/sheet1\.xml"[^>]*\/>/,""));
  return parts;
 }
-function scopedPrintWorkbook(meta,rows,widths,name){
+// Append changes outside active rows, in the same printable worksheet.
+function appendChanges(changes,start,cols,merged){
+ const merges=[];let body="",n=start;
+ if(!changes)return {body,merges,last:n};
+ const width=cols.reduce((a,b)=>a+b,0),lastCol=String.fromCharCode(64+cols.length);
+ const line=(v,style)=>{for(const chunk of printableChunks(v,width)){if(++n>3005)throw Error("Change appendix exceeds printable row limit");body+=merged(chunk,n,style,height([chunk],[width]));merges.push("A"+n+":"+lastCol+n);}};
+ line("تغییرات نسبت به نسخه "+changes.baselineSeq+" — موارد حذف شده جزء برنامه فعال نیستند.",1);
+ if(!changes.notices.length)line("بدون تغییر",3);
+ for(const notice of changes.notices)line(notice.text,notice.type==="removed"?5:3);
+ return {body,merges,last:n};
+}
+function scopedPrintWorkbook(meta,rows,widths,name,changes){
  if(!Array.isArray(rows)||rows.length<1||rows.length>3001||rows.some(r=>r.length!==15))throw Error("Invalid education rows");
  const m=new Map(meta);
  const info=[["نیمسال",m.get("نیمسال")],["رشته",m.get("رشته")],["مقطع",m.get("مقطع")],["گرایش",m.get("گرایش")],["کد رشته / گروه",m.get("کد رشته / گروه")],["مدیر گروه",m.get("مدیر گروه")]];
@@ -83,15 +94,16 @@ function scopedPrintWorkbook(meta,rows,widths,name){
  }
  const summary=meta.map(([key,value])=>[key,key==="ردیف‌های اکسل"?data.length:value]);
  const parts=singleSheet(createScheduleWorkbook(summary,[rows[0],...data],widths,name).workbookParts());
- const last=8+data.length;let body=full("واحدچی | گزارش برنامه درسی آموزش",1,2,38)+full(label(info.slice(0,1)),2,3,height([label(info.slice(0,1))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(1,4)),3,3,height([label(info.slice(1,4))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(4)),4,3,height([label(info.slice(4))],[W.reduce((a,b)=>a+b,0)]))+full("پیش‌نویس؛ نیازمند تأیید | نسخه "+(m.get("نسخه")||"—")+" | ظرفیت هر گروه فقط یک بار درج شده است؛ خانه خالی نامشخص یا تکراری است.",5,5,34)+row(header[0],6,1,44)+row(header[1],7,1,28);
+ let body=full("واحدچی | گزارش برنامه درسی آموزش",1,2,38)+full(label(info.slice(0,1)),2,3,height([label(info.slice(0,1))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(1,4)),3,3,height([label(info.slice(1,4))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(4)),4,3,height([label(info.slice(4))],[W.reduce((a,b)=>a+b,0)]))+full("پیش‌نویس؛ نیازمند تأیید | نسخه "+(m.get("نسخه")||"—")+" | ظرفیت هر گروه فقط یک بار درج شده است؛ خانه خالی نامشخص یا تکراری است.",5,5,34)+row(header[0],6,1,44)+row(header[1],7,1,28);
  data.forEach((r,i)=>body+=row(r,i+8,4,height(r)));
+ const appendix=appendChanges(changes,7+data.length,W,full),last=appendix.last+1;body+=appendix.body;
  body+=full("نام و امضای مدیر گروه:  ....................................      بررسی و تأیید آموزش:  ....................................",last,3,38);
  // Preserve administrative review below the official print area on the same sheet.
  const reviewStart=last+2;body+=full("کنترل تکمیل اطلاعات و مشخصات گزارش",reviewStart,1,28);
  const review=summary.map(([key,value])=>key+": "+(value??"—"));
  review.forEach((value,i)=>{body+=full(value,reviewStart+1+i,3,height([value],[W.reduce((a,b)=>a+b,0)]));});
  const reviewLast=reviewStart+review.length;
- const merges=[...Array.from({length:review.length+1},(_,i)=>"A"+(reviewStart+i)+":O"+(reviewStart+i)),"A1:O1","A2:O2","A3:O3","A4:O4","A5:O5","H6:I6","A"+last+":O"+last,...Array.from({length:15},(_,i)=>i).filter(i=>i!==7&&i!==8).map(i=>String.fromCharCode(65+i)+"6:"+String.fromCharCode(65+i)+"7")];
+ const merges=[...appendix.merges,...Array.from({length:review.length+1},(_,i)=>"A"+(reviewStart+i)+":O"+(reviewStart+i)),"A1:O1","A2:O2","A3:O3","A4:O4","A5:O5","H6:I6","A"+last+":O"+last,...Array.from({length:15},(_,i)=>i).filter(i=>i!==7&&i!==8).map(i=>String.fromCharCode(65+i)+"6:"+String.fromCharCode(65+i)+"7")];
  parts.set("xl/worksheets/sheet2.xml",XML+'<worksheet xmlns="'+NS+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:O'+reviewLast+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="1" showGridLines="0"><pane ySplit="7" topLeftCell="A8" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="30"/><cols>'+W.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData><mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join("")+'</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.22" right="0.22" top="0.35" bottom="0.35" header="0.12" footer="0.12"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس</oddFooter></headerFooter></worksheet>');
  parts.set("xl/styles.xml",styles());
  const quoted="'"+String(name).replace(/'/g,"''")+"'";
@@ -99,7 +111,7 @@ function scopedPrintWorkbook(meta,rows,widths,name){
  return {workbookParts:()=>new Map(parts),xlsx:()=>zip(parts)};
 }
 // Student workbook is a readable, editable, day-grouped table.
-function scopedStudentWorkbook(meta,rows,widths,name){
+function scopedStudentWorkbook(meta,rows,widths,name,changes){
  if(!Array.isArray(rows)||rows.length<1||rows.length>3001||rows.some(r=>r.length!==13))throw Error("Invalid student rows");
  const cols=[12,25,22,10,12,10,10,9,9,14,24,28,15],m=new Map(meta);
  const merged=(v,n,style,h)=>row([v,...Array(12).fill("")],n,style,h);
@@ -113,10 +125,10 @@ function scopedStudentWorkbook(meta,rows,widths,name){
   if(number+count>3005)throw Error("Student printable row limit");
   for(let i=0;i<count;i++){const line=chunks.map(c=>c[i]??"");if(i){line[0]=day;line[12]="ادامه ردیف "+(number-i+1)+(line[12]?" | "+line[12]:"");}body+=row(line,++number,band?3:4,height(line,cols));}
  }
- const last=number,footer=last+1;body+=merged("",footer,0,52);
+ const last=number,appendix=appendChanges(changes,last,cols,merged),footer=appendix.last+1;body+=appendix.body+merged("",footer,0,52);
  const parts=singleSheet(createScheduleWorkbook(meta,rows,widths,name).workbookParts()),quoted="'"+String(name).replace(/'/g,"''")+"'";
  parts.set("xl/styles.xml",styles());
- parts.set("xl/worksheets/sheet2.xml",XML+'<worksheet xmlns="'+NS+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:M'+footer+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="1" showGridLines="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="30"/><cols>'+cols.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A5:M'+last+'"/><mergeCells count="5"><mergeCell ref="A1:M1"/><mergeCell ref="A2:M2"/><mergeCell ref="A3:M3"/><mergeCell ref="A4:M4"/><mergeCell ref="A'+footer+':M'+footer+'"/></mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.22" right="0.22" top="0.35" bottom="0.35" header="0.12" footer="0.12"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس</oddFooter></headerFooter></worksheet>');
+ parts.set("xl/worksheets/sheet2.xml",XML+'<worksheet xmlns="'+NS+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:M'+footer+'"/><sheetViews><sheetView workbookViewId="0" rightToLeft="1" showGridLines="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="30"/><cols>'+cols.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols><sheetData>'+body+'</sheetData><autoFilter ref="A5:M'+last+'"/><mergeCells count="'+(5+appendix.merges.length)+'">'+appendix.merges.map(m=>'<mergeCell ref="'+m+'"/>').join("")+'<mergeCell ref="A1:M1"/><mergeCell ref="A2:M2"/><mergeCell ref="A3:M3"/><mergeCell ref="A4:M4"/><mergeCell ref="A'+footer+':M'+footer+'"/></mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.22" right="0.22" top="0.35" bottom="0.35" header="0.12" footer="0.12"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rواحدچی — پیش‌نویس</oddFooter></headerFooter></worksheet>');
  parts.set("xl/workbook.xml",parts.get("xl/workbook.xml").replace("</sheets>",'</sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">'+x(quoted+"!$A$1:$M$"+footer)+'</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'+x(quoted+"!$1:$5")+'</definedName></definedNames>'));
  return {workbookParts:()=>new Map(parts),xlsx:()=>zip(parts)};
 }
@@ -127,7 +139,7 @@ function brandWorkbook(source,audience,marks){
  if(!student&&audience!=="education"||!Array.isArray(marks)||marks.length!==(student?7:1))throw Error("Invalid workbook branding");
  const parts=new Map(source),sheetPath="xl/worksheets/sheet2.xml",sheet=parts.get(sheetPath);
  if(typeof sheet!=="string"||sheet.includes("<drawing")||parts.has("xl/worksheets/_rels/sheet2.xml.rels"))throw Error("Invalid worksheet");
- const footer=student?Number(sheet.match(/autoFilter ref="A5:M(\d+)"/)?.[1]):0;
+ const footer=student?Number(sheet.match(/dimension ref="A1:M(\d+)"/)?.[1])-1:0;
  if(student&&(!Number.isSafeInteger(footer)||footer<5||footer>3005))throw Error("Invalid student footer");
  const names=["واحدچی","aidarc","azad-university","science-research-branch","takin","takinpro","takintech"];
  const R="http://schemas.openxmlformats.org/officeDocument/2006/relationships",P="http://schemas.openxmlformats.org/package/2006/relationships",D="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing",A="http://schemas.openxmlformats.org/drawingml/2006/main";
