@@ -72,6 +72,10 @@
   const add=ids=>{for(const id of new Set(ids)){received(delta.has(id));delta.set(id,delta.get(id)+1);}};
   for(const a of assignments){const t=targets.find(t=>t.offering===a.template),x=a.assignment;
    received(t&&x&&Number.isSafeInteger(x.target)&&x.target>=0&&Number.isSafeInteger(x.part)&&x.part>=0&&typeof a.newGroup==="boolean"&&a.newGroup===(t.newGroups>0)&&typeof x.instructorFile==="string"&&x.slot&&Number.isSafeInteger(x.slot.day)&&Number.isSafeInteger(x.slot.startMinute)&&Number.isSafeInteger(x.slot.endMinute));
+   if(t.fitRooms){
+    const size=x.sizing;
+    received(t.autoDemand&&t.newGroups>0&&targets.length===1&&x.part===0&&Number.isSafeInteger(size?.seats)&&Number.isSafeInteger(size.roomCapacity)&&size.seats>0&&size.seats<=size.roomCapacity&&size.roomCapacity<=55);
+   }else received(x.sizing===undefined);
    const previous=byTarget.get(x.target);received(!previous||previous===a.template);byTarget.set(x.target,a.template);
    const part=x.target+":"+x.part;received(!parts.has(part));parts.add(part);
    if(a.newGroup&&!groups.has(x.target)){groups.add(x.target);add(t.files);}
@@ -365,9 +369,18 @@
     need(o.components.length>0,"Configure delivery components first");targets.push({...t,files:ids});
    }
    const slots=policySlots(indices);
-   const plan={...at,files:pins,targets:requested.map(({offering,newGroups,autoDemand})=>({offering,newGroups,...(autoDemand?{autoDemand:true}:{})})),slots};
+   const plan={...at,files:pins,targets:requested.map(({offering,newGroups,autoDemand,fitRooms})=>({offering,newGroups,...(autoDemand?{autoDemand:true}:{}),...(fitRooms?{fitRooms:true}:{})})),slots};
    const value=pinned(await api("plan/preview",plan),plan);received(value.publicationAllowed===false&&Array.isArray(value.proposals));
-   for(const candidate of value.proposals){received(typeof candidate.proposal==="string"&&Array.isArray(candidate.assignments));if(candidate.assignments.length)planDeltas(pins,targets,candidate.assignments);}
+   for(const candidate of value.proposals){received(typeof candidate.proposal==="string"&&Array.isArray(candidate.assignments));if(candidate.assignments.length)planDeltas(pins,targets,candidate.assignments);
+    if(requested[0].fitRooms){
+     const seats=candidate.assignments.reduce((sum,{assignment:x})=>{
+      const room=details.context.rooms.find(r=>r.id===x.room);
+      received(room&&Object.hasOwn(ROOM_CEILINGS,room.class)&&room.capacity===x.sizing.roomCapacity&&room.capacity<=ROOM_CEILINGS[room.class]);
+      return sum+x.sizing.seats;
+     },0);
+     received(candidate.studentCoverage===seats&&Number.isSafeInteger(candidate.unservedStudents)&&candidate.unservedStudents>=0&&value.targets[0].headcountBudgets[0].remainingStudents===seats+candidate.unservedStudents);
+    }
+   }
    preview={plan,value,targets};return copy(value);
   }
   function localContext(){need(details?.context?.files.length===1&&details.context.files[0].file===file.id,"Use a complete coordinated-file editor for shared contexts");return {...base(),context:details.context.id};}
@@ -935,7 +948,7 @@
    }),
    editSession:(id,instructor,room,day,start,end)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&!x.locked);await getOffering(x.offering);const input=sessionInput(x.offering,x.component,instructor,room,slot(day,start,end),x);return adoptMany(await api("teaching/session/edit",{id,expectedSessionRevision:x.revision,session:input}),input.files);}),
    changeSession:(id,operation)=>run(async()=>{const x=details?.sessions.find(x=>x.id===id);need(x&&x.state==="draft"&&["lock","unlock","cancel"].includes(operation));const o=await getOffering(x.offering),pins=contextPins([x.instructorFile,...o.participants.map(p=>p.file)]);return adoptMany(await api("teaching/session/change",{...base(),context:details.context.id,files:pins,id,expectedSessionRevision:x.revision,operation}),pins);}),
-   previewPlan:(offering,newGroups,indices,autoDemand=false)=>run(()=>previewTargets([{offering,newGroups,...(autoDemand?{autoDemand:true}:{})}],indices)),
+   previewPlan:(offering,newGroups,indices,autoDemand=false,fitRooms=false)=>run(()=>previewTargets([{offering,newGroups,...(autoDemand?{autoDemand:true}:{}),...(fitRooms?{fitRooms:true}:{})}],indices)),
    batchOfferings:(sourceFile,next=false)=>run(async()=>{
     const pin=fullPins().find(x=>x.file===sourceFile);
     need(pin);

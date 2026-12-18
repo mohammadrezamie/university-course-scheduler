@@ -1,5 +1,7 @@
 # Changelog
 
+**Unreleased (#214)** The native optimizer can size new single-course draft groups using classified room capacities and verified remaining headcount. The Persian preview shows seats, room size and shortfall before application.
+
 **Alpha package review (#203).** Both optimized review archives were recovered and checked against the pinned source. Keep evaluation isolated from production. See [package evidence and replay](docs/ALPHA_RUNTIME_PACKAGE.md). The registration, calendar and page-number changes require a new build.
 
 **Registration shell budget (#204):** Both typed entry routes now fit the unchanged 64 KiB gateway health limit. Regression coverage measures rendered UTF-8 bytes after asset injection.

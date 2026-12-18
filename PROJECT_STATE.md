@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**VC-022 (#214)** [Room-sized group proposals](docs/CAPACITY_DEMAND_SEMESTERS.md) are implemented for one participant and one component with explicit opt-in. Exact-head native and integration checks remain pending.
+
 **Alpha package review (#203).** Both optimized review archives were recovered and checked against the pinned source. Keep evaluation isolated from production. See [package evidence and replay](docs/ALPHA_RUNTIME_PACKAGE.md). The registration, calendar and page-number changes require a new build.
 
 **VC-021 explicit post-finalization round opening:** A finalized workspace/term refuses audited schedule writes until an explicit, confirmed and revision-pinned next-round or same-round correction is opened. Opening is durable in append-only workspace audit, preserves finalized history, and pins the selected round; checkpoints cannot skip that round, and recapture stays in it. Future round configuration remains allowed without rewriting the selected/used prefix. Persian UI exposes the locked/draft state and separate opening actions. Existing pre-finalization draft workflows remain compatible. Native regression source covers locked file mutation, unauthorized/incorrect/unconfirmed opening, duplicate/stale opening and preserved historical response. Exact CI and full mutation-path/recovery/browser acceptance pending; rollback, historical provenance, dense retention and external delivery acknowledgment remain open. No release or issue closure.
