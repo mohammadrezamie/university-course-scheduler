@@ -1,0 +1,54 @@
+name: Publish bounded v0.12.0-alpha.2 evaluation release
+on:
+  push:
+    branches:
+      - release/v0.12.0-alpha.2
+    paths:
+      - '.github/workflows/publish-alpha-012.yml'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-alpha-012
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'mohammadrezamie/university-course-scheduler' && github.ref == 'refs/heads/release/v0.12.0-alpha.2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      EXPECTED: 6e6f67877d4c4be91f36ebdb257a3e6366f656e9
+      TAG: v0.12.0-alpha.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the exact qualified source and publish evaluation metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          for id in 50280470339 50280470379 50280470296 50280470896 50280470237 50280470254 50280470275 50280470308 50280470200 50280470391; do
+            gh api "repos/$GH_REPO/actions/runs/$id" | jq -e --arg sha "$EXPECTED" '.head_sha == $sha and .event == "pull_request" and .status == "completed" and .conclusion == "success"' >/dev/null
+          done
+          for id in 50283710062 50283709933 50283709853 50283709829 50283709894 50283709898 50280461188; do
+            gh api "repos/$GH_REPO/actions/runs/$id" | jq -e --arg sha "$EXPECTED" '.head_sha == $sha and .event == "push" and .status == "completed" and .conclusion == "success"' >/dev/null
+          done
+          for id in 50280930611 50280925176; do
+            gh api "repos/$GH_REPO/actions/runs/$id" | jq -e --arg sha "$EXPECTED" '.head_sha == $sha and .event == "workflow_dispatch" and .status == "completed" and .conclusion == "success"' >/dev/null
+          done
+          echo '7dfe8520236ce0ac61da44c1bb104d6bd009143dc3f279fe9aad9f2a835a1847  alpha-evidence/notes' | sha256sum --check --strict
+          echo '4d1edfbaf8f02886509d137b0af1d1fc7bad9fd7c4a6f78b06bf598ad30d0564  alpha-evidence/SHA256SUMS' | sha256sum --check --strict
+          echo '809b12751e60aea951fd9ef9abfd56ff0bbb6979082d675ee468a6fa84f46880  alpha-evidence/candidate-manifest.json' | sha256sum --check --strict
+          echo '8409323ab143812da210abf7e49c16d7ac7c0aec4a1871fbbf67c5fc1cab3676  alpha-evidence/renderer-manifest.json' | sha256sum --check --strict
+          echo '71ec414a0fa4488e8861187685bbbd0592659b58b3220773dd877621450cb88a  alpha-evidence/rust-inventory.json' | sha256sum --check --strict
+          echo '424954f93c43fa335fa53f0708425106ce488b53418f40ec024e510dd3196b05  alpha-evidence/typed-lock-inventory.json' | sha256sum --check --strict
+          gh api "repos/$GH_REPO/commits/main" | jq -e --arg sha "$EXPECTED" '.sha == $sha'
+          gh api "repos/$GH_REPO/actions/runs/50283824841" | jq -e '.head_sha == "5571772195e0960a98a83548c05a95606841171a" and .conclusion == "success"'
+          if gh release view "$TAG" >/dev/null 2>&1 || gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            exit 1
+          fi
+          gh release create "$TAG" --repo "$GH_REPO" --target "$EXPECTED" --prerelease --title "Vahedchi $TAG — registration, calendars and paginated reports" --notes-file alpha-evidence/notes alpha-evidence/SHA256SUMS alpha-evidence/candidate-manifest.json alpha-evidence/renderer-manifest.json alpha-evidence/rust-inventory.json alpha-evidence/typed-lock-inventory.json
+          gh api "repos/$GH_REPO/git/ref/tags/$TAG" | jq -e --arg sha "$EXPECTED" '.object.type == "commit" and .object.sha == $sha'
+          gh api "repos/$GH_REPO/releases/tags/$TAG" | jq -e '.prerelease == true and .draft == false and (.assets | length) == 5'

@@ -1,0 +1,32 @@
+# Vahedchi v0.12.0-alpha.2
+
+An incremental evaluation release for isolated synthetic testing on Linux x86_64. This release has no production approval. Keep it off shared hosts and away from real records. The review packages are available separately in Actions during retention and cannot be promoted or deployed.
+
+## Changes since alpha.1
+
+- Preserve immutable registration finalization evidence. Require confirmation and an explicit active round before further schedule writes. Keep both typed entry pages within the existing health budget.
+- Edit teaching breaks, starts, exclusions and pauses in structured Persian controls. Invalidate outdated previews after edits.
+- Print page numbers and total page counts on both PDF audiences.
+- Exclude browser installers, Playwright type files, test entrypoints and bundled developer guides from the renderer. The two independent inventories matched with 422 files and 38 directories.
+
+## Exact revision
+
+`6e6f67877d4c4be91f36ebdb257a3e6366f656e9` integrates #210 and #212. See [CI](https://github.com/mohammadrezamie/university-course-scheduler/commit/6e6f67877d4c4be91f36ebdb257a3e6366f656e9/checks), [storage and extracted application](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50280470391), [optimized comparison](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50280470200), [renderer comparison](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50280470379), [combined service and print tests](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50280470296), [dependency checks](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50280930611) and [proxy rehearsal](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50280925176).
+
+The synthetic test archive contains verification materials and must remain off-host. Its 47 entries were independently checked and the extracted program passed 13 gateway and backend health and denial checks. Both RTL workbooks opened successfully, both PDFs rendered as landscape A4, and the sample PNG measured 3648 × 2950. Independent Office, print and institutional acceptance remains pending.
+
+## Upgrade and recovery
+
+Migration 000024 adds finalization attestations. Use disposable synthetic stores only. Preserve an encrypted backup and its separate key before migration. Verify recovery into an isolated location first. For rollback, stop the writer and recover a compatible pre-upgrade snapshot into a fresh location. Never point an older executable at a migrated store. Reconcile intervening writes before switching. See [operations](https://github.com/mohammadrezamie/university-course-scheduler/blob/6e6f67877d4c4be91f36ebdb257a3e6366f656e9/deploy/scoped/README.md).
+
+## Remaining V1 gates
+
+Controlled registration rollback, resource-feasible grouping, commitment rules and policy hierarchy remain open. Independent license, security, academic and host reviews, signed promotion, production backup and rollback acceptance and live activation are outstanding. See #120. No production service or DNS change was made.
+
+## Download the executable review builds
+
+[Linux x86_64 application ZIP](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841/artifacts/17219499170) · [Sandboxed renderer ZIP](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841/artifacts/17220697748)
+
+These are expiring GitHub Actions downloads requiring sign-in. [Workflow 50283824841](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841) at 5571772195e0960a98a83548c05a95606841171a checked out the exact release revision and matched the independent native and renderer builds. Use a disposable off-host test environment. Verify the ZIP digest in SHA256SUMS before extracting and check the enclosed SHA256SUMS separately in each directory. The inventory attachments describe the review builds. They are not signed promotion receipts. The application archive contains verification evidence and draft notices. Public redistribution of runtime binaries awaits independent review.
+
+The optimized Linux executable was independently replayed after checksum verification with 205 fictional files and five editors. Migration, concurrent access checks, encrypted backup, isolated restore and session retirement passed. The separately extracted renderer matched its file inventory and passed offline Chromium sandbox PNG generation. Actions artifacts expire on 2026-12-25 UTC.
