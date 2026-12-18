@@ -399,7 +399,7 @@ async fn repair_batch(request:Request,preview:bool)->laravel::Result<Response>{
 }
 // Recompute mutable teacher rules and policy against the entire active context,
 // independently of historical checked flags and current page. Never mutate evidence.
-async fn schedule_review(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str)->laravel::Result<Value>{
+pub(super) async fn schedule_review(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str)->laravel::Result<Value>{
  let rows=tx.query("SELECT d.id,d.offering,d.instructor_file,d.instructor,d.room,d.day,d.start_minute,d.end_minute,c.component FROM scoped_draft_sessions d LEFT JOIN scoped_session_components c ON c.space=d.space AND c.term=d.term AND c.context=d.context AND c.session=d.id WHERE d.space=? AND d.term=? AND d.context=? AND d.cancelled=0 ORDER BY d.id LIMIT 1001").bind(space).bind(term).bind(context).select().await?;
  laravel::abort_unless(rows.len()<=1000,422)?;
  let mut rules=BTreeMap::new();let mut used=BTreeMap::<(String,String),i64>::new();let mut facts=Vec::new();

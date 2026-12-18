@@ -60,7 +60,7 @@ function stamp(s){
  if(e!==undefined){
   if(!validInt(e.seq,1,Number.MAX_SAFE_INTEGER)||!validInt(e.edition,1,Number.MAX_SAFE_INTEGER)||!["main","supplementary","addDrop"].includes(e.phase)||typeof e.roundLabel!=="string"||!e.roundLabel.trim()||e.roundLabel.length>120)throw Error("Invalid historical edition");
   const changes=reportChanges(s);
-  history=" · نسخه داخلی تاریخی "+e.seq+" · "+({main:"انتخاب واحد اصلی",supplementary:"تکمیلی",addDrop:"حذف و اضافه"}[e.phase])+" · "+e.roundLabel+" · ویرایش "+e.edition+" · انتشار رسمی نشده"+(changes?" · مبنای مقایسه: نسخه "+changes.baselineSeq+(changes.baselineFileAbsent?" (این پرونده در مبنا وجود ندارد)":""):"");
+  history=" · نسخه داخلی تاریخی "+e.seq+(e.finalized===true?" · نهایی‌شده داخلی":"")+" · "+({main:"انتخاب واحد اصلی",supplementary:"تکمیلی",addDrop:"حذف و اضافه"}[e.phase])+" · "+e.roundLabel+" · ویرایش "+e.edition+" · انتشار رسمی نشده"+(changes?" · مبنای مقایسه: نسخه "+changes.baselineSeq+(changes.baselineFileAbsent?" (این پرونده در مبنا وجود ندارد)":""):"");
  }
  return text(s.termLabel)+" · "+text(s.fileLabel)+" · نسخه "+s.revision+"/"+s.termRevision+"/"+s.fileRevision+(s.archived?" · بایگانی":"")+history;
 }
@@ -99,7 +99,7 @@ function educationModel(s){
   if(n>3000-physical)throw Error("Report exceeds row limit");
   for(let i=0;i<n;i++)push({id:"pending:"+d.course+":"+i,notes:[d.requested===null?"تقاضا نامشخص؛ این ردیف نشانگر است، نه یک گروه درخواستی":"گروه درخواستی تخصیص‌نیافته",text(d.details?.notes)].filter(Boolean).join("؛ "),course:text(d.name),credits:credits(d),offerings:[{givenName:"",familyName:"",mainCapacity:d.requested===null?null:(d.details?.capacity??null),examDate:"",examTime:"",day:"",time:"",equivalents:[],pending:true}]});
  }
- return {metadata:{term:stamp(s),major:text(s.header?.major),degree:text(s.header?.degree),track:text(s.header?.track),programCode:text(s.header?.programCode),headName:text(s.header?.headName),version:String(s.revision),status:"پیش‌نویس"},rows,...(changes?{registrationChanges:changes}:{})};
+ return {metadata:{term:stamp(s),major:text(s.header?.major),degree:text(s.header?.degree),track:text(s.header?.track),programCode:text(s.header?.programCode),headName:text(s.header?.headName),version:String(s.revision),status:s.registrationEdition?.finalized===true?"نهایی‌شده داخلی؛ ارسال تأیید نشده":"پیش‌نویس"},rows,...(changes?{registrationChanges:changes}:{})};
 }
 function studentModel(s){
  validate(s,"student");const changes=reportChanges(s),items=[];
@@ -120,6 +120,6 @@ function studentModel(s){
   const flush=()=>{for(const x of cluster)x.clusterLanes=ends.length;lanes=Math.max(lanes,ends.length);cluster=[];ends=[];max=-1;};
   for(const x of classes){if(cluster.length&&x.startMinute>=max)flush();let lane=ends.findIndex(t=>t<=x.startMinute);if(lane<0)lane=ends.length;ends[lane]=x.endMinute;max=Math.max(max,x.endMinute);x.lane=lane;x.offset=x.startMinute-start;x.duration=x.endMinute-x.startMinute;cluster.push(x);}flush();return {day,label:LABELS[d],lanes,classes};
  });
- return {term:stamp(s),scope:[text(s.header?.major),text(s.header?.degree),text(s.header?.track)].filter(Boolean).join(" · "),status:"پیش‌نویس",start,end,days,...(changes?{registrationChanges:changes}:{})};
+ return {term:stamp(s),scope:[text(s.header?.major),text(s.header?.degree),text(s.header?.track)].filter(Boolean).join(" · "),status:s.registrationEdition?.finalized===true?"نهایی‌شده داخلی؛ ارسال تأیید نشده":"پیش‌نویس",start,end,days,...(changes?{registrationChanges:changes}:{})};
 }
 module.exports={educationModel,studentModel,educationFiles:s=>{const model=educationModel(s);return exportEducationFiles(model,(meta,rows,widths,name)=>scopedPrintWorkbook(meta,rows,widths,name,model.registrationChanges));},studentFiles:s=>{const model=studentModel(s);return exportStudentFiles(model,(meta,rows,widths,name)=>scopedStudentWorkbook([...meta,["رشته / مقطع / گرایش",model.scope]],rows,widths,name,model.registrationChanges));}};

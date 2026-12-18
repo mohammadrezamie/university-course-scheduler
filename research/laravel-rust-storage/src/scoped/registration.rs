@@ -5,7 +5,7 @@ const MAX_FILES:usize=250;
 const MAX_CHECKPOINT_BYTES:usize=super::file_recovery::MAX_DB;
 const MAX_TERM_BYTES:i64=super::file_recovery::MAX_DB as i64;
 // Never let this new feature produce a database the existing backup path refuses.
-async fn recoverable_size(tx:&mut db::Transaction<'_>)->laravel::Result<()>{
+pub(super) async fn recoverable_size(tx:&mut db::Transaction<'_>)->laravel::Result<()>{
  let pages=tx.query("PRAGMA page_count").scalar::<i64>().await?.unwrap_or(i64::MAX);
  let size=tx.query("PRAGMA page_size").scalar::<i64>().await?.unwrap_or(i64::MAX);
  laravel::abort_unless(pages>0&&size>0&&pages.checked_mul(size).is_some_and(|n|n<=MAX_TERM_BYTES),422)?;Ok(())
@@ -135,7 +135,7 @@ pub(super) async fn history(request:Request)->laravel::Result<Response>{
   let rows=tx.query("SELECT seq,manifest,manifest_digest,created_at FROM scoped_registration_editions WHERE space=? AND term=? AND seq<? ORDER BY seq DESC LIMIT ?").bind(&s.space).bind(&s.term).bind(input.before.unwrap_or(MAX_REV)).bind(input.limit+1).select().await?;
   let mut items=Vec::new();for row in rows.iter().take(input.limit as usize){
    let body:String=row.try_get("manifest")?;let hash:String=row.try_get("manifest_digest")?;laravel::abort_unless(digest(&body)==hash,409)?;
-   items.push(json!({"seq":row.try_get::<i64>("seq")?,"manifest":serde_json::from_str::<Value>(&body)?,"reviewDigest":hash,"createdAt":row.try_get::<String>("created_at")?}));
+   let seq:i64=row.try_get("seq")?;let mut item=json!({"seq":seq,"manifest":serde_json::from_str::<Value>(&body)?,"reviewDigest":hash,"createdAt":row.try_get::<String>("created_at")?});let status=finalization::record(tx,&s.space,&s.term,seq).await?;if !status.is_null(){item["finalization"]=status;}items.push(item);
   }
   let next=if rows.len()>input.limit as usize{items.last().expect("page")["seq"].clone()}else{Value::Null};
   Ok(json!({"revision":s.expected_revision,"termRevision":s.expected_term_revision,"items":items,"nextBefore":next,"publicationAllowed":false}))
@@ -168,7 +168,7 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
   laravel::abort_unless(digest(&body)==hash&&digest(&manifest)==mh,409)?;
   let m:Value=serde_json::from_str(&manifest)?;let b:Value=serde_json::from_str(&body)?;
   laravel::abort_unless(m["files"].as_array().is_some_and(|files|files.iter().any(|f|f["file"]==input.file.as_str()&&f["digests"][input.audience.as_str()]==hash.as_str()&&f["fileRevision"]==b["fileRevision"]))&&b["space"]==input.space.as_str()&&b["term"]==input.term.as_str()&&b["file"]==input.file.as_str()&&b["audience"]==input.audience.as_str()&&b["publicationAllowed"]==false,409)?;
-  Ok(json!({"manifest":m,"reviewDigest":mh,"snapshot":b,"snapshotDigest":hash,"publicationAllowed":false}))
+  let mut out=json!({"manifest":m,"reviewDigest":mh,"snapshot":b,"snapshotDigest":hash,"publicationAllowed":false});let status=finalization::record(tx,&input.space,&input.term,input.seq).await?;if !status.is_null(){out["finalization"]=status;}Ok(out)
  }).await?;Ok(reply(v))
 }
 
@@ -282,11 +282,31 @@ async fn registration_checkpoint_preserves_two_audiences_and_prior_rounds()->lar
   q["baselineFor"]=json!(9);post!(&root,"/scoped/v1/registration/snapshot",q.clone()).assert_status(404);
   q["baselineFor"]=json!(7);post!(&root,"/scoped/v1/registration/snapshot",q).assert_status(422);
  }
+ // Finalize the exact latest immutable empty-schedule checkpoint only after review.
+ rev+=1;
+ let target=json!({"space":a,"term":t,"expectedRevision":rev,"expectedTermRevision":1,"seq":8,"manifestDigest":p.json()["reviewDigest"]});
+ post!(&other,"/scoped/v1/registration/finalize-preview",target.clone()).assert_status(404);
+ let mut stale=target.clone();stale["expectedRevision"]=json!(rev-1);post!(&root,"/scoped/v1/registration/finalize-preview",stale).assert_status(409);
+ let mut forged=target.clone();forged["manifestDigest"]=json!("0".repeat(64));post!(&root,"/scoped/v1/registration/finalize-preview",forged).assert_status(409);
+ let check=post!(&root,"/scoped/v1/registration/finalize-preview",target.clone());check.assert_ok();let check=check.json();assert_eq!(check["review"]["ready"],true);
+ let confirm=json!({"target":target,"reviewDigest":check["reviewDigest"],"confirmed":true});
+ let mut wrong=confirm.clone();wrong["reviewDigest"]=json!("0".repeat(64));post!(&root,"/scoped/v1/registration/finalize",wrong).assert_status(409);
+ let mut wrong=confirm.clone();wrong["confirmed"]=json!(false);post!(&root,"/scoped/v1/registration/finalize",wrong).assert_status(422);
+ db.query("CREATE TRIGGER reject_finalization_audit BEFORE INSERT ON scope_events WHEN NEW.operation='finalizeRegistrationEdition' BEGIN SELECT RAISE(ABORT,'synthetic'); END").statement().await?;
+ post!(&root,"/scoped/v1/registration/finalize",confirm.clone()).assert_status(500);
+ db.query("DROP TRIGGER reject_finalization_audit").statement().await?;
+ assert_eq!(db.query("SELECT count(*) FROM scoped_registration_finalizations").scalar::<i64>().await?,Some(0));
+ let finalization=post!(&root,"/scoped/v1/registration/finalize",confirm.clone());finalization.assert_ok();let finalization=finalization.json();assert_eq!(finalization["finalization"]["status"],"finalized-internal");assert_eq!(finalization["publicationAllowed"],false);
+ post!(&root,"/scoped/v1/registration/finalize",confirm).assert_status(409);
+ let frozen=post!(&root,"/scoped/v1/registration/snapshot",read(8,"education"));frozen.assert_ok();assert_eq!(frozen.json()["finalization"],finalization["finalization"]);
+ let prior=post!(&root,"/scoped/v1/registration/snapshot",read(1,"education"));prior.assert_ok();assert_eq!(prior.json(),e);
+ assert!(db.query("DELETE FROM scoped_registration_finalizations").delete().await.is_err());
+ db.transaction(async |tx|finalization::validate_persisted(tx).await).await?;
  assert!(db.query("UPDATE scoped_registration_snapshots SET body='{}'").update().await.is_err());
  assert!(db.query("DELETE FROM scoped_registration_editions").delete().await.is_err());
  db.transaction(async |tx|validate_persisted(tx).await).await?;
  db.close().await;drop(app);
  let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();
- let db=connection(&reopened).await?;db.transaction(async |tx|validate_persisted(tx).await).await?;
+ let db=connection(&reopened).await?;db.transaction(async |tx|{validate_persisted(tx).await?;finalization::validate_persisted(tx).await}).await?;
  db.close().await;Ok(())
 }

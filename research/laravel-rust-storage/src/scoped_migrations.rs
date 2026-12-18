@@ -88,6 +88,7 @@ registry! {
     migration_21 => ("2026_12_18_000021_registration_history", "../migrations-scoped/2026_12_18_000021_registration_history.rs"),
     migration_22 => ("2026_12_18_000022_term_semesters", "../migrations-scoped/2026_12_18_000022_term_semesters.rs"),
     migration_23 => ("2026_12_18_000023_room_classification", "../migrations-scoped/2026_12_18_000023_room_classification.rs"),
+    migration_24 => ("2026_12_18_000024_registration_finalization", "../migrations-scoped/2026_12_18_000024_registration_finalization.rs"),
 }
 
 #[cfg(test)]

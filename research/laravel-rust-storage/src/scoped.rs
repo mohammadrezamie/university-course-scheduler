@@ -17,6 +17,8 @@ mod auth;
 pub(crate) mod file_recovery;
 mod report;
 mod registration;
+mod finalization;
+pub(crate) async fn validate_registration_finalizations(tx:&mut db::Transaction<'_>)->laravel::Result<()>{finalization::validate_persisted(tx).await}
 mod semesters;
 mod rooms;
 pub(crate) async fn validate_room_classes(tx:&mut db::Transaction<'_>)->laravel::Result<()>{rooms::validate_persisted(tx).await}
@@ -414,6 +416,8 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
             route.post("/scoped/v1/registration/configure",registration::configure);
             route.post("/scoped/v1/registration/preview",registration::preview);
             route.post("/scoped/v1/registration/checkpoint",registration::checkpoint);
+            route.post("/scoped/v1/registration/finalize-preview",finalization::preview);
+            route.post("/scoped/v1/registration/finalize",finalization::finalize);
             route.post("/scoped/v1/registration/history",registration::history);
             route.post("/scoped/v1/registration/snapshot",registration::snapshot);
             route.post("/scoped/v1/report/details/read",domain::report_meta::read);

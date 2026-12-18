@@ -936,11 +936,11 @@
  // Registration checkpoint panel. Local edits and historical data are cleared on
  // every scope/revision change, including revocation and stale responses.
  const phases=[["main","انتخاب واحد اصلی"],["supplementary","انتخاب واحد تکمیلی"],["addDrop","حذف و اضافه"]];
- let regKey=null,regPlan=null,regDraft=[],regReview=null,regHistory=null,regSnapshot=null,regComparison=null,regComparisonPage=0;
+ let regKey=null,regPlan=null,regDraft=[],regReview=null,regHistory=null,regSnapshot=null,regComparison=null,regComparisonPage=0,regFinalReview=null;
  const registrationKey=s=>s.session&&!s.stale&&s.globalRole==="member"&&s.workspace&&s.term&&s.file?JSON.stringify([s.workspace.id,s.workspace.revision,s.term.id,s.term.revision,s.file.id,s.file.revision]):null;
  const registrationDirty=()=>!!regPlan&&JSON.stringify(regDraft)!==JSON.stringify(regPlan.rounds);
  const registrationWritable=s=>!!registrationKey(s)&&!s.term.archived&&!s.file.archived;
- function clearRegistration(){regPlan=null;regDraft=[];regReview=null;regHistory=null;regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";$("registration-rounds").replaceChildren();$("registration-history-choice").replaceChildren(new Option("انتخاب کنید",""));$("registration-preview").textContent="";$("registration-snapshot-status").textContent="";clearView($("registration-snapshot-rows"));}
+ function clearRegistration(){regFinalReview=null;$("registration-finalize-status").textContent="";regPlan=null;regDraft=[];regReview=null;regHistory=null;regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";$("registration-rounds").replaceChildren();$("registration-history-choice").replaceChildren(new Option("انتخاب کنید",""));$("registration-preview").textContent="";$("registration-snapshot-status").textContent="";clearView($("registration-snapshot-rows"));}
  function registrationButtons(s){
   const writable=registrationWritable(s),loaded=!!regPlan,dirty=registrationDirty(),index=regPlan?.latest?.roundIndex??-1,valid=regDraft.length>0&&regDraft.every((r,i)=>r.label.trim()&&(!i||phases.findIndex(x=>x[0]===regDraft[i-1].phase)<=phases.findIndex(x=>x[0]===r.phase)));
   $("registration-add").disabled=!writable||!loaded||regDraft.length>=1000;
@@ -948,6 +948,7 @@
   $("registration-prepare").disabled=!writable||!loaded||dirty||!regPlan.rounds[index+1];
   $("registration-correction").disabled=!writable||!loaded||dirty||index<0;
   $("registration-confirm").disabled=!writable||dirty||!regReview;
+  const latest=regHistory?.items.find(x=>x.seq===regPlan?.latest?.seq);$("registration-finalize-preview").disabled=!writable||dirty||!latest||!!latest.finalization||latest.manifest.sourceRevision+1!==s.workspace?.revision;$("registration-finalize").disabled=$("registration-finalize-preview").disabled||regFinalReview?.review.ready!==true;
   $("registration-history-first").disabled=!loaded;$("registration-history-more").disabled=!regHistory?.nextBefore;
   $("registration-history-choice").disabled=!regHistory?.items.length;
   $("registration-snapshot").disabled=!regHistory?.items.some(x=>String(x.seq)===$("registration-history-choice").value&&x.manifest.files.some(f=>f.file===s.file?.id));
@@ -955,7 +956,7 @@
   $("registration-xlsx").disabled=$("registration-pdf").disabled=!regSnapshot;$("registration-png").disabled=!regSnapshot||regSnapshot.snapshot.audience!=="student";
   const withChanges=$("registration-include-changes");withChanges.disabled=!regSnapshot||!regComparison||regComparison.target.seq!==regSnapshot.manifest.seq||regComparison.delta.audience!==regSnapshot.snapshot.audience;if(withChanges.disabled)withChanges.checked=false;
  }
- function registrationEdited(){regReview=null;$("registration-preview").textContent="";registrationButtons(c.state());}
+ function registrationEdited(){regFinalReview=null;$("registration-finalize-status").textContent="";regReview=null;$("registration-preview").textContent="";registrationButtons(c.state());}
  function renderRegistration(s){
   const key=registrationKey(s);if(key!==regKey||!key){clearRegistration();regKey=key;}
   $("registration-panel").hidden=!key;
@@ -978,20 +979,22 @@
   }
   $("registration-preview").textContent=regReview?"نسخه "+regReview.manifest.seq+" · "+regReview.manifest.round.label+" · "+regReview.manifest.files.length+" پرونده، دو گزارش ثابت برای هر پرونده؛ فقط نسخه داخلی.":"";
   const choice=$("registration-history-choice"),selected=choice.value;
-  values(choice,(regHistory?.items||[]).map(x=>({id:String(x.seq),name:"نسخه "+x.seq+" · "+x.manifest.round.label+" · ویرایش "+x.manifest.edition+(x.manifest.files.some(f=>f.file===s.file?.id)?"":" · فاقد این پرونده")})),"انتخاب نسخه",selected);
+  values(choice,(regHistory?.items||[]).map(x=>({id:String(x.seq),name:"نسخه "+x.seq+(x.finalization?" · نهایی‌شده داخلی":" · بررسی داخلی")+" · "+x.manifest.round.label+" · ویرایش "+x.manifest.edition+(x.manifest.files.some(f=>f.file===s.file?.id)?"":" · فاقد این پرونده")})),"انتخاب نسخه",selected);
   if(regSnapshot){const b=regSnapshot.snapshot,m=regSnapshot.manifest;const rows=[];
    for(const o of b.offerings)for(const x of o.sessions){const parts=x.courses.map(p=>o.participants.find(y=>y.file===p.file&&y.course===p.course)?.name??"درس");rows.push([parts.join(" / ")+(o.groupNumber?" · "+o.groupNumber:""),days[x.day]??"—",clock(x.startMinute)+" – "+clock(x.endMinute),x.instructor,x.room]);}
    tableRows("registration-snapshot-rows",rows);$("registration-snapshot-status").textContent=b.fileLabel+" · "+m.round.label+" · نسخه "+m.seq+" · "+rows.length+" جلسه تاریخی";
   }else{clearView($("registration-snapshot-rows"));$("registration-snapshot-status").textContent="";}
   renderRegistrationComparison();registrationButtons(s);
  }
- async function loadRegistration(){const p=await c.registrationRead(),h=await c.registrationHistory();regKey=registrationKey(c.state());regPlan=p;regDraft=structuredClone(p.rounds);regReview=null;regHistory=h;regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";}
+ async function loadRegistration(){const p=await c.registrationRead(),h=await c.registrationHistory();regKey=registrationKey(c.state());regFinalReview=null;$("registration-finalize-status").textContent="";regPlan=p;regDraft=structuredClone(p.rounds);regReview=null;regHistory=h;regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";}
  $("registration-read").onclick=()=>act(loadRegistration,"نوبت‌ها و نسخه‌ها خوانده شدند");
  $("registration-add").onclick=()=>{if(!regPlan)return;const phase=regDraft.at(-1)?.phase??"main";regDraft.push({id:crypto.randomUUID(),phase,label:"نوبت "+(regDraft.filter(r=>r.phase===phase).length+1),date:null});registrationEdited();renderRegistration(c.state());};
  $("registration-save").onclick=()=>act(async()=>{await c.registrationConfigure(regDraft,regPlan.planRevision);await loadRegistration();},"ترتیب نوبت‌ها ثبت شد",true);
  const prepareRegistration=correction=>act(async()=>{const i=regPlan.latest?.roundIndex??-1,round=regPlan.rounds[correction?i:i+1];regReview=await c.registrationPrepare(regPlan.planRevision,regPlan.latest?.seq??0,round.id,correction);},"پیش‌نمایش نسخه داخلی آماده شد");
  $("registration-prepare").onclick=()=>prepareRegistration(false);$("registration-correction").onclick=()=>prepareRegistration(true);
  $("registration-confirm").onclick=()=>{if(confirm("نسخه ثابت داخلی برای همه پرونده‌های فعال ذخیره شود؟ این عملیات انتشار رسمی نیست."))act(async()=>{await c.registrationConfirm();await loadRegistration();},"نسخه داخلی ذخیره شد",true);};
+ $("registration-finalize-preview").onclick=()=>act(async()=>{const x=regHistory.items.find(x=>x.seq===regPlan.latest.seq);regFinalReview=await c.registrationFinalizePreview(x.seq,x.reviewDigest);$("registration-finalize-status").textContent=regFinalReview.review.ready?"بررسی موفق؛ نهایی‌سازی داخلی مجاز است. ارسال به آموزش تأیید نشده.":"مانع نهایی‌سازی: "+regFinalReview.review.blockers.map(b=>({"schedule-review":"ناسازگاری زمان‌بندی","commitments-incomplete":"تعهدات انجام‌نشده","teaching-choices-incomplete":"محدودیت‌های تدریس","offering-incomplete":"گروه ناقص","capacity-unresolved":"ظرفیت نامشخص یا ناکافی"}[b.code]??b.code)).join("، ");},"بررسی نهایی انجام شد");
+ $("registration-finalize").onclick=()=>{if(confirm("نسخه ثابت بررسی‌شده نهایی شود؟ این عملیات به معنی ارسال یا تأیید آموزش نیست."))act(async()=>{await c.registrationFinalize(regFinalReview);await loadRegistration();},"نسخه داخلی نهایی شد",true);};
  $("registration-history-first").onclick=()=>act(async()=>{regHistory=await c.registrationHistory();regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";},"نسخه‌ها خوانده شدند");
  $("registration-history-more").onclick=()=>act(async()=>{regHistory=await c.registrationHistory(regHistory.nextBefore);regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";},"نسخه‌های قدیمی‌تر خوانده شدند");
  function clearRegistrationComparison(){regComparison=null;regComparisonPage=0;$("registration-include-changes").checked=false;clearView($("registration-compare-rows"));$("registration-compare-status").textContent="";}
