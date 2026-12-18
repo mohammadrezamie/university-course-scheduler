@@ -1,5 +1,7 @@
 # Vahedchi Version 1 release readiness
 
+**VC-024 — incremental release (owner direction, 2026-12-18):** [v0.12.0-alpha.1](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.1) is the first published source prerelease, at exact `efa539021dfd6a8245ea27408298f87566c5b70b`; all 13 applicable main-target synthetic workflows passed. GitHub release and tag independently verified; #167 merged into main as `e1cbb7e61b4563031a48112065ebc73f7e479572`, #200 closed. Source evaluation with fictional data only, no attached production runtime, real-data use or live activation. Keep all V1 acceptance gates. Next: qualify #198, repair #199, and deliver small verified updates toward 1.0; see [alpha scope](ALPHA_012_RELEASE.md).
+
 ## Live activation scope v2 — code added; hosted qualification pending
 
 The off-host scope contract now binds all production components and policies by independently held digest: release, runtime binary/manifest, renderer, proxy, service unit, TLS, host security, fresh store/schema, backup/recovery, intake/academic policy, migration and rollback. It rejects legacy v1, incomplete and substituted scopes. Five local Node test groups pass, including the versioned JSON Schema drift check.
