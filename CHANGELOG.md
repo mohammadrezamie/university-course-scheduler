@@ -1590,3 +1590,7 @@ Added a separate deny-by-default HTTPS origin profile with explicit methods, sam
 ### Teaching portfolio diagnostics (#216)
 
 Recompute eligibility, fixed-time and hard quota conflicts on authorized portfolio and commitment reads. Show Persian reasons with affected labels and discard stale instructor forms on selection changes. No migration or student report change.
+
+### Matched application and renderer packaging (#232)
+
+Join independent CI and signed admission, runtime-only promotion and renderer reproduction on the off-host builder. A changed scope, receipt, checkpoint or archive prevents private output commitment.

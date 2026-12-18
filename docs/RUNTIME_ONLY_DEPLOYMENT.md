@@ -315,3 +315,21 @@ python3 scripts/scoped_release.py review-identity "$ARCHIVE" --commit "$COMMIT" 
 ```
 
 This authenticates the compressed snapshot, validates every member and computes the exact receipt bytes in memory with the same allowlist and modes used by promotion. Compare runtimeBinarySha256 and runtimeManifestSha256 with independent builds and include both in the reviewed activation scope. This command refuses draft-notice rehearsal archives. No files are staged. Preserve the external signed journal, checkpoint, independent review and CI admission steps. Compare the actual promoted receipt with the reviewed digest before packaging. A mismatch requires stopping and reconciling the exact inputs.
+
+## Matched release packaging (#232)
+
+Use an isolated, trusted Linux builder with GNU tar, Python 3.12 and the pinned Node runtime. Never pass a private key to the builder. The builder needs a read-only GitHub credential in GITHUB_TOKEN for the five exact-main workflow checks, independently held review files and an enabled protected admission policy. Use an empty, builder-owned parent directory with mode 0700. Reserve at least 3 GiB of temporary storage outside the checkout. The renderer input must be the canonical private directory named renderer with modes 0500 and 0400. Use the reviewed full application release archive. Draft notices and debug archives are refused.
+
+```sh
+umask 077
+python3 scripts/scoped_release_pair.py \
+  --scope "$SCOPE" --trusted "$TRUSTED_IDENTITIES" \
+  --trust "$REVIEW_REGISTRY" --decisions "$REVIEW_JOURNAL" \
+  --checkpoint "$EXTERNAL_CHECKPOINT" --policy "$ADMISSION_POLICY" \
+  --archive "$FULL_RELEASE_ARCHIVE" --renderer "$RENDERER_ROOT" \
+  --destination "$PRIVATE_OUTPUT_ROOT/$COMMIT"
+```
+
+The command runs complete admission before and after packaging. It requires the same reviewed scope, checkpoint and qualification runs. It matches the executable and receipt digests before promotion and checks the renderer manifest and reproducible archive digest. Linux atomically creates the output directory without replacing an earlier version. Treat any error as a refusal and inspect the private directory before retrying. Never reuse an occupied destination.
+
+Verify SHA256SUMS in the private output directory. The application is vahedchi-runtime.tar.gz. The renderer is renderer.tar, whose exact uncompressed digest is bound to the scope. Keep independent receipts and approvals outside both archives. The checksums alone grant no authority to transfer, activate, serve real records or publish binaries. An operator must separately verify custody and a current permit for the immutable versions. Do not copy the checkout or temporary staging tree to a host.
