@@ -2,7 +2,7 @@ name: Build alpha runtime review packages
 on:
   push:
     branches:
-      - release/v0.12.0-alpha.1-runtime
+      - release/v0.12.0-alpha.2-runtime
     paths:
       - '.github/workflows/alpha-runtime-review.yml'
 permissions:
@@ -12,7 +12,7 @@ concurrency:
   group: alpha-runtime-review
   cancel-in-progress: false
 env:
-  SOURCE_COMMIT: efa539021dfd6a8245ea27408298f87566c5b70b
+  SOURCE_COMMIT: 6e6f67877d4c4be91f36ebdb257a3e6366f656e9
   GH_TOKEN: ${{ github.token }}
 jobs:
   application:
@@ -31,14 +31,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: scoped-separate-rebuild-comparison-1
-          run-id: 50268717639
+          run-id: 50280470200
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/prior-native
       - name: Require existing exact-head green evidence
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
-          for id in 50268717639 50268717673 50268717684 50268717601 50268717861; do
+          for id in 50280470200 50280470391 50280470296 50283710062 50280930611 50280925176; do
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha == $sha and .conclusion == "success" and .status == "completed"' >/dev/null
           done
           jq -e --arg sha "$SOURCE_COMMIT" '.testedCommit == $sha and .allMatch == true and .syntheticOnly == true and .publicationAllowed == false' "$RUNNER_TEMP/prior-native/result.json"
@@ -125,7 +125,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: scoped-renderer-rebuild-comparison-1
-          run-id: 50268717834
+          run-id: 50280470379
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/prior-renderer
       - name: Build exact typed assets for the entrypoint fixture
@@ -140,7 +140,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/50268717834" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha == $sha and .conclusion == "success" and .status == "completed"' >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/50280470379" | jq -e --arg sha "$SOURCE_COMMIT" '.head_sha == $sha and .conclusion == "success" and .status == "completed"' >/dev/null
           jq -e --arg sha "$SOURCE_COMMIT" '.testedCommit == $sha and .independentRebuildsMatched == true and .syntheticOnly == true and .publicationAllowed == false' "$RUNNER_TEMP/prior-renderer/renderer-rebuild-comparison.json"
           export ALPHA_RENDERER_OUT="$RUNNER_TEMP/alpha-renderer"
           mkdir "$ALPHA_RENDERER_OUT"
