@@ -1,5 +1,7 @@
 # Changelog
 
+**VC-023 qualification repair:** Exact `e479a63` native browser process failed at the hidden `#policy-check` button after the generator journey had opened its disclosure; the later unconditional summary click could close it. Use a unique disclosure ID, open only if closed, and retain the actual click and review assertions. Combined renderer startup failed in the isolated fixture, which omitted `registration-rounds.js`; include the dependency exactly as on green tagged-report candidate `5efdbdd`. These are targeted test/fixture repairs, not a weakening of production checks. Fresh policy CI and reconciliation with print/tagged reports remain required.
+
 ## Unreleased — configurable policy CI repair
 
 - Exact predecessor `84de5fe` failed Rust qualification (50172923534), combined runtime (50172923824) and optimized qualification (50172923677): the test helper `gen` is a reserved Rust 2024 keyword, including when parsing a cfg-gated module. Rename it to `parse_generation`; add regressions for coincident internal/public breaks, prohibited occupancy, half-open boundaries and nonintegral credit minutes requiring explicit duration. Source correction only; successor CI and all outstanding #193 acceptance remain pending.

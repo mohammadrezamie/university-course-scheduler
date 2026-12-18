@@ -33,7 +33,7 @@ async function main(){
   const files=[
     "deploy/scoped/export-rehearsal.cjs",
     ...["scoped-export-http.cjs","scoped-student-png.cjs","scoped-export-bridge.js",
-      "scoped-print-workbook.js","education-report.js","export-files.js"].map(x=>"src/"+x),
+      "scoped-print-workbook.js","education-report.js","export-files.js","registration-rounds.js"].map(x=>"src/"+x),
     ...["client.js","ui.js","style.css","index.html"].map(x=>"research/laravel-rust-storage/browser/"+x),
     ...["typed-views.js","typed-views.css"].map(x=>"research/laravel-rust-storage/typed-ui/dist/"+x),
     ...["vahedchi-icon.svg","aidarc.webp","azad-university.webp","science-research-branch.webp",

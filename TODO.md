@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**VC-023 qualification repair:** Exact `e479a63` native browser process failed at the hidden `#policy-check` button after the generator journey had opened its disclosure; the later unconditional summary click could close it. Use a unique disclosure ID, open only if closed, and retain the actual click and review assertions. Combined renderer startup failed in the isolated fixture, which omitted `registration-rounds.js`; include the dependency exactly as on green tagged-report candidate `5efdbdd`. These are targeted test/fixture repairs, not a weakening of production checks. Fresh policy CI and reconciliation with print/tagged reports remain required.
+
 **#193 next gate:** repair Rust 2024 reserved helper and qualify exact successor; verify prohibited/half-open pause boundaries and explicit fractional duration. No issue closure or scope deferral.
 
 **#193 follow-up:** category-specific native templates and rates, exact digest confirmation and optional independent resource/cohort spacing source added, plus native and browser regression source. Remaining hierarchy/authorized inheritance, multi-category component selection, room taxonomy, durable draft and safe active-schedule migration, legacy/downstream parity and hosted exact tests/recovery. No scope deferral.
