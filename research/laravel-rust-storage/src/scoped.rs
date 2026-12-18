@@ -18,6 +18,8 @@ pub(crate) mod file_recovery;
 mod report;
 mod registration;
 mod semesters;
+mod rooms;
+pub(crate) async fn validate_room_classes(tx:&mut db::Transaction<'_>)->laravel::Result<()>{rooms::validate_persisted(tx).await}
 pub(crate) async fn validate_term_semesters(tx:&mut db::Transaction<'_>)->laravel::Result<()>{semesters::validate_persisted(tx).await}
 pub(crate) async fn validate_registration_history(tx:&mut db::Transaction<'_>)->laravel::Result<()>{registration::validate_persisted(tx).await}
 mod legacy_archive;
@@ -387,6 +389,7 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
             route.post("/scoped/v1/external/save",domain::external::save);
             route.post("/scoped/v1/external/page",domain::external::page);
             route.post("/scoped/v1/teaching/context/create",teaching::create_context);
+            route.post("/scoped/v1/teaching/room/change",rooms::change);
             route.post("/scoped/v1/teaching/context/read",domain::discovery::teaching_context);
             route.post("/scoped/v1/teaching/session/preview",teaching::preview_session);
             route.post("/scoped/v1/teaching/session/create",teaching::create_session);

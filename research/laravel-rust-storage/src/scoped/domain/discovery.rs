@@ -70,9 +70,9 @@ pub(in crate::scoped) async fn teaching_context(request:Request)->laravel::Resul
    let rows=tx.query("SELECT f.file,s.name,s.revision,s.archived FROM scoped_context_files f JOIN scope_files s ON s.space=f.space AND s.term=f.term AND s.id=f.file WHERE f.space=? AND f.term=? AND f.context=? ORDER BY f.file LIMIT 101").bind(&s.space).bind(&s.term).bind(&id).select().await?;
    laravel::abort_unless(rows.len()<=100,409)?;let mut files=Vec::new();
    for r in rows{files.push(json!({"file":r.try_get::<String>("file")?,"name":r.try_get::<String>("name")?,"revision":r.try_get::<i64>("revision")?,"archived":r.try_get::<i64>("archived")?==1}));}
-   let rows=tx.query("SELECT id,name,capacity FROM scoped_context_rooms WHERE space=? AND term=? AND context=? ORDER BY id LIMIT 101").bind(&s.space).bind(&s.term).bind(&id).select().await?;
+   let rows=tx.query("SELECT r.id,r.name,r.capacity,c.class,c.revision FROM scoped_context_rooms r LEFT JOIN scoped_room_classes c ON c.space=r.space AND c.term=r.term AND c.context=r.context AND c.room=r.id WHERE r.space=? AND r.term=? AND r.context=? ORDER BY r.id LIMIT 101").bind(&s.space).bind(&s.term).bind(&id).select().await?;
    laravel::abort_unless(rows.len()<=100,409)?;let mut rooms=Vec::new();
-   for r in rows{rooms.push(json!({"id":r.try_get::<String>("id")?,"name":r.try_get::<String>("name")?,"capacity":r.try_get::<Option<i64>>("capacity")?}));}
+   for r in rows{let class:Option<String>=r.try_get("class")?;rooms.push(super::super::rooms::value(&r.try_get::<String>("id")?,&r.try_get::<String>("name")?,r.try_get::<Option<i64>>("capacity")?,class.as_deref(),r.try_get::<Option<i64>>("revision")?.unwrap_or(0)));}
    json!({"id":id,"name":name,"files":files,"rooms":rooms,"state":"draft"})
   }else{Value::Null};
   Ok(json!({"revision":rev,"termRevision":s.expected_term_revision,"fileRevision":fr,"archived":archived,"context":value,"publicationAllowed":false}))

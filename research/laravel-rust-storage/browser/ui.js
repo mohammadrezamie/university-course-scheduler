@@ -8,7 +8,7 @@
  const values=(select,items,label="انتخاب کنید",chosen="")=>{select.replaceChildren(new Option(label,""));for(const i of items)select.add(new Option(i.name,i.id));select.value=chosen;};
  let chosenMove=null,running=false,previousScope=null,historyCursor=null,historyRevision=null,historyRows=[],historyPages=[],evalKey=null,ruleKey=null,editKey=null,sharedRuleKey=null;
  const days=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"],form=id=>$(id).elements,scoreIds=["K01","K02","K03","K04","K05","K06"];
- const planForms=["choice-form","commitment-form","participant-add","many-offering","explicit-components","report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
+ const planForms=["room-edit","choice-form","commitment-form","participant-add","many-offering","explicit-components","report-detail","edit-rule","append-policy","batch-plan","split-component","shared-rule","shared-policy","shared-offering","shared-context","evaluation","new-offering","new-context","teacher-rule","teaching-policy","manual-session","auto-plan","edit-session"];
  const fillDays=(id,name,optional=false)=>{const s=form(id)[name];s.replaceChildren();if(optional)s.add(new Option("بدون روز دوم",""));days.forEach((v,i)=>s.add(new Option(v,String(i))));};
  for(const id of ["append-policy","shared-rule","shared-policy","teacher-rule","teaching-policy","manual-session","edit-session"]){fillDays(id,"day");if(form(id).day2)fillDays(id,"day2",true);if(form(id).day3)fillDays(id,"day3",true);}
  const opts=(s,items)=>values(s,items,"انتخاب کنید",s.value);
@@ -279,6 +279,7 @@
   $("new-context").hidden=!!d?.context;$("local-teaching").hidden=!d?.context;
   for(const id of ["evaluation","new-offering"])setEnabled(id,ok);
   setEnabled("new-context",ok&&!d.context);setEnabled("teacher-rule",local);setEnabled("teaching-policy",local&&!d.policy);setEnabled("manual-session",ok&&inContext&&o.state==="draft"&&o.components.length>0);setEnabled("auto-plan",ok&&inContext&&o.state==="draft"&&o.components.length>0&&!!d.policy);setEnabled("edit-session",ok&&!!d.context);
+  const rf=form("room-edit"),roomList=d?.context?.rooms??[],roomWritable=ok&&!!d.context&&d.context.files.every(x=>!x.archived)&&["root","manager"].includes(s.workspace.role);opts(rf.room,roomList);setEnabled("room-edit",roomWritable&&roomList.length>0);const selectedRoom=roomList.find(x=>x.id===rf.room.value);$("room-current").textContent=selectedRoom?"ظرفیت فعلی: "+(selectedRoom.capacity??"نامشخص")+" · "+({small:"کوچک",medium:"متوسط",large:"بزرگ"}[selectedRoom.class]??"طبقه‌بندی نشده"):"اتاق را انتخاب کنید";
   const er=form("edit-rule"),usable=ok&&!!d.context&&d.context.files.every(x=>!x.archived);opts(er.instructor,d?.instructors||[]);
   const loaded=usable&&!!s.rule?.record&&s.rule.instructor===er.instructor.value&&editKey===er.instructor.value;
   setEnabled("edit-rule",usable);for(const e of [er.remove,er.windows,er.cap,er.confirm,$("edit-rule-save")])e.disabled=!loaded;
@@ -753,7 +754,7 @@
    rooms.push({name,capacity:bound(capacity,1000000)});
   }
   if(new Set(rooms.map(x=>x.name.trim())).size!==rooms.length)throw Error("Duplicate room");
-  return rooms;
+  return rooms.map(r=>{const cap=r.capacity,roomClass=Number.isSafeInteger(cap)&&cap>0?(cap<=30?"small":cap<=45?"medium":cap<=55?"large":null):null;return roomClass?{...r,class:roomClass}:r;});
  }
  submit("shared-context",v=>act(()=>c.createSharedContext(v.name,contextRooms(v)),"محیط مشترک ثبت شد",true));
  submit("split-component",(v,f)=>act(()=>c.configureSplitComponent(c.state().selectedOffering.id,credits100(v.theory),credits100(v.practical)),"اجزای متفاوت ثبت شد",true));
@@ -769,6 +770,8 @@
  submit("shared-policy",(v,f)=>act(()=>c.createSharedPolicy(c.state().selectedOffering.id,v.reference,bound(v.theory,1440),bound(v.practical,1440),bound(v.gap,1440),[{day:Number(v.day),startMinute:minute(v.start)},...(v.day2!==""?[{day:Number(v.day2),startMinute:minute(v.start2)}]:[]),...(v.day3!==""?[{day:Number(v.day3),startMinute:minute(v.start3)}]:[])],bound(v.minimum,100),f.elements.knownCap.checked),"الگوی مشترک ثبت شد",true));
  $("configure-shared").onclick=()=>act(()=>c.configureSharedComponent(c.state().selectedOffering.id),"جزء مشترک ثبت شد",true);
  $("configure-component").onclick=()=>act(()=>c.configureComponent(c.state().selectedOffering.id),"جزء ثبت شد",true);
+ form("room-edit").room.onchange=()=>{const f=form("room-edit"),r=c.state().details?.context?.rooms.find(x=>x.id===f.room.value);f.class.value=r?.class??"";f.capacity.value=r?.capacity??"";render();};
+ submit("room-edit",v=>{const cap=nullableInt(v.capacity);if(cap!==null&&confirm("ظرفیت واقعی و طبقه همین اتاق ثبت شود؟"))act(()=>c.changeRoom(v.room,v.class,cap),"ظرفیت اتاق ثبت شد",true);});
  submit("new-context",v=>act(()=>c.createContext(v.name,contextRooms(v)),"محیط ثبت شد",true));
  const choiceCategories=[["laboratory","آزمایشگاه"],["workshop","کارگاه"],["project","پروژه"],["internship","کارآموزی"],["seminar","سمینار"],["fieldwork","میدانی"],["other","سایر"]];
  const choiceFields=["minCourses","maxCourses","minGroups","maxGroups"];

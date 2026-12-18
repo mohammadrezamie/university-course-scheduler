@@ -6,7 +6,7 @@ use std::collections::{BTreeMap,BTreeSet};
 pub(super) struct FileRevision{pub(super) file:String,pub(super) expected_file_revision:i64}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
-struct RoomInput{name:String,capacity:Option<i64>}
+struct RoomInput{name:String,capacity:Option<i64>,class:Option<String>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct ContextCreate{space:String,term:String,expected_revision:i64,expected_term_revision:i64,name:String,files:Vec<FileRevision>,rooms:Vec<RoomInput>}
@@ -191,7 +191,8 @@ pub(super) async fn create_context(request:Request)->laravel::Result<Response>{
  let mut rooms=Vec::new();
  for room in &input.rooms{
   laravel::abort_unless(room.capacity.is_none_or(|v|(0..=1000000).contains(&v)),422)?;
-  rooms.push((accounts::random(),label(&room.name)?,room.capacity));
+  if let Some(class)=&room.class{rooms::check_class(class,room.capacity)?;}
+  rooms.push((accounts::random(),label(&room.name)?,room.capacity,room.class.clone()));
  }
  let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
@@ -205,9 +206,9 @@ pub(super) async fn create_context(request:Request)->laravel::Result<Response>{
   let next=bump(tx,&input.space,rev,input.expected_revision).await?;let id=accounts::random();
   tx.query("INSERT INTO scoped_teaching_contexts VALUES(?,?,?,?)").bind(&input.space).bind(&input.term).bind(&id).bind(&name).insert().await?;
   for file in files.keys(){tx.query("INSERT INTO scoped_context_files VALUES(?,?,?,?)").bind(&input.space).bind(&input.term).bind(&id).bind(file).insert().await?;}
-  for (rid,name,capacity) in &rooms{tx.query("INSERT INTO scoped_context_rooms VALUES(?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&id).bind(rid).bind(name).bind(*capacity).insert().await?;}
+  for (rid,name,capacity,class) in &rooms{tx.query("INSERT INTO scoped_context_rooms VALUES(?,?,?,?,?,?)").bind(&input.space).bind(&input.term).bind(&id).bind(rid).bind(name).bind(*capacity).insert().await?;if let Some(class)=class{tx.query("INSERT INTO scoped_room_classes VALUES(?,?,?,?,?,1)").bind(&input.space).bind(&input.term).bind(&id).bind(rid).bind(class).insert().await?;}}
   bump_files(tx,&input.space,&input.term,&files).await?;
-  let context=json!({"id":id,"name":name,"files":files.keys().collect::<Vec<_>>(),"rooms":rooms.iter().map(|(id,name,cap)|json!({"id":id,"name":name,"capacity":cap})).collect::<Vec<_>>(),"state":"draft"});
+  let context=json!({"id":id,"name":name,"files":files.keys().collect::<Vec<_>>(),"rooms":rooms.iter().map(|(id,name,cap,class)|rooms::value(id,name,*cap,class.as_deref(),if class.is_some(){1}else{0})).collect::<Vec<_>>(),"state":"draft"});
   event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,"createTeachingContext",&id,json!({"files":before,"context":null}),json!({"files":after,"context":context})).await?;
   Ok(json!({"revision":next,"termRevision":tr,"files":after,"context":context}))
  }).await?;Ok(reply(v))
@@ -544,6 +545,12 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(0));
  let first_created=post!(&manager,"/scoped/v1/teaching/session/create",first);first_created.assert_ok().assert_json(json!({"session":{"occupiedMinutes":90,"eligibilityAvailabilityChecked":true,"occupiedLimitKnown":true,"officialWorkloadChecked":false,"resourceBooking":false,"publicationAllowed":false}}));rev+=1;
  let sid=first_created.json()["session"]["id"].as_str().unwrap().to_owned();
+ // A room cannot be reduced below its live offering, even if the category permits it.
+ let change=json!({"space":a,"term":t,"context":cid,"room":room1,"expectedRevision":rev,"expectedTermRevision":1,"files":[fr(f1,9),fr(f2,8)],"expectedRoomRevision":0,"class":"medium","capacity":45,"confirmed":true});
+ post!(&other_token,"/scoped/v1/teaching/room/change",change.clone()).assert_status(404);
+ post!(&manager,"/scoped/v1/teaching/room/change",change.clone()).assert_status(409);
+ let mut bad=change.clone();bad["capacity"]=json!(46);post!(&manager,"/scoped/v1/teaching/room/change",bad).assert_status(422);
+ let mut bad=change;bad["confirmed"]=json!(false);post!(&manager,"/scoped/v1/teaching/room/change",bad).assert_status(422);
  let conflict=|teacher:&str,room:&str,start:i64,end:i64|session(rev,cid,&two,f1,teacher,room,start,end,vec![fr(f1,9),fr(f2,8)]);
  post!(&manager,"/scoped/v1/teaching/session/create",conflict(&teachers[0],room2,500,600)).assert_status(409);
  post!(&manager,"/scoped/v1/teaching/session/create",conflict(&teachers[1],room1,500,600)).assert_status(409);
