@@ -17,6 +17,8 @@ mod auth;
 pub(crate) mod file_recovery;
 mod report;
 mod registration;
+mod semesters;
+pub(crate) async fn validate_term_semesters(tx:&mut db::Transaction<'_>)->laravel::Result<()>{semesters::validate_persisted(tx).await}
 pub(crate) async fn validate_registration_history(tx:&mut db::Transaction<'_>)->laravel::Result<()>{registration::validate_persisted(tx).await}
 mod legacy_archive;
 #[cfg(test)]
@@ -125,9 +127,10 @@ async fn publish(request:Request)->laravel::Result<Response>{
     let v=conn.transaction(async |tx|{
         writer(tx).await?;let (actor,role)=actor(tx,&token).await?;laravel::abort_unless(role=="root",403)?;
         laravel::abort_unless(tx.query("SELECT id FROM scope_terms WHERE name=?").bind(&name).select_one().await?.is_none(),409)?;
-        if let Some(code)=&code{for row in tx.query("SELECT name FROM scope_terms WHERE length(name)=4").select().await?{let prior:String=row.try_get("name")?;laravel::abort_unless(semester_code(&prior).as_ref()!=Some(code),409)?;}}
-        let id=accounts::random();let value=json!({"id":id,"name":name,"archived":false,"revision":1});
+        if let Some(code)=&code{semesters::available(tx,code,None).await?;}
+        let id=accounts::random();let mut value=json!({"id":id,"name":name,"archived":false,"revision":1});
         tx.query("INSERT INTO scope_terms VALUES(?,?,0,1)").bind(&id).bind(&name).insert().await?;
+        if let Some(code)=&code{value["semester"]=semesters::insert(tx,&id,code,1).await?;}
         event(tx,None,Some(&id),1,&actor,&role,"publishTerm",&id,Value::Null,value.clone()).await?;Ok(value)
     }).await?;Ok(reply(v))
 }
@@ -141,8 +144,9 @@ async fn archive(request:Request)->laravel::Result<Response>{
         let rev:i64=row.try_get("revision")?;
         laravel::abort_unless(rev==input.expected_revision&&rev<MAX_REV&&row.try_get::<i64>("archived")?==0,409)?;
         let name:String=row.try_get("name")?;
-        let before=json!({"id":input.term,"name":name,"archived":false,"revision":rev});
-        let after=json!({"id":input.term,"name":name,"archived":true,"revision":rev+1});
+        let mut before=json!({"id":input.term,"name":name,"archived":false,"revision":rev});
+        let semester=semesters::read(tx,&input.term).await?;if !semester.is_null(){before["semester"]=semester;}
+        let mut after=before.clone();after["archived"]=json!(true);after["revision"]=json!(rev+1);
         tx.query("UPDATE scope_terms SET archived=1,revision=revision+1 WHERE id=?").bind(&input.term).update().await?;
         event(tx,None,Some(&input.term),rev+1,&actor,&role,"archiveTerm",&input.term,before,after.clone()).await?;Ok(after)
     }).await?;Ok(reply(v))
@@ -152,7 +156,7 @@ async fn terms(request:Request)->laravel::Result<Response>{
     let v=conn.transaction(async |tx|{
         let (_,role,revision)=access(tx,&token,&input.space).await?;let mut terms=Vec::new();
         for row in tx.query("SELECT id,name,archived,revision FROM scope_terms ORDER BY id").select().await?{
-            terms.push(json!({"id":row.try_get::<String>("id")?,"name":row.try_get::<String>("name")?,"archived":row.try_get::<i64>("archived")?==1,"revision":row.try_get::<i64>("revision")?}));
+            let id:String=row.try_get("id")?;let mut item=json!({"id":id,"name":row.try_get::<String>("name")?,"archived":row.try_get::<i64>("archived")?==1,"revision":row.try_get::<i64>("revision")?});let semester=semesters::read(tx,&id).await?;if !semester.is_null(){item["semester"]=semester;}terms.push(item);
         }
         Ok(json!({"revision":revision,"role":role,"terms":terms}))
     }).await?;Ok(reply(v))
@@ -349,6 +353,7 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
             route.post("/scoped/v1/term/page",domain::discovery::terms);
             route.post("/scoped/v1/term/publish",publish);
             route.post("/scoped/v1/term/archive",archive);
+            route.post("/scoped/v1/term/assign-semester",semesters::assign);
             route.post("/scoped/v1/terms",terms);
             route.post("/scoped/v1/invite",invite);
             route.post("/scoped/v1/revoke",revoke);
@@ -430,9 +435,19 @@ async fn semester_codes_are_canonical_and_duplicate_safe()->laravel::Result<()>{
     assert_eq!(semester_code("4053").as_deref(),Some("4053"));
     assert_eq!(semester_code("Legacy term"),None);
     let response=browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"۴۰۵۱"})).await;
-    response.assert_ok();assert_eq!(response.json()["name"],"4051");
+    response.assert_ok();assert_eq!(response.json()["name"],"4051");assert_eq!(response.json()["semester"]["code"],"4051");assert_eq!(response.json()["semester"]["academicYear"],1405);assert_eq!(response.json()["semester"]["nextYear"],1406);assert_eq!(response.json()["semester"]["season"],1);
     browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"٤٠٥١"})).await.assert_status(409);
     browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"4052"})).await.assert_ok();
+    let legacy=browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"Legacy semester"})).await;legacy.assert_ok();let id=legacy.json()["id"].as_str().unwrap().to_owned();assert!(legacy.json().get("semester").is_none());
+    let assign=|code:&str,revision:i64,confirmed:bool|json!({"term":id,"code":code,"expectedRevision":revision,"confirmed":confirmed});
+    browser(&app,"/scoped/v1/term/assign-semester").cookie(SESSION_COOKIE,&root).json(assign("4052",1,true)).await.assert_status(409);
+    browser(&app,"/scoped/v1/term/assign-semester").cookie(SESSION_COOKIE,&root).json(assign("4053",1,false)).await.assert_status(422);
+    browser(&app,"/scoped/v1/term/assign-semester").cookie(SESSION_COOKIE,&root).json(assign("4053",2,true)).await.assert_status(409);
+    let v=browser(&app,"/scoped/v1/term/assign-semester").cookie(SESSION_COOKIE,&root).json(assign("۴۰۵۳",1,true)).await;v.assert_ok();assert_eq!(v.json()["id"],id);assert_eq!(v.json()["name"],"Legacy semester");assert_eq!(v.json()["revision"],2);assert_eq!(v.json()["semester"]["code"],"4053");
+    browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"4053"})).await.assert_status(409);
+    browser(&app,"/scoped/v1/term/assign-semester").cookie(SESSION_COOKIE,&root).json(assign("4051",2,true)).await.assert_status(409);
+    assert!(db.query("UPDATE scoped_term_semesters SET code='4031'").update().await.is_err());
+    db.transaction(async |tx|semesters::validate_persisted(tx).await).await?;
     Ok(())
 }
 #[cfg(test)]

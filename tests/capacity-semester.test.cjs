@@ -1,5 +1,5 @@
 "use strict";
-const assert=require("node:assert/strict"),{semesterInfo,roomCapacityClass,capacityDemandPreview:preview,ROOM_CEILINGS}=require("../research/laravel-rust-storage/browser/client");
+const assert=require("node:assert/strict"),{semesterInfo,termDisplay,roomCapacityClass,capacityDemandPreview:preview,ROOM_CEILINGS}=require("../research/laravel-rust-storage/browser/client");
 assert.deepEqual(ROOM_CEILINGS,{small:30,medium:45,large:55});
 for(const [n,c] of [[1,"small"],[30,"small"],[31,"medium"],[45,"medium"],[46,"large"],[55,"large"],[56,null],[0,null],[null,null],[2.5,null]])assert.equal(roomCapacityClass(n),c);
 for(const [input,code,year,season] of [["۴۰۵۱","4051",1405,1],["٤٠٥٢","4052",1405,2],["4053","4053",1405,3],["4031","4031",1403,1]]){
@@ -16,4 +16,8 @@ assert.deepEqual(preview(70,[30,45,55]).allocation,[{studentsPerGroup:35,groups:
 assert.equal(preview(61,[29,40]).groups,2);assert.equal(preview(60,[29]).groups,3);
 assert.equal(preview(31,[null,0,56]).groups,null);assert.equal(preview(31,[]).unserved,31);
 assert.equal(preview(0,[]).groups,0);assert.throws(()=>preview(-1,[30]));assert.throws(()=>preview(1.5,[30]));assert.throws(()=>preview(1000001,[30]));
+assert.equal(termDisplay({name:"۴۰۵۱"}),"۴۰۵۱","unreviewed legacy code is not official");
+const official=semesterInfo("4051");const semester={code:official.code,academicYear:official.year,nextYear:official.nextYear,season:official.season,label:official.label};
+assert.equal(termDisplay({name:"4051",semester}),official.label);
+assert.equal(termDisplay({name:"Legacy",semester}),official.label+" · Legacy");
 console.log("Capacity-only demand estimates, room classes and semester code contracts passed.");

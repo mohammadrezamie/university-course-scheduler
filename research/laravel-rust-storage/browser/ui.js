@@ -1,6 +1,6 @@
 "use strict";
 (()=>{
- const {createScopedBrowserClient,credits100,nullableInt,semesterInfo,capacityDemandPreview,ROOM_CEILINGS,minute,clock,parseRuleWindows,instructorGroups,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
+ const {createScopedBrowserClient,credits100,nullableInt,semesterInfo,termDisplay,capacityDemandPreview,ROOM_CEILINGS,minute,clock,parseRuleWindows,instructorGroups,scopeOverview,studentAgenda,educationReview,fileDisplayName,filterFilePage,filterHistoryPage,proposalReviewSummary}=VahedchiScopedClient,c=createScopedBrowserClient(),$=id=>document.getElementById(id);
  const status=(text,code="ok")=>{$("status").textContent=text;$("status").dataset.state=code;};
  const navLinks=[...document.querySelectorAll(".section-nav a")];
  const clearNav=()=>navLinks.forEach(link=>link.removeAttribute("aria-current"));
@@ -409,7 +409,7 @@
  function tableRows(id,rows){const host=$(id);clearView(host);if(window.VahedchiTypedViews){if(rows.length)window.VahedchiTypedViews.table(host,rows);return;}for(const cells of rows){const tr=document.createElement("tr");for(const value of cells){const td=document.createElement("td");td.textContent=value;tr.append(td);}host.append(tr);}}
  function accountButtons(s){const a=s.selectedAccount,exact=a?.id===$("admin-account").value&&a?.role==="member";$("account-read").disabled=!s.accountPage||!$("admin-account").value;for(const op of ["disable","enable","reset"])$("account-"+op).disabled=!exact||(op==="enable"&&a.active)||(op==="disable"&&!a.active);setEnabled("grant-existing",!!exact&&a.active&&!!s.workspace);$("account-summary").textContent=exact?a.username+" · نسخه "+a.generation+" · "+(a.active?"فعال":"غیرفعال"):"ابتدا حساب را به‌صورت دقیق بازخوانی کنید.";}
  function renderAdmin(s){const root=s.session&&s.globalRole==="root"&&!s.stale,can=!!s.session&&!s.stale&&!!s.workspace&&["root","manager"].includes(s.workspace.role);$("workspace").dataset.role=s.session&&!s.stale&&s.globalRole!=="root"?"member":"other";$("admin-panel").hidden=!root&&!can;$("root-admin").hidden=!root;$("member-admin").hidden=!can;
-  $("admin-title").textContent=root?"مدیریت سامانه و دسترسی‌ها":"مدیریت نمایندگان";$("admin-scope").textContent=can?s.workspace.name+" · نسخه "+s.workspace.revision:"";$("file-picker").hidden=root;$("file-choice").hidden=root;$("file-filter").hidden=root||!s.term;$("file-page-note").hidden=root||!s.term;$("first-files").hidden=root;$("previous-files").hidden=root||s.filePage<=1;$("more-files").hidden=root||!s.fileCursor;$("archive-term").disabled=!root||!s.term||s.term.archived;
+  $("admin-title").textContent=root?"مدیریت سامانه و دسترسی‌ها":"مدیریت نمایندگان";$("admin-scope").textContent=can?s.workspace.name+" · نسخه "+s.workspace.revision:"";$("file-picker").hidden=root;$("file-choice").hidden=root;$("file-filter").hidden=root||!s.term;$("file-page-note").hidden=root||!s.term;$("first-files").hidden=root;$("previous-files").hidden=root||s.filePage<=1;$("more-files").hidden=root||!s.fileCursor;$("archive-term").disabled=!root||!s.term||s.term.archived;const assignment=$("assign-semester");assignment.hidden=!root||!s.term||s.term.archived||!!s.term.semester;for(const e of assignment.elements)e.disabled=assignment.hidden;
   tableRows("admin-accounts",(s.accountPage?.items||[]).map(x=>[x.username,roleLabel(x.role),x.active?"فعال":"غیرفعال",x.generation]));opts($("admin-account"),(s.accountPage?.items||[]).map(x=>({id:x.id,name:x.username+" · "+roleLabel(x.role)})));$("account-next").disabled=!s.accountPage?.after;accountButtons(s);
   tableRows("admin-members",(s.members?.items||[]).map(x=>[x.name,roleLabel(x.role),x.membershipActive?"فعال":"لغوشده",x.accountActive?"فعال":"غیرفعال",invitationLabel(x.acceptanceState)]));opts($("revoke-member"),(s.members?.items||[]).filter(x=>x.membershipActive&&(root||x.role==="representative")).map(x=>({id:x.actor,name:x.name+" · "+roleLabel(x.role)})));$("member-revoke").disabled=!can||!$("revoke-member").value;$("members-next").disabled=!s.members?.after;
   const roles=form("invite-member").role;roles.options[1].disabled=!root;if(!root)roles.value="representative";setEnabled("invite-member",can);if(!root)for(const id of ["create-workspace","publish-term","grant-existing"])$(id).reset();if(!can)$("invite-member").reset();
@@ -431,9 +431,9 @@
   $("mast-brand").setAttribute("aria-label",s.session?"واحدچی، محتوای فضای کاری":"واحدچی، صفحه اصلی");
   document.title=s.session?"واحدچی | فضای کاری":loginEntry?"واحدچی | ورود":"واحدچی | برنامه‌ریزی دروس دانشگاهی";
   $("workspace").hidden=!s.session;$("details").hidden=!s.file||s.globalRole==="root";
-  values($("spaces"),s.workspaces,"انتخاب فضا",s.workspace?.id);values($("terms"),s.terms.map(t=>({...t,name:semesterInfo(t.name)?.label??t.name})),"انتخاب ترم",s.term?.id);renderFileFilter(s);
+  values($("spaces"),s.workspaces,"انتخاب فضا",s.workspace?.id);values($("terms"),s.terms.map(t=>({...t,name:termDisplay(t)})),"انتخاب ترم",s.term?.id);renderFileFilter(s);
   $("more-spaces").hidden=!s.workspaceAfter;$("more-terms").hidden=!s.termAfter;$("more-files").hidden=!s.fileCursor;$("new-file").hidden=!s.term||s.term.archived||s.globalRole==="root";
-  $("scope").textContent=s.file?[s.workspace.name,s.term.name,s.file.name,"نسخه "+s.workspace.revision+"/"+s.term.revision+"/"+s.file.revision,s.term.archived||s.file.archived?"بایگانی؛ فقط خواندن":"پیش‌نویس"].join(" · "):"";
+  $("scope").textContent=s.file?[s.workspace.name,termDisplay(s.term),s.file.name,"نسخه "+s.workspace.revision+"/"+s.term.revision+"/"+s.file.revision,s.term.archived||s.file.archived?"بایگانی؛ فقط خواندن":"پیش‌نویس"].join(" · "):"";
   clearView($("courses"));clearView($("teachers"));$("report-summary").textContent="";clearAgenda();clearEducationReview();renderOverview(s);$("context").textContent=d?.context?.name||"";
   const demands=new Map((d?.demand||[]).map(x=>[x.id,x]));
   tableRows("courses",(d?.courses||[]).map(x=>{const row=demands.get(x.id);return [x.code,x.name,x.theory100/100,x.practical100/100,row?(row.mode==="students"?(row.requestedStudents==null?"نامشخص":row.requestedStudents)+" نفر":(row.requested??"نامشخص")):"در صفحه تقاضا نیست",row?.draftGroups??"—"];}));
@@ -645,6 +645,7 @@
  submit("create-workspace",v=>act(()=>c.createWorkspace(v.name),"فضا ایجاد شد؛ فضاها را بازخوانی کنید"));
  form("publish-term").name.oninput=e=>{$("semester-code-preview").textContent=semesterInfo(e.target.value)?.label??"";};
  submit("publish-term",v=>act(()=>c.publishTerm(semesterInfo(v.name)?.code??v.name),"نیمسال ایجاد شد؛ نیمسال‌ها را بازخوانی کنید"));
+ submit("assign-semester",v=>{const x=semesterInfo(v.code);if(x&&confirm("کد "+x.label+" برای همین نیمسال ثبت شود؟"))act(()=>c.assignSemester(x.code),"کد رسمی ثبت شد");});
  $("archive-term").onclick=()=>{if(confirm("نیمسال انتخاب‌شده سراسری بایگانی شود؟"))act(()=>c.archiveTerm(),"نیمسال بایگانی شد");};
  $("members-first").onclick=()=>act(()=>c.readMembers(),"اعضا خوانده شدند");$("members-next").onclick=()=>act(()=>c.nextMembers(),"اعضا خوانده شدند");
  $("revoke-member").onchange=()=>{$("member-revoke").disabled=!$("revoke-member").value;};$("member-revoke").onclick=()=>{if(confirm("عضویت انتخابی در همین فضا لغو شود؟"))act(()=>c.revokeMember($("revoke-member").value),"عضویت لغو شد؛ بازخوانی کنید");};
@@ -661,14 +662,14 @@
  submit("new-file",(v,form)=>act(async()=>{await c.createFile(v.name);form.reset();},"پرونده ثبت شد",true));
  function renderReuse(s){
   const u=s.reuse,ok=!!s.details&&!s.file.archived&&!s.term.archived;
-  const set=(id,rows,chosen)=>values($(id),rows.map(x=>({...x,name:x.name+(x.archived?" (بایگانی)":"")})),"انتخاب کنید",chosen||"");
+  const set=(id,rows,chosen)=>values($(id),rows.map(x=>({...x,name:(id==="reuse-term"?termDisplay(x):x.name)+(x.archived?" (بایگانی)":"")})),"انتخاب کنید",chosen||"");
   $("reuse-start").disabled=!ok;set("reuse-term",u?.terms||[],u?.term?.id);set("reuse-file",u?.files||[],u?.source?.id);
   $("reuse-term").disabled=!ok||!u;$("reuse-file").disabled=!ok||!u?.term;
   $("reuse-kind").value=u?.kind||"course";$("reuse-kind").disabled=!ok||!u?.source;
   values($("reuse-record"),(u?.rows||[]).filter(x=>!u.picks.some(p=>p.kind===u.kind&&p.record.id===x.id)).map(x=>({...x,name:u.kind==="course"?x.code+" · "+x.name+" · "+x.theory100/100+" نظری / "+x.practical100/100+" عملی":x.name})),"انتخاب رکورد","");
   $("reuse-record").disabled=!ok||!u?.source;$("reuse-pick").disabled=true;
   for(const [prefix,stack,next] of [["term",u?.termStack,u?.termNext],["file",u?.fileStack,u?.fileNext],["record",u?.rowStack,u?.rowNext]]){$("reuse-"+prefix+"-previous").disabled=!ok||!(stack?.length>1);$("reuse-"+prefix+"-next").disabled=!ok||!next;$("reuse-"+prefix+"-page").textContent=stack?.length?"صفحه "+stack.length:"";}
-  $("reuse-scope").textContent=u?.source?u.term.name+" / "+u.source.name+" → "+s.term.name+" / "+s.file.name:"مبدأ و مقصد باید در فضای کاری مجاز یکسان باشند.";
+  $("reuse-scope").textContent=u?.source?termDisplay(u.term)+" / "+u.source.name+" → "+termDisplay(s.term)+" / "+s.file.name:"مبدأ و مقصد باید در فضای کاری مجاز یکسان باشند.";
   const host=$("reuse-picks");host.replaceChildren();
   for(const p of u?.picks||[]){const li=document.createElement("li"),label=document.createElement("span"),remove=document.createElement("button");label.textContent=(p.kind==="course"?"درس: ":"استاد: ")+p.record.name+" · نسخه "+p.record.recordRevision;remove.type="button";remove.textContent="حذف انتخاب";remove.setAttribute("aria-label","حذف انتخاب "+p.record.name);remove.onclick=()=>act(()=>c.reuseRemove(p.kind,p.record.id));li.append(label,remove);host.append(li);}
   $("reuse-count").textContent=(u?.picks.length??0)+" از ۴۰ رکورد در این انتقال";$("reuse-commit").disabled=!ok||!u?.picks.length;

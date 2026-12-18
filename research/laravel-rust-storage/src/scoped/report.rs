@@ -71,7 +71,11 @@ pub(super) async fn project(tx:&mut db::Transaction<'_>,token:&str,input:&Export
   }
   let safe_header=if education{header}else{json!({"major":header["major"],"degree":header["degree"],"track":header["track"]})};
   let external=domain::external::projection(tx,&input.space,&input.term,&input.file,education).await?;
-  let v=json!({"externalDeliveries":external,"header":safe_header,"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":term.try_get::<String>("name")?,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
+  let semester=semesters::read(tx,&input.term).await?;
+  let original_name:String=term.try_get("name")?;
+  let label=semester["label"].as_str().unwrap_or(&original_name);
+  let mut v=json!({"externalDeliveries":external,"header":safe_header,"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":label,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
+  if !semester.is_null(){v["termSemester"]=semester;}
   laravel::abort_unless(serde_json::to_vec(&v)?.len()<=4*1024*1024,422)?;
   Ok(v)
 }

@@ -40,7 +40,7 @@ pub(in crate::scoped) async fn terms(request:Request)->laravel::Result<Response>
   if let Some(after)=&input.after{laravel::abort_unless(tx.query("SELECT id FROM scope_terms WHERE id=?").bind(after).select_one().await?.is_some(),422)?;}
   let rows=tx.query("SELECT id,name,revision,archived FROM scope_terms WHERE id>? ORDER BY id LIMIT ?").bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
   let more=rows.len()>input.limit as usize;let mut items=Vec::new();
-  for r in rows.iter().take(input.limit as usize){items.push(json!({"id":r.try_get::<String>("id")?,"name":r.try_get::<String>("name")?,"revision":r.try_get::<i64>("revision")?,"archived":r.try_get::<i64>("archived")?==1}));}
+  for r in rows.iter().take(input.limit as usize){let id:String=r.try_get("id")?;let mut item=json!({"id":id,"name":r.try_get::<String>("name")?,"revision":r.try_get::<i64>("revision")?,"archived":r.try_get::<i64>("archived")?==1});let semester=super::super::semesters::read(tx,&id).await?;if !semester.is_null(){item["semester"]=semester;}items.push(item);}
   let after=next(&items,more,"id");Ok(json!({"revision":rev,"role":role,"snapshotPinned":false,"items":items,"nextAfter":after}))
  }).await?;Ok(reply(v))
 }

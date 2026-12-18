@@ -32,8 +32,9 @@ pub(crate) const JOURNAL:&[&str]=&[
  "2026_12_17_000019_teaching_choices",
  "2026_12_18_000020_demand_units",
  "2026_12_18_000021_registration_history",
+ "2026_12_18_000022_term_semesters",
 ];
-const TABLES:&[&str]=&["members","auth_accounts","auth_sessions","auth_audit","auth_throttle","scope_spaces","scope_terms","scope_memberships","scope_files","scope_events","scoped_courses","scoped_instructors","scoped_manual_evaluations","scoped_offerings","scoped_participations","scoped_teaching_contexts","scoped_context_files","scoped_context_rooms","scoped_draft_sessions","scoped_teacher_rules","scoped_course_demand","scoped_offering_components","scoped_component_participations","root_recovery_audit","scoped_session_components","scoped_invitations","scoped_auth_limits","scoped_legacy_manifest","scoped_legacy_records","scoped_course_meta","scoped_instructor_meta","scoped_report_details","scoped_offering_review","scoped_external_deliveries","scoped_teaching_policies","scoped_session_policy","scoped_teaching_commitments","scoped_teaching_choices","scoped_registration_plans","scoped_registration_editions","scoped_registration_snapshots","migrations"];
+const TABLES:&[&str]=&["members","auth_accounts","auth_sessions","auth_audit","auth_throttle","scope_spaces","scope_terms","scope_memberships","scope_files","scope_events","scoped_courses","scoped_instructors","scoped_manual_evaluations","scoped_offerings","scoped_participations","scoped_teaching_contexts","scoped_context_files","scoped_context_rooms","scoped_draft_sessions","scoped_teacher_rules","scoped_course_demand","scoped_offering_components","scoped_component_participations","root_recovery_audit","scoped_session_components","scoped_invitations","scoped_auth_limits","scoped_legacy_manifest","scoped_legacy_records","scoped_course_meta","scoped_instructor_meta","scoped_report_details","scoped_offering_review","scoped_external_deliveries","scoped_teaching_policies","scoped_session_policy","scoped_teaching_commitments","scoped_teaching_choices","scoped_registration_plans","scoped_registration_editions","scoped_registration_snapshots","scoped_term_semesters","migrations"];
 fn fail()->io::Error{io::Error::other("candidate precondition failed")}
 fn require(ok:bool)->io::Result<()> {if ok{Ok(())}else{Err(fail())}}
 fn owner()->io::Result<u32>{Ok(fs::metadata("/proc/self")?.uid())}
@@ -91,6 +92,7 @@ pub(super) async fn schema(conn:&db::Connection)->laravel::Result<()> {
   laravel::abort_unless(actual.iter().map(|(n,p)|(n.as_str(),*p)).eq(expected),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM sqlite_master WHERE type='trigger' AND tbl_name='scoped_session_policy' AND name IN ('scoped_session_policy_no_update','scoped_session_policy_no_delete')").scalar::<i64>().await?==Some(2),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM sqlite_master WHERE type='trigger' AND ((tbl_name='scoped_registration_editions' AND name IN ('scoped_registration_editions_no_update','scoped_registration_editions_no_delete')) OR (tbl_name='scoped_registration_snapshots' AND name IN ('scoped_registration_snapshots_no_update','scoped_registration_snapshots_no_delete')))").scalar::<i64>().await?==Some(4),409)?;
+  laravel::abort_unless(tx.query("SELECT count(*) FROM sqlite_master WHERE type='trigger' AND tbl_name='scoped_term_semesters' AND name IN ('scoped_term_semesters_no_update','scoped_term_semesters_no_delete')").scalar::<i64>().await?==Some(2),409)?;
   Ok(())
  }).await
 }
@@ -100,6 +102,7 @@ pub(crate) async fn check_domain_invariants(tx:&mut db::Transaction<'_>)->larave
   crate::scoped::validate_persisted_choices(tx).await?;
   crate::scoped::validate_persisted_policies(tx).await?;
   crate::scoped::validate_registration_history(tx).await?;
+  crate::scoped::validate_term_semesters(tx).await?;
   laravel::abort_unless(tx.query("SELECT 1 FROM scoped_course_demand WHERE demand_mode NOT IN (\'groups\',\'students\') OR (demand_mode=\'groups\' AND requested_students IS NOT NULL) OR (demand_mode=\'students\' AND requested IS NOT NULL) OR requested_students NOT BETWEEN 0 AND 1000000 LIMIT 1").select_one().await?.is_none(),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND m.active=1").scalar::<i64>().await?==Some(1),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts WHERE role='root'").scalar::<i64>().await?==Some(1),409)?;
