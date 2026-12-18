@@ -1,0 +1,32 @@
+# Vahedchi v0.12.0-alpha.3
+
+**Evaluation release for isolated synthetic tests on Linux x86_64.** The application contains provisional notice evidence and has no authorization for production, real records or shared-server installation. Signed promotion and independent institutional, security, license and host reviews remain outstanding.
+
+## Changes since alpha.2
+
+- Preview and confirm restoring one session's time from the latest finalized registration edition. Keep the current room and instructor, reject stale revisions, and record a compensating change in an open correction round.
+- Size proposals for a single-course, single-component group from actual classified room seats. Display the remaining uncovered headcount.
+- Recalculate hard teaching commitments, portfolio and availability conflicts and show Persian explanations.
+- Fix chronological times and capacity header clipping in RTL spreadsheets.
+- Shut down the live renderer on withdrawal, pin version directories and enforce a monotonic permit deadline.
+- Qualify a separate default-deny TLS ingress template against isolated fake upstreams. Derive proposed runtime identity from an authenticated full release before signing without staging files.
+
+## Review downloads
+
+[Optimized Linux application](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190/artifacts/17274059653) · [Sandboxed renderer](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190/artifacts/17274433845)
+
+GitHub Actions requires sign-in for these downloads, which expire on 2026-12-25 UTC. Check ZIP hashes against SHA256SUMS before extracting into separate empty private directories. Run sha256sum -c SHA256SUMS in each directory. The attached inventories describe these builds. No activation permit or production receipt is included.
+
+## Evidence
+
+Exact main and tag commit [fa174ddb3ed6b991226c66e9a23af2d8facd5b66](https://github.com/mohammadrezamie/university-course-scheduler/commit/fa174ddb3ed6b991226c66e9a23af2d8facd5b66). All 20 qualification runs passed, including [storage, recovery and browser tests](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50365523981), [optimized rebuilds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50365523918), [renderer rebuilds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50365523882), [combined and print tests](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50365523757) and [dependency review](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50365547052). Separate [package build](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190) at 69a6a811549166f6defabe7b1e360ebf30440241 checked out the exact tagged revision.
+
+The extracted synthetic candidate passed 13 gateway and backend health and rejection checks. Both RTL workbooks opened and rendered on landscape A4 using LibreOffice Calc. Both direct PDFs contained two A4 pages in the sample. The weekly PNG measured 3648 × 2950. Independent Excel, physical print and private reference acceptance remain pending.
+
+## Operational boundary
+
+No new migration since alpha.2. Use disposable synthetic stores and verify encrypted backup restoration into an isolated location before an upgrade. Stop the writer before recovery. Never downgrade a migrated store. Reconcile intervening writes before switching versions. Keep the public proxy closed. See [runtime contract](https://github.com/mohammadrezamie/university-course-scheduler/blob/fa174ddb3ed6b991226c66e9a23af2d8facd5b66/docs/RUNTIME_ONLY_DEPLOYMENT.md) and [operator notes](https://github.com/mohammadrezamie/university-course-scheduler/blob/fa174ddb3ed6b991226c66e9a23af2d8facd5b66/deploy/scoped/README.md).
+
+Full multi-session rollback, shared and multi-component group resizing, institutional policy hierarchy, independent acceptance and production activation remain open. See #120.
+
+Independent replay of the exact optimized executable passed with 205 fictional files and five editors, including encrypted backup and isolated restore. The separately extracted sandboxed renderer passed its inventory check and offline PNG generation. Workload measurements apply only to the synthetic fixture.
