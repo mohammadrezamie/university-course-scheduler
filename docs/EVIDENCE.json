@@ -23,7 +23,8 @@
     "VC-020",
     "VC-021",
     "VC-022",
-    "VC-023"
+    "VC-023",
+    "VC-024"
   ],
   "entries": [
     {
@@ -2810,6 +2811,89 @@
       "limitations": "Pure delta foundation and report metadata only; no durable rounds, finalization, rollback, private acceptance or live authorization.",
       "next": "Repair decision index on successor; rerun exact head and complete mandatory registration lifecycle.",
       "rollback": "Keep #167 and #184 ancestry and exact historic results; no live changes."
+    },
+    {
+      "id": "alpha-012-source-baseline",
+      "decision": "VC-024",
+      "pr": 167,
+      "head": "efa539021dfd6a8245ea27408298f87566c5b70b",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "50268717639",
+          "outcome": "passed",
+          "scope": "Optimized runtime"
+        },
+        {
+          "id": "50268717673",
+          "outcome": "passed",
+          "scope": "Storage"
+        },
+        {
+          "id": "50268717781",
+          "outcome": "passed",
+          "scope": "Migration"
+        },
+        {
+          "id": "50268717601",
+          "outcome": "passed",
+          "scope": "Runtime-only"
+        },
+        {
+          "id": "50268717510",
+          "outcome": "passed",
+          "scope": "Education header"
+        },
+        {
+          "id": "50268717616",
+          "outcome": "passed",
+          "scope": "TLS proxy"
+        },
+        {
+          "id": "50268717602",
+          "outcome": "passed",
+          "scope": "Read-only inventory"
+        },
+        {
+          "id": "50268717589",
+          "outcome": "passed",
+          "scope": "Docs"
+        },
+        {
+          "id": "50268717562",
+          "outcome": "passed",
+          "scope": "Public shell"
+        },
+        {
+          "id": "50268717587",
+          "outcome": "passed",
+          "scope": "Synthetic pilot"
+        },
+        {
+          "id": "50268717834",
+          "outcome": "passed",
+          "scope": "Renderer"
+        },
+        {
+          "id": "50268717861",
+          "outcome": "passed",
+          "scope": "Supply chain"
+        },
+        {
+          "id": "50268717684",
+          "outcome": "passed",
+          "scope": "Combined runtime"
+        },
+        {
+          "id": "50275739886",
+          "outcome": "passed",
+          "scope": "Issue-delivery"
+        }
+      ],
+      "scope": "Exact source prerelease baseline; separate publication workflow 50275620828 succeeded at control commit 0cde4f4a74204d7fb36d3e30e98012737df85cb6; release and tag independently verified.",
+      "limitations": "Synthetic only; no production payload, independent acceptance, live activation or V1 completion.",
+      "next": "Repair and qualify subsequent candidates; maintain runtime-only release gates.",
+      "rollback": "Keep immutable alpha tag; later source changes use new versions."
     }
   ]
 }
