@@ -1590,3 +1590,7 @@ Added a separate deny-by-default HTTPS origin profile with explicit methods, sam
 ### Teaching portfolio diagnostics (#216)
 
 Recompute eligibility, fixed-time and hard quota conflicts on authorized portfolio and commitment reads. Show Persian reasons with affected labels and discard stale instructor forms on selection changes. No migration or student report change.
+
+### Inactive application version receipt (#230)
+
+Add a separate protected receiver for an independently reviewed live application bundle. Bind root-controlled authority, exact binary identity and short-lived permission to immutable no-replace installation. Keep service activation and the synthetic receiver separate.
