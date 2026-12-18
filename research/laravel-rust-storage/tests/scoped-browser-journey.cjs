@@ -484,6 +484,31 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await generator.locator("button[type=submit]").click();await wait(a,"پیش‌نمایش سیاست آماده شد");
   assert.equal(await generator.locator("#generator-preview-rows tr").count(),3);assert.equal(await generator.locator("#generator-save").isEnabled(),true);
   await generator.locator("[name=theory]").fill("45");assert.equal(await generator.locator("#generator-save").isDisabled(),true);
+  await generator.locator("[name=theory]").fill("40");
+  await day.getByText("افزودن استراحت",{exact:true}).click();
+  assert.equal(await generator.locator("#generator-save").isDisabled(),true);
+  await day.getByLabel("شروع استراحت").fill("09:20");
+  await day.getByLabel("پایان استراحت").fill("09:30");
+  await day.getByLabel("نوع استراحت").selectOption("protected");
+  await rule.getByLabel("روش تولید").selectOption("manual");
+  const addTime=async(title,time)=>{
+   await rule.getByText("افزودن "+title,{exact:true}).click();
+   const row=rule.getByRole("group",{name:title,exact:true}).locator(".policy-row").last();
+   await row.getByRole("combobox",{name:"روز",exact:true}).selectOption("0");
+   await row.getByLabel("ساعت شروع").fill(time);
+  };
+  await addTime("شروع اختصاصی","09:00");await addTime("شروع اختصاصی","10:00");
+  await addTime("شروع غیرفعال","10:00");
+  await rule.getByText("افزودن وقفه داخلی",{exact:true}).click();
+  await rule.getByLabel("پس از چند دقیقه تدریس").fill("20");
+  await rule.getByLabel("مدت وقفه (دقیقه)").fill("5");
+  await generator.locator("button[type=submit]").click();
+  await generator.locator("#generator-preview-rows tr").first().waitFor();
+  assert.equal(await generator.locator("#generator-preview-rows tr").count(),1);
+  assert.match(await generator.locator("#generator-preview-rows").textContent(),/09:00.*09:50.*40.*09:20.*09:30/);
+  await day.getByText("حذف استراحت",{exact:true}).click();
+  assert.equal(await generator.locator("#generator-save").isDisabled(),true);
+  assert.equal(await generator.locator("#generator-preview-rows tr").count(),0);
   // Continue the established legacy/manual policy journey unchanged.
   await pickSplit();await a.locator("#shared-policy [name=confirm]").check();
   await submit(a,"shared-policy",{reference:"Synthetic split timing",theory:"60",practical:"120",gap:"0",day:"0",start:"08:00",day2:"1",start2:"08:00",day3:"0",start3:"10:00",minimum:""},"الگوی مشترک ثبت شد");
