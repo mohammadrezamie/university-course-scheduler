@@ -146,10 +146,31 @@ function validateRendererInputs(raw,now){
   insist(permit.schema==="vahedchi-manual-activation-v1"&&permit.scopeSha256===scopeHash&&permit.commit===scope.commit&&permit.storeId===scope.storeId&&permit.runtimeBinarySha256===scope.runtimeBinarySha256&&permit.reviewEvidenceSha256===reviewHash&&permit.decision==="approved"&&permit.officialPublication===false);
   insist(Number.isSafeInteger(permit.issuedAt)&&Number.isSafeInteger(permit.expiresAt)&&permit.issuedAt>0&&permit.issuedAt<=now&&now<permit.expiresAt&&permit.expiresAt-permit.issuedAt<=86400);
   insist(request.schema==="vahedchi-live-renderer-request-v1"&&request.scopeSha256===scopeHash&&request.reviewEvidenceSha256===reviewHash&&request.decision==="approved"&&request.officialPublication===false&&request.backendPort===18765&&request.port===18766);
-  for(const p of [request.candidateDir,request.rendererDir])insist(typeof p==="string"&&p.startsWith("/opt/vahedchi-live/")&&path.normalize(p)===p&&!p.endsWith("/")&&p!=="/opt/vahedchi-live/");
-  insist(request.candidateDir!==request.rendererDir&&!request.candidateDir.startsWith(request.rendererDir+"/")&&!request.rendererDir.startsWith(request.candidateDir+"/"));
-  return {scope,request,expiresAt:permit.expiresAt};
+  insist(request.candidateDir === "/opt/vahedchi-live/releases/" + scope.commit);
+  insist(request.rendererDir === "/opt/vahedchi-live/renderers/" + scope.rendererArchiveSha256);
+  return {scope,request,issuedAt:permit.issuedAt,expiresAt:permit.expiresAt};
 }
+
+// Bound the remaining lifetime once, before the expensive inventory walk.
+// A wall-clock correction must never extend or revive a pinned permit.
+function pinRendererDeadline({issuedAt, expiresAt}, wall = Date.now, monotonic = process.hrtime.bigint) {
+  const started = monotonic();
+  let previous = wall();
+  const expires = expiresAt * 1000;
+  insist(Number.isSafeInteger(previous) && Number.isSafeInteger(expires) &&
+    previous >= issuedAt * 1000 && previous < expires);
+  const deadline = started + BigInt(expires - previous) * 1000000n;
+  let invalid = false;
+  return () => {
+    if (invalid) return false;
+    const now = wall(), elapsed = monotonic();
+    invalid = !Number.isSafeInteger(now) || now < previous || now >= expires ||
+      elapsed < started || elapsed >= deadline;
+    previous = now;
+    return !invalid;
+  };
+}
+
 // The protected manifest digests are independently retained in the scope.
 // Check every listed file and directory once before loading renderer modules,
 // then pin identities and recheck metadata on each custody check. No arbitrary
@@ -208,7 +229,9 @@ function createLiveCustody(){
   const specs={scope:["scope.json",16384],trusted:["trusted.json",16384],permit:["activation.json",4096],request:["renderer-request.json",16384],evidence:["review-evidence.json",1024*1024],renderer:["renderer-manifest.json",8*1024*1024]};
   const pinned=Object.fromEntries(Object.entries(specs).map(([k,[name,max]])=>[k,readProtected(path.join(CONTROL,name),max)]));
   const raw=Object.fromEntries(Object.entries(pinned).map(([k,v])=>[k,v.bytes]));
-  const {scope,request,expiresAt}=validateRendererInputs(raw,Math.floor(Date.now()/1000));
+  const inputs=validateRendererInputs(raw,Math.floor(Date.now()/1000));
+  const {scope,request}=inputs;
+  const withinPermit=pinRendererDeadline(inputs);
   const receiptPath=path.join(request.candidateDir,"runtime-receipt.json");
   safeAncestors(receiptPath);
   const receiptStat=fs.lstatSync(receiptPath,{bigint:true});
@@ -224,17 +247,43 @@ function createLiveCustody(){
   const check=()=>{
     if(revoked)return false;
     try{
-      insist(Math.floor(Date.now()/1000)<expiresAt);
+      insist(withinPermit());
       for(const [key,[name,max]] of Object.entries(specs)){
         const current=readProtected(path.join(CONTROL,name),max);
         insist(current.identity===pinned[key].identity&&current.bytes.equals(pinned[key].bytes));
       }
       insist(identity(fs.lstatSync(receiptPath,{bigint:true}))===identity(receiptStat));
-      runtimeCheck();rendererCheck();return true;
+      runtimeCheck();rendererCheck();insist(withinPermit());return true;
     }catch{revoked=true;return false;}
   };
   insist(check());return {request,check};
 }
+// Even an idle renderer must release its listener and browser on withdrawal.
+// This timer supplements the latched checks on admission and attachment handoff.
+function watchLiveRenderer(server, browser, check, lifecycle = process) {
+  let stopped = false;
+  function stop(failed) {
+    if (stopped) return;
+    stopped = true;
+    clearInterval(timer);
+    if (failed) lifecycle.exitCode = 1;
+    server.close();
+    server.closeAllConnections();
+    void browser.close().catch(() => { lifecycle.exitCode = 1; });
+  }
+  const timer = setInterval(() => {
+    try {
+      if (check() === true) return;
+    } catch { /* Treat custody errors exactly like withdrawal. */ }
+    stop(true);
+  }, 5000);
+  timer.unref();
+  server.once("error", () => stop(true));
+  browser.once("disconnected", () => stop(true));
+  lifecycle.once("SIGTERM", () => stop(false));
+  lifecycle.once("SIGINT", () => stop(false));
+}
+
 async function liveMain(){
   insist(process.argv.length===3&&process.argv[2]==="live"&&process.env.VAHEDCHI_SYNTHETIC_ONLY===undefined&&process.env.NODE_OPTIONS===undefined&&process.env.NODE_PATH===undefined);
   const {request,check}=createLiveCustody();
@@ -249,10 +298,7 @@ async function liveMain(){
     server=await createAssetServer(runtime.candidateDir,createLiveScopedExportHandler({backendPort:request.backendPort,browser,verifyLiveCustody:check}),check);
     insist(check());
   }catch(error){await browser.close();throw error;}
-  const stop=()=>{server.close();server.closeAllConnections();void browser.close();};
-  server.once("error",()=>{process.exitCode=1;stop();});
-  process.once("SIGTERM",stop);process.once("SIGINT",stop);
-  browser.once("disconnected",()=>{if(server.listening)process.exitCode=1;stop();});
+  watchLiveRenderer(server, browser, check);
   server.listen(request.port,"127.0.0.1");
 }
 
@@ -296,7 +342,7 @@ async function main() {
   server.listen(port, "127.0.0.1");
 }
 
-module.exports = { createRehearsalServer, resolveRuntimePaths, validateRendererInputs };
+module.exports = { createRehearsalServer, resolveRuntimePaths, validateRendererInputs, pinRendererDeadline, watchLiveRenderer };
 if (require.main === module) (process.argv.length===2 ? main() : liveMain()).catch(() => {
   console.error("Export renderer refused startup");
   process.exitCode = 1;

@@ -94,11 +94,11 @@ test("live renderer request binds exact permit and scope, with fixed paths and p
  const rawScope=encode(scope),scopeSha256=sha(rawScope),evidence=Buffer.from("synthetic evidence"),reviewEvidenceSha256=sha(evidence);
  const trusted={...Object.fromEntries(Object.entries(scope).filter(([k])=>!["schema","mode","officialPublication"].includes(k))),scopeSha256};
  const permit={schema:"vahedchi-manual-activation-v1",scopeSha256,commit:scope.commit,storeId:scope.storeId,runtimeBinarySha256:scope.runtimeBinarySha256,reviewEvidenceSha256,issuedAt:100,expiresAt:200,decision:"approved",officialPublication:false};
- const request={schema:"vahedchi-live-renderer-request-v1",scopeSha256,candidateDir:"/opt/vahedchi-live/releases/candidate",rendererDir:"/opt/vahedchi-live/renderers/version",backendPort:18765,port:18766,reviewEvidenceSha256,decision:"approved",officialPublication:false};
+ const request={schema:"vahedchi-live-renderer-request-v1",scopeSha256,candidateDir:"/opt/vahedchi-live/releases/"+scope.commit,rendererDir:"/opt/vahedchi-live/renderers/"+scope.rendererArchiveSha256,backendPort:18765,port:18766,reviewEvidenceSha256,decision:"approved",officialPublication:false};
  const raw={scope:rawScope,trusted:encode(trusted),permit:encode(permit),request:encode(request),evidence};
  assert.equal(validateRendererInputs(raw,150).request.port,18766);
  assert.throws(()=>validateRendererInputs(raw,200));
- for(const change of [{port:18767},{candidateDir:"/tmp/unsafe"},{candidateDir:"/opt/vahedchi-live/../escape"},{rendererDir:request.candidateDir},{officialPublication:true},{reviewEvidenceSha256:"0".repeat(64)}])assert.throws(()=>validateRendererInputs({...raw,request:encode({...request,...change})},150));
+ for(const change of [{candidateDir:"/opt/vahedchi-live/releases/"+"f".repeat(40)},{rendererDir:"/opt/vahedchi-live/renderers/"+scope.rendererManifestSha256},{port:18767},{candidateDir:"/tmp/unsafe"},{candidateDir:"/opt/vahedchi-live/../escape"},{rendererDir:request.candidateDir},{officialPublication:true},{reviewEvidenceSha256:"0".repeat(64)}])assert.throws(()=>validateRendererInputs({...raw,request:encode({...request,...change})},150));
  assert.throws(()=>validateRendererInputs({...raw,evidence:Buffer.from("changed")},150));
  assert.throws(()=>validateRendererInputs({...raw,permit:encode({...permit,decision:"withdrawn"})},150));
 });
@@ -119,4 +119,85 @@ test("live host templates remain inactive and isolate writer, renderer and offli
  assert.ok(renderer.includes("/renderers/@REVIEWED_RENDERER_SHA256@/node/bin/node ")&&renderer.includes("/deploy/scoped/export-rehearsal.cjs live\n"));
  assert.ok(profile.includes("/renderers/@REVIEWED_RENDERER_SHA256@/browsers/chromium_headless_shell-@REVIEWED_CHROMIUM_REVISION@/")&&!profile.includes("**")&&profile.includes("userns,"));
  assert.ok(read("vahedchi.ir.conf.template").includes("deny all;"));
+});
+
+test("renderer permit expiry cannot be delayed or reversed by the wall clock", () => {
+  const { pinRendererDeadline } = require("../deploy/scoped/export-rehearsal.cjs");
+  const permit = { issuedAt: 100, expiresAt: 101 };
+  let now = 100250, ticks = 1000000n;
+  const pin = () => pinRendererDeadline(permit, () => now, () => ticks);
+  const valid = pin();
+  ticks += 749999999n;
+  assert.equal(valid(), true);
+  ticks += 1n;
+  assert.equal(valid(), false);
+  const rolledBack = pin();
+  now -= 1;
+  assert.equal(rolledBack(), false);
+  now += 1;
+  assert.equal(rolledBack(), false);
+  const expired = pin();
+  now = 101000;
+  assert.equal(expired(), false);
+  assert.throws(pin);
+  now = 99999;
+  assert.throws(pin);
+});
+
+test("idle live renderer shuts down once on denied or throwing custody", t => {
+  const { watchLiveRenderer } = require("../deploy/scoped/export-rehearsal.cjs");
+  const { EventEmitter } = require("node:events");
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  for (const reason of ["refused", "error", "operator"]) {
+    const server = new EventEmitter(), browser = new EventEmitter(), lifecycle = new EventEmitter();
+    const events = [];
+    server.close = () => events.push("stop");
+    server.closeAllConnections = () => events.push("disconnect");
+    browser.close = async () => {
+      events.push("close");
+      browser.emit("disconnected");
+    };
+    let allowed = true, polls = 0;
+    watchLiveRenderer(server, browser, () => {
+      polls++;
+      if (!allowed && reason === "error") throw Error("custody failure");
+      return allowed;
+    }, lifecycle);
+    t.mock.timers.tick(5000);
+    assert.deepEqual(events, []);
+    allowed = false;
+    if (reason === "operator") lifecycle.emit("SIGTERM");
+    t.mock.timers.tick(5000);
+    assert.deepEqual(events, ["stop", "disconnect", "close"]);
+    assert.equal(lifecycle.exitCode, reason === "operator" ? undefined : 1);
+    lifecycle.emit("SIGINT");
+    t.mock.timers.tick(5000);
+    assert.equal(polls, reason === "operator" ? 1 : 2);
+    assert.equal(events.length, 3);
+  }
+});
+
+test("revoked renderer stops a real loopback listener and in-flight connection", async t => {
+  const { watchLiveRenderer } = require("../deploy/scoped/export-rehearsal.cjs");
+  const { EventEmitter, once } = require("node:events");
+  const http = require("node:http"), net = require("node:net");
+  const lifecycle = new EventEmitter(), browser = new EventEmitter();
+  browser.close = async () => browser.emit("disconnected");
+  const server = http.createServer(() => { /* Keep one request pending. */ });
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const request = once(server, "request");
+  const client = net.createConnection(server.address().port, "127.0.0.1");
+  t.after(() => client.destroy());
+  client.setTimeout(3000, () => client.destroy(Error("renderer did not close the request")));
+  const ended = once(client, "close");
+  client.write("GET / HTTP/1.1\r\nHost: vahedchi.ir\r\n\r\n");
+  await request;
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  watchLiveRenderer(server, browser, () => false, lifecycle);
+  t.mock.timers.tick(5000);
+  await ended;
+  assert.equal(server.listening, false);
+  assert.equal(lifecycle.exitCode, 1);
 });

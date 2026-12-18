@@ -1,5 +1,13 @@
 # Runtime-only deployment contract
 
+## Renderer permit lifetime and version paths (#217)
+
+Use only the exact application root `/opt/vahedchi-live/releases/<commit>` and renderer root `/opt/vahedchi-live/renderers/<rendererArchiveSha256>` from the matched scope. Substitute the reviewed renderer archive digest consistently in the service and AppArmor templates. The renderer manifest digest authenticates the inventory separately. A version alias or another directory containing identical bytes is rejected.
+
+Before walking either tree, the renderer bounds the remaining permit lifetime with a monotonic deadline. A backward wall-clock observation or expiration closes the gate until restart. A five-second idle timer repeats custody verification alongside request and handoff checks. Withdrawal stops the listener, disconnects active transfers and closes Chromium. Timer delivery depends on the event loop. Data already sent cannot be retracted. On a refusal, keep the service inactive, investigate the exact scope and clock, and repeat independent authorization before restart. Do not recover by restoring a stale permit.
+
+This is a renderer safeguard only. Writer revocation, actual host isolation and independent production acceptance remain separate gates.
+
 ## Live host service templates (off-host only)
 
 The three new templates are operator review inputs, not runtime payload or installed units. Replace only reviewed commit, renderer digest and Chromium revision placeholders off-host; bind exact rendered bytes in the reviewed scope. Separate writer and renderer UIDs share only read-only code/control groups. Only writer has a writable live-state directory; renderer cannot access state, and both services explicitly exclude offline secrets/backup paths. Both are loopback-only, core dumps disabled, automatic restart disabled, and have no Install section. Keep Chromium sandbox and global Ubuntu userns restriction enabled; the AppArmor rule applies to one exact renderer version/revision. The existing TLS proxy stays deny-all. Actual systemd validation, ACL enforcement, sandbox, private host rehearsal, receiver and recovery remain mandatory; no command or installation is authorized by this source.
