@@ -1,6 +1,6 @@
 # Project state — current authoritative handoff
 
-**Registration correction (#213).** Single-session time restoration from the latest finalized edition is under native qualification. Remaining #183 scope includes the browser journey and broader rollback.
+**Registration correction (#213).** Single-session time restoration from the latest finalized edition is under native qualification. The Persian controls and authenticated browser regression are pending CI. Broader #183 rollback remains open.
 
 **Alpha package review (#203).** Both optimized review archives were recovered and checked against the pinned source. Keep evaluation isolated from production. See [package evidence and replay](docs/ALPHA_RUNTIME_PACKAGE.md). The registration, calendar and page-number changes require a new build.
 

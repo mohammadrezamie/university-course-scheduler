@@ -1,6 +1,6 @@
 # Roadmap — active work only
 
-- [ ] #213 qualify the pinned time correction API under #183. Follow with browser integration and broader rollback.
+- [ ] #213 qualify the pinned time correction API under #183. Verify the browser journey and follow with broader rollback.
 
 **Alpha package review (#203).** Both optimized review archives were recovered and checked against the pinned source. Keep evaluation isolated from production. See [package evidence and replay](docs/ALPHA_RUNTIME_PACKAGE.md). The registration, calendar and page-number changes require a new build.
 

@@ -2,7 +2,7 @@
 // Functional synthetic browser integration only. No token storage or arbitrary URL RPC.
 (function (global) {
  const AUTH="/research/v1/auth/",SCOPE="/scoped/v1/",LIMIT=50;
- const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","term/assign-semester","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","registration/read","registration/configure","registration/preview","registration/checkpoint","registration/finalize-preview","registration/finalize","registration/open-round","registration/history","registration/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/room/change","teaching/rules/read","teaching/commitments/read","teaching/commitments/save","teaching/choices/read","teaching/choices/save","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/compile","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/edit-preview","teaching/repair/preview","teaching/repair/apply","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
+ const ROUTES=new Set(["legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","workspace/create","workspace/members/page","term/publish","term/archive","term/assign-semester","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","registration/read","registration/configure","registration/preview","registration/checkpoint","registration/finalize-preview","registration/finalize","registration/open-round","registration/restore-time-preview","registration/restore-time","registration/history","registration/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/room/change","teaching/rules/read","teaching/commitments/read","teaching/commitments/save","teaching/choices/read","teaching/choices/save","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/compile","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/preview","teaching/session/edit","teaching/session/edit-preview","teaching/repair/preview","teaching/repair/apply","teaching/session/change","plan/options","plan/preview","plan/apply","file/change"]);
  class ApiError extends Error{constructor(status){super("Request refused ("+status+")");this.status=status;}}
  const rev=n=>Number.isSafeInteger(n)&&n>=1;
  const need=(condition,message="Invalid selection or response")=>{if(!condition)throw Error(message);};
@@ -210,10 +210,10 @@
   return {start,end,days,count:items.length,revision:snapshot.revision,termLabel:str(snapshot.termLabel),fileLabel:str(snapshot.fileLabel)};
  }
  function createScopedBrowserClient(fetcher=global.fetch.bind(global)){
-  let registrationPreview=null,generatedPolicyPreview=null;
+  let timePreview=null,registrationPreview=null,generatedPolicyPreview=null;
   let manualPage=null,groupParts=[],external=null,contextPeers=[],batchPage=null,batchPicks=[],moveReview=null,moveBoard=null,repairReview=null,repairSearch=null;
   let session=false,busy=false,stale=false,globalRole=null,membershipPage=null,accountPage=null,selectedAccount=null,workspaces=[],workspace=null,terms=[],term=null,files=[],file=null,workspaceAfter=null,termAfter=null,fileCursor=null,filePages=[],details=null,selectedOffering=null,evaluation=null,rule=null,commitmentEditor=null,choiceEditor=null,preview=null,coord=null,reportDetail=null,catalogDetail=null,reuse=null;
-  const clearTransient=()=>{registrationPreview=null;generatedPolicyPreview=null;moveBoard=null;moveReview=null;repairReview=null;repairSearch=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;commitmentEditor=null;choiceEditor=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
+  const clearTransient=()=>{timePreview=null;registrationPreview=null;generatedPolicyPreview=null;moveBoard=null;moveReview=null;repairReview=null;repairSearch=null;manualPage=null;groupParts=[];external=null;contextPeers=[];batchPage=null;batchPicks=[];membershipPage=null;selectedOffering=null;evaluation=null;rule=null;commitmentEditor=null;choiceEditor=null;preview=null;coord=null;reportDetail=null;catalogDetail=null;reuse=null;};
   const clear=()=>{clearTransient();globalRole=null;membershipPage=null;accountPage=null;selectedAccount=null;workspaces=[];workspace=null;terms=[];term=null;files=[];file=null;workspaceAfter=null;termAfter=null;fileCursor=null;filePages=[];details=null;};
   const clearTerm=()=>{clearTransient();term=null;files=[];file=null;fileCursor=null;filePages=[];details=null;};
   const clearFile=()=>{clearTransient();file=null;details=null;};
@@ -972,6 +972,32 @@
     const v=pinned(await api("history",{...p,limit:LIMIT,cursor}),p);return historyPageView(v,p,cursor);
    }),
    archiveFile:()=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"archive",name:null});received(v.file?.id===p.file&&v.file.archived===true&&v.file.revision===p.expectedFileRevision+1);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
+   registrationTimePreview:(snapshot,id)=>run(async()=>{
+    const p=base();writable();timePreview=null;
+    const seq=snapshot?.manifest?.seq,x=details?.sessions.find(x=>x.id===id);
+    need(rev(seq)&&snapshot?.finalization?.seq===seq&&snapshot.snapshot.file===file.id&&snapshot.snapshot.audience==="education"&&x?.state==="draft"&&!x.locked&&x.component);
+    const prior=snapshot.snapshot.offerings.find(o=>o.id===x.offering)?.sessions.find(y=>y.id===id&&y.component===x.component);
+    need(prior);
+    const o=await getOffering(x.offering),files=contextPins([x.instructorFile,...o.participants.map(y=>y.file)]);
+    const target={...p,context:details.context.id,file:file.id,seq,id,expectedSessionRevision:x.revision,files};
+    const v=await api("registration/restore-time-preview",target),q=v.review;
+    received(v.publicationAllowed===false&&/^[a-f0-9]{64}$/.test(v.reviewDigest)&&q?.schema==="registration-time-correction-v1"&&q.publicationAllowed===false&&
+     q.space===p.space&&q.term===p.term&&q.revision===p.expectedRevision&&q.termRevision===p.expectedTermRevision&&
+     q.source?.seq===seq&&q.source.file===file.id&&q.source.manifestDigest===snapshot.reviewDigest&&q.source.snapshotDigest===snapshot.snapshotDigest&&
+     Object.keys(q.files||{}).length===files.length&&files.every(f=>q.files[f.file]===f.expectedFileRevision)&&
+     ["id","revision","offering","component","instructorFile","instructor","room","day","startMinute","endMinute"].every(k=>q.before?.[k]===x[k])&&
+     ["day","startMinute","endMinute"].every(k=>Number.isSafeInteger(prior[k])&&q.after?.[k]===prior[k]));
+    timePreview={target,reviewDigest:v.reviewDigest,review:q};return copy(q);
+   }),
+   registrationTimeConfirm:(seq,id)=>run(async()=>{
+    const p=base(),v=timePreview;writable();timePreview=null;
+    need(v&&v.target.seq===seq&&v.target.id===id&&v.target.file===file.id&&Object.entries(p).every(([k,x])=>v.target[k]===x));
+    const result=await api("registration/restore-time",{target:v.target,reviewDigest:v.reviewDigest,confirmed:true});
+    received(result.session?.revision===v.target.expectedSessionRevision+1&&result.session.publicationAllowed===false&&
+     ["id","offering","component","instructorFile","instructor","room"].every(k=>result.session[k]===v.review.before[k])&&
+     ["day","startMinute","endMinute"].every(k=>result.session[k]===v.review.after[k]));
+    return adoptMany(result,v.target.files);
+   }),
    registrationRead:()=>run(async()=>{registrationPreview=null;const p=base();return copy(checkedRegistrationPlan(pinned(await api("registration/read",p),p),p));}),
    registrationConfigure:(rounds,expectedPlanRevision)=>run(async()=>{
     const p=base();writable();need(Array.isArray(rounds)&&rounds.length>=1&&rounds.length<=1000&&Number.isSafeInteger(expectedPlanRevision)&&expectedPlanRevision>=0);

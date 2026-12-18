@@ -972,8 +972,46 @@
  const registrationKey=s=>s.session&&!s.stale&&s.globalRole==="member"&&s.workspace&&s.term&&s.file?JSON.stringify([s.workspace.id,s.workspace.revision,s.term.id,s.term.revision,s.file.id,s.file.revision]):null;
  const registrationDirty=()=>!!regPlan&&JSON.stringify(regDraft)!==JSON.stringify(regPlan.rounds);
  const registrationWritable=s=>!!registrationKey(s)&&!s.term.archived&&!s.file.archived;
+ const restorePanel=document.createElement("fieldset"),restoreTitle=document.createElement("legend"),restoreSelect=document.createElement("select"),restorePreview=document.createElement("button"),restoreApply=document.createElement("button"),restoreText=document.createElement("p");
+ restoreTitle.textContent="بازگردانی زمان جلسه در اصلاحیه";
+ restoreSelect.id="restore-session";restoreSelect.setAttribute("aria-label","انتخاب جلسه برای بازگردانی زمان");
+ restorePreview.id="restore-preview";restorePreview.type="button";restorePreview.textContent="بررسی زمان قبلی";
+ restoreApply.id="restore-apply";restoreApply.type="button";restoreApply.textContent="ثبت زمان قبلی در پیش‌نویس";
+ restoreText.id="restore-summary";restoreText.setAttribute("role","status");
+ restorePanel.hidden=true;restorePanel.append(restoreTitle,restoreSelect,restorePreview,restoreText,restoreApply);
+ $("registration-snapshot-status").after(restorePanel);
+ let restoreReview=null,restoreSnapshot=null;
+ const timeLabel=x=>days[x.day]+" "+clock(x.startMinute)+" تا "+clock(x.endMinute);
+ function renderRestore(s){
+  const active=regPlan?.activeRound,b=regSnapshot?.snapshot;
+  const eligible=registrationWritable(s)&&!registrationDirty()&&active?.state==="draft"&&active.correction&&b?.audience==="education"&&regSnapshot.finalization?.seq===active.finalizedSeq;
+  const selected=restoreSnapshot===regSnapshot?restoreSelect.value:"";
+  restoreSnapshot=eligible?regSnapshot:null;
+  const options=[];
+  if(eligible)for(const o of b.offerings)for(const old of o.sessions){
+   const x=s.details?.sessions.find(x=>x.id===old.id);
+   if(x?.state!=="draft"||x.locked||!x.component||x.component!==old.component||x.offering!==o.id||timeLabel(x)===timeLabel(old)||!s.details.offerings.some(g=>g.id===o.id))continue;
+   const courses=old.courses.map(p=>o.participants.find(y=>y.file===p.file&&y.course===p.course)?.name??"درس");
+   options.push({id:x.id,name:courses.join(" / ")+" · "+(o.groupNumber??"")+" · "+timeLabel(x)+" ← "+timeLabel(old)});
+  }
+  values(restoreSelect,options,"انتخاب جلسه",selected);
+  restorePanel.hidden=!eligible;
+  if(!eligible||!restoreSelect.value||restoreSelect.value!==restoreReview?.before.id)restoreReview=null;
+  restoreSelect.disabled=!options.length;
+  restorePreview.disabled=!restoreSelect.value;
+  restoreApply.disabled=!restoreReview;
+  restoreText.textContent=restoreReview?"زمان فعلی "+timeLabel(restoreReview.before)+"، زمان نسخه "+restoreReview.source.seq+" "+timeLabel(restoreReview.after)+"؛ استاد و کلاس فعلی حفظ می‌شوند.":options.length?"فقط زمان جلسه تغییر می‌کند. نسخه نهایی محفوظ می‌ماند.":"در صفحه فعلی جلسات و گروه‌ها، جلسه جابه‌جاشده و قابل ویرایش پیدا نشد.";
+ }
+ restoreSelect.onchange=()=>{restoreReview=null;renderRestore(c.state());};
+ restorePreview.onclick=()=>act(async()=>{restoreReview=null;restoreReview=await c.registrationTimePreview(regSnapshot,restoreSelect.value);},"زمان قبلی بررسی شد");
+ restoreApply.onclick=()=>{
+  if(restoreReview&&confirm(restoreText.textContent+" تغییر در پیش‌نویس ثبت شود؟"))act(async()=>{
+   restoreReview=null;await c.registrationTimeConfirm(regSnapshot.manifest.seq,restoreSelect.value);
+  },"زمان جلسه در اصلاحیه ثبت شد",loadRegistration);
+ };
  function clearRegistration(){regFinalReview=null;$("registration-finalize-status").textContent="";regPlan=null;regDraft=[];regReview=null;regHistory=null;regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";$("registration-rounds").replaceChildren();$("registration-history-choice").replaceChildren(new Option("انتخاب کنید",""));$("registration-preview").textContent="";$("registration-snapshot-status").textContent="";clearView($("registration-snapshot-rows"));}
  function registrationButtons(s){
+  renderRestore(s);
   const writable=registrationWritable(s),loaded=!!regPlan,dirty=registrationDirty(),index=regPlan?.latest?.roundIndex??-1,valid=regDraft.length>0&&regDraft.every((r,i)=>r.label.trim()&&(!i||phases.findIndex(x=>x[0]===regDraft[i-1].phase)<=phases.findIndex(x=>x[0]===r.phase)));
   $("registration-add").disabled=!writable||!loaded||regDraft.length>=1000;
   $("registration-save").disabled=!writable||!dirty||!valid;
