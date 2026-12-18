@@ -126,12 +126,15 @@ async function studentPng(browser,snapshot,{format="weekly",signal}={}){
 
 /* Printable documents reuse the same validated scoped projections and local assets.
  * Keep the isolated browser, no network, one bounded export slot and caller abort. */
+// Chromium margin boxes reserve the existing print margin without overlaying rows.
+// Isolate the page/total pair from the document's RTL reading order.
+const pageNumbers='@page{@bottom-center{content:counter(page) " / " counter(pages);direction:ltr;unicode-bidi:isolate;font:9pt Estedad;color:#0F1F5C}}';
 function studentPrintHtml(model){
  const heading='<thead><tr>'+["ساعت","درس","استاد","گروه","واحد","محل / توضیحات"].map(t=>'<th scope="col">'+t+'</th>').join("")+'</tr></thead>';
  const body=model.days.map(d=>'<section class="print-day"><h2>'+esc(d.label)+'</h2><table>'+heading+'<tbody>'+
  (d.classes.length?d.classes.map(c=>'<tr class="print-class"><td dir="ltr">'+esc(c.start+" – "+c.end)+'</td><td><strong>'+esc(c.course)+'</strong></td><td>'+esc(c.instructor)+'</td><td>'+esc(c.group?(c.group+(c.groupProvisional?" (پیشنهادی)":"")):"نامشخص")+'</td><td>'+esc(credits(c))+'</td><td>'+esc([c.room||"محل نامشخص",...c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom,a.entryThrough].filter(Boolean).join(" · ")),...(c.segments.length>1?["بخش‌ها: "+c.segments.map(s=>s.join(" – ")).join(" / ")]:[])].join(" | "))+'</td></tr>').join(""):'<tr><td colspan="6">کلاسی ثبت نشده است.</td></tr>')+'</tbody></table></section>').join("");
  const css='@page{size:A4 landscape;margin:10mm}html,body{display:block;width:auto;background:white}main.paper{width:100%;min-width:0;padding:0;max-width:none}header,footer{border:1px solid #D0DFE2;break-inside:avoid}header p{max-width:none}.print-day{margin:0 0 12px}.print-day h2{background:#A7E9E1;padding:5px 9px;margin:0;font-size:15px;break-after:avoid}.print-day table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;line-height:1.55}.print-day th,.print-day td{border:1px solid #C8D8DA;padding:6px;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}.print-day th{background:#0F1F5C;color:white;text-align:right}.print-day th:nth-child(1){width:14%}.print-day th:nth-child(2){width:24%}.print-day th:nth-child(3){width:19%}.print-day th:nth-child(4),.print-day th:nth-child(5){width:10%}.print-day thead{display:table-header-group}.print-class{break-inside:avoid}.print-class:nth-child(even){background:#F3F8FA}footer{flex-wrap:wrap;gap:12px}footer .partner{width:76px;height:56px;opacity:1}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}';
- return shell(model,body+changesHtml(model.registrationChanges),"برنامه هفتگی دروس — نسخه چاپی").replace("</style>",css+"</style>");
+ return shell(model,body+changesHtml(model.registrationChanges),"برنامه هفتگی دروس — نسخه چاپی").replace("</style>",css+pageNumbers+"</style>");
 }
 function educationPrintHtml(snapshot){
  const {educationModel}=require("./scoped-export-bridge"),{renderEducationReport}=require("./education-report");
@@ -142,7 +145,7 @@ function educationPrintHtml(snapshot){
   .replace('<div class="brand">','<div class="brand"><img alt="واحدچی" style="width:28px;height:28px;vertical-align:middle;margin-left:8px" src="'+mark+'">')
   .replace('<div class="sign">',()=>changesHtml(model.registrationChanges)+'<div class="sign">')
   .replace('<div class="foot">','<div class="education-marks" aria-label="نشان‌های سازمانی"><img alt="واحدچی" src="'+mark+'">'+MARKS.map(m=>'<img class="partner" alt="'+m+'" src="'+data("branding/"+m+".webp","image/webp")+'">').join("")+'</div><div class="foot">')
-  .replace("</style>",".education-marks{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;padding:8px;break-inside:avoid}.education-marks img{width:48px;height:36px;object-fit:contain}.education-marks .partner{filter:saturate(.38);opacity:.94}@media print{tbody{break-inside:auto}tr{break-inside:avoid}colgroup col:nth-child(2){width:7.5%!important}colgroup col:nth-child(4){width:10.5%!important}colgroup col:nth-child(12){width:9%!important}.education-marks .partner{width:64px;height:48px;opacity:1}}"+ "</style>");
+  .replace("</style>",".education-marks{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;padding:8px;break-inside:avoid}.education-marks img{width:48px;height:36px;object-fit:contain}.education-marks .partner{filter:saturate(.38);opacity:.94}@media print{tbody{break-inside:auto}tr{break-inside:avoid}colgroup col:nth-child(2){width:7.5%!important}colgroup col:nth-child(4){width:10.5%!important}colgroup col:nth-child(12){width:9%!important}.education-marks .partner{width:64px;height:48px;opacity:1}}"+pageNumbers+"</style>");
 }
 async function scopedPdf(browser,snapshot,{audience,signal}={}){
  signal?.throwIfAborted();

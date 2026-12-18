@@ -1553,3 +1553,7 @@ Reconciled the #137 resource/advisory work, #138 independent full-term planner c
 ## VC-018 continuation — IMPLEMENTED / NOT RUN
 
 Continued from `f223da25ff9854cc5d4d40bbd549c15831d3d446` through code head `d33fdea2b5eaf5da4a9612768edb47a64259e9c0`. Added scoped manager controls for multi-course delivery, segmented policy revisions, manual candidates and assignment preview, cross-file batch planning, history and external coordination. Added private faculty projections, long-text continuation rows, authenticated student spreadsheet fallback and dense image delivery. Added executable-bound workload fixtures, release-profile assembly, notice collection, signed decision recording, first-install inventory and offline transfer/restore templates. [Qualification handoff](docs/CODEX_V1_HANDOFF.md). All validation, approvals and release actions remain pending.
+
+## Unreleased — scoped print pagination (#206)
+
+Both PDF audiences now show page and total counts in the existing A4 margin. Dense synthetic acceptance reads every page footer with Poppler. Local Chromium 160 verification covered 19 education and 6 student pages. Physical printing and institutional review remain pending.
