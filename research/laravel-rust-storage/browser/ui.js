@@ -587,12 +587,43 @@
  function genLabel(host,caption,input){const label=document.createElement("label");label.textContent=caption;label.append(input);host.append(label);return input;}
  function genInput(host,caption,value="",mode="text"){const i=document.createElement("input");i.inputMode=mode;i.value=value;return genLabel(host,caption,i);}
  function genSelect(host,caption,options,value=""){const i=document.createElement("select");for(const [v,t] of options)i.add(new Option(t,v));i.value=value;return genLabel(host,caption,i);}
- function genArea(host,caption,value=""){const i=document.createElement("textarea");i.rows=2;i.dir="ltr";i.value=value;return genLabel(host,caption,i);}
+ function genRows(host,title,source,max,fields){
+  const group=document.createElement("div"),rows=document.createElement("div"),add=document.createElement("button");
+  group.className="policy-list";group.setAttribute("role","group");group.setAttribute("aria-label",title);
+  add.type="button";add.textContent="افزودن "+title;
+  group.append(rows,add);host.append(group);
+  function append(item){
+   const row=document.createElement("div"),remove=document.createElement("button");
+   row.className="policy-row";row.read=fields(row,item);
+   remove.type="button";remove.textContent="حذف "+title;
+   remove.onclick=()=>{row.remove();add.hidden=false;genInvalidate();add.focus();};
+   row.append(remove);rows.append(row);add.hidden=rows.childElementCount>=max;
+   return row;
+  }
+  for(const item of source??[])append(item);
+  add.onclick=()=>{
+   if(rows.childElementCount>=max)return;
+   genInvalidate();append(null).querySelector("input,select").focus();
+  };
+  return ()=>Array.from(rows.children,row=>row.read());
+ }
+ function genStarts(host,title,source){
+  return genRows(host,title,source,200,(row,item)=>{
+   const day=genSelect(row,"روز",[["","انتخاب کنید"],...days.map((d,i)=>[String(i),d])],item?.day??"");
+   const time=genInput(row,"ساعت شروع",item?clock(item.minute):"");
+   return ()=>({day:genNumber(day.value,6),minute:minute(time.value)});
+  });
+ }
  function genCheck(host,caption,value){const i=document.createElement("input");i.type="checkbox";i.checked=!!value;return genLabel(host,caption,i);}
  function genInvalidate(){genPreview=null;$("generator-save").disabled=true;$("generator-status").textContent="";clearView($("generator-preview-rows"));}
  function genDay(i,source){const box=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent=days[i];box.append(legend);
   box.enabled=genCheck(box,"روز فعال",!!source);box.start=genInput(box,"شروع",source?clock(source.startMinute):"");box.end=genInput(box,"پایان",source?clock(source.endMinute):"");
-  box.breaks=genArea(box,"استراحت‌ها: هر سطر شروع پایان و نوع (P عمومی، O اختیاری، X ممنوع)",(source?.breaks??[]).map(b=>clock(b.startMinute)+" "+clock(b.endMinute)+" "+({protected:"P",optional:"O",prohibited:"X"}[b.kind])).join("\n"));
+  box.breaks=genRows(box,"استراحت",source?.breaks,32,(row,item)=>{
+   const start=genInput(row,"شروع استراحت",item?clock(item.startMinute):"");
+   const end=genInput(row,"پایان استراحت",item?clock(item.endMinute):"");
+   const kind=genSelect(row,"نوع استراحت",[["","انتخاب کنید"],["protected","عمومی"],["optional","اختیاری"],["prohibited","ممنوع"]],item?.kind??"");
+   return ()=>{if(!kind.value)throw Error("Missing break kind");return {startMinute:minute(start.value),endMinute:minute(end.value),kind:kind.value};};
+  });
   $("generator-days").append(box);
  }
  function genRule(source){const box=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent="قاعده تعداد واحد";box.append(legend);
@@ -604,23 +635,24 @@
   box.behavior=genSelect(box,"برخورد با استراحت",[["","انتخاب کنید"],["split","تقسیم تدریس"],["reject","رد نوبت متداخل"],["shift","انتقال پس از استراحت"],["continue","ادامه فقط در استراحت اختیاری"]],source?.breakBehavior??"");
   box.spacing=genInput(box,"فاصله میان نوبت‌های متوالی (دقیقه؛ صفر مجاز)",source?.spacingMinutes??"","numeric");
   const weekdayBox=document.createElement("div");box.append(weekdayBox);box.weekdays=days.map((d,i)=>genCheck(weekdayBox,d,source?.days.includes(i)));
-  const startsText=a=>(a??[]).map(x=>x.day+" "+clock(x.minute)).join("\n");
-  box.starts=genArea(box,"شروع‌های اختصاصی؛ هر سطر شماره روز (شنبه صفر) و ساعت",startsText(source?.starts));
-  box.excluded=genArea(box,"شروع‌های غیرفعال؛ هر سطر شماره روز و ساعت",startsText(source?.excludedStarts));
-  box.pauses=genArea(box,"وقفه داخلی؛ هر سطر دقیقه تدریس سپری‌شده و مدت وقفه",(source?.pauses??[]).map(x=>x.afterTeachingMinutes+" "+x.minutes).join("\n"));
+  box.starts=genStarts(box,"شروع اختصاصی",source?.starts);
+  box.excluded=genStarts(box,"شروع غیرفعال",source?.excludedStarts);
+  box.pauses=genRows(box,"وقفه داخلی",source?.pauses,19,(row,item)=>{
+   const after=genInput(row,"پس از چند دقیقه تدریس",item?.afterTeachingMinutes??"","numeric");
+   const duration=genInput(row,"مدت وقفه (دقیقه)",item?.minutes??"","numeric");
+   return ()=>({afterTeachingMinutes:genNumber(after.value,1440),minutes:genNumber(duration.value,1440)});
+  });
   const button=document.createElement("button");button.type="button";button.textContent="حذف قاعده";button.onclick=()=>{box.remove();genInvalidate();};box.append(button);$("generator-rules").append(box);
  }
- function genLines(input,n){return input.value.trim()?input.value.trim().split(/\r?\n/).map(line=>{const a=line.trim().split(/\s+/);if(a.length!==n)throw Error("Invalid calendar line");return a;}):[];}
  function genNumber(v,max){const n=bound(v,max);if(n===null)throw Error("Explicit numeric value required");return n;}
- function genStarts(input){return genLines(input,2).map(([day,start])=>({day:genNumber(day,6),minute:minute(start)}));}
  function genPayload(){
   const f=form("policy-generator"),generation={days:[],rules:[],...(f.minimumGap.value.trim()?{minimumSessionGap:genNumber(f.minimumGap.value,1440)}:{})};
   for(const [day,b] of [...$("generator-days").children].entries())if(b.enabled.checked){
-   generation.days.push({day,startMinute:minute(b.start.value),endMinute:minute(b.end.value),breaks:genLines(b.breaks,3).map(([start,end,kind])=>{if(!["P","O","X"].includes(kind))throw Error("Unknown break kind");return {startMinute:minute(start),endMinute:minute(end),kind:({P:"protected",O:"optional",X:"prohibited"}[kind])};}).sort((a,b)=>a.startMinute-b.startMinute)});
+   generation.days.push({day,startMinute:minute(b.start.value),endMinute:minute(b.end.value),breaks:b.breaks().sort((a,b)=>a.startMinute-b.startMinute)});
   }
   for(const b of $("generator-rules").children){
    if(!b.theory.value.trim()||!b.practice.value.trim()||!b.mode.value||!b.behavior.value)throw Error("Complete rule");
-   generation.rules.push({theory100:credits100(b.theory.value),practical100:credits100(b.practice.value),...(b.category.value?{category:b.category.value}:{}),...(b.tRate.value.trim()?{minutesPerTheoryCredit:genNumber(b.tRate.value,1440)}:{}),...(b.pRate.value.trim()?{minutesPerPracticalCredit:genNumber(b.pRate.value,1440)}:{}),theoryMinutes:bound(b.tMinutes.value,1440),practicalMinutes:bound(b.pMinutes.value,1440),mode:b.mode.value,breakBehavior:b.behavior.value,spacingMinutes:genNumber(b.spacing.value,1440),days:b.weekdays.flatMap((x,i)=>x.checked?[i]:[]),starts:genStarts(b.starts),excludedStarts:genStarts(b.excluded),pauses:genLines(b.pauses,2).map(([after,duration])=>({afterTeachingMinutes:genNumber(after,1440),minutes:genNumber(duration,1440)})).sort((a,b)=>a.afterTeachingMinutes-b.afterTeachingMinutes)});
+   generation.rules.push({theory100:credits100(b.theory.value),practical100:credits100(b.practice.value),...(b.category.value?{category:b.category.value}:{}),...(b.tRate.value.trim()?{minutesPerTheoryCredit:genNumber(b.tRate.value,1440)}:{}),...(b.pRate.value.trim()?{minutesPerPracticalCredit:genNumber(b.pRate.value,1440)}:{}),theoryMinutes:bound(b.tMinutes.value,1440),practicalMinutes:bound(b.pMinutes.value,1440),mode:b.mode.value,breakBehavior:b.behavior.value,spacingMinutes:genNumber(b.spacing.value,1440),days:b.weekdays.flatMap((x,i)=>x.checked?[i]:[]),starts:b.starts(),excludedStarts:b.excluded(),pauses:b.pauses().sort((a,b)=>a.afterTeachingMinutes-b.afterTeachingMinutes)});
   }
   return {fields:{evidenceReference:f.reference.value.trim(),minutesPerTheoryCredit:genNumber(f.theory.value,1440),minutesPerPracticalCredit:genNumber(f.practice.value,1440),minimumDirectQuality:bound(f.quality.value,100),requireKnownCreditCap:f.known.checked},generation};
  }

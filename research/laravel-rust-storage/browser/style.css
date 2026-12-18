@@ -177,3 +177,9 @@ body[data-entry="login"] .mast-inner{min-block-size:84px}
 .move-source:disabled{opacity:.72;cursor:default}
 #move-confirm-text{overflow-wrap:anywhere;max-width:100%}
 @media(max-width:768px){#move-filters{grid-template-columns:1fr}}
+#generator-days,#generator-rules,.policy-list{flex-basis:100%;min-width:0}
+#policy-generator fieldset{min-inline-size:0;margin:0 0 12px;border:1px solid #b2cbcf;border-radius:8px}
+.policy-row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:10px;background:#f3f8fa;border-radius:8px;margin-block:8px}
+.policy-row input{direction:ltr}
+.policy-row button{background:white;color:#942038;border-color:currentColor}
+.policy-list>button{margin-block:6px}
