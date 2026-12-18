@@ -125,6 +125,12 @@ def verify_release(args, *, rehearsal=False):
     print(f"{profile} verified against trusted checksum, {count} payload files, no extraction.")
 
 
+def review_identity(args):
+    """Derive the scope inputs from a full authenticated archive without staging it."""
+    with authenticated_snapshot(args.archive, args.sha256, args.commit) as snapshot:
+        return inspect_snapshot(snapshot, args.commit, release=True, identity_sha=args.sha256)
+
+
 def promote(args):
     require(COMMIT.fullmatch(args.commit) and HEX.fullmatch(args.sha256), "Invalid release identity")
     subprocess.run(["node", str(SOURCE / "scripts/review-gates.cjs"), args.commit, args.sha256,
@@ -146,7 +152,7 @@ def promote(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    for action in ("assemble", "verify", "promote", "rehearse", "verify-rehearsal", "verify-runtime"):
+    for action in ("review-identity", "assemble", "verify", "promote", "rehearse", "verify-rehearsal", "verify-runtime"):
         command = commands.add_parser(action)
         command.add_argument("archive", type=Path)
         command.add_argument("--commit", required=True)
@@ -167,7 +173,9 @@ if __name__ == "__main__":
             for name in ("trust", "decisions", "checkpoint", "destination"):
                 command.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()
-    if args.action == "promote":
+    if args.action == "review-identity":
+        print(json.dumps(review_identity(args), sort_keys=True))
+    elif args.action == "promote":
         promote(args)
     elif args.action == "verify-runtime":
         mapping = {} if args.mapped_group is None else {"mapped_owner": 0, "mapped_group": args.mapped_group}

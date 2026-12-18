@@ -112,10 +112,13 @@ def layout(release, rehearsal=False):
     return files, members, directories
 
 
-def inspect_snapshot(raw, commit, destination=None, *, release=False, rehearsal=False, runtime_sha=None):
+def inspect_snapshot(raw, commit, destination=None, *, release=False, rehearsal=False, runtime_sha=None, identity_sha=None):
     """Validate headers and bytes; rehearsal archives can never be staged."""
     require(not rehearsal or destination is None, "Rehearsal cannot be staged")
     require(runtime_sha is None or (destination is not None and release and not rehearsal and HEX.fullmatch(runtime_sha)), "Runtime projection requires a verified release")
+    require(identity_sha is None or (destination is None and runtime_sha is None and
+            release and not rehearsal and HEX.fullmatch(identity_sha)),
+            "Identity inspection requires an unstaged release")
     require(RUNTIME_FILES <= RELEASE_FILES, "Runtime allowlist outside release")
     allowed, members, parents = layout(release, rehearsal)
     found, directories, captured = {}, set(), {}
@@ -197,15 +200,22 @@ def inspect_snapshot(raw, commit, destination=None, *, release=False, rehearsal=
                     os.fsync(file.fileno())
             else:
                 target.chmod(entry["mode"])
-    if runtime_sha is not None:
+    if runtime_sha is not None or identity_sha is not None:
         receipt = {"schema": "vahedchi-runtime-projection-v1", "testedCommit": commit,
-                   "sourceArchiveSha256": runtime_sha, "syntheticOnly": True,
+                   "sourceArchiveSha256": runtime_sha or identity_sha, "syntheticOnly": True,
                    "publicationAllowed": False,
                    "files": [dict(found[ROOT + "/" + name], mode=0o500 if name == BIN else 0o400)
                              for name in sorted(RUNTIME_FILES)]}
+        encoded = json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()
+        if identity_sha is not None:
+            return dict(commit=commit, archiveSha256=identity_sha,
+                        runtimeBinarySha256=found[ROOT + "/" + BIN]["sha256"],
+                        runtimeManifestSha256=hashlib.sha256(encoded).hexdigest(),
+                        fileCount=len(RUNTIME_FILES), transferAllowed=False,
+                        activationAllowed=False, publicationAllowed=False)
         target = destination / ROOT / RUNTIME_RECEIPT
         with os.fdopen(os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o400), "wb") as stream:
-            stream.write(json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode())
+            stream.write(encoded)
             os.fchmod(stream.fileno(), 0o400)
             stream.flush()
             os.fsync(stream.fileno())
