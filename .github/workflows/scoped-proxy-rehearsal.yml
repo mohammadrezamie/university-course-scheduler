@@ -9,6 +9,8 @@ on:
     paths:
       - '.github/workflows/scoped-proxy-rehearsal.yml'
       - 'deploy/scoped/vahedchi.ir.conf.template'
+      - 'deploy/scoped/vahedchi-live.conf.template'
+      - 'tests/test_live_ingress.py'
       - 'tests/test_scoped_proxy_routing.py'
       - 'tests/test_scoped_nginx_rehearsal.py'
   workflow_dispatch:
@@ -39,4 +41,5 @@ jobs:
           test "$(id -u)" != 0
           python3 tests/test_scoped_nginx_rehearsal.py
           python3 tests/test_scoped_proxy_routing.py
+          python3 tests/test_live_ingress.py
           git diff --exit-code

@@ -1,0 +1,85 @@
+# Off-host review input for the http context. No network has access by default.
+# Bind the complete rendered bytes to proxyConfigSha256 before activation.
+limit_req_zone $binary_remote_addr zone=vahedchi_requests:1m rate=20r/s;
+limit_conn_zone $server_name zone=vahedchi_connections:1m;
+
+server {
+    listen 443 ssl;
+    server_name vahedchi.ir;
+    ssl_certificate <REVIEWED_CERTIFICATE_PATH>;
+    ssl_certificate_key <REVIEWED_KEY_PATH>;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+    server_tokens off;
+
+    if ($ssl_server_name != vahedchi.ir) { return 421; }
+    if ($http_host !~* "^vahedchi[.]ir(:443)?$") { return 421; }
+    if ($request_uri != $uri) { return 400; }
+    if ($http_authorization != "") { return 401; }
+    # Insert only independently reviewed origin network allow directives here.
+    deny all;
+    limit_req zone=vahedchi_requests burst=32 nodelay;
+    limit_req_status 429;
+    limit_conn vahedchi_connections 64;
+    limit_conn_status 429;
+    access_log off;
+    client_header_timeout 10s;
+    client_max_body_size 64k;
+    client_body_buffer_size 64k;
+    client_body_timeout 10s;
+    send_timeout 70s;
+    gzip off;
+
+    proxy_pass_request_headers off;
+    proxy_set_header Accept $http_accept;
+    proxy_set_header Origin $http_origin;
+    proxy_set_header Cookie $http_cookie;
+    proxy_set_header Content-Type $http_content_type;
+    proxy_ignore_headers X-Accel-Redirect X-Accel-Buffering;
+    proxy_next_upstream off;
+    proxy_max_temp_file_size 0;
+    proxy_http_version 1.1;
+    proxy_set_header Host vahedchi.ir;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host "";
+    proxy_set_header X-Forwarded-For "";
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Real-IP "";
+    proxy_set_header Forwarded "";
+    proxy_set_header Connection "";
+    proxy_connect_timeout 3s;
+    proxy_send_timeout 15s;
+    proxy_read_timeout 70s;
+    proxy_cache off;
+    proxy_buffering off;
+    proxy_hide_header Cache-Control;
+    proxy_hide_header X-Content-Type-Options;
+    proxy_hide_header Referrer-Policy;
+    proxy_hide_header X-Frame-Options;
+    proxy_hide_header Content-Security-Policy;
+    proxy_hide_header Permissions-Policy;
+    proxy_hide_header Cross-Origin-Resource-Policy;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options DENY always;
+    add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+
+    location ~ "^/(login|rehearsal/((client|ui|typed-views)[.]js|(style|typed-views)[.]css)|assets/fonts/estedad/Estedad-variable[.]woff2|assets/branding/(vahedchi-icon[.]svg|(aidarc|azad-university|science-research-branch|takin|takinpro|takintech)[.]webp))?$" {
+        if ($request_method != GET) { return 405; }
+        proxy_pass http://127.0.0.1:18766;
+    }
+    location ~ "^/scoped/v1/download/(education|student)$" {
+        if ($request_method != POST) { return 405; }
+        if ($http_origin != https://vahedchi.ir) { return 403; }
+        proxy_pass http://127.0.0.1:18766;
+    }
+    location ~ "^/(research/v1/auth/(login|logout)|scoped/v1/(?!download/)[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*)*)$" {
+        if ($request_method != POST) { return 405; }
+        if ($http_origin != https://vahedchi.ir) { return 403; }
+        proxy_pass http://127.0.0.1:18765;
+    }
+    location / { return 404; }
+}

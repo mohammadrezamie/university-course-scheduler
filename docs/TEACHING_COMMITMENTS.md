@@ -69,3 +69,9 @@ Instructor alternatives are now collected from each active file of the selected 
 ## Bounded batch repair increment
 
 A new scoped 2–8 session batch API checks all original revisions and locks, stages only selected rows inside one transaction, reuses the ordinary assignment validators and audit, and rejects any final worsening of commitments. Preview uses a savepoint and rolls back all staged edits/audits before returning; apply repeats validation, committing all or none. It is an explicit repair mechanism, not a global automatic optimizer. Browser integration and exact native tests remain required.
+
+## Revision-pinned portfolio diagnostics (#216)
+
+Both authorized instructor editors recalculate warnings against the current context on read. Portfolio saves use the same checks, and the browser reloads the portfolio after saving. Switching instructor clears the editors so a discarded draft cannot replace the original quotas. The server exposes scoped warning codes with quota labels only to authorized editors. The Persian UI inserts labels as isolated text.
+
+A hard minimum for a category must fit alongside promised course identities outside that category. Count distinct file/course pairs. For physical groups, compare the largest single promised count with the hard maximum because a shared group may satisfy multiple identities. Never sum promises across course identities to infer a group shortage. The checks also flag lost eligibility, fixed slots outside current availability and confirmed fixed minutes above the recorded time cap. These diagnostics preserve editable intent, do not relax any constraints and do not certify solver feasibility. Schedule review and finalization still perform separate validation.

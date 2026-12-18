@@ -136,6 +136,17 @@ class ReleaseInputs(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stage(reviewed.archive, reviewed.sha256, commit, refused, runtime_only=True)
             self.assertFalse(refused.exists())
+            before = set(root.rglob("*"))
+            identity = scoped_release.review_identity(reviewed)
+            self.assertEqual(before, set(root.rglob("*")))
+            self.assertEqual(identity["runtimeBinarySha256"], hashlib.sha256(binary).hexdigest())
+            self.assertEqual(identity["fileCount"], len(RUNTIME_FILES))
+            for key in ("activationAllowed", "publicationAllowed", "transferAllowed"):
+                self.assertIs(identity[key], False)
+            for invalid in (a, SimpleNamespace(archive=reviewed.archive, commit="f" * 40, sha256=reviewed.sha256),
+                            SimpleNamespace(archive=reviewed.archive, commit=commit, sha256="f" * 64)):
+                with self.assertRaises(ValueError):
+                    scoped_release.review_identity(invalid)
             dest = root / "runtime"
             try:
                 self.assertEqual(stage(reviewed.archive, reviewed.sha256, commit, dest, release=True, runtime_only=True), len(RUNTIME_FILES))
@@ -153,6 +164,9 @@ class ReleaseInputs(unittest.TestCase):
                     self.assertEqual(file.stat().st_mode & 0o777, 0o500 if item["path"] == BIN else 0o400)
                     self.assertEqual(file.stat().st_mode & 0o777, item["mode"])
                 receipt_sha = hashlib.sha256((payload / RUNTIME_RECEIPT).read_bytes()).hexdigest()
+                self.assertEqual(identity["runtimeManifestSha256"], receipt_sha)
+                self.assertEqual(identity["archiveSha256"], reviewed.sha256)
+                self.assertEqual(identity["commit"], commit)
                 def verify_projection():
                     return verify_runtime(payload, receipt_sha, reviewed.sha256, commit)
                 self.assertEqual(verify_projection(), len(RUNTIME_FILES))

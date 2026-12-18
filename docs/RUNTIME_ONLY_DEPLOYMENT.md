@@ -305,3 +305,13 @@ This compares the original private-mode manifest after validating actual
 mapped permissions. It never writes to the tree or grants access. Review
 parent traversal, mounts, service identity and group membership, runtime
 library compatibility and sandbox execution independently. No host acceptance.
+
+## Derive runtime identities before signing
+
+The external approval process binds the runtime receipt digest before promotion. On the isolated trusted builder, use the reviewed full release profile and an independently retained archive digest.
+
+```sh
+python3 scripts/scoped_release.py review-identity "$ARCHIVE" --commit "$COMMIT" --sha256 "$ARCHIVE_SHA256"
+```
+
+This authenticates the compressed snapshot, validates every member and computes the exact receipt bytes in memory with the same allowlist and modes used by promotion. Compare runtimeBinarySha256 and runtimeManifestSha256 with independent builds and include both in the reviewed activation scope. This command refuses draft-notice rehearsal archives. No files are staged. Preserve the external signed journal, checkpoint, independent review and CI admission steps. Compare the actual promoted receipt with the reviewed digest before packaging. A mismatch requires stopping and reconciling the exact inputs.

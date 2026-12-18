@@ -1,8 +1,13 @@
 # Changelog
 
+**Published evaluation baseline.** [v0.12.0-alpha.2](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.2) at 6e6f67877d4c4be91f36ebdb257a3e6366f656e9 passed 19 exact-revision runs. Includes registration finalization, explicit reopening, structured calendar editing, PDF pagination and a filtered renderer. The [optimized review builds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841) have limited retention. Only synthetic testing is authorized. Independent release and host gates remain open. Subsequent changes need fresh qualification.
+
 **Renderer custody (#217).** Bind both live version directories to the reviewed scope, enforce a monotonic permit deadline and close the renderer on idle withdrawal. Synthetic startup and deployment approvals are unchanged.
 
-**Alpha package review (#203).** Both optimized review archives were recovered and checked against the pinned source. Keep evaluation isolated from production. See [package evidence and replay](docs/ALPHA_RUNTIME_PACKAGE.md). The registration, calendar and page-number changes require a new build.
+**Printed class times (#218).** Both scoped RTL workbooks preserve chronological time ranges and date order. Education reports separate individual teaching segments from Persian labels, and the capacity subheadings have space for two lines. Synthetic LibreOffice print previews and openpyxl edit round trips passed. Native Excel, private reference comparison and physical print approval remain pending.
+
+**Unreleased (#214)** The native optimizer can size new single-course draft groups using classified room capacities and verified remaining headcount. The Persian preview shows seats, room size and shortfall before application.
+- #213 adds two authenticated endpoints for revision-pinned compensation of a moved session using immutable registration history. Native qualification pending.
 
 **Registration shell budget (#204):** Both typed entry routes now fit the unchanged 64 KiB gateway health limit. Regression coverage measures rendered UTF-8 bytes after asset injection.
 
@@ -1573,3 +1578,15 @@ Strip Playwright browser installers, test entrypoints, type declarations, bundle
 ## Unreleased — scoped print pagination (#206)
 
 Both PDF audiences now show page and total counts in the existing A4 margin. Dense synthetic acceptance reads every page footer with Poppler. Local Chromium 160 verification covered 19 education and 6 student pages. Physical printing and institutional review remain pending.
+
+### Pre-signing identity check (#223)
+
+Derive the exact runtime receipt and executable hashes from an authenticated full release before staging. Refuse rehearsal and mismatched archive inputs.
+
+### Live ingress qualification (#215)
+
+Added a separate deny-by-default HTTPS origin profile with explicit methods, same-origin POST checks, fixed loopback routes, bounded request handling and sanitized forwarding. Rehearsed isolated TLS with disposable upstreams. Host acceptance remains open.
+
+### Teaching portfolio diagnostics (#216)
+
+Recompute eligibility, fixed-time and hard quota conflicts on authorized portfolio and commitment reads. Show Persian reasons with affected labels and discard stale instructor forms on selection changes. No migration or student report change.

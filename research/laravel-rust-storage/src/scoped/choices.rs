@@ -106,6 +106,26 @@ impl Limits {
   if !self.advisory_courses{if let Some(max)=self.max_courses{for (i,q) in self.quotas.iter().enumerate().filter(|(_,q)|!q.advisory&&q.unit=="courses"){for other in self.quotas.iter().skip(i+1).filter(|o|!o.advisory&&o.unit=="courses"){if q.resolved.is_disjoint(&other.resolved)&&q.min.unwrap_or(0)+other.min.unwrap_or(0)>max{out.push(format!("disjoint-quotas-exceed-course-maximum:{}:{}",q.label,other.label));}}}}}
   out.sort();out.dedup();out
  }
+ fn obligation_warnings(&self,eligible:&BTreeSet<Course>,promised:&BTreeMap<Course,usize>)->Vec<String>{
+  let mut warnings=self.warnings(eligible);
+  if promised.keys().any(|course|!eligible.contains(course)){warnings.push("commitment-ineligible".into());}
+  if !self.advisory_courses&&self.max_courses.is_some_and(|n|promised.len()>n){warnings.push("commitments-exceed-course-maximum".into());}
+  // A single shared physical group may cover several course identities.
+  // The maximum individual promise is a safe lower bound, unlike the sum.
+  if !self.advisory_groups&&self.max_groups.is_some_and(|n|promised.values().any(|count|*count>n)){warnings.push("commitments-exceed-group-maximum".into());}
+  for q in self.quotas.iter().filter(|q|!q.advisory){
+   let matching=promised.iter().filter(|(c,_)|q.resolved.contains(*c));
+   let lower=if q.unit=="courses"{matching.count()}else{matching.map(|(_,n)|*n).max().unwrap_or(0)};
+   if q.max.is_some_and(|n|lower>n){warnings.push(format!("commitments-exceed-quota:{}",q.label));}
+   if q.unit=="courses"&&!self.advisory_courses{
+    let outside=promised.keys().filter(|course|!q.resolved.contains(*course)).count();
+    if outside>0&&q.min.is_some_and(|min|min>0&&self.max_courses.is_some_and(|n|outside+min>n&&min<=n&&outside<=n)){
+     warnings.push(format!("commitments-disjoint-from-quota:{}",q.label));
+    }
+   }
+  }
+  warnings
+ }
  pub fn review(&self,id:&str,w:&Workload)->Value{
   let (c,g)=Self::counts(w);let (e,d,soft)=self.evaluate(w);
   let quotas=self.quotas.iter().map(|q|{let (qe,qd)=q.penalty(w);json!({"label":q.label,"unit":q.unit,"assigned":q.count(w),"excess":qe,"deficit":qd,"advisory":q.advisory})}).collect::<Vec<_>>();
@@ -118,6 +138,44 @@ struct Read{space:String,term:String,context:String,expected_revision:i64,expect
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Save{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,files:Vec<FileRevision>,instructor_file:String,instructor:String,expected_choice_revision:i64,limits:Value}
+
+// Recalculate against the same transactional snapshot as the authorized editor.
+async fn diagnose(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,file:&str,id:&str,limits:&Limits,eligible:&BTreeSet<Course>)->laravel::Result<Vec<String>>{
+ let rows=tx.query("SELECT course_file,course,group_count,fixed_slots FROM scoped_teaching_commitments WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=? AND group_count>0 LIMIT 1001")
+  .bind(space).bind(term).bind(context).bind(file).bind(id).select().await?;
+ laravel::abort_unless(rows.len()<=1000,409)?;
+ if rows.is_empty(){return Ok(limits.warnings(eligible));}
+ let rule=tx.query("SELECT availability,max_occupied_minutes FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?")
+  .bind(space).bind(term).bind(context).bind(file).bind(id).select_one().await?;
+ let (windows,cap):(Vec<(i64,i64,i64)>,Option<i64>)=match rule{
+  Some(row)=>(serde_json::from_str(&row.try_get::<String>("availability")?)?,row.try_get("max_occupied_minutes")?),
+  None=>(Vec::new(),None),
+ };
+ let mut promised=BTreeMap::new();
+ let mut outside=false;
+ let mut minutes=0;
+ for row in rows{
+  let count:i64=row.try_get("group_count")?;
+  let slots:Vec<commitments::FixedSlot>=serde_json::from_str(&row.try_get::<String>("fixed_slots")?)?;
+  laravel::abort_unless(count>0&&commitments::valid_slots(count,&slots),409)?;
+  promised.insert((row.try_get("course_file")?,row.try_get("course")?),count as usize);
+  for slot in slots{
+   outside|=!teaching::covers(&windows,slot.day,slot.start_minute,slot.end_minute);
+   minutes+=slot.end_minute-slot.start_minute;
+  }
+ }
+ let mut warnings=limits.obligation_warnings(eligible,&promised);
+ if outside{warnings.push("commitment-outside-availability".into());}
+ if cap.is_some_and(|max|minutes>max){warnings.push("fixed-commitments-exceed-time-cap".into());}
+ warnings.sort();warnings.dedup();
+ Ok(warnings)
+}
+
+pub(super) async fn commitment_warnings(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,file:&str,id:&str,eligible:&BTreeSet<Course>)->laravel::Result<Vec<String>>{
+ let (mut limits,_)=record(tx,space,term,context,file,id).await?;
+ resolve(tx,space,term,context,&mut limits).await?;
+ diagnose(tx,space,term,context,file,id,&limits,eligible).await
+}
 
 async fn identity(tx:&mut db::Transaction<'_>,space:&str,term:&str,context:&str,file:&str,id:&str)->laravel::Result<()>{
  laravel::abort_unless(tx.query("SELECT i.id FROM scoped_instructors i JOIN scoped_context_files f ON f.space=i.space AND f.term=i.term AND f.file=i.file WHERE i.space=? AND i.term=? AND f.context=? AND i.file=? AND i.id=?").bind(space).bind(term).bind(context).bind(file).bind(id).select_one().await?.is_some(),404)?;
@@ -173,10 +231,13 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
   let (limits,choice_revision)=record(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor).await?;
   let row=tx.query("SELECT eligible FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select_one().await?;
   let eligible:BTreeSet<Course>=if let Some(row)=row{serde_json::from_str(&row.try_get::<String>("eligible")?)?}else{BTreeSet::new()};
+  let mut validated=limits.clone();
+  resolve(tx,&input.space,&input.term,&input.context,&mut validated).await?;
+  let warnings=diagnose(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor,&validated,&eligible).await?;
   let mut members=eligible.clone();for q in &limits.quotas{members.extend(q.selector.members.iter().cloned());}
   let mut courses=Vec::new();for (file,course) in members{let row=tx.query("SELECT name FROM scoped_courses WHERE space=? AND term=? AND file=? AND id=?").bind(&input.space).bind(&input.term).bind(&file).bind(&course).select_one().await?;laravel::abort_unless(row.is_some(),409)?;courses.push(json!({"file":file,"course":course,"name":row.expect("course").try_get::<String>("name")?,"eligible":eligible.contains(&(file.clone(),course.clone()))}));}
   let review=review_change(tx,&input.space,&input.term,&input.context,None).await?.into_iter().find(|v|v["instructor"].as_str()==Some(input.instructor.as_str()));
-  Ok(json!({"revision":rev,"termRevision":tr,"choiceRevision":choice_revision,"limits":limits,"courses":courses,"review":review,"manualUpperBoundsEnforced":true,"publicationAllowed":false}))
+  Ok(json!({"revision":rev,"termRevision":tr,"choiceRevision":choice_revision,"limits":limits,"courses":courses,"review":review,"warnings":warnings,"manualUpperBoundsEnforced":true,"publicationAllowed":false}))
  }).await?;Ok(reply(value))
 }
 pub(super) async fn save(request:Request)->laravel::Result<Response>{
@@ -201,13 +262,7 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   let mut validated=limits.clone();resolve(tx,&input.space,&input.term,&input.context,&mut validated).await?;
   let row=tx.query("SELECT eligible FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select_one().await?;
   let eligible:BTreeSet<Course>=if let Some(row)=row{serde_json::from_str(&row.try_get::<String>("eligible")?)?}else{BTreeSet::new()};
-  let warnings=validated.warnings(&eligible);
-  let commitments=tx.query("SELECT course_file,course,group_count FROM scoped_teaching_commitments WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=? AND group_count>0").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select().await?;
-  let mut promised=BTreeMap::<Course,usize>::new();for r in commitments{let count:i64=r.try_get("group_count")?;laravel::abort_unless((1..=100).contains(&count),409)?;promised.insert((r.try_get("course_file")?,r.try_get("course")?),count as usize);}
-  let mut warnings=warnings;
-  if !validated.advisory_courses&&validated.max_courses.is_some_and(|n|promised.len()>n){warnings.push("commitments-exceed-course-maximum".to_owned());}
-  if !validated.advisory_groups&&validated.max_groups.is_some_and(|n|promised.values().any(|count|*count>n)){warnings.push("commitments-exceed-group-maximum".to_owned());}
-  for q in validated.quotas.iter().filter(|q|!q.advisory){let matching=promised.iter().filter(|(c,_)|q.resolved.contains(*c));let lower=if q.unit=="courses"{matching.count()}else{matching.map(|(_,n)|*n).max().unwrap_or(0)};if q.max.is_some_and(|n|lower>n){warnings.push(format!("commitments-exceed-quota:{}",q.label));}}
+  let warnings=diagnose(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor,&validated,&eligible).await?;
   // Preserve the confirmed intent for review rather than silently relaxing an infeasible request.
   let encoded=serde_json::to_string(&limits)?;
   if prior==0{
@@ -300,6 +355,21 @@ mod tests{
   let mut w=ids.iter().enumerate().map(|(i,c)|((false,format!("g{i}")),BTreeSet::from([c.clone()]))).collect::<Workload>();
   assert_eq!(l.evaluate(&w),(0,0,0));w.remove(&(false,"g5".into()));assert_eq!(l.evaluate(&w),(0,2,0));
   l.max_courses=Some(3);l.min_courses=None;assert!(l.warnings(&ids.iter().cloned().collect()).iter().any(|s|s.starts_with("disjoint-quotas")));
+ }
+ #[test]
+ fn promises_respect_shared_groups_and_hard_quota_intersections(){
+  let a:Course=("f".into(),"a".into());let b:Course=("f".into(),"b".into());let c:Course=("f".into(),"c".into());
+  let all=BTreeSet::from([a.clone(),b.clone(),c.clone()]);
+  let promises=BTreeMap::from([(a.clone(),2),(b.clone(),2)]);
+  let mut limits=Limits{max_groups:Some(2),max_courses:Some(2),..Limits::default()};
+  assert!(limits.obligation_warnings(&all,&promises).is_empty());
+  limits.quotas.push(Quota{label:"third".into(),selector:Selector{members:BTreeSet::from([c.clone()]),..Selector::default()},unit:"courses".into(),min:Some(1),max:None,advisory:false,resolved:BTreeSet::from([c.clone()])});
+  assert_eq!(limits.obligation_warnings(&all,&promises),vec!["commitments-disjoint-from-quota:third"]);
+  limits.quotas[0].advisory=true;limits.max_groups=Some(1);
+  assert_eq!(limits.obligation_warnings(&all,&promises),vec!["commitments-exceed-group-maximum"]);
+  limits.advisory_groups=true;
+  assert!(limits.obligation_warnings(&all,&promises).is_empty());
+  assert_eq!(limits.obligation_warnings(&BTreeSet::from([a]),&promises),vec!["commitment-ineligible"]);
  }
  #[test]
  fn optional_bounds_keep_distinct_units_and_zero(){

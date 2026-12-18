@@ -1,6 +1,10 @@
 # Roadmap — active work only
 
-**Alpha package review (#203).** Both optimized review archives were recovered and checked against the pinned source. Keep evaluation isolated from production. See [package evidence and replay](docs/ALPHA_RUNTIME_PACKAGE.md). The registration, calendar and page-number changes require a new build.
+**Published evaluation baseline.** [v0.12.0-alpha.2](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.2) at 6e6f67877d4c4be91f36ebdb257a3e6366f656e9 passed 19 exact-revision runs. Includes registration finalization, explicit reopening, structured calendar editing, PDF pagination and a filtered renderer. The [optimized review builds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841) have limited retention. Only synthetic testing is authorized. Independent release and host gates remain open. Subsequent changes need fresh qualification.
+
+- [ ] #213 qualify the pinned time correction API under #183. Verify the browser journey and follow with broader rollback.
+
+**VC-022 (#214)** Qualify room-sized proposals for individual course templates. Shared and multiple-component resizing, physical identity across contexts and institutional review remain open under #185.
 
 **VC-021 explicit post-finalization round opening:** A finalized workspace/term refuses audited schedule writes until an explicit, confirmed and revision-pinned next-round or same-round correction is opened. Opening is durable in append-only workspace audit, preserves finalized history, and pins the selected round; checkpoints cannot skip that round, and recapture stays in it. Future round configuration remains allowed without rewriting the selected/used prefix. Persian UI exposes the locked/draft state and separate opening actions. Existing pre-finalization draft workflows remain compatible. Native regression source covers locked file mutation, unauthorized/incorrect/unconfirmed opening, duplicate/stale opening and preserved historical response. Exact CI and full mutation-path/recovery/browser acceptance pending; rollback, historical provenance, dense retention and external delivery acknowledgment remain open. No release or issue closure.
 

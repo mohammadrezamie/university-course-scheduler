@@ -1,6 +1,10 @@
 # Project state — current authoritative handoff
 
-**Alpha package review (#203).** Both optimized review archives were recovered and checked against the pinned source. Keep evaluation isolated from production. See [package evidence and replay](docs/ALPHA_RUNTIME_PACKAGE.md). The registration, calendar and page-number changes require a new build.
+**Published evaluation baseline.** [v0.12.0-alpha.2](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.2) at 6e6f67877d4c4be91f36ebdb257a3e6366f656e9 passed 19 exact-revision runs. Includes registration finalization, explicit reopening, structured calendar editing, PDF pagination and a filtered renderer. The [optimized review builds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841) have limited retention. Only synthetic testing is authorized. Independent release and host gates remain open. Subsequent changes need fresh qualification.
+
+**VC-022 (#214)** [Room-sized group proposals](docs/CAPACITY_DEMAND_SEMESTERS.md) are implemented for one participant and one component with explicit opt-in. Exact-head native and integration checks remain pending.
+
+**Registration correction (#213).** Single-session time restoration from the latest finalized edition is under native qualification. The Persian controls and authenticated browser regression are pending CI. Broader #183 rollback remains open.
 
 **VC-021 explicit post-finalization round opening:** A finalized workspace/term refuses audited schedule writes until an explicit, confirmed and revision-pinned next-round or same-round correction is opened. Opening is durable in append-only workspace audit, preserves finalized history, and pins the selected round; checkpoints cannot skip that round, and recapture stays in it. Future round configuration remains allowed without rewriting the selected/used prefix. Persian UI exposes the locked/draft state and separate opening actions. Existing pre-finalization draft workflows remain compatible. Native regression source covers locked file mutation, unauthorized/incorrect/unconfirmed opening, duplicate/stale opening and preserved historical response. Exact CI and full mutation-path/recovery/browser acceptance pending; rollback, historical provenance, dense retention and external delivery acknowledgment remain open. No release or issue closure.
 
@@ -1392,3 +1396,7 @@ Reconcile stacked `ca7d241` against actual main `9593ccc42718afb094e7f91d8faec31
 
 ## Exact stacked performance predecessor passed — #137
 The exact `ca7d24191a5b6f87170afd1cd2ee5bfaaea4cd44` passed [CI 49686244125](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49686244125) and docs 49686244262: 55 locked Rust tests, actual scoped HTTPS/browser, pre-extraction allowlist of 46 files and both extracted typed/native replays. Chromium 160, 390 CSS pixels, two synthetic sessions: 20 filter samples per mode, p95 33.4 ms (two-frame timing), zero API requests; list grid had zero mounted columns, combined seven. Extracted typed report preview p95 100.74 ms, native 83.47 ms (five samples each, exactly one scoped snapshot per action); no equivalence claim or production Web Vitals. GitHub artifacts 16949896051 SHA-256 e7a3ecc25518642756d6c5dd6fc291e4a9b7ca5c01a29910e11e38eaadae73ab and visuals 16950055306 SHA-256 38eccde1b71c5d8c25e9aa9073e824856bc386c8b2160541513ba50c93c4fb2c, metadata only in this turn. Fast-forward the existing #137 to reconciled main and fresh advisory successor, then retarget main. Exact successor CI/advisories/independent security and license acceptance remain required. No new issue closure.
+
+## Teaching portfolio diagnostic review (#216)
+
+Current instructor editors now recalculate commitment and quota warnings on read. Native transaction and browser regressions added. Exact CI and academic acceptance are separate gates. The wider #168 qualification remains open.

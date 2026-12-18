@@ -41,3 +41,11 @@ The Node pure registration-rounds module validates ordered phase configuration a
 ## Tagged workbook qualification repair
 
 Exact `12ed9a8` passed combined runtime, renderer, Node pilot, public shell and docs, but native process and both optimized runs failed the historical student XLSX branding assertion (50168127851, 50168127844): independent verifier expected logos immediately after filtered active rows (6), while the tagged comparison correctly placed them after the separate printable change appendix (8). Verify actual final worksheet row, consecutive row inventory, merged appendix/footer outside the filter, dedicated footer height and print area; still require all six named marks and exact archive/XML parity. No renderer change, weakened branding requirement or release claim. Fresh CI pending.
+
+## Single-session time compensation (#213)
+
+During an explicitly opened same-round correction, POST to `/scoped/v1/registration/restore-time-preview` with `space`, `term`, `context`, the education snapshot `file`, latest finalized `seq`, session `id`, `expectedRevision`, `expectedTermRevision`, `expectedSessionRevision` and the complete session edit `files` pins. Inspect the before and after time, current resources and validation results. POST to `/scoped/v1/registration/restore-time` with that exact request as `target`, its actor-bound `reviewDigest` and explicit `confirmed: true`.
+
+The server resolves identity and time from the sealed projection and retains the current instructor and room. Missing, changed, locked or cancelled identities, stale pins, no-ops, unknown capacity, missing eligibility, unverified policy and conflicting assignments fail closed. The new draft revision and its source audit commit together after revalidation. Review and finalize the corrected edition separately. No historical mutation, automatic external delivery, deleted entity reconstruction or bulk rollback.
+
+The Persian browser workflow appears after opening a correction, selecting the last finalized edition, choosing the education audience and reading the historical file. The selector lists moved, editable sessions on the loaded group and session pages. Review the current and historical times, then explicitly confirm or dismiss the dialog. After a successful write, reload and review the corrected draft before creating a new checkpoint.

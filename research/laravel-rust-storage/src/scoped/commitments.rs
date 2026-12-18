@@ -6,7 +6,7 @@ use teaching::FileRevision;
 
 #[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq,PartialOrd,Ord)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct FixedSlot{group:i64,day:i64,start_minute:i64,end_minute:i64}
+pub(super) struct FixedSlot{group:i64,pub(super) day:i64,pub(super) start_minute:i64,pub(super) end_minute:i64}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Read{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,instructor_file:String,instructor:String}
@@ -14,7 +14,7 @@ struct Read{space:String,term:String,context:String,expected_revision:i64,expect
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Save{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,files:Vec<FileRevision>,instructor_file:String,instructor:String,course_file:String,course:String,expected_commitment_revision:i64,group_count:i64,fixed_slots:Vec<FixedSlot>}
 
-fn valid_slots(count:i64,slots:&[FixedSlot])->bool{
+pub(super) fn valid_slots(count:i64,slots:&[FixedSlot])->bool{
  (0..=100).contains(&count)&&slots.len()<=200&&slots.iter().enumerate().all(|(i,s)|
  (1..=count).contains(&s.group)&&(0..=6).contains(&s.day)&&(0..1440).contains(&s.start_minute)&&(1..=1440).contains(&s.end_minute)&&s.start_minute<s.end_minute
  &&!slots[..i].iter().any(|o|o.day==s.day&&o.start_minute<s.end_minute&&s.start_minute<o.end_minute))
@@ -47,10 +47,11 @@ pub(super) async fn read(request:Request)->laravel::Result<Response>{
   let items=records(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor).await?;
   let row=tx.query("SELECT eligible FROM scoped_teacher_rules WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind(&input.space).bind(&input.term).bind(&input.context).bind(&input.instructor_file).bind(&input.instructor).select_one().await?;
   let eligible:BTreeSet<(String,String)>=if let Some(row)=row{serde_json::from_str(&row.try_get::<String>("eligible")?)?}else{BTreeSet::new()};
+  let warnings=choices::commitment_warnings(tx,&input.space,&input.term,&input.context,&input.instructor_file,&input.instructor,&eligible).await?;
   let mut choices=eligible.clone();for item in &items{choices.insert((item["courseFile"].as_str().expect("file").to_owned(),item["course"].as_str().expect("course").to_owned()));}
   laravel::abort_unless(choices.len()<=1000,422)?;
   let mut courses=Vec::new();for (file,course) in choices{let row=tx.query("SELECT name FROM scoped_courses WHERE space=? AND term=? AND file=? AND id=?").bind(&input.space).bind(&input.term).bind(&file).bind(&course).select_one().await?;laravel::abort_unless(row.is_some(),409)?;courses.push(json!({"file":file,"course":course,"name":row.expect("course").try_get::<String>("name")?,"eligible":eligible.contains(&(file.clone(),course.clone()))}));}
-  Ok(json!({"revision":rev,"termRevision":tr,"items":items,"courses":courses,"solverEnforced":false,"publicationAllowed":false}))
+  Ok(json!({"revision":rev,"termRevision":tr,"items":items,"courses":courses,"warnings":warnings,"solverEnforced":false,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
 }
 pub(super) async fn save(request:Request)->laravel::Result<Response>{

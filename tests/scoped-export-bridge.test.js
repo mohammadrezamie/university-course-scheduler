@@ -49,7 +49,6 @@ assert.ok(!svg.includes(capacityLabel));
 const unknown=structuredClone(education);unknown.demand[0].requested=null;assert.match(bridge.educationModel(unknown).rows[1].notes,/تقاضا نامشخص/);
 const headcount=structuredClone(education);Object.assign(headcount.demand[0],{mode:"students",requested:null,requestedStudents:70,knownSeats:30,unknownSeatGroups:0});let demandReport=bridge.educationModel(headcount);assert.equal(demandReport.rows.length,2);assert.match(demandReport.rows[1].id,/^headcount:/);assert.match(demandReport.rows[1].notes,/تعداد دانشجو: 70/);assert.match(demandReport.rows[1].notes,/نیاز باقی‌مانده: 40/);assert.equal(demandReport.rows[1].offerings[0].mainCapacity,null);headcount.demand[0].unknownSeatGroups=1;assert.match(bridge.educationModel(headcount).rows[1].notes,/نیاز باقی‌مانده: نامشخص/);headcount.demand[0].requested=2;assert.throws(()=>bridge.educationModel(headcount),/Invalid student demand/);
 assert.throws(()=>bridge.educationModel({...unknown,demand:[{...unknown.demand[0],requested:1000000}]}));
-console.log("Scoped export bridge checks passed ("+(http?"actual synthetic HTTP projection":"fixture")+")");
 // Long notes must remain editable without creating extra physical allocations.
 {
  const {scopedPrintWorkbook}=require("../src/scoped-print-workbook");
@@ -102,3 +101,36 @@ assert.ok(sheet.includes("<oddFooter>&amp;Lصفحه &amp;P از &amp;N&amp;Rوا
  assert.equal([...xml.matchAll(/r="H\d+" s="3"><v>1\.5<\/v>/g)].length,1);
  assert.match(xml,/ادامه ردیف 6/);assert.match(xml,/007/);
 }
+
+// A forced RTL order visually reverses time ranges in printed spreadsheets.
+// Check each cell's resolved style, including alternating student day bands.
+if(!http){
+ const schedule=structuredClone(sample.student),office=structuredClone(sample.education);
+ for(const snapshot of [schedule,office]){
+  const session=snapshot.offerings[0].sessions[0];
+  session.teachingMinutes=100;
+  session.teachingSegments=[{startMinute:480,endMinute:530,kind:"theory"},{startMinute:550,endMinute:600,kind:"theory"}];
+ }
+ schedule.offerings[0].sessions.push({...schedule.offerings[0].sessions[0],day:1,id:"tomorrow"});
+ office.offerings[0].details={examDate:"1405/01/01",examTime:"09:30"};
+ const check=(files,times,labels)=>{
+  const parts=files.workbookParts(),sheet=parts.get("xl/worksheets/sheet2.xml");
+  const styles=parts.get("xl/styles.xml").match(/<cellXfs count="(\d+)">(.+?)<\/cellXfs>/);
+  const formats=styles[2].match(/<xf .*?<\/xf>/g);
+  assert.equal(formats.length,Number(styles[1]));
+  const style=ref=>formats[Number(sheet.match(new RegExp('<c r="'+ref+'" s="(\\d+)"'))[1])];
+  for(const ref of times)assert.match(style(ref),/readingOrder="1"/,ref);
+  for(const ref of labels)assert.match(style(ref),/readingOrder="2"/,ref);
+  assert.match(sheet,/rightToLeft="1"/);
+  return {sheet,style};
+ };
+ const educationPrint=check(bridge.educationFiles(office),["L8","M8","O8"],["B8","N8","O6"]);
+ assert.ok(educationPrint.sheet.includes("تدریس:\n08:00–08:50\n09:10–10:00"));
+ assert.match(educationPrint.sheet,/<row r="7" ht="44"/);
+ assert.ok(educationPrint.sheet.includes("08:00 – 10:00")&&educationPrint.sheet.includes("1405/01/01"));
+ const studentPrint=check(bridge.studentFiles(schedule),["F6","G6","K6","F7","G7","K7"],["B6","B7","K5"]);
+ assert.ok(studentPrint.sheet.includes("08:00–08:50 / 09:10–10:00"));
+ assert.match(studentPrint.style("K6"),/fillId="3"/);
+ assert.match(studentPrint.style("K7"),/fillId="0"/);
+}
+console.log("Scoped export bridge checks passed ("+(http?"actual synthetic HTTP projection":"fixture")+")");

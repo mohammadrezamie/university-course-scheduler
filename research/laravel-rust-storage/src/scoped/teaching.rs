@@ -243,11 +243,11 @@ pub(super) async fn preview_edit_session(request:Request)->laravel::Result<Respo
  Ok(reply(v))
 }
 async fn save_session(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate,edit:Option<(&str,i64)>,preview:bool)->laravel::Result<Value>{
- save_session_inner(tx,token,input,edit,preview,None).await
+ save_session_inner(tx,token,input,edit,preview,None,None).await
 }
 // A batch temporarily removes only its selected active rows from occupancy
 // inside the same transaction. The original snapshots remain the audit source.
-async fn save_session_inner(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate,edit:Option<(&str,i64)>,preview:bool,staged_prior:Option<Value>)->laravel::Result<Value>{
+pub(super) async fn save_session_inner(tx:&mut db::Transaction<'_>,token:&str,input:&SessionCreate,edit:Option<(&str,i64)>,preview:bool,staged_prior:Option<Value>,restoration:Option<Value>)->laravel::Result<Value>{
  let staged=staged_prior.is_some();
  laravel::abort_unless(!staged||(edit.is_some()&&!preview),409)?;
  let files=revisions(&input.files)?;
@@ -324,7 +324,9 @@ async fn save_session_inner(tx:&mut db::Transaction<'_>,token:&str,input:&Sessio
   bump_files(tx,&input.space,&input.term,&files).await?;
   let mut session=json!({"id":id,"context":input.context,"offering":input.offering,"component":input.component,"instructorFile":input.instructor_file,"instructor":input.instructor,"room":input.room,"day":input.day,"startMinute":input.start_minute,"endMinute":input.end_minute,"occupiedMinutes":input.end_minute-input.start_minute,"capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),"eligibilityAvailabilityChecked":rules_checked,"occupiedLimitKnown":limit_known,"officialWorkloadChecked":false,"state":"draft","revision":session_revision,"locked":false,"publicationAllowed":false,"resourceBooking":false});
   session["policyTiming"]=policy_evidence.map(|(_,_,_,body)|body).unwrap_or(Value::Null);
-  event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,operation,&id,json!({"files":before,"session":prior}),json!({"files":after,"session":session,"teachingChoiceReview":choice_after})).await?;
+  let mut audit=json!({"files":after,"session":session,"teachingChoiceReview":choice_after});
+  if let Some(source)=restoration{audit["restoration"]=source;}
+  event(tx,Some(&input.space),Some(&input.term),next,&actor,&role,operation,&id,json!({"files":before,"session":prior}),audit).await?;
   Ok(json!({"revision":next,"termRevision":tr,"files":after,"session":session}))
 
 }
@@ -382,7 +384,7 @@ async fn repair_batch(request:Request,preview:bool)->laravel::Result<Response>{
    laravel::abort_unless(affected.iter().all(|f|pins.contains_key(f)),422)?;
    let files=affected.iter().map(|f|FileRevision{file:f.clone(),expected_file_revision:pins[f]}).collect();
    let session=SessionCreate{space:input.space.clone(),term:input.term.clone(),context:input.context.clone(),expected_revision:next,expected_term_revision:tr,files,offering,component,instructor_file:c.instructor_file.clone(),instructor:c.instructor.clone(),room:c.room.clone(),day:c.day,start_minute:c.start_minute,end_minute:c.end_minute};
-   let result=save_session_inner(tx,&token,&session,Some((&c.id,c.expected_session_revision)),false,Some(old)).await?;
+   let result=save_session_inner(tx,&token,&session,Some((&c.id,c.expected_session_revision)),false,Some(old),None).await?;
    next=result["revision"].as_i64().expect("revision");
    for f in affected{*pins.get_mut(&f).expect("pin")+=1;}
    results.push(result["session"].clone());
@@ -601,6 +603,16 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  post!(&manager,"/scoped/v1/teaching/commitments/save",commitment).assert_status(409);
  let final_rev=final_rev+1;
  let audit_before=db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?;
+ // The two authorized editors must derive the same live diagnostics after rule drift.
+ let read_promises=json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"instructorFile":f1,"instructor":teachers[0]});
+ db.query("UPDATE scoped_teacher_rules SET availability=?,max_occupied_minutes=? WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind("[[0,600,720]]").bind(60_i64).bind(&a).bind(&t).bind(cid).bind(f1).bind(&teachers[0]).update().await?;
+ for path in ["/scoped/v1/teaching/choices/read","/scoped/v1/teaching/commitments/read"]{
+  post!(&other_token,path,read_promises.clone()).assert_status(404);
+  let response=post!(&manager,path,read_promises.clone());response.assert_ok();
+  assert_eq!(response.json()["warnings"],json!(["commitment-outside-availability","fixed-commitments-exceed-time-cap"]));
+ }
+ db.query("UPDATE scoped_teacher_rules SET availability=?,max_occupied_minutes=? WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind("[[0,480,540],[0,540,720]]").bind(150_i64).bind(&a).bind(&t).bind(cid).bind(f1).bind(&teachers[0]).update().await?;
+ post!(&manager,"/scoped/v1/teaching/commitments/read",read_promises).assert_ok().assert_json(json!({"warnings":[]}));
  let repair=json!({"id":sid,"expectedSessionRevision":1,"session":session(final_rev,cid,&one,f1,&teachers[0],room1,630,720,vec![fr(f1,11),fr(f2,10)])});
  post!(&manager,"/scoped/v1/teaching/session/edit-preview",repair.clone()).assert_ok().assert_json(json!({"commitmentImpact":{"worsens":true,"improves":false,"before":[{"assignedGroups":1,"matchedFixedGroups":1}],"after":[{"assignedGroups":1,"matchedFixedGroups":0}]}}));
  post!(&other_token,"/scoped/v1/teaching/session/edit-preview",repair).assert_status(404);

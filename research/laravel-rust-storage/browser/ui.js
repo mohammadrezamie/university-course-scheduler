@@ -17,6 +17,31 @@
  const setEnabled=(id,yes)=>{for(const e of form(id))e.disabled=!yes;};
  const sessionChoice=()=>c.state().details?.sessions.find(x=>x.id===form("edit-session").id.value);
  function sessionButtons(){const x=sessionChoice(),s=c.state(),ok=x&&x.state==="draft"&&!s.file.archived&&!s.term.archived&&s.details?.context&&s.details.offerings.some(o=>o.id===x.offering&&o.state==="draft");$("session-edit").disabled=!ok||x.locked;$("session-lock").disabled=!ok||x.locked;$("session-unlock").disabled=!ok||!x.locked;$("session-cancel").disabled=!ok||x.locked;}
+ function showPortfolioWarnings(host,warnings){
+  if(!warnings?.length)return;
+  const labels={
+   "eligible-courses-below-minimum":"تعداد درس‌های مجاز کمتر از حداقل سبد است",
+   "eligible-courses-below-quota":"درس‌های مجاز برای این شرط کافی نیستند",
+   "quota-exceeds-global-maximum":"حداقل این شرط از سقف سبد بیشتر است",
+   "quota-conflict":"حداقل یک شرط از سقف شرط دیگر بیشتر است",
+   "disjoint-quotas-exceed-course-maximum":"شرط‌های بدون درس مشترک از سقف تعداد درس عبور می‌کنند",
+   "commitments-exceed-course-maximum":"تعداد درس‌های تعهدشده از سقف سبد بیشتر است",
+   "commitments-exceed-group-maximum":"تعداد گروه‌های تعهدشده از سقف سبد بیشتر است",
+   "commitments-exceed-quota":"تعهدهای قطعی از سقف این شرط بیشترند",
+   "commitments-disjoint-from-quota":"درس‌های تعهدشده خارج از این شرط، ظرفیت کافی برای حداقل آن باقی نمی‌گذارند",
+   "commitment-ineligible":"یک درس تعهدشده دیگر برای استاد مجاز نیست",
+   "commitment-outside-availability":"زمان تعهد قطعی خارج از ساعات حضور استاد است",
+   "fixed-commitments-exceed-time-cap":"مدت تعهدهای قطعی از سقف زمانی استاد بیشتر است"
+  };
+  const list=document.createElement("ul");list.setAttribute("role","alert");
+  for(const warning of warnings){
+   const [key,...names]=warning.split(":"),item=document.createElement("li");
+   item.textContent=Object.hasOwn(labels,key)?labels[key]:"شرایط سبد نیازمند بازبینی است";
+   if(names.length){const title=document.createElement("bdi");title.textContent=names.join(":");item.append(" — ",title);}
+   list.append(item);
+  }
+  host.append(list);
+ }
  function showProposal(){
   const s=c.state(),p=s.preview?.proposals.find(x=>x.proposal===$("proposals").value),host=$("proposal-detail"),diag=$("proposal-technical");
   clearView(host);diag.textContent="";$("proposal-technical-box").hidden=!s.preview;if(!s.preview)$("proposal-technical-box").open=false;
@@ -37,7 +62,7 @@
   }
   if(s.preview)diag.textContent=JSON.stringify({selectedRank:p?.rank??null,selectedUnassigned:p?.unassignedTargets??null,bestProposalOutcomes:s.preview.bestProposalOutcomes,targets:s.preview.targets},null,2);
   if(p){
-   const rows=p.assignments.map(a=>[[...s.details.offerings,...s.batchPicks].find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / ")||"گروه انتخاب‌شده",s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name||("استاد پرونده "+a.assignment.instructorFile.slice(0,8)+" · "+a.assignment.instructor.slice(0,8)),s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name||"اتاق نامشخص",days[a.assignment.slot.day]||"روز نامشخص",clock(a.assignment.slot.startMinute)+" – "+clock(a.assignment.slot.endMinute)]);
+   const rows=p.assignments.map(a=>[[...s.details.offerings,...s.batchPicks].find(o=>o.id===a.template)?.courses.map(x=>x.name).join(" / ")||"گروه انتخاب‌شده",s.details.instructors.find(x=>x.id===a.assignment.instructor)?.name||("استاد پرونده "+a.assignment.instructorFile.slice(0,8)+" · "+a.assignment.instructor.slice(0,8)),(s.details.context.rooms.find(x=>x.id===a.assignment.room)?.name||"اتاق نامشخص")+(a.assignment.sizing?" · ظرفیت گروه "+a.assignment.sizing.seats+" از "+a.assignment.sizing.roomCapacity:""),days[a.assignment.slot.day]||"روز نامشخص",clock(a.assignment.slot.startMinute)+" – "+clock(a.assignment.slot.endMinute)]);
    const model={rows,unassigned:review.unassigned,qualityStatus:review.qualityStatus,quality:review.quality};
    if(window.VahedchiTypedViews)window.VahedchiTypedViews.proposal(host,model);else{
     const summary=document.createElement("p");summary.textContent="جلسات پیشنهادی: "+rows.length.toLocaleString("fa-IR")+" · اهداف بدون تخصیص: "+(model.unassigned===null?"نامشخص":model.unassigned.toLocaleString("fa-IR"));host.append(summary);
@@ -49,6 +74,8 @@
   const bestNote=$("plan-best-outcomes");bestNote.textContent="";bestNote.hidden=!s.preview;
   if(s.preview){const note=bestNote;
    note.textContent="نتیجه بهترین پیشنهاد: "+(review.reasons===null?"جزئیات اهداف نامشخص است.":review.reasons.length?review.reasons.map(x=>x.label+" ("+x.count.toLocaleString("fa-IR")+")").join(" · "):"همه اهداف درخواست تخصیص یافته‌اند.");
+   if(Number.isSafeInteger(p?.unservedStudents))note.textContent="پیشنهاد انتخابی در جست‌وجوی محدود · گروه جدید "+p.assignments.length+" · صندلی جدید "+p.studentCoverage+" · دانشجوی بدون ظرفیت "+p.unservedStudents;
+   if(!s.preview.proposals.length&&s.preview.targets?.[0]?.headcountBudgets?.[0]?.seatsPerClone===null)note.textContent="تقاضای باقی‌مانده "+s.preview.targets[0].headcountBudgets[0].remainingStudents+" نفر است. رده و ظرفیت اتاق‌ها، زمان‌ها و شرایط استاد را بررسی کنید.";
    if(!s.preview.proposals.length)note.textContent="پیشنهاد قابل ثبت وجود ندارد. "+note.textContent;
   }
   $("apply-plan").disabled=!p||!p.assignments.length||s.file.archived||s.term.archived;
@@ -325,6 +352,8 @@
   const choiceReady=!!choiceEd&&choiceEd.instructor===choiceForm.instructor.value&&ok&&!!d.context&&d.context.files.every(x=>!x.archived);
   for(const x of Array.from(choiceForm))if(x!==choiceForm.instructor&&x!==$("choice-read"))x.disabled=!choiceReady;
   if(!choiceReady){$("choice-rows").replaceChildren();choiceForm.confirm.checked=false;}
+  $("choice-status").replaceChildren();
+  if(choiceReady)showPortfolioWarnings($("choice-status"),choiceEd.warnings);
   const choiceReport=$("choice-current");choiceReport.replaceChildren();
   for(const item of d?.teachingChoiceReview||[]){const line=document.createElement("p");line.textContent=(d.instructors.find(x=>x.id===item.instructor)?.name||item.instructor)+" — "+item.assignedCourses+" درس، "+item.assignedGroups+" گروه؛ کمبود "+item.deficit+"، اضافه "+item.excess+(item.advisoryPenalty?"؛ فاصله از ترجیحات "+item.advisoryPenalty:"");if(!item.satisfied)line.setAttribute("role","alert");choiceReport.append(line);for(const q of item.quotas||[]){const p=document.createElement("p");p.textContent=q.label+": "+q.assigned+"؛ کمبود "+q.deficit+"، اضافه "+q.excess+(q.advisory?" (ترجیحی)":" (الزامی)");choiceReport.append(p);}}
   const cf=form("commitment-form"),ce=s.commitmentEditor;
@@ -336,6 +365,7 @@
   $("commitment-save").disabled=!selectedCommitment;
   $("commitment-release").disabled=!selectedCommitment||!ce?.items.some(x=>JSON.stringify([x.courseFile,x.course])===cf.course.value&&x.active);
   const report=$("commitment-current");report.replaceChildren();
+  if(loadedCommitment)showPortfolioWarnings(report,ce.warnings);
   if(Array.isArray(d?.commitmentReview)){const note=document.createElement("p");const violations=d.commitmentReview.filter(x=>!x.satisfied);note.textContent=violations.length?"تعهدات نیازمند اصلاح: "+violations.length:"تمام تعهدات ثبت‌شده در برنامه فعلی تأمین شده‌اند.";if(violations.length)note.setAttribute("role","alert");report.append(note);for(const item of d.commitmentReview){const line=document.createElement("p"),teacher=d.instructors.find(x=>x.id===item.instructor)?.name||item.instructor,course=d.courses.find(x=>x.id===item.course)?.name||item.course;line.textContent=teacher+" — "+course+": "+item.assignedGroups+" از "+item.requiredGroups+" گروه؛ کمبود "+item.remainingGroups+"، اضافه "+item.excessGroups+"؛ زمان قطعی "+item.matchedFixedGroups+" از "+item.requiredFixedGroups;report.append(line);}}
   if(d?.scheduleReview){const review=d.scheduleReview,head=document.createElement("h4");head.textContent="بازبینی خودکار برنامه";report.append(head);
    const labels={"appointment-unresolved":"نوع همکاری نامشخص؛ ابتدا اصلاح شود","teacher-rules-unknown":"شرایط استاد ثبت نشده","teacher-ineligible":"استاد مجاز به تدریس نیست","teacher-unavailable":"خارج از زمان حضور استاد","occupied-limit-unknown":"سقف زمانی نامشخص","occupied-limit-exceeded":"تجاوز از سقف زمانی","teacher-overlap":"تداخل استاد","room-overlap":"تداخل اتاق","offering-overlap":"تداخل جلسات گروه","credit-cap-unknown":"سقف واحد نامشخص","credit-cap-exceeded":"تجاوز از سقف واحد","direct-quality-unknown":"ارزیابی مستقیم نامشخص","direct-quality-below-threshold":"ارزیابی کمتر از حداقل","duplicate-component":"جزء تکراری","hard-cohort-overlap":"تداخل قطعی ورودی","policy-evidence-stale":"شواهد الگو نیازمند بازبینی"};
@@ -815,16 +845,17 @@
   field("kind","ساختار درس",s.kind,[["","همه"],["theory","نظری"],["practical","عملی"],["mixed","نظری–عملی"]]);field("category","دسته رسمی",s.category,[["","همه"],...choiceCategories]);field("members","درس‌های مشخص (اختیاری)",(s.members||[]).map(x=>JSON.stringify(x)),ed.courses.map(x=>[JSON.stringify([x.file,x.course]),x.name+(x.eligible?"":" (دیگر مجاز نیست)")]),true);
   field("unit","نوع شمارش",q.unit||"courses",[["courses","عنوان درس"],["groups","گروه"]]);field("min","حداقل",q.min);field("max","حداکثر",q.max);field("advisory","نوع شرط",q.advisory?"yes":"no",[["no","الزامی"],["yes","ترجیحی"]]);const remove=document.createElement("button");remove.type="button";remove.textContent="حذف شرط";remove.onclick=()=>{row.remove();form("choice-form").confirm.checked=false;};row.append(remove);$("choice-rows").append(row);
  }
- $("choice-read").onclick=()=>act(async()=>{const f=form("choice-form"),ed=await c.readChoices(f.instructor.value);for(const k of choiceFields)f[k].value=ed.limits[k]??"";for(const k of ["advisoryCourses","advisoryGroups"])f[k].checked=ed.limits[k]===true;$("choice-rows").replaceChildren();for(const q of ed.limits.quotas)addChoiceRow(q);f.confirm.checked=false;}, "سبد استاد خوانده شد");
- form("choice-form").instructor.onchange=()=>{const f=form("choice-form");for(const k of choiceFields)f[k].value="";for(const k of ["advisoryCourses","advisoryGroups"])f[k].checked=false;$("choice-rows").replaceChildren();f.confirm.checked=false;render();};
+ async function loadChoiceForm(){const f=form("choice-form"),ed=await c.readChoices(f.instructor.value);for(const k of choiceFields)f[k].value=ed.limits[k]??"";for(const k of ["advisoryCourses","advisoryGroups"])f[k].checked=ed.limits[k]===true;$("choice-rows").replaceChildren();for(const q of ed.limits.quotas)addChoiceRow(q);f.confirm.checked=false;}
+ $("choice-read").onclick=()=>act(loadChoiceForm,"سبد استاد خوانده شد");
+ form("choice-form").instructor.onchange=()=>{c.discardPortfolio();const f=form("choice-form");for(const k of choiceFields)f[k].value="";for(const k of ["advisoryCourses","advisoryGroups"])f[k].checked=false;$("choice-rows").replaceChildren();f.confirm.checked=false;render();};
  $("choice-add").onclick=()=>{addChoiceRow();form("choice-form").confirm.checked=false;};
  submit("choice-form",(v,f)=>act(async()=>{if(!f.confirm.checked)throw Error("Confirm choice changes");const number=x=>String(x??"").trim()===""?null:bound(String(x),100),credit=x=>String(x??"").trim()===""?null:credits100(x);
   const quotas=Array.from($("choice-rows").children,row=>{const get=k=>row.querySelector('[data-choice="'+k+'"]'),val=k=>get(k).value;return {label:val("label").trim(),selector:{total100:credit(val("total100")),theory100:credit(val("theory100")),practical100:credit(val("practical100")),kind:val("kind")||null,category:val("category")||null,members:Array.from(get("members").selectedOptions,o=>JSON.parse(o.value))},unit:val("unit"),min:number(val("min")),max:number(val("max")),advisory:val("advisory")==="yes"};});
-  const limits={...Object.fromEntries(choiceFields.map(k=>[k,number(v[k])])),advisoryCourses:!!f.elements.advisoryCourses.checked&&[v.minCourses,v.maxCourses].some(x=>number(x)!==null),advisoryGroups:!!f.elements.advisoryGroups.checked&&[v.minGroups,v.maxGroups].some(x=>number(x)!==null),quotas};const warnings=await c.saveChoices(v.instructor,limits);$("choice-status").textContent=warnings.length?"شرایط ذخیره شدند؛ "+warnings.length+" ناسازگاری احتمالی نیازمند بررسی است.":"سبد ذخیره شد.";
- },"سبد تدریس ثبت شد",true));
+  const limits={...Object.fromEntries(choiceFields.map(k=>[k,number(v[k])])),advisoryCourses:!!f.elements.advisoryCourses.checked&&[v.minCourses,v.maxCourses].some(x=>number(x)!==null),advisoryGroups:!!f.elements.advisoryGroups.checked&&[v.minGroups,v.maxGroups].some(x=>number(x)!==null),quotas};await c.saveChoices(v.instructor,limits);
+ },"سبد تدریس ثبت شد",loadChoiceForm));
  const showCommitment=()=>{const f=form("commitment-form"),ed=c.state().commitmentEditor,old=ed?.items.find(x=>JSON.stringify([x.courseFile,x.course])===f.course.value);f.count.value=old?.active?old.groupCount:1;f.fixed.value=(old?.fixedSlots||[]).map(x=>x.group+" "+x.day+" "+clock(x.startMinute)+" "+clock(x.endMinute)).join("\n");f.confirm.checked=false;$("commitment-release").disabled=!old?.active;};
  $("commitment-read").onclick=()=>act(async()=>{const f=form("commitment-form");await c.readCommitments(f.instructor.value);render();if(f.course.options.length>1)f.course.selectedIndex=1;showCommitment();},"تعهدات استاد خوانده شد");
- form("commitment-form").instructor.onchange=()=>{const f=form("commitment-form");f.course.replaceChildren(new Option("ابتدا تعهدات استاد را بخوانید",""));showCommitment();render();};
+ form("commitment-form").instructor.onchange=()=>{c.discardPortfolio();const f=form("commitment-form");f.course.replaceChildren(new Option("ابتدا تعهدات استاد را بخوانید",""));showCommitment();render();};
  form("commitment-form").course.onchange=()=>{showCommitment();render();};
  submit("commitment-form",(v,f)=>act(()=>{const [file,course]=JSON.parse(v.course),count=bound(v.count,100);if(!count||!f.elements.confirm.checked)throw Error("Confirm positive exact count");const lines=String(v.fixed||"").replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).trim().split(/\r?\n/).filter(x=>x.trim());const fixed=lines.map(line=>{const m=/^(\d+)\s+([0-6])\s+(\d{1,2}:\d{2})\s+(\d{1,2}:\d{2})$/.exec(line.trim());if(!m)throw Error("Invalid fixed slot");return {group:Number(m[1]),day:Number(m[2]),startMinute:minute(m[3]),endMinute:minute(m[4])};});return c.saveCommitment(v.instructor,file,course,count,fixed);},"تعهد قطعی ثبت شد",true));
  $("commitment-release").onclick=()=>act(()=>{const f=form("commitment-form");if(!f.confirm.checked)throw Error("Confirm explicit release");const [file,course]=JSON.parse(f.course.value);return c.saveCommitment(f.instructor.value,file,course,0,[]);},"تعهد آزاد شد",true);
@@ -891,11 +922,12 @@
  };
  submit("manual-session",v=>act(()=>c.createSession(c.state().selectedOffering.id,v.component,v.instructor,v.room,v.day,v.start,v.end),"جلسه ثبت شد",true));
  const selectedSlots=()=>[...$("planning-slots").selectedOptions].map(x=>Number(x.value));
- submit("auto-plan",v=>act(()=>c.previewPlan(c.state().selectedOffering.id,v.autoDemand==="yes"?12:nullableInt(v.newGroups),selectedSlots(),v.autoDemand==="yes"),"پیشنهاد آماده است"));
+ submit("auto-plan",v=>act(()=>c.previewPlan(c.state().selectedOffering.id,v.autoDemand==="yes"||v.fitRooms==="yes"?12:nullableInt(v.newGroups),selectedSlots(),v.autoDemand==="yes"||v.fitRooms==="yes",v.fitRooms==="yes"),"پیشنهاد آماده است"));
  submit("batch-plan",(v,f)=>act(()=>c.previewBatch([...f.elements.targets.selectedOptions].map(x=>({offering:x.value,newGroups:nullableInt(v.newGroups)})),selectedSlots()),"پیشنهاد آماده است"));
  const invalidatePlan=()=>{if(!running){c.clearPreview();$("proposals").replaceChildren(new Option("انتخاب کنید",""));$("plan-diagnostics").textContent="";showProposal();}};
  $("planning-slots").onchange=()=>{invalidatePlan();resetOptions();};
- form("auto-plan").newGroups.oninput=invalidatePlan;form("auto-plan").autoDemand.onchange=invalidatePlan;form("batch-plan").newGroups.oninput=invalidatePlan;form("batch-plan").targets.onchange=invalidatePlan;
+ form("auto-plan").newGroups.oninput=invalidatePlan;for(const [id,other] of [["autoDemand","fitRooms"],["fitRooms","autoDemand"]])form("auto-plan")[id].onchange=()=>{if(form("auto-plan")[id].checked)form("auto-plan")[other].checked=false;invalidatePlan();};
+ form("batch-plan").newGroups.oninput=invalidatePlan;form("batch-plan").targets.onchange=invalidatePlan;
  $("proposals").onchange=showProposal;$("apply-plan").onclick=()=>act(()=>c.applyPlan($("proposals").value),"پیشنهاد ثبت شد",true);
  form("edit-session").id.onchange=()=>{const x=sessionChoice(),e=form("edit-session");if(x){
   opts(e.instructor,c.state().details.instructors);
@@ -972,8 +1004,46 @@
  const registrationKey=s=>s.session&&!s.stale&&s.globalRole==="member"&&s.workspace&&s.term&&s.file?JSON.stringify([s.workspace.id,s.workspace.revision,s.term.id,s.term.revision,s.file.id,s.file.revision]):null;
  const registrationDirty=()=>!!regPlan&&JSON.stringify(regDraft)!==JSON.stringify(regPlan.rounds);
  const registrationWritable=s=>!!registrationKey(s)&&!s.term.archived&&!s.file.archived;
+ const restorePanel=document.createElement("fieldset"),restoreTitle=document.createElement("legend"),restoreSelect=document.createElement("select"),restorePreview=document.createElement("button"),restoreApply=document.createElement("button"),restoreText=document.createElement("p");
+ restoreTitle.textContent="بازگردانی زمان جلسه در اصلاحیه";
+ restoreSelect.id="restore-session";restoreSelect.setAttribute("aria-label","انتخاب جلسه برای بازگردانی زمان");
+ restorePreview.id="restore-preview";restorePreview.type="button";restorePreview.textContent="بررسی زمان قبلی";
+ restoreApply.id="restore-apply";restoreApply.type="button";restoreApply.textContent="ثبت زمان قبلی در پیش‌نویس";
+ restoreText.id="restore-summary";restoreText.setAttribute("role","status");
+ restorePanel.hidden=true;restorePanel.append(restoreTitle,restoreSelect,restorePreview,restoreText,restoreApply);
+ $("registration-snapshot-status").after(restorePanel);
+ let restoreReview=null,restoreSnapshot=null;
+ const timeLabel=x=>days[x.day]+" "+clock(x.startMinute)+" تا "+clock(x.endMinute);
+ function renderRestore(s){
+  const active=regPlan?.activeRound,b=regSnapshot?.snapshot;
+  const eligible=registrationWritable(s)&&!registrationDirty()&&active?.state==="draft"&&active.correction&&b?.audience==="education"&&regSnapshot.finalization?.seq===active.finalizedSeq;
+  const selected=restoreSnapshot===regSnapshot?restoreSelect.value:"";
+  restoreSnapshot=eligible?regSnapshot:null;
+  const options=[];
+  if(eligible)for(const o of b.offerings)for(const old of o.sessions){
+   const x=s.details?.sessions.find(x=>x.id===old.id);
+   if(x?.state!=="draft"||x.locked||!x.component||x.component!==old.component||x.offering!==o.id||timeLabel(x)===timeLabel(old)||!s.details.offerings.some(g=>g.id===o.id))continue;
+   const courses=old.courses.map(p=>o.participants.find(y=>y.file===p.file&&y.course===p.course)?.name??"درس");
+   options.push({id:x.id,name:courses.join(" / ")+" · "+(o.groupNumber??"")+" · "+timeLabel(x)+" ← "+timeLabel(old)});
+  }
+  values(restoreSelect,options,"انتخاب جلسه",selected);
+  restorePanel.hidden=!eligible;
+  if(!eligible||!restoreSelect.value||restoreSelect.value!==restoreReview?.before.id)restoreReview=null;
+  restoreSelect.disabled=!options.length;
+  restorePreview.disabled=!restoreSelect.value;
+  restoreApply.disabled=!restoreReview;
+  restoreText.textContent=restoreReview?"زمان فعلی "+timeLabel(restoreReview.before)+"، زمان نسخه "+restoreReview.source.seq+" "+timeLabel(restoreReview.after)+"؛ استاد و کلاس فعلی حفظ می‌شوند.":options.length?"فقط زمان جلسه تغییر می‌کند. نسخه نهایی محفوظ می‌ماند.":"در صفحه فعلی جلسات و گروه‌ها، جلسه جابه‌جاشده و قابل ویرایش پیدا نشد.";
+ }
+ restoreSelect.onchange=()=>{restoreReview=null;renderRestore(c.state());};
+ restorePreview.onclick=()=>act(async()=>{restoreReview=null;restoreReview=await c.registrationTimePreview(regSnapshot,restoreSelect.value);},"زمان قبلی بررسی شد");
+ restoreApply.onclick=()=>{
+  if(restoreReview&&confirm(restoreText.textContent+" تغییر در پیش‌نویس ثبت شود؟"))act(async()=>{
+   restoreReview=null;await c.registrationTimeConfirm(regSnapshot.manifest.seq,restoreSelect.value);
+  },"زمان جلسه در اصلاحیه ثبت شد",loadRegistration);
+ };
  function clearRegistration(){regFinalReview=null;$("registration-finalize-status").textContent="";regPlan=null;regDraft=[];regReview=null;regHistory=null;regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";$("registration-rounds").replaceChildren();$("registration-history-choice").replaceChildren(new Option("انتخاب کنید",""));$("registration-preview").textContent="";$("registration-snapshot-status").textContent="";clearView($("registration-snapshot-rows"));}
  function registrationButtons(s){
+  renderRestore(s);
   const writable=registrationWritable(s),loaded=!!regPlan,dirty=registrationDirty(),index=regPlan?.latest?.roundIndex??-1,valid=regDraft.length>0&&regDraft.every((r,i)=>r.label.trim()&&(!i||phases.findIndex(x=>x[0]===regDraft[i-1].phase)<=phases.findIndex(x=>x[0]===r.phase)));
   $("registration-add").disabled=!writable||!loaded||regDraft.length>=1000;
   $("registration-save").disabled=!writable||!dirty||!valid;
