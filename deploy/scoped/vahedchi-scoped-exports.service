@@ -1,0 +1,31 @@
+[Unit]
+Description=Vahedchi scoped synthetic report renderer
+Requires=vahedchi-scoped-rehearsal.service
+After=vahedchi-scoped-rehearsal.service
+StartLimitIntervalSec=120
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=vahedchi-scoped-exports
+Group=vahedchi-scoped-exports
+SupplementaryGroups=vahedchi-scoped-runtime
+EnvironmentFile=/etc/vahedchi-scoped-rehearsal/runtime.env
+UnsetEnvironment=NODE_OPTIONS NODE_PATH
+ExecStart=/opt/vahedchi-scoped-rehearsal/renderer/node/bin/node /opt/vahedchi-scoped-rehearsal/current/vahedchi-scoped-candidate/deploy/scoped/export-rehearsal.cjs
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/var/lib/vahedchi-scoped-rehearsal
+InaccessiblePaths=-/var/lib/vahedchi-scoped-keys -/var/lib/vahedchi-scoped-archives -/mnt/vahedchi-scoped-rehearsal
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryHigh=512M
+MemoryMax=768M
+CPUQuota=75%
+TasksMax=128

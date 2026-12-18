@@ -1,0 +1,300 @@
+name: Scoped optimized binary qualification (synthetic only)
+on:
+  push:
+    branches:
+      - main
+      - validation/v1-live-profile
+  pull_request:
+    paths:
+      - '.github/workflows/scoped-optimized-qualification.yml'
+      - 'research/laravel-rust-storage/**'
+      - 'src/scoped-*.js'
+      - 'src/scoped-*.cjs'
+      - 'src/education-report.js'
+      - 'src/export-files.js'
+      - 'scripts/scoped_release.py'
+      - 'scripts/scoped_candidate_preflight.py'
+      - 'tests/scoped-release-reproduction.py'
+      - 'tests/test_scoped_release.py'
+      - 'scripts/compare_scoped_rebuilds.py'
+      - 'scripts/scoped_elf_inventory.py'
+      - 'tests/test_scoped_elf_inventory.py'
+      - 'tests/test_compare_scoped_rebuilds.py'
+      - 'scripts/scoped_notices.py'
+      - 'scripts/scoped_notice_review_queue.py'
+      - 'tests/test_scoped_notice_review_queue.py'
+      - 'scripts/scoped_notice_review_queue.py'
+      - 'tests/test_scoped_notice_review_queue.py'
+      - 'tests/test_scoped_notices.py'
+      - 'docs/third-party-notice-candidates/**'
+      - 'scripts/rust-license-inventory.cjs'
+      - 'deploy/scoped/**'
+      - 'contracts/release-review/**'
+      - 'contracts/faculty-quality/**'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: scoped-optimized-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  optimized:
+    name: optimized (${{ matrix.replica }})
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [a, b]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CARGO_BUILD_JOBS: '2'
+      VAHEDCHI_TEST_EXPORT_BRIDGE: '1'
+      VAHEDCHI_TEST_REPORT_RENDER: '1'
+      VAHEDCHI_TEST_BROWSER_AUTH: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - name: Verify the exact reviewed storage lock
+        working-directory: research/laravel-rust-storage
+        run: |
+          echo '3bd7b169745d4170cc2ac814c392ae44c47278b9331425b10f8778a6bc9c5292  Cargo.lock' | sha256sum --check --strict
+      - name: Build exact typed assets from the pinned lock
+        working-directory: research/laravel-rust-storage/typed-ui
+        run: |
+          node check-lock.cjs
+          node check-lock.test.cjs
+          npm ci --ignore-scripts --no-audit --fund=false
+          npm run check
+          npm run build
+          node capture-build.cjs
+          npm run build
+          sha256sum --check --strict typed-build.sha256
+          test "$(cat typed-commit.txt)" = "$(git rev-parse HEAD)"
+          git diff --exit-code -- package-lock.json
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: npm install --no-save --package-lock=false playwright@1.66.0
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Build and exercise the real optimized executable
+        run: |
+          set -eu
+          umask 077
+          crate=research/laravel-rust-storage
+          binary="$crate/target/release/vahedchi-laravel-storage-research"
+          evidence="$RUNNER_TEMP/optimized-evidence"
+          visual="$RUNNER_TEMP/optimized-visual"
+          mkdir "$evidence" "$visual"
+          {
+            printf 'runner=%s/%s\nimage=%s/%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+            rustc +1.100.1 -vV
+            cargo +1.100.1 --version
+            node --version
+            python3 -c 'import platform,zlib; print(platform.python_version(),zlib.ZLIB_VERSION,zlib.ZLIB_RUNTIME_VERSION)'
+            cc --version
+            ld --version
+          } > "$evidence/build-environment.txt"
+          cargo +1.100.1 build --locked --release --manifest-path "$crate/Cargo.toml"
+          git rev-parse HEAD > "$evidence/tested-commit.txt"
+          sha256sum "$binary" | cut -d ' ' -f1 > "$evidence/binary-sha256.txt"
+          python3 -m unittest discover -s tests -p test_scoped_elf_inventory.py
+          python3 scripts/scoped_elf_inventory.py "$binary" "$evidence/elf-sections.json"
+          VAHEDCHI_TYPED_UI_DIR="$GITHUB_WORKSPACE/$crate/typed-ui/dist" VAHEDCHI_REPORT_ARTIFACTS="$visual" node "$crate/tests/process-smoke.cjs" "$binary"
+          node - "$visual/planner-workload-metrics.json" "$evidence/binary-sha256.txt" <<'NODE'
+          const fs = require("node:fs"), assert = require("node:assert/strict");
+          const m = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const hash = fs.readFileSync(process.argv[3], "utf8").trim();
+          assert.match(hash, /^[a-f0-9]{64}$/);
+          assert.equal(m.build, "release");
+          assert.equal(m.binarySha256, hash);
+          assert.equal(m.syntheticOnly, true);
+          assert.equal(m.files, 205);
+          assert.equal(m.editors, 5);
+          assert.equal(m.fullTerm.totalContexts, 18);
+          assert.equal(m.fullTerm.totalSessions, 210);
+          assert.equal(m.fullTerm.encryptedRestoreVerified, true);
+          assert.equal(m.fullTerm.exactAllReportReadback, true);
+          assert.equal(m.fullTerm.referenceComparison.completeGroups, 204);
+          assert.equal(m.fullTerm.referenceComparison.nodeDeterministicContexts, 17);
+          for (const sample of [m.fullTerm.referenceComparison.node, m.fullTerm.referenceComparison.nodeHttp, m.fullTerm.referenceComparison.rustHttp]) {
+            assert.equal(sample.samples, 17);
+            for (const key of ["p50Ms", "p95Ms", "p99Ms", "cpuMs", "peakRssKiB"]) assert.ok(Number.isFinite(sample[key]) && sample[key] >= 0, key);
+            assert.ok(sample.p50Ms <= sample.p95Ms && sample.p95Ms <= sample.p99Ms);
+          }
+          NODE
+          test "$(sha256sum "$binary" | cut -d ' ' -f1)" = "$(cat "$evidence/binary-sha256.txt")"
+          cp "$visual/planner-workload-metrics.json" "$evidence/"
+          sha256sum "$crate/Cargo.lock" "$crate/typed-ui/package-lock.json" > "$evidence/source-locks.sha256"
+          cp "$crate/typed-ui/typed-build.sha256" "$evidence/"
+          git diff --exit-code
+      - name: Reproduce private non-promotable optimized archive
+        run: |
+          set -eu
+          umask 077
+          crate=research/laravel-rust-storage
+          evidence="$RUNNER_TEMP/optimized-evidence"
+          private="$(mktemp -d "$RUNNER_TEMP/scoped-rehearsal.XXXXXXXX")"
+          trap 'rm -rf -- "$private"' EXIT
+          export TMPDIR="$private"
+          commit="$(cat "$evidence/tested-commit.txt")"
+          bin_sha="$(cat "$evidence/binary-sha256.txt")"
+          test "$commit" = "$(git rev-parse HEAD)"
+          python3 -m unittest discover -s tests -p test_scoped_release.py
+          cargo +1.100.1 metadata --locked --format-version 1 --manifest-path "$crate/Cargo.toml" > "$private/metadata.json"
+          node scripts/rust-license-inventory.cjs < "$private/metadata.json" > "$private/rust-inventory.json"
+          registry="$(python3 - "$private/metadata.json" <<'PY'
+          import json, pathlib, sys
+          packages = json.load(open(sys.argv[1]))["packages"]
+          roots = {str(pathlib.Path(p["manifest_path"]).parent.parent.resolve(strict=True)) for p in packages if p["source"] is not None}
+          if len(roots) != 1:
+              raise SystemExit("Expected one canonical registry root")
+          print(roots.pop())
+          PY
+          )"
+          python3 scripts/scoped_notices.py "$registry" "$private/notices-draft.txt" < "$private/metadata.json"
+          test ! -e "$private/rust-notices.txt"
+          python3 tests/scoped-release-reproduction.py --rehearsal --commit "$commit" --binary-sha256 "$bin_sha" --typed "$GITHUB_WORKSPACE/$crate/typed-ui" --licenses "$private" > "$private/reproduction.sha256"
+          grep -Ex '[0-9a-f]{64}' "$private/reproduction.sha256" > "$evidence/non-promotable-rehearsal.sha256"
+          test "$(wc -l < "$evidence/non-promotable-rehearsal.sha256")" -eq 1
+          printf '%s\n' 'Private draft-notice rehearsal only; two identical archives verified; normal release verification, staging, overwriting and tampering refused. No archive or draft text uploaded. Independent review and separate rebuild remain required.' > "$evidence/rehearsal-result.txt"
+          git diff --exit-code
+
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-optimized-synthetic-evidence-${{ matrix.replica }}-${{ steps.attempt.outputs.value }}
+          path: ${{ runner.temp }}/optimized-evidence/
+          retention-days: 7
+          if-no-files-found: warn
+
+  compare-rebuilds:
+    needs: [optimized, notices]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: scoped-optimized-synthetic-evidence-a-${{ steps.attempt.outputs.value }}
+          path: ${{ runner.temp }}/rebuild-a
+      - uses: actions/download-artifact@v4
+        with:
+          name: scoped-optimized-synthetic-evidence-b-${{ steps.attempt.outputs.value }}
+          path: ${{ runner.temp }}/rebuild-b
+      - name: Compare exact separately rebuilt binary, typed assets and private draft archives
+        run: |
+          set -eu
+          umask 077
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          python3 -m unittest discover -s tests -p test_compare_scoped_rebuilds.py
+          mkdir "$RUNNER_TEMP/rebuild-comparison"
+          python3 scripts/compare_scoped_rebuilds.py --commit "$EXPECTED_COMMIT" "$RUNNER_TEMP/rebuild-a" "$RUNNER_TEMP/rebuild-b" "$RUNNER_TEMP/rebuild-comparison/result.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-separate-rebuild-comparison-${{ steps.attempt.outputs.value }}
+          path: ${{ runner.temp }}/rebuild-comparison/
+          retention-days: 7
+          if-no-files-found: warn
+
+  notices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - name: Verify the exact reviewed storage lock
+        working-directory: research/laravel-rust-storage
+        run: |
+          echo '3bd7b169745d4170cc2ac814c392ae44c47278b9331425b10f8778a6bc9c5292  Cargo.lock' | sha256sum --check --strict
+      - name: Generate sanitized inventory and collect provisional license notices
+        run: |
+          set -eu
+          umask 077
+          evidence="$RUNNER_TEMP/notice-evidence"
+          private="$RUNNER_TEMP/optimized-private"
+          mkdir "$private" "$evidence"
+          git rev-parse HEAD > "$evidence/tested-commit.txt"
+          sha256sum research/laravel-rust-storage/Cargo.lock > "$evidence/source-lock.sha256"
+          cargo +1.100.1 metadata --locked --format-version 1 --manifest-path research/laravel-rust-storage/Cargo.toml > "$private/metadata.json"
+          node scripts/rust-license-inventory.cjs < "$private/metadata.json" > "$evidence/rust-inventory.json"
+          registry="$(python3 - "$private/metadata.json" <<'PY'
+          import json, pathlib, sys
+          packages = json.load(open(sys.argv[1]))["packages"]
+          roots = {str(pathlib.Path(p["manifest_path"]).parent.parent.resolve(strict=True)) for p in packages if p["source"] is not None}
+          if len(roots) != 1:
+              raise SystemExit("Expected one canonical registry root")
+          print(roots.pop())
+          PY
+          )"
+          python3 -m unittest discover -s tests -p test_scoped_notices.py
+          python3 scripts/scoped_notices.py "$registry" "$private/notices-draft.txt" --coverage "$evidence/notice-coverage.json" < "$private/metadata.json"
+          printf '%s\n' 'Bounded notice candidate collection completed. Independent license review still required.' > "$evidence/notice-collection.txt"
+          python3 -m unittest discover -s tests -p test_scoped_notice_review_queue.py
+          python3 - "$evidence" "$private" <<'PY'
+          import sys, zipfile
+          from pathlib import Path
+          evidence, private = map(Path, sys.argv[1:])
+          names = ("notice-collection.txt", "rust-inventory.json", "notice-coverage.json",
+                   "source-lock.sha256", "tested-commit.txt")
+          with zipfile.ZipFile(private / "notice-input.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
+              for name in names:
+                  archive.write(evidence / name, name)
+          PY
+          notice_sha="$(sha256sum "$private/notice-input.zip" | cut -d ' ' -f1)"
+          lock_sha="$(cut -d ' ' -f1 "$evidence/source-lock.sha256")"
+          python3 scripts/scoped_notice_review_queue.py "$private/notice-input.zip" --commit "$(git rev-parse HEAD)" --archive-sha256 "$notice_sha" --lock-sha256 "$lock_sha" > "$evidence/notice-review-queue.json"
+          node - "$evidence/notice-review-queue.json" <<'NODE'
+          const q = require(process.argv[2]);
+          const s = q.summary;
+          if (q.publicationAllowed || !q.independentReviewRequired || s.registryPackages !== 368 ||
+              s.candidateFiles !== 687 || s.uniqueCandidateTexts !== 232 || s.uniqueDeclaredExpressions !== 26)
+            throw Error("Unexpected license review queue summary");
+          console.log(JSON.stringify(s));
+          NODE
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-notice-candidate-evidence-${{ steps.attempt.outputs.value }}
+          path: ${{ runner.temp }}/notice-evidence/
+          retention-days: 7
+          if-no-files-found: warn

@@ -3,7 +3,7 @@ use super::*;
 use std::collections::BTreeSet;
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct Metadata{major:Option<String>,degree:Option<String>,track:Option<String>,cohort:Option<String>,curriculum:Option<String>}
+struct Metadata{major:Option<String>,degree:Option<String>,track:Option<String>,cohort:Option<String>,curriculum:Option<String>,#[serde(default)] teaching_categories:Option<Vec<String>>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Alias{title:String,curriculum:String,entry_from:Option<String>,entry_through:Option<String>,state:String,evidence:Option<String>}
@@ -78,15 +78,23 @@ pub(crate) async fn detail(request:Request)->laravel::Result<Response>{
 pub(crate) async fn change_course(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:CourseChange=request.parse()?;let s=&input.stamp;
  let code=crate::catalog_text::text(&input.code,false)?;let name=crate::catalog_text::text(&input.name,true)?;
- let (t,p)=(input.theory100,input.practical100);let meta=metadata(&input.metadata)?;let a=aliases(&input.aliases)?;
+ let (t,p)=(input.theory100,input.practical100);let mut meta=metadata(&input.metadata)?;let a=aliases(&input.aliases)?;
  laravel::abort_unless((0..=1000000).contains(&t)&&(0..=1000000).contains(&p)&&t+p>0,422)?;
  let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
   let (actor,role,rev,fr,_)=context(tx,&token,s,true).await?;
-  let before=course(tx,s,&input.id).await?;let rr=before["recordRevision"].as_i64().expect("record revision");
+  let before=course(tx,s,&input.id).await?;
+  if let Some(cats)=&input.metadata.teaching_categories{let unique=cats.iter().collect::<BTreeSet<_>>();laravel::abort_unless(cats.len()<=7&&unique.len()==cats.len()&&cats.iter().all(|c|super::super::choices::category_valid(c)),422)?;meta["teachingCategories"]=json!(unique);}else if let Some(cats)=before["metadata"].get("teachingCategories"){meta["teachingCategories"]=cats.clone();}
+  let rr=before["recordRevision"].as_i64().expect("record revision");
   laravel::abort_unless(rr==input.expected_record_revision&&rr<MAX_REV,409)?;
   let mut after=course_json(&input.id,&code,&name,t,p);
   let base_changed=before["code"]!=after["code"]||before["name"]!=after["name"]||before["theory100"]!=after["theory100"]||before["practical100"]!=after["practical100"];
+  // A category change must not reinterpret a live generated-policy session.
+  let category_changed=before["metadata"].get("teachingCategories").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])!=meta.get("teachingCategories").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+  if category_changed{
+   let used=tx.query("SELECT 1 FROM scoped_participations p JOIN scoped_draft_sessions s ON s.space=p.space AND s.term=p.term AND s.offering=p.offering AND s.cancelled=0 WHERE p.space=? AND p.term=? AND p.file=? AND p.course=? AND EXISTS(SELECT 1 FROM scoped_teaching_policies q WHERE q.space=s.space AND q.term=s.term AND q.context=s.context AND json_type(q.body,'$.generation')='object' AND q.revision=(SELECT max(v.revision) FROM scoped_teaching_policies v WHERE v.space=q.space AND v.term=q.term AND v.context=q.context)) LIMIT 1").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.id).select_one().await?;
+   laravel::abort_unless(used.is_none(),409)?;
+  }
   if base_changed{
    // Historical participants, evaluation, demand and eligibility retain their identity/signature.
    let used=tx.query("SELECT 1 WHERE EXISTS(SELECT 1 FROM scoped_participations WHERE space=?1 AND term=?2 AND file=?3 AND course=?4) OR EXISTS(SELECT 1 FROM scoped_manual_evaluations WHERE space=?1 AND term=?2 AND file=?3 AND course=?4) OR EXISTS(SELECT 1 FROM scoped_course_demand WHERE space=?1 AND term=?2 AND file=?3 AND course=?4) OR EXISTS(SELECT 1 FROM scoped_teacher_rules r,json_each(r.eligible) j WHERE r.space=?1 AND r.term=?2 AND json_extract(j.value,'$[0]')=?3 AND json_extract(j.value,'$[1]')=?4)").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.id).select_one().await?;

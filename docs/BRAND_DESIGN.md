@@ -1,5 +1,21 @@
 # Vahedchi Version 1 visual direction
 
+**VC-019 owner export-brand requirement (2026-12-17):** Student XLSX, PNG and PDF are mandatory. Every student format must show the exact Vahedchi product mark at the top and all six partner marks at the bottom, including dense, mobile and printed variants. Education requires an editable single-sheet XLSX and directly downloadable print-ready PDF from the same authorized snapshot; the product mark at the top is mandatory, while six subordinate footer marks are optional only when they preserve the official form's clarity. Export-only partner-logo color treatment may be harmonized or desaturated, but must preserve shape, proportions, contrast, original assets and third-party rights. Never recolor or alter the canonical Vahedchi product mark or website assets. PNG rendering uses a reversible export-only 38% saturation treatment and validates all seven decoded marks in order. Keep this requirement distinct from runtime branding and owner visual acceptance.
+
+
+## Product positioning — VC-020
+
+Canonical product slogan: **واحدچی؛ دستیار هوشمند مدیر گروه** (The intelligent assistant for academic department managers). Use on the public landing and README. It is product positioning, not a claim that every required intelligent workflow has been qualified. Preserve the existing brand identity, prototype warning and all partner assets.
+
+## Owner-directed header/footer hierarchy and repository hygiene
+
+Use the exact Vahedchi mark as the primary header brand and a larger footer lockup. Public navigation links to features, workflow, about, privacy and sign-in; preserve the authenticated workspace navigation and route/security semantics. Display the six unchanged institutional and Takin marks together in a subordinate row immediately above the copyright; identify the owners as Artificial Intelligence and Data Analysis Research Center, Islamic Azad University Science and Research Branch, and Takin Noavaran Ayandeh Company, in Persian using the owner-supplied names. Preserve MIT source license and separate brand rights. Add browser assertions at all four widths for the navigation, logo hierarchy, footer placement and names. No new assets, external services, dependencies or private data. Exact visual and authenticated checks pending; no owner visual acceptance claimed. Superseded #137–#142 and legacy Node-only #16 were closed without merging, retaining historical branches. #143 alone targets main and includes #142 as an ancestor; #16's unique historical Node-only proposal is not integrated and its actual deployment gate remains #118. Do not inflate delivery counts from PR cleanup. No release authorization.
+
+
+## Premium public shell — separate synthetic review candidate
+
+Owner rejected the utilitarian header/footer and absence of an independent product landing. Implement a public explanation at `/` and a dedicated invited-account sign-in at `/login`, in the existing scoped HTML/client and allowlisted HTTPS gateway/renderer. Preserve the exact logo and all six partner marks, Estedad, native form IDs, typed view bridge, security boundaries, no-store and original authenticated behavior. Add full landing and sign-in screenshot/keyboard matrix at 320/390/768/1440, with actual navigation and no credentials visible on landing. Static illustrative timetable explicitly labeled, not an actual runtime screenshot. Existing brand palette; no new dependencies or remote assets, no invented support contacts. All real publication and intake remain disabled. Separate draft pending backend qualification and actual visual review. No issue closure or claim of accessibility conformance.
+
 Owner decision 2026-12-15: this is the initial release of Vahedchi (واحدچی / VAHEDCHI); the DarsChin repository develops the full successor. The old independent Vahedchin mark and identity remain in Git history, not the current presentation.
 
 ## Locked shared identity

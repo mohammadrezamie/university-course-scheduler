@@ -10,7 +10,7 @@ const SOURCE=[...[ "package.json","package-lock.json","tsconfig.json","vite.conf
  ...["client.js","ui.js","index.html","style.css"].map(n=>ROOT+"browser/"+n),
  ...["scoped-browser-journey.cjs","scoped-report-client.cjs","scoped-rule-client.cjs","scoped-report-workbook.cjs","run-scoped-browser-candidate.cjs"].map(n=>ROOT+"tests/"+n),
  ROOT+"Cargo.lock","scripts/scoped-candidate-artifact.cjs","docs/SCOPED_CANDIDATE_REHEARSAL.md",
- ...["scoped-export-http.cjs","scoped-student-png.cjs","scoped-export-bridge.js","scoped-print-workbook.js","education-report.js","export-files.js"].map(n=>"src/"+n)].sort();
+ ...["scoped-export-http.cjs","scoped-student-png.cjs","scoped-export-bridge.js","scoped-print-workbook.js","education-report.js","export-files.js","registration-rounds.js"].map(n=>"src/"+n)].sort();
 const expected=[...SOURCE,...GENERATED,BIN].sort(),sha=b=>crypto.createHash("sha256").update(b).digest("hex"),hex=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
 function manifestShape(m){
  assert.ok(m&&m.schema==="vahedchi-scoped-candidate-v2"&&m.syntheticOnly===true&&m.publicationAllowed===false&&m.build==="debug"&&/^[a-f0-9]{40}$/.test(m.testedCommit)&&m.platform==="linux-x64"&&m.node==="26.15.0"&&m.playwright==="1.66.0");
@@ -48,7 +48,7 @@ function create(dir){const root=path.resolve(__dirname,".."),commit=git(root,["r
    else{b=git(root,["show",commit+":"+name]);assert.ok(b.equals(regular(path.join(root,name),8*1024*1024)),"Checkout differs from exact Git blob: "+name);if(name===TYPED+"package-lock.json")assert.ok(b.equals(regular(path.join(build,"package-lock.json"),8*1024*1024)),"Build lock differs from Git lock");}
    const out=path.join(dir,name);fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,b,{flag:"wx",mode});fs.chmodSync(out,mode);m.files.push({path:name,bytes:b.length,sha256:sha(b),mode});
   }
-  fs.writeFileSync(path.join(dir,MANIFEST),JSON.stringify(manifestShape(m),null,2)+"\n",{flag:"wx",mode:0o644});verify(dir);return m;
+  const receipt=path.join(dir,MANIFEST);fs.writeFileSync(receipt,JSON.stringify(manifestShape(m),null,2)+"\n",{flag:"wx",mode:0o644});fs.chmodSync(receipt,0o644);verify(dir);return m;
  }catch(e){fs.rmSync(dir,{recursive:true,force:true});throw e;}
 }
 module.exports={manifestShape,verify,expected};

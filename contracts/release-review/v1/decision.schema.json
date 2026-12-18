@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Protected Vahedchi V1 review decision",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "gate", "decision", "commit", "archiveSha256", "scopeSha256", "evidenceSha256", "issuedAt", "expiresAt", "signature"],
+  "properties": {
+    "schema": {"const": "vahedchi-review-v1"},
+    "gate": {"enum": ["qualification", "security", "licenses", "academicPolicy", "workload", "reportAndPrint", "studentDevice", "realIntake", "migrationAndRecovery", "hostAndRollback", "release"]},
+    "decision": {"enum": ["approved", "rejected", "withdrawn"]},
+    "commit": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "archiveSha256": {"$ref": "#/$defs/digest"},
+    "scopeSha256": {"$ref": "#/$defs/digest"},
+    "evidenceSha256": {"$ref": "#/$defs/digest"},
+    "issuedAt": {"type": "integer", "minimum": 1},
+    "expiresAt": {"type": "integer", "minimum": 1},
+    "signature": {"type": "string", "pattern": "^[a-f0-9]{128}$"}
+  },
+  "$defs": {"digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"}}
+}

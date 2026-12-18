@@ -1,0 +1,57 @@
+name: Runtime-only projection and activation-scope contract
+on:
+  push:
+    branches:
+      - main
+      - validation/v1-live-profile
+  pull_request:
+    paths:
+      - 'scripts/scoped_release.py'
+      - 'scripts/scoped_candidate_preflight.py'
+      - 'scripts/scoped_runtime_bundle.py'
+      - 'tests/test_scoped_runtime_bundle.py'
+      - 'deploy/scoped/receive_synthetic_candidate.py'
+      - 'tests/test_scoped_candidate_receiver.py'
+      - 'scripts/live-activation-scope.cjs'
+      - 'scripts/cd-admission-preflight.cjs'
+      - 'scripts/cd-github-evidence.cjs'
+      - 'tests/cd-github-evidence.test.cjs'
+      - 'scripts/review-gates.cjs'
+      - 'tests/cd-admission-preflight.test.cjs'
+      - 'tests/review-gates.test.cjs'
+      - 'tests/checkpoint-cli.test.cjs'
+      - 'tests/review-status-matrix.test.cjs'
+      - 'tests/runtime-only-promotion.py'
+      - 'tests/live-activation-scope.test.cjs'
+      - 'tests/workflow-concurrency.test.cjs'
+      - 'tests/workflow-attempt-contract.test.cjs'
+      - '.github/workflows/scoped-combined-runtime.yml'
+      - '.github/workflows/scoped-optimized-qualification.yml'
+      - '.github/workflows/scoped-renderer-runtime.yml'
+      - '.github/workflows/scoped-proxy-rehearsal.yml'
+      - 'contracts/live-activation-scope/**'
+      - '.github/workflows/runtime-only-contract.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - run: python3 tests/runtime-only-promotion.py
+      - run: python3 tests/test_scoped_runtime_bundle.py
+      - run: sudo env VAHEDCHI_TEST_RUNTIME_GID="$(id -g)" "$(command -v python3)" tests/test_scoped_candidate_receiver.py
+      - run: node --test tests/live-activation-scope.test.cjs tests/cd-admission-preflight.test.cjs tests/cd-github-evidence.test.cjs
+      - run: node --test tests/workflow-concurrency.test.cjs
+      - run: node --test tests/workflow-attempt-contract.test.cjs
+      - run: node --test tests/review-gates.test.cjs tests/checkpoint-cli.test.cjs tests/review-status-matrix.test.cjs

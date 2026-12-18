@@ -5,6 +5,19 @@ on:
       - 'research/laravel-rust-storage/**'
       - 'scripts/scoped-candidate-artifact.cjs'
       - 'scripts/scoped_candidate_preflight.py'
+      - 'scripts/scoped_release.py'
+      - 'scripts/scoped_notices.py'
+      - 'scripts/review-gates.cjs'
+      - 'deploy/scoped/**'
+      - 'contracts/release-review/**'
+      - 'tests/test_scoped_*.py'
+      - 'tests/review-gates.test.cjs'
+      - 'tests/checkpoint-cli.test.cjs'
+      - 'tests/review-status-matrix.test.cjs'
+      - 'tests/scoped-health.test.cjs'
+      - 'tests/scoped-gateway-process.cjs'
+      - 'tests/scoped-host.test.cjs'
+      - 'package.json'
       - 'tests/test_scoped_candidate_preflight.py'
       - 'tests/scoped-candidate-artifact.test.cjs'
       - 'tests/scoped-workspace-view.test.cjs'
@@ -14,6 +27,7 @@ on:
       - 'assets/branding/**'
       - 'assets/fonts/estedad/**'
       - 'src/scoped-export-bridge.js'
+      - 'src/registration-rounds.js'
       - 'src/scoped-print-workbook.js'
       - 'src/scoped-student-png.cjs'
       - 'tests/scoped-report-render.cjs'
@@ -54,7 +68,10 @@ jobs:
           node check-lock.cjs
           node check-lock.test.cjs
           npm ci --ignore-scripts --no-audit --fund=false
-          npm audit --audit-level=high
+          git rev-parse HEAD > typed-audit-commit.txt
+          npm --version > typed-audit-npm-version.txt
+          npm audit --audit-level=high --json > typed-advisories.json
+          node -e 'const r=require("./typed-advisories.json"); if(!r.metadata || !r.metadata.vulnerabilities) throw Error("Missing audit metadata"); console.log(JSON.stringify(r.metadata.vulnerabilities)); if(r.metadata.vulnerabilities.high || r.metadata.vulnerabilities.critical) process.exitCode=1;'
           npm run check
           npm run build
           node capture-build.cjs
@@ -68,6 +85,9 @@ jobs:
           path: |
             research/laravel-rust-storage/typed-ui/package-lock.json
             research/laravel-rust-storage/typed-ui/typed-lock-inventory.json
+            research/laravel-rust-storage/typed-ui/typed-audit-commit.txt
+            research/laravel-rust-storage/typed-ui/typed-audit-npm-version.txt
+            research/laravel-rust-storage/typed-ui/typed-advisories.json
           if-no-files-found: warn
           retention-days: 7
       - uses: actions/upload-artifact@v4
@@ -98,12 +118,7 @@ jobs:
           node --check research/laravel-rust-storage/browser/client.js
           node --check research/laravel-rust-storage/browser/ui.js
           node --check research/laravel-rust-storage/tests/scoped-browser-journey.cjs
-          node research/laravel-rust-storage/tests/scoped-report-client.cjs
-          node research/laravel-rust-storage/tests/scoped-rule-client.cjs
-          node tests/scoped-candidate-artifact.test.cjs
-          python3 tests/test_scoped_candidate_preflight.py
-          node tests/scoped-workspace-view.test.cjs
-          node tests/scoped-admin-client.test.cjs
+          npm run test:scoped-contracts
   storage:
     needs: typed-ui
     runs-on: ubuntu-24.04
@@ -144,6 +159,15 @@ jobs:
         run: |
           cargo +1.100.1 build --locked --manifest-path research/laravel-rust-storage/Cargo.toml
           VAHEDCHI_TYPED_UI_DIR="$RUNNER_TEMP/vahedchi-typed/dist" node research/laravel-rust-storage/tests/process-smoke.cjs research/laravel-rust-storage/target/debug/vahedchi-laravel-storage-research
+      - name: Exercise actual encrypted cross-device recovery with the exact built binary
+        timeout-minutes: 5
+        env:
+          TMPDIR: /tmp
+        run: |
+          set -eu
+          binary="$(realpath research/laravel-rust-storage/target/debug/vahedchi-laravel-storage-research)"
+          digest="$(sha256sum "$binary" | cut -d ' ' -f 1)"
+          python3 tests/test_scoped_recovery_process.py --binary "$binary" --binary-sha256 "$digest"
       - name: Assemble and independently exercise exact synthetic candidate package
         env:
           VAHEDCHI_EXPECTED_TESTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -152,11 +176,10 @@ jobs:
           tar --format=ustar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz" vahedchi-scoped-candidate
           archive="$RUNNER_TEMP/vahedchi-scoped-candidate.tar.gz"
           digest="$(sha256sum "$archive" | cut -d " " -f 1)"
-          python3 scripts/scoped_candidate_preflight.py "$archive" --sha256 "$digest" --commit "$VAHEDCHI_EXPECTED_TESTED_COMMIT"
-          mkdir "$RUNNER_TEMP/candidate-extracted"
-          tar --no-same-owner --no-same-permissions -C "$RUNNER_TEMP/candidate-extracted" -xzf "$archive"
+          python3 scripts/scoped_candidate_preflight.py "$archive" --sha256 "$digest" --commit "$VAHEDCHI_EXPECTED_TESTED_COMMIT" --stage "$RUNNER_TEMP/candidate-extracted"
           extracted="$RUNNER_TEMP/candidate-extracted/vahedchi-scoped-candidate"
           node "$extracted/scripts/scoped-candidate-artifact.cjs" verify "$extracted"
+          node tests/scoped-gateway-process.cjs "$extracted"
           NODE_PATH="$GITHUB_WORKSPACE/node_modules" node "$extracted/research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs"
           NODE_PATH="$GITHUB_WORKSPACE/node_modules" node "$extracted/research/laravel-rust-storage/tests/run-scoped-browser-candidate.cjs" --native
           cd "$RUNNER_TEMP"

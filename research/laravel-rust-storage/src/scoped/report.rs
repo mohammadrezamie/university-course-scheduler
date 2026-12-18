@@ -2,13 +2,17 @@
 use super::*;
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct ExportRequest{space:String,term:String,file:String,expected_revision:i64,expected_term_revision:i64,expected_file_revision:i64,audience:String}
+pub(super) struct ExportRequest{pub(super) space:String,pub(super) term:String,pub(super) file:String,pub(super) expected_revision:i64,pub(super) expected_term_revision:i64,pub(super) expected_file_revision:i64,pub(super) audience:String}
 pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:ExportRequest=request.parse()?;
+ let conn=db::default_connection()?;
+ let value=conn.transaction(async |tx|project(tx,&token,&input).await).await?;Ok(reply(value))
+}
+// Reuse the exact audience privacy boundary inside a caller-owned transaction.
+pub(super) async fn project(tx:&mut db::Transaction<'_>,token:&str,input:&ExportRequest)->laravel::Result<Value>{
  laravel::abort_unless(matches!(input.audience.as_str(),"education"|"student"),422)?;
- let education=input.audience=="education";let conn=db::default_connection()?;
- let value=conn.transaction(async |tx|{
-  let (_,_,rev)=access(tx,&token,&input.space).await?;
+ let education=input.audience=="education";
+  let (_,_,rev)=access(tx,token,&input.space).await?;
   let file=file_value(tx,&input.space,&input.term,&input.file).await?;
   let term=tx.query("SELECT name,revision,archived FROM scope_terms WHERE id=?").bind(&input.term).select_one().await?.expect("file term");
   let tr:i64=term.try_get("revision")?;let fr=file["revision"].as_i64().expect("file revision");
@@ -53,6 +57,7 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
    group["groupNumber"]=details["groupNumber"].clone();
    if education{
     group["details"]=details;
+    group["physicalCapacity"]=o["capacity"]["physicalCapacity"].clone();
     group["responsibleDepartment"]=o["review"]["responsibleDepartment"].clone();
     group["components"]=json!(components.iter().map(|c|json!({"id":c["id"],"theory100":c["theory100"],"practical100":c["practical100"],"participants":c["participants"],"activeDraftSessions":c["activeDraftSessions"]})).collect::<Vec<_>>());
    }
@@ -60,16 +65,19 @@ pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
   }
   let mut demand=Vec::new();
   if education{
-   let rows=tx.query("SELECT c.id,c.name,c.theory100,c.practical100,d.requested FROM scoped_courses c LEFT JOIN scoped_course_demand d ON d.space=c.space AND d.term=c.term AND d.file=c.file AND d.course=c.id WHERE c.space=? AND c.term=? AND c.file=? ORDER BY c.id LIMIT 3001").bind(&input.space).bind(&input.term).bind(&input.file).select().await?;
+   let rows=tx.query("SELECT c.id,c.name,c.theory100,c.practical100,d.requested,d.requested_students,coalesce(d.demand_mode,\'groups\') AS demand_mode,(SELECT coalesce(sum(p.seats),0) FROM scoped_participations p JOIN scoped_offerings o ON o.space=p.space AND o.term=p.term AND o.id=p.offering AND o.cancelled=0 WHERE p.space=c.space AND p.term=c.term AND p.file=c.file AND p.course=c.id) AS known_seats,(SELECT count(*) FROM scoped_participations p JOIN scoped_offerings o ON o.space=p.space AND o.term=p.term AND o.id=p.offering AND o.cancelled=0 WHERE p.space=c.space AND p.term=c.term AND p.file=c.file AND p.course=c.id AND p.seats IS NULL) AS unknown_seat_groups FROM scoped_courses c LEFT JOIN scoped_course_demand d ON d.space=c.space AND d.term=c.term AND d.file=c.file AND d.course=c.id WHERE c.space=? AND c.term=? AND c.file=? ORDER BY c.id LIMIT 3001").bind(&input.space).bind(&input.term).bind(&input.file).select().await?;
    laravel::abort_unless(rows.len()<=3000,422)?;
-   for row in rows{let id:String=row.try_get("id")?;let t:i64=row.try_get("theory100")?;let p:i64=row.try_get("practical100")?;let details=domain::report_meta::projected(tx,&input.space,&input.term,&input.file,"pending",&id,json!({"theory100":t,"practical100":p})).await?;demand.push(json!({"course":id,"name":row.try_get::<String>("name")?,"theory100":t,"practical100":p,"requested":row.try_get::<Option<i64>>("requested")?,"details":details}));}
+   for row in rows{let id:String=row.try_get("id")?;let t:i64=row.try_get("theory100")?;let p:i64=row.try_get("practical100")?;let details=domain::report_meta::projected(tx,&input.space,&input.term,&input.file,"pending",&id,json!({"theory100":t,"practical100":p})).await?;demand.push(json!({"course":id,"name":row.try_get::<String>("name")?,"theory100":t,"practical100":p,"requested":row.try_get::<Option<i64>>("requested")?,"requestedStudents":row.try_get::<Option<i64>>("requested_students")?,"mode":row.try_get::<String>("demand_mode")?,"knownSeats":row.try_get::<i64>("known_seats")?,"unknownSeatGroups":row.try_get::<i64>("unknown_seat_groups")?,"details":details}));}
   }
   let safe_header=if education{header}else{json!({"major":header["major"],"degree":header["degree"],"track":header["track"]})};
   let external=domain::external::projection(tx,&input.space,&input.term,&input.file,education).await?;
-  let v=json!({"externalDeliveries":external,"header":safe_header,"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":term.try_get::<String>("name")?,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
+  let semester=semesters::read(tx,&input.term).await?;
+  let original_name:String=term.try_get("name")?;
+  let label=semester["label"].as_str().unwrap_or(&original_name);
+  let mut v=json!({"externalDeliveries":external,"header":safe_header,"schema":"scoped-report-v1","audience":input.audience,"space":input.space,"term":input.term,"termLabel":label,"file":input.file,"fileLabel":file["name"],"revision":rev,"termRevision":tr,"fileRevision":fr,"archived":term.try_get::<i64>("archived")?==1||file["archived"]==true,"publicationAllowed":false,"offerings":offerings,"demand":demand});
+  if !semester.is_null(){v["termSemester"]=semester;}
   laravel::abort_unless(serde_json::to_vec(&v)?.len()<=4*1024*1024,422)?;
   Ok(v)
- }).await?;Ok(reply(value))
 }
 #[cfg(test)]
 #[tokio::test]
@@ -106,11 +114,15 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  }
  post!(&root,"/scoped/v1/teaching/session/change",json!({"space":a,"term":t,"context":cid,"id":cancelled,"expectedRevision":rev,"expectedTermRevision":1,"expectedSessionRevision":1,"files":pins(fr1,fr2),"operation":"cancel"})).assert_ok();rev+=1;fr1+=1;fr2+=1;
  let meta=|kind:&str,entity:Value,fields:Value,rev:i64,fr:i64,rr:i64|json!({"stamp":stamp(f1,rev,fr),"kind":kind,"entity":entity,"fields":fields,"expectedRecordRevision":rr});
- let header=json!({"major":"Engineering","degree":"Bachelor","track":"Systems","programCode":"0017","headName":"Synthetic Head"});
+ let header=json!({"major":"Engineering","degree":"Bachelor","track":"Systems","programCode":"0017","headName":"Synthetic Head","registrationCodeSeries":"00X-۰۱","registrationInstruction":"Synthetic series instruction"});
  post!(&other,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_status(404);
  post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
  post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,header.clone(),rev,fr1,0)).assert_status(409);
- let group=json!({"notes":"Synthetic administrative note","examDate":"1405/10/20","examTime":"09:30","groupNumber":"007","equivalents":[{"file":f2,"course":cb,"type":"Theory","programCode":"0009"}]});
+ let mut invalid=header.clone();invalid["registrationCodeSeries"]=json!(1234);
+ post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,invalid,rev,fr1,1)).assert_status(422);
+ let mut legacy=header.clone();legacy.as_object_mut().unwrap().remove("registrationCodeSeries");legacy.as_object_mut().unwrap().remove("registrationInstruction");legacy["headName"]=json!("Synthetic Head Revised");
+ let legacy_save=post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,legacy,rev,fr1,1));legacy_save.assert_ok();assert_eq!(legacy_save.json()["record"]["fields"]["registrationCodeSeries"],"00X-۰۱");rev+=1;fr1+=1;
+ let group=json!({"notes":"Synthetic administrative note","examDate":"1405/10/20","examTime":"09:30","groupNumber":"007","registrationCodeSeries":"00Y","registrationInstruction":null,"equivalents":[{"file":f2,"course":cb,"type":"Theory","programCode":"0009"}]});
  let mut bad=group.clone();bad["examTime"]=json!("25:00");post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(422);
  let mut bad=group.clone();bad["equivalents"][0]["course"]=json!(ca);post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(404);
  post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),group,rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
@@ -131,10 +143,12 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  assert_eq!(e["offerings"][0]["sessions"].as_array().unwrap().len(),2);
  assert_eq!(s["offerings"][0]["sessions"].as_array().unwrap().len(),1);
  assert_eq!(s2["offerings"][0]["sessions"].as_array().unwrap().len(),2);
+ assert_eq!(e["offerings"][0]["physicalCapacity"],30);
+ assert!(s["offerings"][0].get("physicalCapacity").is_none());
  assert!(s["offerings"][0]["participants"][0].get("seats").is_none());
  for v in [&e,&s,&s2]{let text=serde_json::to_string(v)?;assert!(!text.contains("PRIVATE_")&&!text.contains(&cancelled));}
  assert!(!serde_json::to_string(&s)?.contains("Equivalent course"));
- assert_eq!(e["header"]["programCode"],"0017");assert_eq!(e["offerings"][0]["sessions"][0]["details"]["familyName"],"Synthetic Family");assert!(e["offerings"][0]["sessions"][1]["details"].is_null());assert_eq!(e["demand"][0]["details"]["capacity"],0);assert_eq!(s["offerings"][0]["groupNumber"],"007");assert!(s["header"].get("headName").is_none());assert!(s["offerings"][0].get("details").is_none());assert!(s["offerings"][0]["sessions"][0].get("details").is_none());assert!(!serde_json::to_string(&s)?.contains("Synthetic administrative note"));
+ assert_eq!(e["header"]["registrationCodeSeries"],"00X-۰۱");assert_eq!(e["offerings"][0]["details"]["registrationCodeSeries"],"00Y");assert!(s["header"].get("registrationCodeSeries").is_none());assert!(!serde_json::to_string(&s)?.contains("Synthetic series instruction"));assert_eq!(e["header"]["programCode"],"0017");assert_eq!(e["offerings"][0]["sessions"][0]["details"]["familyName"],"Synthetic Family");assert!(e["offerings"][0]["sessions"][1]["details"].is_null());assert_eq!(e["demand"][0]["details"]["capacity"],0);assert_eq!(s["offerings"][0]["groupNumber"],"007");assert!(s["header"].get("headName").is_none());assert!(s["offerings"][0].get("details").is_none());assert!(s["offerings"][0]["sessions"][0].get("details").is_none());assert!(!serde_json::to_string(&s)?.contains("Synthetic administrative note"));
  post!(&root,"/scoped/v1/term/archive",json!({"term":t,"expectedRevision":1})).assert_ok();
  let archived=post!(&root,"/scoped/v1/report/snapshot",req(f1,fr1,2,"student"));archived.assert_ok();assert_eq!(archived.json()["archived"],true);
  let mut archive_write=meta("header",Value::Null,header,rev,fr1,1);archive_write["stamp"]["expectedTermRevision"]=json!(2);post!(&root,"/scoped/v1/report/details/save",archive_write).assert_status(403);

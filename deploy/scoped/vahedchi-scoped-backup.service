@@ -1,0 +1,25 @@
+[Unit]
+Description=Vahedchi synthetic offline backup during an approved stopped-writer window
+ConditionPathIsMountPoint=/mnt/vahedchi-scoped-rehearsal
+
+[Service]
+Type=oneshot
+User=vahedchi-scoped-rehearsal
+Group=vahedchi-scoped-rehearsal
+UMask=0077
+EnvironmentFile=/etc/vahedchi-scoped-rehearsal/backup.env
+# A running writer holds the exclusive store lock. Never stop or restart it here.
+ExecStart=/usr/bin/python3 -I /opt/vahedchi-scoped-rehearsal/operator/recovery.py backup --binary ${VAHEDCHI_REVIEWED_BINARY} --binary-sha256 ${VAHEDCHI_REVIEWED_BINARY_SHA256} --key /var/lib/vahedchi-scoped-keys/recovery.key --store /var/lib/vahedchi-scoped-rehearsal/store --archive /var/lib/vahedchi-scoped-archives/backup-${INVOCATION_ID}.enc --remote /mnt/vahedchi-scoped-rehearsal/envelopes/backup-${INVOCATION_ID}.enc
+StandardOutput=null
+TimeoutStartSec=20min
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/vahedchi-scoped-rehearsal /var/lib/vahedchi-scoped-archives /mnt/vahedchi-scoped-rehearsal/envelopes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=768M
+CPUQuota=50%
+TasksMax=32

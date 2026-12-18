@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mohammadrezamie/university-course-scheduler/blob/main/contracts/live-activation-scope/v2/schema.json",
+  "title": "Vahedchi live activation scope v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "mode",
+    "commit",
+    "archiveSha256",
+    "runtimeBinarySha256",
+    "runtimeManifestSha256",
+    "rendererArchiveSha256",
+    "rendererManifestSha256",
+    "proxyConfigSha256",
+    "serviceUnitSha256",
+    "tlsPolicySha256",
+    "hostProfileSha256",
+    "origin",
+    "storeId",
+    "storeSchemaSha256",
+    "backupPolicySha256",
+    "recoveryPlanSha256",
+    "realIntakeScopeSha256",
+    "academicPolicySha256",
+    "migrationPlanSha256",
+    "rollbackPlanSha256",
+    "officialPublication"
+  ],
+  "properties": {
+    "schema": {
+      "const": "vahedchi-activation-scope-v2"
+    },
+    "mode": {
+      "const": "live"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "archiveSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "runtimeBinarySha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "runtimeManifestSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "rendererArchiveSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "rendererManifestSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "proxyConfigSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "serviceUnitSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "tlsPolicySha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "hostProfileSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "origin": {
+      "const": "https://vahedchi.ir"
+    },
+    "storeId": {
+      "type": "string",
+      "pattern": "^(?!0{32}$)[a-f0-9]{32}$"
+    },
+    "storeSchemaSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "backupPolicySha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "recoveryPlanSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "realIntakeScopeSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "academicPolicySha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "migrationPlanSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "rollbackPlanSha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "officialPublication": {
+      "const": false
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^(?!0{64}$)[a-f0-9]{64}$"
+    }
+  }
+}

@@ -41,28 +41,39 @@ pub(super) async fn page(request:Request)->laravel::Result<Response>{
         Ok(json!({"accounts":accounts,"after":after,"snapshotPinned":false}))
     }).await?;Ok(reply(result))
 }
+// Read-only preflight and final writer use identical authorization and generation checks.
+async fn validate_change(tx:&mut db::Transaction<'_>,token:&str,input:&Change)->laravel::Result<(String,Value)>{
+    let (root,role)=actor(tx,token).await?;laravel::abort_unless(role=="root",403)?;
+    laravel::abort_unless(matches!(input.operation.as_str(),"reset"|"disable"|"enable")&&(1..MAX_REV).contains(&input.expected_generation),422)?;
+    let before=account(tx,&input.target).await?;
+    laravel::abort_unless(before["role"]=="member",403)?;
+    laravel::abort_unless(tx.query("SELECT account FROM scoped_invitations WHERE account=? AND accepted_at IS NULL").bind(&input.target).select_one().await?.is_none(),409)?;
+    laravel::abort_unless(before["generation"].as_i64()==Some(input.expected_generation),409)?;
+    laravel::abort_unless(tx.query("SELECT count(*) FROM auth_audit").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
+    Ok((root,before))
+}
 pub(super) async fn change(request:Request)->laravel::Result<Response>{
     let token=session(&request)?;let input:Change=request.parse()?;
     let conn=db::default_connection()?;
+    // Never hold the single SQLite writer while waiting for the bcrypt work permit or hash.
+    // The preflight rejects unauthorized requests; the writer repeats every precondition.
+    let reset=if input.operation=="reset"{
+        conn.transaction(async |tx|{validate_change(tx,&token,&input).await}).await?;
+        let secret=accounts::random();let salt=accounts::random();
+        let hash=auth::reset_hash(&secret).await?;
+        Some((secret,salt,hash))
+    }else{None};
     let result=conn.transaction(async |tx|{
         writer(tx).await?;
-        let (root,role)=actor(tx,&token).await?;laravel::abort_unless(role=="root",403)?;
-        laravel::abort_unless(matches!(input.operation.as_str(),"reset"|"disable"|"enable")&&(1..MAX_REV).contains(&input.expected_generation),422)?;
-        let before=account(tx,&input.target).await?;
-        laravel::abort_unless(before["role"]=="member",403)?;
-        laravel::abort_unless(tx.query("SELECT account FROM scoped_invitations WHERE account=? AND accepted_at IS NULL").bind(&input.target).select_one().await?.is_none(),409)?;
+        let (root,before)=validate_change(tx,&token,&input).await?;
         let generation=before["generation"].as_i64().expect("account generation");
         let active=before["active"].as_bool().expect("account active");
-        laravel::abort_unless(generation==input.expected_generation,409)?;
         let new_active=match input.operation.as_str(){"disable"=>false,"enable"=>true,_=>active};
         laravel::abort_unless(input.operation=="reset"||new_active!=active,409)?;
-        laravel::abort_unless(tx.query("SELECT count(*) FROM auth_audit").scalar::<i64>().await?.unwrap_or(100000)<100000,409)?;
-        let secret=if input.operation=="reset"{
-            let secret=accounts::random();let salt=accounts::random();
-            let hash=laravel::hash::make(&secret).await?;
+        let secret=if let Some((secret,salt,hash))=&reset{
             tx.query("UPDATE members SET token_digest=? WHERE id=?").bind(hash.as_str()).bind(&input.target).update().await?;
-            tx.query("UPDATE auth_accounts SET salt=? WHERE id=?").bind(&salt).bind(&input.target).update().await?;
-            Some(secret)
+            tx.query("UPDATE auth_accounts SET salt=? WHERE id=?").bind(salt).bind(&input.target).update().await?;
+            Some(secret.clone())
         }else{None};
         let changed=tx.query("UPDATE auth_accounts SET generation=generation+1 WHERE id=? AND generation=? AND role='member'").bind(&input.target).bind(generation).update().await?;
         laravel::abort_unless(changed==1,409)?;
@@ -109,6 +120,9 @@ async fn global_root_account_lifecycle_is_atomic_across_scoped_memberships()->la
     post!(&manager,"/scoped/v1/account/change",change("disable",1)).assert_status(403);
     post!(&old,"/scoped/v1/account/change",change("reset",1)).assert_status(403);
     post!(&root,"/scoped/v1/account/change",json!({"target":"root-id","operation":"disable","expectedGeneration":1})).assert_status(403);
+    post!(&root,"/scoped/v1/account/change",json!({"target":"root-id","operation":"reset","expectedGeneration":1})).assert_status(403);
+    post!(&root,"/scoped/v1/account/change",change("reset",2)).assert_status(409);
+    assert_eq!(db.query("SELECT count(*) FROM auth_audit").scalar::<i64>().await?,Some(0));
     db.query("CREATE TRIGGER reject_global_audit BEFORE INSERT ON auth_audit BEGIN SELECT RAISE(ABORT,'synthetic audit failure'); END").statement().await?;
     post!(&root,"/scoped/v1/account/change",change("reset",1)).assert_status(500);
     db.query("DROP TRIGGER reject_global_audit").statement().await?;

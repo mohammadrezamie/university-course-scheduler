@@ -1,0 +1,55 @@
+# Synthetic only. Replace the deny-all policy only under separate operator approval.
+# Include only in a reviewed, isolated vhost. Existing Node-kit vhost is separate.
+server {
+    listen 443 ssl;
+    server_name vahedchi.ir;
+    ssl_certificate <REVIEWED_CERTIFICATE_PATH>;
+    ssl_certificate_key <REVIEWED_KEY_PATH>;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    if ($host != vahedchi.ir) { return 421; }
+    deny all;
+    access_log off;
+    client_max_body_size 64k;
+    client_body_buffer_size 64k;
+    client_body_timeout 10s;
+    send_timeout 70s;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host vahedchi.ir;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host "";
+    proxy_set_header X-Forwarded-For "";
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Real-IP "";
+    proxy_set_header Forwarded "";
+    proxy_set_header Connection "";
+    proxy_connect_timeout 3s;
+    proxy_send_timeout 15s;
+    proxy_read_timeout 70s;
+    proxy_cache off;
+    proxy_buffering off;
+    proxy_hide_header Cache-Control;
+    proxy_hide_header X-Content-Type-Options;
+    proxy_hide_header Referrer-Policy;
+    proxy_hide_header X-Frame-Options;
+    proxy_hide_header Content-Security-Policy;
+    proxy_hide_header Permissions-Policy;
+    proxy_hide_header Cross-Origin-Resource-Policy;
+    add_header Cache-Control "no-store" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Frame-Options DENY always;
+    add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+
+    location = /health { return 404; }
+
+    location = /scoped/v1/download/education { proxy_pass http://127.0.0.1:18766; }
+    location = /scoped/v1/download/student { proxy_pass http://127.0.0.1:18766; }
+    location ^~ /scoped/v1/ { proxy_pass http://127.0.0.1:18765; }
+    location = /research/v1/auth/login { proxy_pass http://127.0.0.1:18765; }
+    location = /research/v1/auth/logout { proxy_pass http://127.0.0.1:18765; }
+    location / { proxy_pass http://127.0.0.1:18766; }
+}

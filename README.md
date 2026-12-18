@@ -1,8 +1,8 @@
 <div align="center">
   <img src="assets/branding/vahedchi-icon.svg" width="86" alt="Vahedchi">
   <h1>Vahedchi | واحدچی — Version 1 candidate</h1>
-  <p dir="rtl">سامانه متن‌باز برنامه‌ریزی گروهی و هوشمند دروس دانشگاهی</p>
-  <p>Collaborative university course scheduling, from demand to timetable.</p>
+  <p dir="rtl">واحدچی؛ دستیار هوشمند مدیر گروه</p>
+  <p>The intelligent assistant for academic department managers.</p>
 </div>
 
 [![Synthetic pilot checks](https://github.com/mohammadrezamie/university-course-scheduler/actions/workflows/pilot.yml/badge.svg)](https://github.com/mohammadrezamie/university-course-scheduler/actions/workflows/pilot.yml)
@@ -11,6 +11,8 @@
 [Try the demo](#try-the-demo) · [Live V1 delivery dashboard](https://github.com/mohammadrezamie/university-course-scheduler/issues/120) · [Roadmap](TODO.md) · [Documentation](docs/README.md) · [Issues](https://github.com/mohammadrezamie/university-course-scheduler/issues)
 
 ## About
+
+Product direction: support academic decisions, not merely generate a timetable. Confirmed teaching commitments, faculty priority, comparable ratings, editable proposals and automatic conflict review are mandatory V1 requirements; see [VC-020](docs/TEACHING_COMMITMENTS.md). These capabilities are under integration and not yet all release-qualified.
 
 Vahedchi (واحدچی) Version 1 helps academic departments turn course demand, instructor eligibility, availability and optional assessments into a conflict-checked semester plan. This is the initial department-scheduling release of the unified Vahedchi product; the [DarsChin repository](https://github.com/mohammadrezamie/DarsChin) develops its future full successor and will incorporate the mature department-manager scheduler module. The original repository name and internal identifiers are retained. The [transition contract](docs/VAHEDCHI_V1_TRANSITION.md) requires verified migration and parity before replacement.
 

@@ -1,5 +1,6 @@
 "use strict";
-const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright"),bridge=require("../src/scoped-export-bridge"),{studentPng,pngSize,verifyPixels,batchBudget}=require("../src/scoped-student-png.cjs");
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),{chromium}=require("playwright"),bridge=require("../src/scoped-export-bridge"),{studentPng,pngSize,verifyPixels,batchBudget,workbookMarks}=require("../src/scoped-student-png.cjs");
+const {brandWorkbook,zipScopedParts}=require("../src/scoped-print-workbook"),{verifyBrandedWorkbook}=require("../research/laravel-rust-storage/tests/scoped-report-workbook.cjs");
 (async()=>{
  const limit=batchBudget();for(let i=0;i<5;i++)limit.accept(6000,4000,1024);assert.deepEqual(limit.summary(),{pixels:120000000,bytes:5120,files:5});assert.throws(()=>limit.before(1,1),/safe limits/);
  const bytesLimit=batchBudget();bytesLimit.accept(1,1,64*1024*1024);assert.throws(()=>bytesLimit.accept(1,1,1),/safe limits/);assert.equal(bytesLimit.summary().files,1);
@@ -9,6 +10,14 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
  fs.writeFileSync(path.join(out,"education.xlsx"),bridge.educationFiles(education).xlsx());
  const browser=await chromium.launch({headless:true});
  try{
+  // Exercise actual embedded brand marks, not only the portable unbranded workbook.
+  for(const [name,audience,s] of [["education-branded","education",education],["student-program-a","student",student],["student-program-b","student",student2]]){
+   const files=audience==="education"?bridge.educationFiles(s):bridge.studentFiles(s);
+   const marks=await workbookMarks(browser,audience);
+   const bytes=zipScopedParts(brandWorkbook(files.workbookParts(),audience,marks));
+   verifyBrandedWorkbook(bytes,files.xlsx(),audience==="student"?7:1);
+   fs.writeFileSync(path.join(out,name+".xlsx"),bytes);
+  }
   for(const [name,s] of [["program-a",student],["program-b",student2]]){
    const result=await studentPng(browser,s);assert.equal(result.mode,"weekly");assert.equal(result.files.length,1);
    const p=result.files[0];assert.deepEqual(pngSize(p.bytes),{width:p.width,height:p.height});assert.ok(p.width>=1800&&p.height>=1000);

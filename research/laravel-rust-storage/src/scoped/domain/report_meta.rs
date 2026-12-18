@@ -80,6 +80,14 @@ async fn fields(tx:&mut db::Transaction<'_>,s:&Stamp,kind:&str,id:&str,v:&Value)
   _=>{laravel::abort_unless(false,422)?;unreachable!()}
  }
 }
+// Institution-specific code series are opaque instructions, not academic codes.
+const REGISTRATION_FIELDS:[&str;2]=["registrationCodeSeries","registrationInstruction"];
+fn registration_text(v:&Value)->laravel::Result<Value>{
+ if v.is_null(){return Ok(Value::Null)}
+ let s=v.as_str().unwrap_or("");
+ laravel::abort_unless(v.is_string()&&s.encode_utf16().count()<=250&&!s.chars().any(|c|c.is_control()),422)?;
+ Ok(v.clone())
+}
 async fn record(tx:&mut db::Transaction<'_>,space:&str,term:&str,file:&str,kind:&str,id:&str)->laravel::Result<Value>{
  let row=tx.query("SELECT revision,signature,body FROM scoped_report_details WHERE space=? AND term=? AND file=? AND kind=? AND entity=?").bind(space).bind(term).bind(file).bind(kind).bind(id).select_one().await?;
  if let Some(row)=row{
@@ -103,8 +111,18 @@ pub(crate) async fn save(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:Save=request.parse()?;let s=&input.stamp;let id=key(&input.kind,input.entity.as_deref())?;let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
   let (actor,role,rev,fr,_)=context(tx,&token,s,true).await?;
-  let sig=signature(tx,s,&input.kind,&id).await?;let f=fields(tx,s,&input.kind,&id,&input.fields).await?;
+  let sig=signature(tx,s,&input.kind,&id).await?;
   let before=record(tx,&s.space,&s.term,&s.file,&input.kind,&id).await?;let rr=before["revision"].as_i64().unwrap_or(0);
+  // Old clients omit these optional fields; omission must not silently erase them.
+  let mut base=input.fields.clone();let mut extension=serde_json::Map::new();
+  if matches!(input.kind.as_str(),"header"|"offering"){
+   if let Some(obj)=base.as_object_mut(){for k in REGISTRATION_FIELDS{
+    if let Some(value)=obj.remove(k){extension.insert(k.to_owned(),registration_text(&value)?);}
+    else if let Some(value)=before["fields"].get(k){extension.insert(k.to_owned(),registration_text(value)?);}
+   }}
+  }
+  let mut f=fields(tx,s,&input.kind,&id,&base).await?;
+  if let Some(obj)=f.as_object_mut(){obj.extend(extension);}
   laravel::abort_unless(rr==input.expected_record_revision&&rr<MAX_REV,409)?;
   laravel::abort_unless(before["signature"]!=sig||before["fields"]!=f,422)?;
   tx.query("INSERT INTO scoped_report_details VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(space,term,file,kind,entity) DO UPDATE SET revision=excluded.revision,signature=excluded.signature,body=excluded.body").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.kind).bind(&id).bind(rr+1).bind(serde_json::to_string(&sig)?).bind(serde_json::to_string(&f)?).insert().await?;

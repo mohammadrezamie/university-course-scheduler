@@ -17,7 +17,7 @@ const archivedFiles=[{id:"archived",name:"کلاس ۱۲۳",archived:true},{id:"a
 // Timing is explicit, never inferred from occupied time; private segment extras are discarded.
 const timed=structuredClone(report),lesson=timed.offerings[0].sessions[0];lesson.teachingSegments=[{kind:"theory",startMinute:480,endMinute:500,private:"exclude"},{kind:"practical",startMinute:510,endMinute:540}];lesson.teachingMinutes=50;const timing=studentAgenda(timed).days[0].sessions[0];assert.equal(timing.teachingMinutes,50);assert.deepEqual(timing.breaks,[{startMinute:500,endMinute:510}]);assert.ok(!JSON.stringify(timing).includes("private"));assert.equal(v.days[0].sessions[0].teachingMinutes,null);for(const change of [x=>x.teachingMinutes=60,x=>x.teachingSegments[1].startMinute=490,x=>x.teachingSegments[0].startMinute=481,x=>x.teachingSegments[0].kind="unknown",x=>x.teachingSegments=null]){const bad=structuredClone(timed);change(bad.offerings[0].sessions[0]);assert.throws(()=>studentAgenda(bad));}
 const education={schema:"scoped-report-v1",audience:"education",publicationAllowed:false,file:"a",revision:5,termRevision:2,fileRevision:3,termLabel:"Term",fileLabel:"File",header:{programCode:"0017",headName:"Synthetic head",private:"exclude"},offerings:[{id:"g",groupNumber:null,details:null,components:[{activeDraftSessions:0}],participants:[{file:"a",course:"c",kind:"main",seats:0},{file:"b",course:"other",kind:"equivalent",seats:null}],sessions:[{id:"s",courses:[{file:"a",course:"c"}],details:null}]}],demand:[{course:"c",requested:3},{course:"d",requested:null},{course:"e",requested:0}],externalDeliveries:[{direction:"inbound",status:"pending",resourceBooking:false}]};
-const review=educationReview(education);assert.equal(review.header[3],"0017");assert.equal(review.groups,1);assert.equal(review.participants,2);assert.equal(review.unknownSeats,1);assert.equal(review.unmet,2);assert.equal(review.unknownDemand,1);assert.equal(review.unassignedComponents,1);assert.equal(review.missingInstructor,1);assert.ok(!JSON.stringify(review).includes("exclude"));for(const change of [x=>x.audience="student",x=>x.publicationAllowed=true,x=>x.offerings[0].participants[0].file="foreign",x=>x.offerings[0].participants[1].kind="main",x=>x.demand.push(x.demand[0]),x=>x.externalDeliveries[0].resourceBooking=true]){const bad=structuredClone(education);change(bad);assert.throws(()=>educationReview(bad));}console.log("Scoped report review: exact teaching breaks, unknown timing, capacity zero/null, physical/academic counts, demand and private-field exclusion passed.");
+const review=educationReview(education);assert.equal(review.header[3],"0017");assert.equal(review.groups,1);assert.equal(review.participants,2);assert.equal(review.unknownSeats,1);assert.equal(review.unknownPhysicalCapacity,1);const zeroCapacity=structuredClone(education);zeroCapacity.offerings[0].physicalCapacity=0;assert.equal(educationReview(zeroCapacity).unknownPhysicalCapacity,0);assert.equal(review.unmet,2);assert.equal(review.unknownDemand,1);assert.equal(review.unassignedComponents,1);assert.equal(review.missingInstructor,1);assert.ok(!JSON.stringify(review).includes("exclude"));for(const change of [x=>x.audience="student",x=>x.publicationAllowed=true,x=>x.offerings[0].physicalCapacity=-1,x=>x.offerings[0].participants[0].file="foreign",x=>x.offerings[0].participants[1].kind="main",x=>x.demand.push(x.demand[0]),x=>x.externalDeliveries[0].resourceBooking=true]){const bad=structuredClone(education);change(bad);assert.throws(()=>educationReview(bad));}console.log("Scoped report review: exact teaching breaks, unknown timing, capacity zero/null, physical/academic counts, demand and private-field exclusion passed.");
 
 (async()=>{
  const aliases=[{title:"Synthetic alias",curriculum:"Chart",entryFrom:null,entryThrough:null,state:"confirmed",evidence:"Synthetic reference"}],origin={term:"old",file:"old-file",id:"old-course",recordRevision:2},metadata={major:null,degree:null,track:null,cohort:null,curriculum:null};
@@ -73,3 +73,25 @@ const alternative=proposalReviewSummary(diagnosticPreview,{unassignedTargets:0,q
 assert.equal(proposalReviewSummary(diagnosticPreview,{unassignedTargets:-1}).unassigned,null);assert.equal(proposalReviewSummary(diagnosticPreview,{unassignedTargets:4}).unassigned,null);assert.equal(proposalReviewSummary(diagnosticPreview,{unassignedTargets:[]}).unassigned,null);
 assert.equal(proposalReviewSummary(diagnosticPreview,{qualityRankingEnabled:true,qualityMetrics:{...qualityMetrics,minimumCourseMean:101}}).quality,null);assert.equal(proposalReviewSummary({...diagnosticPreview,bestProposalOutcomes:[]},null).reasons,null);
 assert.deepEqual(proposalReviewSummary({targets:[{target:0}],bestProposalOutcomes:[{target:0,assigned:false,reason:"__proto__"}]},null).reasons,[{label:"دلیل دیگر یا نامشخص",count:1}]);
+{
+ const {explicitComponents}=require("../research/laravel-rust-storage/browser/client");
+ const parts=["a","b","c"].map((file,i)=>({file,course:"c"+i,theory100:100,practical100:i*25}));
+ const components=explicitComponents(parts,"۱ ۰ ۱ ۲ ۳\n0 0.25 2 3\n0 0.25 3");
+ assert.deepEqual(components.map(x=>x.participants.length),[3,2,1]);
+ assert.equal(components[1].practical100,25);
+ for(const invalid of ["1 0 1 2 3","1 0 1 1 2 3","1 0 1 2 4","0 0 1","1 0 1 2 3\n0 0.5 2 3"]){
+  assert.throws(()=>explicitComponents(parts,invalid));
+ }
+}
+{
+ const {instructorGroups}=require("../research/laravel-rust-storage/browser/client");
+ const rows=instructorGroups([
+  {id:"1",name:"Shared name",external:true,appointment:"faculty",max100:0,department:"A",directScore:99},
+  {id:"2",name:"Shared name",external:false,appointment:"faculty",max100:null},
+  {id:"3",name:"Other",external:true,appointment:"unknown",department:"B"}
+ ]);
+ assert.deepEqual(rows.map(x=>[x.id,x.people.length]),[["faculty",1],["external",2]]);
+ assert.match(rows[1].people[0].detail,/هیئت علمی/);
+ assert.match(rows[1].people[1].detail,/نوع همکاری نامشخص/);
+ assert.doesNotMatch(JSON.stringify(rows),/directScore/);
+}

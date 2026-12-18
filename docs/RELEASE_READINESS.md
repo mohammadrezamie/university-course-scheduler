@@ -1,5 +1,49 @@
 # Vahedchi Version 1 release readiness
 
+## Live activation scope v2 — code added; hosted qualification pending
+
+The off-host scope contract now binds all production components and policies by independently held digest: release, runtime binary/manifest, renderer, proxy, service unit, TLS, host security, fresh store/schema, backup/recovery, intake/academic policy, migration and rollback. It rejects legacy v1, incomplete and substituted scopes. Five local Node test groups pass, including the versioned JSON Schema drift check.
+
+**Release decision remains NOT APPROVED.** The validator returns `activationAllowed=false`. The real live runtime/store, production receiver, startup and ongoing revocation enforcement, host-specific identities, migration/backup/rollback acceptance, independent security/institutional/operator review, human license review and owner authorization remain outstanding. No production values or host actions are introduced by this change.
+
+
+
+## Signed review-journal regressions wired into hosted CI — exact-head qualification pending
+
+The Runtime-only contract workflow now runs the three dedicated off-host review-journal suites on the pinned Node 26.15.0 runner: `tests/review-gates.test.cjs`, `tests/checkpoint-cli.test.cjs`, and `tests/review-status-matrix.test.cjs`. Their paths are also included in the pull-request trigger filter, so a change to any suite cannot silently skip this required gate. The existing CI command already runs the admission-preflight and workflow-concurrency contracts.
+
+The suites cover the signed Ed25519 journal, descriptor-pinned private filesystem access, independently retained checkpoint, append/revocation behavior, and the 66-case status matrix (522 assertions) plus the checkpoint CLI (34 checks). Local evidence was recorded as 8/8 Node test cases; this is not hosted qualification. The new exact-head commit must pass the Runtime-only workflow and all five required synthetic qualification gates before the hardening is considered CI-qualified.
+
+No production data, host, SSH, transfer, DNS/CDN, live store or activation change. PR #143 remains untouched. Synthetic evidence remains publication-disabled.
+
+
+## CI evidence integrity — push/PR event isolation
+
+Qualification workflows now separate concurrency by event name and ref; a PR replay must not cancel the required canonical push evidence. A hosted contract test guards all four long-running workflows. The cancelled combined and optimized push attempts for 5e7a2d0 are not qualification passes; fresh exact-head push runs are required after this fix.
+
+## Review-journal custody hardening — local pass; hosted CI pending
+
+The signed review journal now uses a pinned directory descriptor, no-follow file opens, exclusive append and fsync, and refuses journals or private evidence files whose immediate parent is not operator-owned and private. Exact local regression coverage passed; the new commit must pass hosted exact-head qualification before this change is treated as release-qualified. This does not change the synthetic-only publication boundary or authorize production activation.
+
+## Latest exact-head status — synthetic qualification complete
+
+On source commit `3cce52718545dfbc9cc22902acaa9ee277f00190` (`validation/v1-live-profile`), all five required synthetic gates passed: runtime-only [49947445174](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445174), combined runtime/browser [49947445255](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445255), renderer/AppArmor/rebuild [49947445169](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445169), TLS proxy [49947445151](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445151), and optimized binary/notices/separate rebuild comparison [49947445186](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947445186). The two optimized builds match at binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`. Supporting Rust audit [49947452712](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947452712) and SQLite research [49947452782](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49947452782) passed.
+
+**Release decision: NOT APPROVED.** This evidence is synthetic-only and publication-disabled. The executable still requires synthetic mode and a synthetic store marker. A distinct live runtime/store, startup and ongoing revocation enforcement, production renderer/proxy, real-data intake scope, migration and compatible rollback, host capacity, independent approvals and human license review remain blockers. No host, transfer, activation, DNS or CDN operation occurred. PR #155 remains Draft and PR #143 remains frozen.
+
+
+## Raw qualification artifact-byte verification — #119 / #154
+
+The protected off-host GitHub Actions evidence collector now downloads every selected artifact ZIP for the exact latest attempt, streams its raw SHA-256 and byte count, and requires both to match GitHub's artifact metadata. The API token is sent only to the canonical GitHub API request; the 302 destination must be HTTPS and on the explicit GitHub/Actions/Azure artifact-host allowlist, and the token is never forwarded. Downloads are bounded to 768 MiB per artifact and 2 GiB aggregate and are not written to disk. After downloading, the collector re-reads all workflow, run, job and artifact metadata and confirms \`main\` still points to the exact candidate SHA.
+
+This verifies archive-byte integrity only; it does not inspect or approve the contents, authorize transfer/activation, or replace independent security, academic, license and host review. Exact-head hosted CI and a protected read-only GitHub API integration remain pending.
+
+
+## Exact-head acceptance packet — #105 / #109 / #111 / #112 / #116 / #117 / #118 / #119
+
+All nine main-target CI categories at `1a3a8abe0ea5c6073e98851c37e94bc217b53e32` passed, including required encrypted recovery 8/8 and six fixed-viewport profiles meeting lab targets. Independently rehashed the fresh main-target debug and report ZIPs (17005296947 and 17004767353), checked CRC, exact inner archive receipt, 46 manifest payload entries, decoded 77 PNGs and opened three A4 landscape XLSX reports with 15 columns, repeated rows and distinct footers. Add [V1_ACCEPTANCE_PACKET.md](V1_ACCEPTANCE_PACKET.md) as a concise cross-issue acceptance/evidence index; documentation only, staged on the parallel branch to preserve the green PR head. No independent review, legal or institutional approval, live host action, merge or issue closure. 17/25 closed by count.
+
+
 ## Current verified delivery — #115 closed
 
 PR [#136](https://github.com/mohammadrezamie/university-course-scheduler/pull/136) was squash-merged as `ea820fc00b8bc3c8a16634fa74642c8b4ee7d392`; GitHub confirms #115 closed and all eight other delivery issues open. **17/25 closed (68% by count, not weighted product completion).** Exact candidate `f79d29f6c7f8624b48b494add9274869de32c17d` passed [Rust/typed/browser/preflight/extracted CI 49685032728](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49685032728), Node 49685032804, docs 49685032836 and issue link 49685849386. 55 Rust tests; authenticated functional browser, 205 files/18 independent contexts/210 sessions; exact encrypted report recovery; 46-file archive preflight and both extracted replays. Five-editor preview p95 231.44 ms, full-term p95 138.25 ms, concurrent apply 94 ms; common objective 46.8/50/19.2, five additions, zero remaining; different CPU/HTTP boundaries, not production capacity. Exact visual artifact 16948591624 SHA-256 `091690ff7d9c74b78116882c9fe83c9006425dfd5e911953e7b86c0e2d69f3f1`, 74 members, downloaded/rehashed/CRC checked and rendered 320/390/768/1440 synthetic screenshots inspected. Exact executable artifact 16948268854 GitHub digest `52dbbebc71bc98a7216ba433c9e5cfa3f6e7d7f0a36345479a49d4342644560d`; verified in CI, not independently downloaded in this step. Technical #115 acceptance: integrated React/TS/Vite/Tailwind view bridge with retained native authenticated forms, local Estedad and exact brand/partner marks, responsive keyboard/contrast/reduced motion, list-first mobile and optional weekly grid. Not a complete rewrite, independent review, formal WCAG conformance, private device/print acceptance or owner V1 signoff.

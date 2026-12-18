@@ -34,19 +34,19 @@ function createScheduleWorkbook(metadataRows,rows,widths,sheetName){
  }
  return {xlsx:()=>zip(workbookParts()),workbookParts};
 }
-function exportStudentFiles(model){
+function exportStudentFiles(model,workbookFactory=createScheduleWorkbook){
  const escape=escapeExportXml;
  if(!Array.isArray(model?.days)||model.days.length!==7||!Number.isInteger(model.start)||!Number.isInteger(model.end)||model.end<=model.start||model.end-model.start>1440)throw Error("مدل برنامه نامعتبر است.");
  const flat=model.days.flatMap(d=>d.classes.map(c=>({d:d.label,c})));if(flat.length>3000)throw Error("تعداد کلاس‌های خروجی بیش از حد مجاز است.");
  const rows=[["روز","درس","استاد","شماره گروه","وضعیت شماره گروه","شروع","پایان","واحد نظری","واحد عملی","محل","بخش‌های تدریس","نام و ورودی جایگزین","وضعیت"],...flat.map(({d,c})=>[d,c.course,c.instructor,c.group,c.groupProvisional?"پیشنهادی":"",c.start,c.end,c.theoryCredits,c.practicalCredits,c.room,c.segments.map(s=>s.join("–")).join(" / "),c.aliases.map(a=>[a.name,a.curriculum,a.entryFrom&&"از "+a.entryFrom,a.entryThrough&&"تا "+a.entryThrough].filter(Boolean).join("، ")).join(" / "),c.provisional?"پیش‌نویس / موقت":"تأییدشده"])];
- const workbook=createScheduleWorkbook([["واحدچی","برنامه هفتگی دروس"],["ترم",model.term],["وضعیت",model.status],["تعداد کلاس",flat.length],["توضیح","فقط اطلاعات قابل انتشار دانشجویی؛ بدون امتیاز ارزیابی"]],rows,[18,36,32,14,20,13,13,13,13,24,36,54,24],"کلاس‌ها");
+ const workbook=workbookFactory([["واحدچی","برنامه هفتگی دروس"],["ترم",model.term],["وضعیت",model.status],["تعداد کلاس",flat.length],["توضیح","فقط اطلاعات قابل انتشار دانشجویی؛ بدون امتیاز ارزیابی"]],rows,[18,36,32,14,20,13,13,13,13,24,36,54,24],"کلاس‌ها");
  function svg(){
   const scale=3.2,laneWidth=230,axis=76,margin=24,top=128,span=model.end-model.start,days=model.days,widths=days.map(d=>Math.max(1,d.lanes)*laneWidth);
   const W=2*margin+axis+widths.reduce((a,b)=>a+b,0),H=top+span*scale+48;
   if(!Number.isFinite(W)||W>24000||H>6000)throw Error("تصویر برنامه بیش از حد عریض است؛ خروجی اکسل یا HTML را دریافت کنید.");
   const fa=v=>String(v).replace(/\d/g,d=>"۰۱۲۳۴۵۶۷۸۹"[+d]),fmt=n=>fa(String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"));
   const text=(x,y,v,size=15,weight=400,fill="#183553",dir="rtl")=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" direction="'+dir+'" unicode-bidi="plaintext" font-size="'+size+'" font-weight="'+weight+'" fill="'+fill+'">'+escape(v)+'</text>';
-  let s='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" xml:lang="fa"><title>'+escape("واحدچی – "+model.term)+'</title><rect width="100%" height="100%" fill="#f3f6fb"/><g font-family="Tahoma, Arial, sans-serif">'+text(W/2,36,"واحدچی | برنامه هفتگی دروس",26,700)+text(W/2,66,model.term+" · "+model.status,17,400,"#52657d");
+  let s='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" xml:lang="fa"><title>'+escape("واحدچی – "+model.term)+'</title><rect width="100%" height="100%" fill="#f3f6fb"/><g font-family="Tahoma, Arial, sans-serif">'+text(W/2,36,"واحدچی | برنامه هفتگی دروس",26,700)+text(W/2,66,model.term+" · "+model.status,17,400,"#52657d")+(model.scope?text(W/2,90,model.scope,15,400,"#52657d"):"");
   const right=W-margin-axis;
   for(let t=model.start;t<=model.end;t+=50){const y=top+(t-model.start)*scale;s+='<line x1="'+margin+'" y1="'+y+'" x2="'+right+'" y2="'+y+'" stroke="#dbe4f1" stroke-dasharray="4 5"/>'+text(right+axis/2,y+5,fmt(t),13,400,"#52657d","ltr");}
   let xRight=right;

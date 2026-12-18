@@ -6,7 +6,7 @@ const bridge=require("../../../src/scoped-export-bridge"),{execFileSync}=require
 const manualPolicy=require("../../../contracts/faculty-quality/v1/manual-policy.json");
 const manualScores=[[100,80,60,40,20,0],[0,20,40,60,80,100]];
 const fullTerm=require("./planner-full-term-smoke.cjs");
-module.exports=async function workload({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture}){
+module.exports=async function workload({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture,build,binarySha256}){
  const dir=path.join(temp,"planner-workload"),env={VAHEDCHI_DATA_DIR:dir};
  for(const args of [["init"],["migrate","--force"],["bootstrap"]])cli(args,true,env);
  const secret=fs.readFileSync(path.join(dir,"root-credential"),"utf8").trim();fs.unlinkSync(path.join(dir,"root-credential"));
@@ -138,6 +138,6 @@ module.exports=async function workload({temp,cli,start,stop,post,login,request,s
  await post("/scoped/v1/terms",{space:space.id},manager,401);await reconnect([]);assert.deepEqual(await allReports(),termReports);await walk(manager);await stop();
  termMetrics.sourceBytes=sourceBytes;termMetrics.encryptedRestoreVerified=true;termMetrics.exactAllReportReadback=true;termMetrics.totalFiles=files.length;termMetrics.totalContexts=1+termMetrics.additionalContexts;termMetrics.totalSessions=termReports.classCount;
  samples.sort((a,b)=>a-b);const q=p=>Math.round(samples[Math.ceil(samples.length*p)-1]*100)/100;
- const metrics={syntheticOnly:true,build:"debug",files:205,populatedFiles:205,scheduledContexts:1,activeSessions:6,parallelGroupsForOneCourse:5,editors:5,previewSamples:samples.length,previewP50Ms:q(.5),previewP95Ms:q(.95),previewP99Ms:q(.99),setupMs:Math.round(setupMs),concurrentApplyMs:Math.round(applyMs),previewResponseBytes:Buffer.byteLength(JSON.stringify(p)),expansions:p.expansions,serviceBefore:resourceBefore,serviceAfter:resourceAfter,commonSubsetComparison:comparison,fullTerm:termMetrics};
+ const metrics={syntheticOnly:true,build,binarySha256,files:205,populatedFiles:205,scheduledContexts:1,activeSessions:6,parallelGroupsForOneCourse:5,editors:5,previewSamples:samples.length,previewP50Ms:q(.5),previewP95Ms:q(.95),previewP99Ms:q(.99),setupMs:Math.round(setupMs),concurrentApplyMs:Math.round(applyMs),previewResponseBytes:Buffer.byteLength(JSON.stringify(p)),expansions:p.expansions,serviceBefore:resourceBefore,serviceAfter:resourceAfter,commonSubsetComparison:comparison,fullTerm:termMetrics};
  const out=process.env.VAHEDCHI_REPORT_ARTIFACTS||"/tmp/vch-scoped-report";fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,"planner-workload-metrics.json"),JSON.stringify(metrics,null,2));console.log("Scoped workload "+JSON.stringify(metrics));
 };

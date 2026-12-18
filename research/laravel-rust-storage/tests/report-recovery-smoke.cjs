@@ -26,7 +26,7 @@ module.exports=async function reportRecovery({temp,cli,start,stop,post,login,acc
  advance(await call("report/details/save",meta("header",null,header,0)));
  const pending={notes:"ADMIN_PENDING",capacity:0};
  advance(await call("report/details/save",meta("pending",course.id,pending,0)));
- const group={notes:"ADMIN_NOTES",examDate:"1405/01/01",examTime:"09:30",groupNumber:"007",equivalents:[]};
+ const group={notes:"ADMIN_NOTES",examDate:null,examTime:null,groupNumber:"007",equivalents:[]};
  advance(await call("report/details/save",meta("offering",off.offering.id,group,0)));
  const names={givenName:"Synthetic given",familyName:"Synthetic family"};
  advance(await call("report/details/save",meta("session",session.session.id,names,0)));
@@ -43,26 +43,44 @@ module.exports=async function reportRecovery({temp,cli,start,stop,post,login,acc
   assert.equal(bridge.studentModel(s).days[0].classes[0].group,"007");assert.equal(bridge.studentModel(s).days[0].classes[0].theoryCredits,1.5);
   assert.deepEqual([...wb.xlsx().slice(0,4)],[80,75,3,4]);return {e,s};
  };
+ // Two immutable internal editions, including a public header change and a
+ // private education-only instruction. Capture before and after independently.
+ const scope=()=>({space:space.id,term:term.id,expectedRevision:rev,expectedTermRevision:1});
+ const rounds=[{id:"main1",phase:"main",label:"Synthetic main",date:null},{id:"supp1",phase:"supplementary",label:"Synthetic supplementary",date:null}];
+ const configured=await call("registration/configure",{scope:scope(),expectedPlanRevision:0,rounds});rev=configured.revision;
+ async function checkpoint(previous,roundId){
+  const capture={scope:scope(),expectedPlanRevision:1,expectedPrevious:previous,roundId,correction:false,files:pins()};
+  const preview=await call("registration/preview",capture),result=await call("registration/checkpoint",{capture,reviewDigest:preview.reviewDigest,confirmed:true});
+  assert.equal(result.reviewDigest,preview.reviewDigest);rev=result.revision;return result.manifest;
+ }
+ const historicalRead=async(seq,audience)=>call("registration/snapshot",{space:space.id,term:term.id,file:file.file.id,seq,audience});
+ const firstManifest=await checkpoint(0,"main1"),first={e:await historicalRead(1,"education"),s:await historicalRead(1,"student")};
+ const blank=bridge.educationModel(first.e.snapshot);assert.equal(blank.rows[0].offerings[0].examDate,"");assert.equal(blank.rows[0].offerings[0].examTime,"");
+ advance(await call("report/details/save",meta("offering",off.offering.id,{...group,examDate:"1405/01/01",examTime:"09:30"},1)));
+ advance(await call("report/details/save",meta("header",null,{...header,major:"Engineering revised",registrationInstruction:"ADMIN_ROUND_CHANGE"},1)));
+ const secondManifest=await checkpoint(1,"supp1"),second={e:await historicalRead(2,"education"),s:await historicalRead(2,"student")};
+ assert.equal(first.e.snapshot.header.major,"Engineering");assert.equal(second.s.snapshot.header.major,"Engineering revised");assert.ok(!JSON.stringify(second.s).includes("ADMIN_ROUND_CHANGE"));
+ assert.deepEqual(await historicalRead(1,"education"),first.e);
  let before=await read();
  if(process.env.VAHEDCHI_TEST_BROWSER_AUTH==="1"){
-  await require("./export-http-browser-smoke.cjs")({port:getPort(),temp,username:grant.username,password,otherUsername:other.username,otherPassword,stamp:stamp(),expected:before,revokeManager:async()=>{const x=await call("revoke",{space:space.id,expectedRevision:rev,target:grant.membership.actor});rev=x.revision;}});
+  await require("./export-http-browser-smoke.cjs")({port:getPort(),temp,username:grant.username,password,otherUsername:other.username,otherPassword,stamp:stamp(),expected:before,historical:{first,second,firstManifest,secondManifest},revokeManager:async()=>{const x=await call("revoke",{space:space.id,expectedRevision:rev,target:grant.membership.actor});rev=x.revision;}});
   before=await read();
  }
  await stop();
  const check=new DatabaseSync(path.join(dir,"scope.sqlite"));
  try{
   assert.equal(check.prepare("SELECT count(*) n FROM scoped_report_details").get().n,4);
-  assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveReportDetails'").get().n,4);
+  assert.equal(check.prepare("SELECT count(*) n FROM scope_events WHERE operation='saveReportDetails'").get().n,6);
   check.exec("CREATE TRIGGER reject_report_audit BEFORE INSERT ON scope_events WHEN NEW.operation='saveReportDetails' BEGIN SELECT RAISE(ABORT,'synthetic rollback'); END");
  }finally{check.close();}
  await start(env);root=await login("root",secret);
- await call("report/details/save",meta("header",null,{...header,headName:"Rejected edit"},1),500);
+ await call("report/details/save",meta("header",null,{...header,headName:"Rejected edit"},2),500);
  assert.deepEqual(await read(),before);await stop();
  const clean=new DatabaseSync(path.join(dir,"scope.sqlite"));clean.exec("DROP TRIGGER reject_report_audit");clean.close();
  const keyDir=path.join(temp,"report-keys"),backupDir=path.join(temp,"report-backups");fs.mkdirSync(keyDir,{mode:0o700});fs.mkdirSync(backupDir,{mode:0o700});
  const opts={...env,VAHEDCHI_KEY_PATH:path.join(keyDir,"key"),VAHEDCHI_BACKUP_PATH:path.join(backupDir,"report.vch")};
  cli(["keygen"],true,opts);cli(["backup"],true,opts);cli(["verify-backup"],true,opts);
  const recovered={...opts,VAHEDCHI_DATA_DIR:path.join(temp,"report-recovered")};cli(["restore"],true,recovered);
- await start(recovered);await post("/scoped/v1/report/snapshot",request("education"),root,401);root=await login("root",secret);assert.deepEqual(await read(),before);await stop();
+ await start(recovered);await post("/scoped/v1/report/snapshot",request("education"),root,401);root=await login("root",secret);assert.deepEqual(await read(),before);assert.deepEqual(await historicalRead(1,"education"),first.e);assert.deepEqual(await historicalRead(1,"student"),first.s);assert.deepEqual(await historicalRead(2,"education"),second.e);assert.deepEqual(await historicalRead(2,"student"),second.s);await stop();
  console.log("Actual report recovery: header/exam/names/pending/group, literal zero and fractional credits, audit rollback, session retirement, exact restart and encrypted restore passed.");
 };

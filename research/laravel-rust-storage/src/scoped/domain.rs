@@ -47,29 +47,32 @@ async fn advance(tx:&mut db::Transaction<'_>,s:&Stamp,rev:i64,fr:i64)->laravel::
 }
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct DemandSave{stamp:Stamp,course:String,expected_demand_revision:i64,requested:Option<i64>}
+struct DemandSave{stamp:Stamp,course:String,expected_demand_revision:i64,requested:Option<i64>,mode:Option<String>,requested_students:Option<i64>,confirm_mode_change:Option<bool>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
 struct DemandPage{stamp:Stamp,limit:i64,after:Option<String>}
 
 pub(super) async fn save_demand(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let input:DemandSave=request.parse()?;let s=&input.stamp;
- laravel::abort_unless(input.requested.is_none_or(|v|(0..=1000000).contains(&v)),422)?;
+ let mode=input.mode.as_deref().unwrap_or("groups");
+ laravel::abort_unless(input.requested.is_none_or(|v|(0..=1000000).contains(&v))&&input.requested_students.is_none_or(|v|(0..=1000000).contains(&v))&&((mode=="groups"&&input.requested_students.is_none())||(mode=="students"&&input.requested.is_none())),422)?;
  let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
   let (actor,role,rev,fr,_)=context(tx,&token,s,true).await?;
   laravel::abort_unless(tx.query("SELECT id FROM scoped_courses WHERE space=? AND term=? AND file=? AND id=?").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.course).select_one().await?.is_some(),404)?;
-  let old=tx.query("SELECT requested,revision FROM scoped_course_demand WHERE space=? AND term=? AND file=? AND course=?").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.course).select_one().await?;
+  let old=tx.query("SELECT requested,revision,demand_mode,requested_students FROM scoped_course_demand WHERE space=? AND term=? AND file=? AND course=?").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.course).select_one().await?;
   let (before,dr)=if let Some(row)=old{
    let prior:Option<i64>=row.try_get("requested")?;let dr:i64=row.try_get("revision")?;
+   let prior_mode:String=row.try_get("demand_mode")?;let prior_students:Option<i64>=row.try_get("requested_students")?;
    laravel::abort_unless(dr==input.expected_demand_revision,409)?;
-   laravel::abort_unless(prior!=input.requested,422)?;
-   (json!({"course":input.course,"requested":prior,"revision":dr}),dr)
+   laravel::abort_unless(prior_mode==mode||(input.mode.is_some()&&input.confirm_mode_change==Some(true)),409)?;
+   laravel::abort_unless(prior!=input.requested||prior_students!=input.requested_students||prior_mode!=mode,422)?;
+   (json!({"course":input.course,"requested":prior,"requestedStudents":prior_students,"mode":prior_mode,"revision":dr}),dr)
   }else{(Value::Null,0)};
   laravel::abort_unless(dr==input.expected_demand_revision&&dr<MAX_REV,409)?;
   let next=advance(tx,s,rev,fr).await?;
-  tx.query("INSERT INTO scoped_course_demand VALUES(?,?,?,?,?,?) ON CONFLICT(space,term,file,course) DO UPDATE SET requested=excluded.requested,revision=excluded.revision").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.course).bind(input.requested).bind(dr+1).insert().await?;
-  let after=json!({"course":input.course,"requested":input.requested,"revision":dr+1});
+  tx.query("INSERT INTO scoped_course_demand(space,term,file,course,requested,revision,requested_students,demand_mode) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(space,term,file,course) DO UPDATE SET requested=excluded.requested,revision=excluded.revision,requested_students=excluded.requested_students,demand_mode=excluded.demand_mode").bind(&s.space).bind(&s.term).bind(&s.file).bind(&input.course).bind(input.requested).bind(dr+1).bind(input.requested_students).bind(mode).insert().await?;
+  let after=json!({"course":input.course,"requested":input.requested,"requestedStudents":input.requested_students,"mode":mode,"revision":dr+1});
   event(tx,Some(&s.space),Some(&s.term),next,&actor,&role,"saveCourseDemand",&input.course,json!({"file":s.file,"fileRevision":fr,"record":before}),json!({"file":s.file,"fileRevision":fr+1,"record":after})).await?;
   Ok(json!({"revision":next,"fileRevision":fr+1,"demand":after}))
  }).await?;Ok(reply(v))
@@ -80,13 +83,14 @@ pub(super) async fn demand_page(request:Request)->laravel::Result<Response>{
   let (_,_,rev,fr,archived)=context(tx,&token,s,false).await?;
   laravel::abort_unless((1..=100).contains(&input.limit),422)?;
   if let Some(after)=&input.after{laravel::abort_unless(tx.query("SELECT id FROM scoped_courses WHERE space=? AND term=? AND file=? AND id=?").bind(&s.space).bind(&s.term).bind(&s.file).bind(after).select_one().await?.is_some(),422)?;}
-  let rows=tx.query("WITH page AS (SELECT space,term,file,id,code,name FROM scoped_courses WHERE space=? AND term=? AND file=? AND id>? ORDER BY id LIMIT ?) SELECT c.id,c.code,c.name,d.requested,d.revision AS demand_revision,count(o.id) AS draft_groups,coalesce(sum(CASE WHEN o.id IS NOT NULL AND EXISTS (SELECT 1 FROM scoped_draft_sessions s WHERE s.space=p.space AND s.term=p.term AND s.offering=p.offering AND s.cancelled=0) THEN 1 ELSE 0 END),0) AS groups_with_session,coalesce(sum(CASE WHEN o.id IS NOT NULL AND EXISTS (SELECT 1 FROM scoped_offering_components k WHERE k.space=o.space AND k.term=o.term AND k.offering=o.id) AND NOT EXISTS (SELECT 1 FROM scoped_offering_components k WHERE k.space=o.space AND k.term=o.term AND k.offering=o.id AND NOT EXISTS (SELECT 1 FROM scoped_session_components l JOIN scoped_draft_sessions s ON s.space=l.space AND s.term=l.term AND s.context=l.context AND s.id=l.session WHERE l.space=k.space AND l.term=k.term AND l.offering=k.offering AND l.component=k.id AND s.cancelled=0)) AND NOT EXISTS (SELECT 1 FROM scoped_draft_sessions s WHERE s.space=o.space AND s.term=o.term AND s.offering=o.id AND s.cancelled=0 AND NOT EXISTS (SELECT 1 FROM scoped_session_components l WHERE l.space=s.space AND l.term=s.term AND l.context=s.context AND l.session=s.id)) THEN 1 ELSE 0 END),0) AS groups_all_components FROM page c LEFT JOIN scoped_course_demand d ON d.space=c.space AND d.term=c.term AND d.file=c.file AND d.course=c.id LEFT JOIN scoped_participations p ON p.space=c.space AND p.term=c.term AND p.file=c.file AND p.course=c.id LEFT JOIN scoped_offerings o ON o.space=p.space AND o.term=p.term AND o.id=p.offering AND o.cancelled=0 GROUP BY c.id,c.code,c.name,d.requested,d.revision ORDER BY c.id").bind(&s.space).bind(&s.term).bind(&s.file).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
+  let rows=tx.query("WITH page AS (SELECT space,term,file,id,code,name FROM scoped_courses WHERE space=? AND term=? AND file=? AND id>? ORDER BY id LIMIT ?) SELECT c.id,c.code,c.name,d.requested,d.revision AS demand_revision,coalesce(d.demand_mode,\'groups\') AS demand_mode,d.requested_students,coalesce(sum(CASE WHEN o.id IS NOT NULL THEN p.seats END),0) AS known_seats,coalesce(sum(CASE WHEN o.id IS NOT NULL AND p.seats IS NULL THEN 1 ELSE 0 END),0) AS unknown_seat_groups,count(o.id) AS draft_groups,coalesce(sum(CASE WHEN o.id IS NOT NULL AND EXISTS (SELECT 1 FROM scoped_draft_sessions s WHERE s.space=p.space AND s.term=p.term AND s.offering=p.offering AND s.cancelled=0) THEN 1 ELSE 0 END),0) AS groups_with_session,coalesce(sum(CASE WHEN o.id IS NOT NULL AND EXISTS (SELECT 1 FROM scoped_offering_components k WHERE k.space=o.space AND k.term=o.term AND k.offering=o.id) AND NOT EXISTS (SELECT 1 FROM scoped_offering_components k WHERE k.space=o.space AND k.term=o.term AND k.offering=o.id AND NOT EXISTS (SELECT 1 FROM scoped_session_components l JOIN scoped_draft_sessions s ON s.space=l.space AND s.term=l.term AND s.context=l.context AND s.id=l.session WHERE l.space=k.space AND l.term=k.term AND l.offering=k.offering AND l.component=k.id AND s.cancelled=0)) AND NOT EXISTS (SELECT 1 FROM scoped_draft_sessions s WHERE s.space=o.space AND s.term=o.term AND s.offering=o.id AND s.cancelled=0 AND NOT EXISTS (SELECT 1 FROM scoped_session_components l WHERE l.space=s.space AND l.term=s.term AND l.context=s.context AND l.session=s.id)) THEN 1 ELSE 0 END),0) AS groups_all_components FROM page c LEFT JOIN scoped_course_demand d ON d.space=c.space AND d.term=c.term AND d.file=c.file AND d.course=c.id LEFT JOIN scoped_participations p ON p.space=c.space AND p.term=c.term AND p.file=c.file AND p.course=c.id LEFT JOIN scoped_offerings o ON o.space=p.space AND o.term=p.term AND o.id=p.offering AND o.cancelled=0 GROUP BY c.id,c.code,c.name,d.requested,d.revision,d.demand_mode,d.requested_students ORDER BY c.id").bind(&s.space).bind(&s.term).bind(&s.file).bind(input.after.as_deref().unwrap_or("")).bind(input.limit+1).select().await?;
   let more=rows.len()>input.limit as usize;let mut items=Vec::new();
   for row in rows.iter().take(input.limit as usize){
    let requested:Option<i64>=row.try_get("requested")?;
    let demand_revision:Option<i64>=row.try_get("demand_revision")?;
    let drafts:i64=row.try_get("draft_groups")?;let sessions:i64=row.try_get("groups_with_session")?;
-   items.push(json!({"id":row.try_get::<String>("id")?,"code":row.try_get::<String>("code")?,"name":row.try_get::<String>("name")?,"requested":requested,"demandRevision":demand_revision,"draftGroups":drafts,"groupsWithDraftSession":sessions,"groupsWithAllComponentsScheduled":row.try_get::<i64>("groups_all_components")?,"groupsWithoutDraftSession":drafts-sessions,"remainingDraftGroups":requested.map(|n|(n-drafts).max(0)),"excessDraftGroups":requested.map(|n|(drafts-n).max(0)),"fulfilledGroups":null}));
+   let mode:String=row.try_get("demand_mode")?;let students:Option<i64>=row.try_get("requested_students")?;let known_seats:i64=row.try_get("known_seats")?;let unknown_seat_groups:i64=row.try_get("unknown_seat_groups")?;
+   items.push(json!({"id":row.try_get::<String>("id")?,"code":row.try_get::<String>("code")?,"name":row.try_get::<String>("name")?,"requested":requested,"requestedStudents":students,"mode":mode,"knownSeats":known_seats,"unknownSeatGroups":unknown_seat_groups,"remainingStudents":students.filter(|_|unknown_seat_groups==0).map(|n|(n-known_seats).max(0)),"demandRevision":demand_revision,"draftGroups":drafts,"groupsWithDraftSession":sessions,"groupsWithAllComponentsScheduled":row.try_get::<i64>("groups_all_components")?,"groupsWithoutDraftSession":drafts-sessions,"remainingDraftGroups":requested.map(|n|(n-drafts).max(0)),"excessDraftGroups":requested.map(|n|(drafts-n).max(0)),"fulfilledGroups":null}));
   }
   let after=if more{items.last().expect("page")["id"].clone()}else{Value::Null};
   Ok(json!({"revision":rev,"fileRevision":fr,"archived":archived,"items":items,"nextAfter":after,"requiresRevalidation":true,"publicationAllowed":false}))
@@ -277,5 +281,46 @@ async fn scoped_fractional_catalog_and_private_manual_evaluation()->laravel::Res
  let db=connection(&reopened).await?;accounts::clear_sessions(&db).await?;
  let manager=auth::fixture_login(&reopened,&m).await;
  browser(&reopened,"/scoped/v1/evaluation/read").cookie(SESSION_COOKIE,&manager).json(read(archived,&c3)).await.assert_ok().assert_json(json!({"archived":true,"overallScore":50.0,"effectiveScore":50.0}));
+ db.close().await;Ok(())
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn demand_modes_keep_original_values_and_audit_scope()->laravel::Result<()>{
+ let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
+ let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
+ macro_rules! post {($who:expr,$path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,$who).json($body).await};}
+ let a=post!(&root,"/scoped/v1/workspace/create",json!({"name":"A"}));a.assert_ok();let a=a.json()["id"].as_str().unwrap().to_owned();
+ let b=post!(&root,"/scoped/v1/workspace/create",json!({"name":"B"}));b.assert_ok();let b=b.json()["id"].as_str().unwrap().to_owned();
+ let t=post!(&root,"/scoped/v1/term/publish",json!({"name":"4051"}));t.assert_ok();let t=t.json()["id"].as_str().unwrap().to_owned();
+ let invite=post!(&root,"/scoped/v1/invite",json!({"space":b,"expectedRevision":1,"role":"manager","name":"Other"}));invite.assert_ok();let other=auth::fixture_accept_login(&app,&invite.json()).await;
+ let file=post!(&root,"/scoped/v1/file/create",json!({"space":a,"term":t,"expectedRevision":1,"expectedTermRevision":1,"name":"F"}));file.assert_ok();let file=file.json()["file"]["id"].as_str().unwrap().to_owned();
+ let stamp=|r:i64,fr:i64|json!({"space":a,"term":t,"file":file,"expectedRevision":r,"expectedTermRevision":1,"expectedFileRevision":fr});
+ let course=post!(&root,"/scoped/v1/catalog/course/create",json!({"stamp":stamp(2,1),"code":"001","name":"Synthetic course","theory100":100,"practical100":0}));course.assert_ok();let course=course.json()["course"]["id"].as_str().unwrap().to_owned();
+ let body=|r:i64,fr:i64,dr:i64,mode:&str,groups:Option<i64>,students:Option<i64>,confirm:bool|json!({"stamp":stamp(r,fr),"course":course,"expectedDemandRevision":dr,"mode":mode,"requested":groups,"requestedStudents":students,"confirmModeChange":confirm});
+ post!(&other,"/scoped/v1/demand/save",body(3,2,0,"students",None,Some(70),false)).assert_status(404);
+ post!(&root,"/scoped/v1/demand/save",body(3,2,0,"students",Some(2),Some(70),false)).assert_status(422);
+ post!(&root,"/scoped/v1/demand/save",body(3,2,0,"groups",Some(2),None,false)).assert_ok();
+ post!(&root,"/scoped/v1/demand/save",body(4,3,1,"students",None,Some(70),false)).assert_status(409);
+ post!(&root,"/scoped/v1/demand/save",body(4,3,1,"students",None,Some(70),true)).assert_ok().assert_json(json!({"demand":{"mode":"students","requested":null,"requestedStudents":70,"revision":2}}));
+ post!(&root,"/scoped/v1/demand/save",body(4,3,1,"students",None,Some(80),false)).assert_status(409);
+ post!(&root,"/scoped/v1/demand/save",json!({"stamp":stamp(5,4),"course":course,"expectedDemandRevision":2,"requested":1})).assert_status(409);
+ let offering=post!(&root,"/scoped/v1/offering/create",json!({"space":a,"term":t,"expectedRevision":5,"expectedTermRevision":1,"capacity":30,"participants":[{"file":file,"course":course,"expectedFileRevision":4,"kind":"main","seats":30,"coverage":"common","approvalRef":"Synthetic","approver":"Synthetic","programLabel":"Program","cohortLabel":"Cohort"}]}));offering.assert_ok();
+ let page=post!(&root,"/scoped/v1/demand/page",json!({"stamp":stamp(6,5),"limit":10,"after":null}));page.assert_ok();
+ assert_eq!(page.json()["items"][0]["remainingStudents"],40);
+ assert_eq!(page.json()["items"][0]["knownSeats"],30);
+ assert_eq!(page.json()["items"][0]["draftGroups"],1);
+ let snapshot=|audience:&str|json!({"space":a,"term":t,"file":file,"expectedRevision":6,"expectedTermRevision":1,"expectedFileRevision":5,"audience":audience});
+ let e=post!(&root,"/scoped/v1/report/snapshot",snapshot("education"));e.assert_ok();assert_eq!(e.json()["demand"][0]["requestedStudents"],70);
+ let s=post!(&root,"/scoped/v1/report/snapshot",snapshot("student"));s.assert_ok();assert_eq!(s.json()["demand"],json!([]));
+ post!(&root,"/scoped/v1/demand/save",body(6,5,2,"students",None,Some(0),false)).assert_ok();
+ post!(&root,"/scoped/v1/demand/save",body(7,6,3,"students",None,None,false)).assert_ok();
+ let event=db.query("SELECT before_value,after_value FROM scope_events WHERE space=? AND revision=8").bind(&a).select_one().await?.unwrap();
+ let before:Value=serde_json::from_str(&event.try_get::<String>("before_value")?)?;let after:Value=serde_json::from_str(&event.try_get::<String>("after_value")?)?;
+ assert_eq!(before["record"]["requestedStudents"],0);assert!(after["record"]["requestedStudents"].is_null());
+ db.close().await;drop(app);
+ let reopened=scoped_app(dir.path(),false,true);reopened.command("migrate").await.assert_successful();let db=connection(&reopened).await?;
+ let row=db.query("SELECT demand_mode,requested_students,requested,revision FROM scoped_course_demand WHERE space=? AND term=? AND file=? AND course=?").bind(&a).bind(&t).bind(&file).bind(&course).select_one().await?.unwrap();
+ assert_eq!(row.try_get::<String>("demand_mode")?,"students");assert_eq!(row.try_get::<Option<i64>>("requested_students")?,None);assert_eq!(row.try_get::<Option<i64>>("requested")?,None);assert_eq!(row.try_get::<i64>("revision")?,4);
  db.close().await;Ok(())
 }

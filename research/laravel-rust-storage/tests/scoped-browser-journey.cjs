@@ -1,9 +1,9 @@
 "use strict";
 // Local HTTPS gateway for synthetic functional UI only. Never serve on a public host.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),http=require("node:http"),https=require("node:https"),{spawnSync}=require("node:child_process"),{once}=require("node:events"),{chromium}=require("playwright");
-const {createScopedExportHandler}=require("../../../src/scoped-export-http.cjs"),{pngSize}=require("../../../src/scoped-student-png.cjs");
+const {createScopedExportHandler,renderScopedPage}=require("../../../src/scoped-export-http.cjs"),{pngSize}=require("../../../src/scoped-student-png.cjs");
 const {credits100,nullableInt,splitComponents,planDeltas,parseRuleWindows,shiftTemplate}=require("../browser/client");
-const {educationFiles}=require("../../../src/scoped-export-bridge"),{verifyEducationDownload}=require("./scoped-report-workbook.cjs");
+const {educationFiles}=require("../../../src/scoped-export-bridge"),{workbookEntries,verifyEducationDownload}=require("./scoped-report-workbook.cjs");
 module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixture,getPort}){
  await require("./scoped-report-client.cjs")();
  await require("./scoped-rule-client.cjs")();
@@ -19,17 +19,17 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
  const key=path.join(temp,"scoped-ui.key"),cert=path.join(temp,"scoped-ui.crt");
  assert.equal(spawnSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=example.invalid","-addext","subjectAltName=DNS:example.invalid","-keyout",key,"-out",cert],{stdio:"ignore",timeout:20000}).status,0);
  const assets=path.resolve(__dirname,"../../../assets"),browserRoot=path.resolve(__dirname,"../browser");
- const staticFiles=new Map([["/",[path.join(browserRoot,"index.html"),"text/html; charset=utf-8"]],...["client.js","ui.js","style.css"].map(n=>["/rehearsal/"+n,[path.join(browserRoot,n),n.endsWith(".js")?"text/javascript; charset=utf-8":"text/css; charset=utf-8"]]),...["vahedchi-icon.svg","aidarc.webp","azad-university.webp","science-research-branch.webp","takin.webp","takinpro.webp","takintech.webp"].map(n=>["/assets/branding/"+n,[path.join(assets,"branding",n),n.endsWith(".svg")?"image/svg+xml":"image/webp"]]),["/assets/fonts/estedad/Estedad-variable.woff2",[path.join(assets,"fonts/estedad/Estedad-variable.woff2"),"font/woff2"]]]);
+ const staticFiles=new Map([["/",[path.join(browserRoot,"index.html"),"text/html; charset=utf-8"]],["/login",[path.join(browserRoot,"index.html"),"text/html; charset=utf-8"]],...["client.js","ui.js","style.css"].map(n=>["/rehearsal/"+n,[path.join(browserRoot,n),n.endsWith(".js")?"text/javascript; charset=utf-8":"text/css; charset=utf-8"]]),...["vahedchi-icon.svg","aidarc.webp","azad-university.webp","science-research-branch.webp","takin.webp","takinpro.webp","takintech.webp"].map(n=>["/assets/branding/"+n,[path.join(assets,"branding",n),n.endsWith(".svg")?"image/svg+xml":"image/webp"]]),["/assets/fonts/estedad/Estedad-variable.woff2",[path.join(assets,"fonts/estedad/Estedad-variable.woff2"),"font/woff2"]]]);
  const typedDir=process.env.VAHEDCHI_TYPED_UI_DIR;if(typedDir){for(const [name,type] of [["typed-views.js","text/javascript; charset=utf-8"],["typed-views.css","text/css; charset=utf-8"]]){const file=path.join(typedDir,name);assert.ok(fs.statSync(file).isFile());staticFiles.set("/rehearsal/"+name,[file,type]);}}
- const routes=new Set(["/research/v1/auth/login","/research/v1/auth/logout",...["auth/accept-invitation","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/change","plan/preview","plan/apply","file/change"].map(r=>"/scoped/v1/"+r)]);
+ const routes=new Set(["/research/v1/auth/login","/research/v1/auth/logout",...["auth/accept-invitation","workspace/create","workspace/members/page","term/publish","term/archive","invite","revoke","account/page","account/read","account/change","grant-existing","workspace/page","term/page","files","file/read","file/create","catalog/page","catalog/course/create","catalog/instructor/create","catalog/detail","catalog/course/change","catalog/instructor/change","catalog/copy","demand/page","demand/save","evaluation/read","evaluation/save","report/snapshot","report/details/read","report/details/save","teaching/context/read","history","offering/page","offering/read","offering/create","offering/components","teaching/context/create","teaching/rules/read","teaching/commitments/read","teaching/commitments/save","teaching/choices/read","teaching/choices/save","teaching/rules/create","teaching/rules/change","teaching/policy/read","teaching/policy/compile","teaching/policy/save","teaching/sessions","teaching/session/create","teaching/session/edit","teaching/session/edit-preview","teaching/repair/preview","teaching/repair/apply","teaching/session/change","plan/preview","plan/apply","file/change","legacy/file/page","legacy/global/page","external/page","external/save","offering/review","offering/cancel","teaching/policy/revalidate","teaching/session/preview","plan/options"].map(r=>"/scoped/v1/"+r)]);
  const observations=[];let browser,renderer,handle;
  const response=(res,code,body,type="application/json")=>{res.writeHead(code,{"content-type":type,"cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});res.end(body);};
  const upstream=(route,body,headers)=>new Promise((resolve,reject)=>{const h={host:"example.invalid",origin:"https://example.invalid",accept:"application/json","content-type":"application/json","content-length":Buffer.byteLength(body)};if(headers.cookie)h.cookie=headers.cookie;const req=http.request({hostname:"127.0.0.1",port:getPort(),path:route,method:"POST",headers:h,timeout:10000},r=>{let chunks=[],size=0;r.on("data",b=>{size+=b.length;if(size>8*1024*1024)r.destroy(Error("response bound"));else chunks.push(b);});r.on("error",reject);r.on("end",()=>resolve({status:r.statusCode,headers:r.headers,body:Buffer.concat(chunks)}));});req.on("error",reject);req.on("timeout",()=>req.destroy(Error("timeout")));req.end(body);});
  const proxy=https.createServer({key:fs.readFileSync(key),cert:fs.readFileSync(cert)},async(req,res)=>{
   try{if(handle&&await handle(req,res))return;if(req.headers.host!=="example.invalid")return response(res,404,"{}");
-   if(req.method==="GET"&&staticFiles.has(req.url)){const [file,type]=staticFiles.get(req.url);const bytes=fs.readFileSync(file);if(typedDir&&req.url==="/"){const original=bytes.toString("utf8"),html=original.replace('<script defer src="/rehearsal/ui.js"></script>','<link rel="stylesheet" href="/rehearsal/typed-views.css"><script defer src="/rehearsal/typed-views.js"></script><script defer src="/rehearsal/ui.js"></script>');assert.notEqual(html,original,"Typed asset injection anchor changed");return response(res,200,html,type);}return response(res,200,bytes,type);}
+   if(req.method==="GET"&&staticFiles.has(req.url)){const [file,type]=staticFiles.get(req.url);const bytes=fs.readFileSync(file);if(req.url==="/"||req.url==="/login")return response(res,200,renderScopedPage(bytes.toString("utf8"),req.url,!!typedDir),type);return response(res,200,bytes,type);}
    if(req.method!=="POST"||req.headers.origin!=="https://example.invalid"||req.headers["content-type"]!=="application/json")return response(res,403,"{}");
-   if(!routes.has(req.url))return response(res,404,"{}");
+   if(!routes.has(req.url)){observations.push({path:req.url,status:404,blockedBy:"fixture-route-allowlist"});return response(res,404,"{}");}
    let parts=[],size=0;for await(const b of req){size+=b.length;if(size>64*1024)return response(res,413,"{}");parts.push(b);}const body=Buffer.concat(parts);
    const result=await upstream(req.url,body,req.headers);observations.push({path:req.url,status:result.status});if(result.status===200)assert.equal(result.headers["cache-control"],"no-store");const headers={"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"};if(result.headers["set-cookie"])headers["set-cookie"]=result.headers["set-cookie"];res.writeHead(result.status,headers);res.end(result.body);
   }catch{if(!res.headersSent)response(res,500,"{}");else res.destroy();}
@@ -62,41 +62,69 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
      assert.equal(await ctrl.evaluate(e=>e.matches(":focus-visible")),true,stage+" keyboard modality at "+width);
      const metrics=await ctrl.evaluate(e=>{const s=getComputedStyle(e),lum=v=>{const a=v.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*a[0]+.7152*a[1]+.0722*a[2];};const a=lum(s.color),b=lum(s.backgroundColor);return {ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),height:e.getBoundingClientRect().height,outline:s.outlineStyle,outlineWidth:parseFloat(s.outlineWidth),outlineColor:s.outlineColor};});
      assert.ok(metrics.ratio>=4.5,stage+" contrast at "+width);assert.ok(metrics.height>=44,stage+" target height at "+width);assert.notEqual(metrics.outline,"none",stage+" focus outline missing at "+width);assert.ok(metrics.outlineWidth>=2,stage+" focus outline too thin at "+width);
-     if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,"workspace-"+stage+"-"+width+".png"),animations:"disabled"});}
+     if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,"workspace-"+stage+"-"+width+".png"),animations:"disabled"});if(stage==="landing"){await page.screenshot({path:path.join(out,"public-landing-full-"+width+".png"),fullPage:true,animations:"disabled"});}}
     }
    }finally{if(old)await page.setViewportSize(old);}
   }
-  async function loginUI(page,user,pass){await page.goto("https://example.invalid/");await page.locator("#signin input[name=username]").fill(user);await page.locator("#signin input[name=secret]").fill(pass);await page.locator("#signin button").click();await wait(page,"ورود موفق");assert.equal(await page.locator("#spaces").evaluate(e=>e===document.activeElement),true);assert.equal(await page.locator("#status").evaluate(e=>!!e.closest("[aria-busy=true]")),false);assert.equal(await page.locator("#spaces option").count(),2);assert.ok(!(await page.locator("#spaces").textContent()).includes(other.name));assert.equal(await page.locator("#signin input[name=secret]").inputValue(),"");}
+  async function loginUI(page,user,pass){await page.goto("https://example.invalid/login");await page.locator("#signin input[name=username]").fill(user);await page.locator("#signin input[name=secret]").fill(pass);await page.locator("#signin button").click();await wait(page,"ورود موفق");assert.equal(await page.locator("#spaces").evaluate(e=>e===document.activeElement),true);assert.equal(await page.locator("#status").evaluate(e=>!!e.closest("[aria-busy=true]")),false);assert.equal(await page.locator("#spaces option").count(),2);assert.ok(!(await page.locator("#spaces").textContent()).includes(other.name));assert.equal(await page.locator("#signin input[name=secret]").inputValue(),"");}
   async function select(page,id){await page.locator("#spaces").selectOption(space.id);await page.locator("#terms option[value='"+term.id+"']").waitFor({state:"attached"});await page.locator("#terms").selectOption(term.id);if(id){await page.locator("#files option[value='"+id+"']").waitFor({state:"attached"});await page.locator("#files").selectOption(id);await page.locator("#details").waitFor();await wait(page,"انجام شد");}else await wait(page,"انجام شد");}
   const submit=async(page,form,values,msg)=>{for(const [name,value] of Object.entries(values)){const input=page.locator("#"+form+" [name="+name+"]");if(await input.evaluate(e=>e.tagName==="SELECT"))await input.selectOption(value);else await input.fill(value);}await page.locator("#"+form+" button:not([type=button])").click();await wait(page,msg);};
   // Root UI in a separate cookie context, never impersonating a manager; invitation secrets never captured.
   const rc=await browser.newContext({ignoreHTTPSErrors:true}),rp=await rc.newPage();
   try{
-   await rp.goto("https://example.invalid/");await visualMatrix(rp,"landing","#welcome","#signin button");await rp.locator("#signin [name=username]").fill("root");await rp.locator("#signin [name=secret]").fill(secret);await rp.locator("#signin button").click();await wait(rp,"ورود موفق");assert.equal(await rp.locator("#root-admin").isVisible(),true);assert.equal(await rp.locator("#file-choice").isVisible(),false);assert.equal(await rp.locator("#details").isVisible(),false);await visualMatrix(rp,"root","#root-admin","#create-workspace button");
+   await rp.goto("https://example.invalid/");assert.equal(await rp.locator("#signin").isVisible(),false);await visualMatrix(rp,"landing","#public-landing","#hero-login");await rp.locator("#hero-login").click();await rp.waitForURL("https://example.invalid/login");assert.equal(await rp.locator("#public-landing").isVisible(),false);await visualMatrix(rp,"signin","#login-panel","#signin button");await rp.locator("#signin [name=username]").fill("root");await rp.locator("#signin [name=secret]").fill(secret);await rp.locator("#signin button").click();await wait(rp,"ورود موفق");assert.equal(await rp.locator("#root-admin").isVisible(),true);assert.equal(await rp.locator("#file-choice").isVisible(),false);assert.equal(await rp.locator("#details").isVisible(),false);await visualMatrix(rp,"root","#root-admin","#create-workspace button");
+  await rp.locator("#legacy-first").click();
+  await wait(rp,"سوابق خوانده شد");
+  assert.match(await rp.locator("#legacy-count").textContent(),/سابقه‌ای پیدا نشد/);
+  await rp.locator("#legacy-clear").click();
+  assert.equal(await rp.locator("#legacy-count").textContent(),"");
    await submit(rp,"create-workspace",{name:"Synthetic root UI workspace"},"فضا ایجاد شد");await rp.locator("#refresh").click();await wait(rp,"انجام شد");const newSpace=await rp.locator("#spaces option").filter({hasText:"Synthetic root UI workspace"}).getAttribute("value");assert.ok(newSpace);await rp.locator("#spaces").selectOption(newSpace);await wait(rp,"انجام شد");await rp.locator("#history").click();await wait(rp,"تاریخچه خوانده شد");assert.match(await rp.locator("#history-list").textContent(),/createWorkspace/);assert.match(await rp.locator("#history-list").textContent(),/مدیر سامانه/);if(typedDir)assert.equal(await rp.locator("#history-list").getAttribute("data-renderer"),"react");
    await submit(rp,"publish-term",{name:"Synthetic root UI term"},"نیمسال ایجاد شد");await rp.locator("#first-terms").click();await wait(rp,"انجام شد");const rootTerm=await rp.locator("#terms option").filter({hasText:"Synthetic root UI term"}).getAttribute("value");assert.ok(rootTerm);await rp.locator("#terms").selectOption(rootTerm);await wait(rp,"انجام شد");assert.equal(await rp.locator("#details").isVisible(),false);rp.once("dialog",d=>d.accept());await rp.locator("#archive-term").click();await wait(rp,"نیمسال بایگانی شد");
    await submit(rp,"invite-member",{name:"Synthetic delegated UI manager",role:"manager"},"دعوت ایجاد شد");const issued={username:await rp.locator("#one-time-user").inputValue(),invitation:await rp.locator("#one-time-value").inputValue()};assert.ok(issued.username&&issued.invitation);await rp.locator("#dismiss-secret").click();assert.equal(await rp.locator("#one-time-value").inputValue(),"");
    const ic=await browser.newContext({ignoreHTTPSErrors:true}),ip=await ic.newPage(),pw=require("node:crypto").randomBytes(24).toString("base64url");
-   try{await ip.goto("https://example.invalid/");await ip.locator("#accept-panel summary").click();await submit(ip,"accept-invite",{username:issued.username,invitation:issued.invitation,password:pw,confirm:pw},"حساب فعال شد");assert.equal(await ip.locator("#accept-invite [name=invitation]").inputValue(),"");await loginUI(ip,issued.username,pw);await ip.locator("#spaces").selectOption(newSpace);await wait(ip,"انجام شد");assert.equal(await ip.locator("#root-admin").isVisible(),false);assert.equal(await ip.locator("#member-admin").isVisible(),true);assert.equal(await ip.locator("#invite-member [name=role] option[value=manager]").isDisabled(),true);
+   try{await ip.goto("https://example.invalid/login");await ip.locator("#accept-panel summary").click();await submit(ip,"accept-invite",{username:issued.username,invitation:issued.invitation,password:pw,confirm:pw},"حساب فعال شد");assert.equal(await ip.locator("#accept-invite [name=invitation]").inputValue(),"");await loginUI(ip,issued.username,pw);await ip.locator("#spaces").selectOption(newSpace);await wait(ip,"انجام شد");assert.equal(await ip.locator("#root-admin").isVisible(),false);assert.equal(await ip.locator("#member-admin").isVisible(),true);assert.equal(await ip.locator("#invite-member [name=role] option[value=manager]").isDisabled(),true);
     await submit(ip,"invite-member",{name:"Synthetic representative created by manager",role:"representative"},"دعوت ایجاد شد");await ip.locator("#dismiss-secret").click();await ip.locator("#members-first").click();await wait(ip,"اعضا خوانده شدند");const target=await ip.locator("#revoke-member option").filter({hasText:"Synthetic representative created by manager"}).getAttribute("value");assert.ok(target);await ip.locator("#revoke-member").selectOption(target);ip.once("dialog",d=>d.accept());await ip.locator("#member-revoke").click();await wait(ip,"عضویت لغو شد");await ip.locator("#logout").click();await wait(ip,"خروج انجام شد");
    }finally{await ic.close();}
    await rp.locator("#account-first").click();await wait(rp,"حساب‌ها خوانده شدند");if(typedDir)assert.equal(await rp.locator("#admin-accounts").getAttribute("data-renderer"),"react");const account=await rp.locator("#admin-account option").filter({hasText:issued.username}).getAttribute("value");assert.ok(account);await rp.locator("#admin-account").selectOption(account);await rp.locator("#account-read").click();await wait(rp,"حساب خوانده شد");rp.once("dialog",d=>d.accept());await rp.locator("#account-disable").click();await wait(rp,"حساب تغییر کرد");await rp.locator("#account-first").click();await wait(rp,"حساب‌ها خوانده شدند");await rp.locator("#admin-account").selectOption(account);await rp.locator("#account-read").click();await wait(rp,"حساب خوانده شد");assert.equal(await rp.locator("#account-enable").isEnabled(),true);rp.once("dialog",d=>d.accept());await rp.locator("#account-enable").click();await wait(rp,"حساب تغییر کرد");
    await rp.locator("#logout").click();await wait(rp,"خروج انجام شد");assert.equal(await rp.locator("#admin-panel").isVisible(),false);assert.equal(await rp.locator("#admin-accounts tr").count(),0);
   }finally{await rc.close();}
 
+  await a.addInitScript(()=>{
+   const metrics={lcpMs:null,largestShiftWindow:0,longTasks:0,maxTaskMs:0};
+   let start=-Infinity,last=-Infinity,total=0;
+   for(const type of ["largest-contentful-paint","layout-shift","longtask"]){
+    new PerformanceObserver(list=>{
+     for(const entry of list.getEntries()){
+      if(type==="largest-contentful-paint")metrics.lcpMs=entry.startTime;
+      if(type==="longtask"){metrics.longTasks++;metrics.maxTaskMs=Math.max(metrics.maxTaskMs,entry.duration);}
+      if(type==="layout-shift"&&!entry.hadRecentInput){
+       if(entry.startTime-last>=1000||entry.startTime-start>=5000){start=entry.startTime;total=0;}
+       total+=entry.value;last=entry.startTime;
+       metrics.largestShiftWindow=Math.max(metrics.largestShiftWindow,total);
+      }
+     }
+    }).observe({type,buffered:true});
+   }
+   window.syntheticMetrics=metrics;
+  });
   await loginUI(a,g.username,password);await select(a);
   await submit(a,"new-file",{name:"Synthetic UI file"},"پرونده ثبت شد");const id=await a.locator("#files").inputValue();assert.ok(id);
   await submit(a,"new-course",{code:"001",name:"Synthetic UI mixed course",theory:"۱٫۵",practical:"۰٫۵"},"درس ثبت شد");
-  await submit(a,"new-teacher",{name:"Synthetic UI teacher",cap:"5"},"استاد ثبت شد");const course=await a.locator("#demand select option").nth(1).getAttribute("value");assert.ok(course);
+  await submit(a,"new-teacher",{name:"Synthetic UI teacher",cap:"5"},"استاد ثبت شد");const course=await a.locator("#demand select[name=course] option").nth(1).getAttribute("value");assert.ok(course);
   await submit(a,"demand",{course,requested:"2"},"تقاضا ثبت شد");
   await visualMatrix(a,"manager","#overview","#new-course button");
-  await loginUI(b,rep.username,repPassword);await select(b,id);assert.ok((await b.locator("#courses").textContent()).includes("Synthetic UI mixed course"));await visualMatrix(b,"representative","#overview","#demand button");
+  await loginUI(b,rep.username,repPassword);await select(b,id);assert.ok((await b.locator("#courses").textContent()).includes("Synthetic UI mixed course"));await visualMatrix(b,"representative","#overview","#demand button:not([type=button])");
   await submit(b,"demand",{course,requested:"۰"},"تقاضا ثبت شد");
   await submit(a,"demand",{course,requested:"4"},"اطلاعات تغییر کرده");assert.equal(await a.locator("#details").isVisible(),false);assert.equal(await a.locator("#courses tr").count(),0);assert.equal(await a.locator("#demand input[name=requested]").inputValue(),"");
   assert.ok(observations.some(x=>x.path==="/scoped/v1/demand/save"&&x.status===409));
   await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a,id);assert.match(await a.locator("#courses tr").textContent(),/0/);
   const read=await call("file/read",{space:space.id,term:term.id,id},mgr),stamp={space:space.id,term:term.id,file:id,expectedRevision:read.revision,expectedTermRevision:read.termRevision,expectedFileRevision:read.file.revision};
   const teachers=await call("catalog/page",{stamp,kind:"instructor",limit:10,after:null},mgr);assert.equal(teachers.items.length,1);const demand=await call("demand/page",{stamp,limit:10,after:null},mgr);assert.equal(demand.items[0].requested,0);assert.equal(demand.items[0].demandRevision,2);
+  await a.locator("#legacy-first").click();
+  await wait(a,"سوابق خوانده شد");
+  assert.match(await a.locator("#legacy-count").textContent(),/سابقه‌ای پیدا نشد/);
+  await a.locator("#legacy-clear").click();
+  assert.equal(await a.locator("#legacy-count").textContent(),"");
   // All remaining local operational writes go through the actual browser controls.
   const teacher=teachers.items[0].id;
   await submit(a,"demand",{course,requested:"2"},"تقاضا ثبت شد");
@@ -112,12 +140,50 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await submit(a,"teaching-policy",{course,reference:"Synthetic explicit minutes",theory:"50",practical:"100",gap:"30",day:"0",start:"08:00",day2:"1",start2:"08:00",minimum:"60"},"الگو ثبت شد");
   await pickOffering();
   const component=await a.locator("#manual-session [name=component] option").nth(1).getAttribute("value"),room=await a.locator("#manual-session [name=room] option").nth(1).getAttribute("value");assert.ok(component&&room);
+  await a.locator("#manual-session [name=component]").selectOption(component);
+  await a.locator("#manual-options").click();await wait(a,"گزینه‌ها بررسی شدند");
+  await a.locator("#manual-choice").selectOption("0");
+  assert.equal(await a.locator("#manual-session [name=instructor]").inputValue(),teacher);
+  await a.locator("#manual-preview").click();await wait(a,"بررسی انجام شد");
+  await a.locator("#manual-feedback").filter({hasText:"تدریس 125"}).waitFor();
   await submit(a,"manual-session",{component,instructor:teacher,room,day:"0",start:"08:00",end:"10:35"},"جلسه ثبت شد");
   const sessionId=await a.locator("#edit-session [name=id] option").nth(1).getAttribute("value");assert.ok(sessionId);
   const pickSession=async(id=sessionId)=>{await a.locator("#edit-session [name=id]").selectOption(id);};
   await pickSession();await a.locator("#session-lock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();assert.equal(await a.locator("#session-edit").isDisabled(),true);
   await a.locator("#session-unlock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();
-  await submit(a,"edit-session",{id:sessionId,instructor:teacher,room,day:"1",start:"08:00",end:"10:35"},"جلسه ویرایش شد");
+  // Actual weekly move: preview is read-only, drag/click selects only, explicit confirm writes once.
+  await a.locator("#move-board summary").click();
+  await a.locator("#move-load").click();await wait(a,"برنامه هفتگی خوانده شد");
+  await a.locator("#move-search").fill("no matching synthetic course");
+  assert.equal(await a.locator("#move-week [data-move-session]").count(),0);
+  await a.locator("#move-search").fill("");
+  await a.locator("#move-day-filter").selectOption("6");
+  assert.equal(await a.locator("#move-week [data-move-session]").count(),0);
+  await a.locator("#move-day-filter").selectOption("all");
+  const moveCard=a.locator("#move-week [data-move-session]").filter({hasText:"Synthetic UI mixed course"});
+  assert.equal(await moveCard.count(),1);
+  const beforeMove=await call("file/read",{space:space.id,term:term.id,id},mgr);
+  // Room repair is a read-only alternative at the original time; cancel it
+  // so existing time-move and report revision assertions remain unchanged.
+  await a.locator("#move-mode").selectOption("room");await moveCard.click();await wait(a,"مقصدهای مجاز بررسی شدند");
+  const roomDestination=a.locator("#move-week [data-move-option]");assert.equal(await roomDestination.count(),1);
+  assert.match(await roomDestination.textContent(),/اتاق:/);
+  await roomDestination.click();assert.equal(await a.locator("#move-confirm").isDisabled(),false);
+  await a.locator("#move-cancel").click();
+  const afterRoomPreview=await call("file/read",{space:space.id,term:term.id,id},mgr);assert.equal(afterRoomPreview.revision,beforeMove.revision);
+  await a.locator("#move-mode").selectOption("time");
+  await moveCard.click();await wait(a,"مقصدهای مجاز بررسی شدند");
+  const destination=a.locator("#move-week [data-move-option]");assert.equal(await destination.count(),1);
+  assert.equal(await a.locator("#move-confirm").isDisabled(),true);
+  await destination.click();assert.equal(await a.locator("#move-confirm").isDisabled(),false);
+  await a.locator("#move-cancel").click();assert.equal(await a.locator("#move-confirm").isDisabled(),true);
+  await moveCard.click();await wait(a,"مقصدهای مجاز بررسی شدند");
+  await moveCard.dragTo(destination);assert.equal(await a.locator("#move-confirm").isDisabled(),false);
+  const afterPreview=await call("file/read",{space:space.id,term:term.id,id},mgr);assert.equal(afterPreview.revision,beforeMove.revision);
+  await a.locator("#move-confirm").click();await wait(a,"جلسه ویرایش شد");
+  assert.equal(await a.locator("#move-confirm").isDisabled(),true);
+  assert.match(await moveCard.locator("..").locator("h4").textContent(),/یکشنبه/);
+  assert.ok(observations.some(x=>x.path==="/scoped/v1/teaching/session/edit-preview"&&x.status===200));
   await pickOffering();await submit(a,"auto-plan",{newGroups:"1"},"پیشنهاد آماده است");const proposal=await a.locator("#proposals option").nth(1).getAttribute("value");assert.ok(proposal);await a.locator("#proposals").selectOption(proposal);assert.ok(await a.locator("#proposal-detail .proposal-rows li").count()>0);assert.equal(await a.locator("#proposal-technical-box").isVisible(),true);assert.match(await a.locator("#proposal-detail").textContent(),/اهداف بدون تخصیص: ۰/);assert.match(await a.locator("#plan-best-outcomes").textContent(),/همه اهداف/);assert.doesNotMatch(await a.locator("#proposal-detail").textContent(),/اهداف بدون تخصیص: نامشخص/);assert.match(await a.locator("#proposal-detail").textContent(),/کمترین میانگین درس: ۸۰/);assert.match(await a.locator("#proposal-detail").textContent(),/میانگین کل: ۸۰/);assert.match(await a.locator("#proposal-detail").textContent(),/فاصله میان درس‌ها: ۰/);if(typedDir)assert.equal(await a.locator("#proposal-detail").getAttribute("data-renderer"),"react");await a.locator("#apply-plan").click();await wait(a,"پیشنهاد ثبت شد");assert.equal(await a.locator("#proposal-detail .proposal-rows li").count(),0);assert.equal(await a.locator("#proposal-technical").textContent(),"");
   assert.equal(await a.locator("#sessions tr").count(),2);
   // A fulfilled demand cannot authorize a further clone; no-proposal review stays visible.
@@ -145,16 +211,170 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   // Responsive visual/keyboard evidence uses synthetic data only and retains all original routes.
   // A fresh mobile report starts with the complete list, without requiring horizontal scrolling.
   const beforeMobile=a.viewportSize();await a.setViewportSize({width:390,height:900});await a.locator("#report").click();await wait(a,"گزارش پیش‌نویس دریافت شد");
-  assert.equal(await a.locator("#agenda-mode").inputValue(),"list");assert.equal(await a.locator("#agenda-timeline").isVisible(),false);assert.equal(await a.locator("#agenda-list").isVisible(),true);assert.match(await a.locator("#agenda-visible-count").textContent(),/نمایش ۲ از ۲ جلسه/);
+  assert.equal(await a.locator("#agenda-mode").inputValue(),"list");assert.equal(await a.locator("#agenda-timeline").isVisible(),false);assert.equal(await a.locator("#agenda-grid").locator(":scope > *").count(),0);assert.equal(await a.locator("#agenda-list").isVisible(),true);assert.match(await a.locator("#agenda-visible-count").textContent(),/نمایش ۲ از ۲ جلسه/);
   await a.locator("#agenda-day").selectOption("6");assert.match(await a.locator("#agenda-visible-count").textContent(),/نمایش ۰ از ۲ جلسه/);assert.match(await a.locator("#agenda-list").textContent(),/جلسه‌ای ثبت نشده/);await a.locator("#agenda-day").selectOption("all");
   assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));if(process.env.VAHEDCHI_REPORT_ARTIFACTS)await a.locator("#agenda").screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-agenda-list-390.png")});
   await a.locator("#agenda-mode").selectOption("both");assert.equal(await a.locator("#agenda-timeline").isVisible(),true);assert.equal(await a.locator("#agenda-list").isVisible(),true);assert.equal(await a.locator("#agenda-grid .agenda-col").count(),7);if(beforeMobile)await a.setViewportSize(beforeMobile);
-  const oldViewport=a.viewportSize();for(const width of [320,390,768,1440]){await a.setViewportSize({width,height:900});await a.locator("#overview").scrollIntoViewIfNeeded();assert.equal(await a.locator("footer img").count(),7);assert.equal(await a.locator("#overview-metrics > div").count(),4);assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Unexpected document horizontal overflow at "+width);await a.locator("#agenda-heading").scrollIntoViewIfNeeded();await a.locator(".timeline-scroll").focus();assert.equal(await a.locator(".timeline-scroll").evaluate(e=>e===document.activeElement),true);const axis=await a.locator(".agenda-axis .axis-start").count();if(axis)assert.ok(await a.locator(".agenda-axis .axis-start").evaluate(e=>e.getBoundingClientRect().top>=e.parentElement.getBoundingClientRect().top-1),"First clock label clipped");if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});await a.screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-agenda-"+width+".png")});await a.locator("#agenda").screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-agenda-panel-"+width+".png")});}}if(oldViewport)await a.setViewportSize(oldViewport);await a.emulateMedia({reducedMotion:"reduce"});assert.equal(await a.locator("#agenda").evaluate(e=>getComputedStyle(e).scrollBehavior),"auto");assert.equal(await a.locator("#report").evaluate(e=>getComputedStyle(e).transitionDuration),"0s");await a.locator(".agenda-list-link").focus();await a.keyboard.press("Enter");assert.equal(await a.locator("#agenda-list").evaluate(e=>document.activeElement===e),true);await a.emulateMedia({reducedMotion:"no-preference"});assert.match(await a.locator("#report").evaluate(e=>getComputedStyle(e).transitionDuration),/0\.12s/);const nav=a.locator(".section-nav a[href=\"#reports-heading\"]");await nav.focus();await a.keyboard.press("Enter");assert.equal(await nav.getAttribute("aria-current"),"location");assert.equal(await a.locator("#reports-heading").evaluate(e=>e===document.activeElement),true);const contrast=await a.locator("#report").evaluate(e=>{const s=getComputedStyle(e),lum=v=>{const rgb=v.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];};const a=lum(s.color),b=lum(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);});assert.ok(contrast>=4.5,"Report action text contrast below 4.5:1");
+  // Measure actual UI filtering in the isolated service/Chromium journey, not a production SLA.
+  const measurementViewport=a.viewportSize(),summaryStats=values=>{assert.ok(values.length>0&&values.every(x=>Number.isFinite(x)&&x>=0));const s=[...values].sort((a,b)=>a-b),at=p=>Number(s[Math.ceil(p*s.length)-1].toFixed(2));return {samples:s.length,p50Ms:at(.5),p95Ms:at(.95),p99Ms:at(.99),maxMs:at(1)};};
+  await a.setViewportSize({width:390,height:900});
+  const filterProfiles=[];
+  for(const mode of ["list","both"]){
+   await a.locator("#agenda-mode").selectOption(mode);const before=observations.length;
+   const samples=await a.evaluate(async(mode)=>{const select=document.getElementById("agenda-day"),grid=document.getElementById("agenda-grid"),list=document.getElementById("agenda-list");const values=[];for(let i=0;i<20;i++){const value=i%2===0?"6":"all",start=performance.now();select.value=value;select.dispatchEvent(new Event("change",{bubbles:true}));await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));if(!list.querySelector("li")||(mode==="list"&&grid.childElementCount!==0)||(mode==="both"&&grid.querySelectorAll(".agenda-col").length!==(value==="all"?7:1)))throw Error("Agenda filter projection mismatch");values.push(performance.now()-start);}return values;},mode);
+   assert.equal(observations.length,before,"Local agenda filtering unexpectedly requested network data");
+   filterProfiles.push({mode,viewportWidth:390,routeCalls:observations.length-before,gridMounted:await a.locator("#agenda-grid .agenda-col").count(),...summaryStats(samples)});
+  }
+  const reportSamples=[];for(let i=0;i<5;i++){const before=observations.length,start=performance.now();const [response]=await Promise.all([a.waitForResponse(r=>r.url().endsWith("/scoped/v1/report/snapshot")&&r.request().method()==="POST"),a.locator("#report").click()]);assert.equal(response.status(),200);await wait(a,"گزارش پیش‌نویس دریافت شد");await a.locator("#report").waitFor({state:"visible"});await a.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));assert.equal(await a.locator("#agenda-mode").inputValue(),"list");assert.equal(await a.locator("#agenda-grid .agenda-col").count(),0);assert.equal(observations.length-before,1,"Student preview must use exactly one scoped request");reportSamples.push(performance.now()-start);}
+  // Separate fixed-viewport lab documents: never mix resize samples with CLS.
+  // Event Timing records trusted interactions, not synthetic dispatch or network waits.
+  const fixedViewportProfiles=[];
+  for(const width of [390,1440]){
+   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:900}});
+   try{
+    const page=await context.newPage();
+    await page.addInitScript(()=>{
+     const entries={lcp:[],shifts:[],events:[]},observers=[],stages=[[0,"initial-document"]];
+     const safeRegions=["status","welcome","login-panel","workspace","file-choice","file-filter","admin-panel","details","overview","overview-metrics","agenda","agenda-grid","agenda-list","report-summary","main"];
+     const supported=PerformanceObserver.supportedEntryTypes;
+     for(const [type,key] of [["largest-contentful-paint","lcp"],["layout-shift","shifts"],["event","events"]]){
+      if(!supported.includes(type))continue;
+      const collect=list=>{for(const e of list){
+       if(key==="lcp")entries.lcp.push(e.startTime);
+       if(key==="shifts"&&!e.hadRecentInput){
+        const regions=[...new Set((e.sources||[]).slice(0,5).map(source=>{
+         const node=source.node,element=node?.nodeType===1?node:node?.parentElement;
+         return element?.closest?.(safeRegions.map(id=>"#"+id).join(","))?.id||(element?.closest?.("footer")?"site-footer":"other");
+        }))];
+        entries.shifts.push([e.startTime,e.value,regions]);
+       }
+       if(key==="events"&&e.interactionId>0)entries.events.push([e.interactionId,e.duration]);
+      }};
+      const observer=new PerformanceObserver(list=>collect(list.getEntries()));
+      observer.observe({type,buffered:true,...(type==="event"?{durationThreshold:16}:{})});
+      observers.push([observer,collect]);
+     }
+     let resized=false;addEventListener("resize",()=>{resized=true;});
+     window.markFixedLabStage=stage=>{if(["scope-selection","report-preview","filter-interactions","report-repeat"].includes(stage))stages.push([performance.now(),stage]);};
+     window.readFixedLab=()=>{
+      for(const [observer,collect] of observers)collect(observer.takeRecords());
+      let first=-Infinity,last=-Infinity,total=0,cls=0;
+      for(const [time,value] of [...entries.shifts].sort((a,b)=>a[0]-b[0])){
+       if(time-last>=1000||time-first>=5000){first=time;total=0;}
+       total+=value;last=time;cls=Math.max(cls,total);
+      }
+      const interactions=new Map();
+      for(const [id,duration] of entries.events)interactions.set(id,Math.max(interactions.get(id)||0,duration));
+      const count=performance.interactionCount;
+      // The maximum observed duration (or threshold for sub-threshold events) is
+      // a conservative lab upper estimate, not the field INP percentile.
+      const supportedTiming=supported.includes("event")&&Number.isInteger(count)&&count>0;
+      const maxInteractionMs=supportedTiming?Math.max(16,...interactions.values()):null;
+      return {viewportWidth:innerWidth,viewportHeight:innerHeight,resized,
+       lcpMs:entries.lcp.at(-1)??null,cls:supported.includes("layout-shift")?cls:null,
+       shiftEntries:entries.shifts.length,
+       largestShifts:[...entries.shifts].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([time,value,regions])=>({
+        timeMs:Math.round(time),value,regions,stage:stages.filter(([start])=>start<=time).at(-1)?.[1]||"initial-document"
+       })),
+       interactionCount:supportedTiming?count:null,
+       observedInteractions:interactions.size,maxInteractionMs,
+       eventDurationThresholdMs:16};
+     };
+    });
+    await page.goto("https://example.invalid/");
+    await page.evaluate(()=>document.fonts.ready);
+    await page.locator("#hero-login").waitFor();
+    await page.waitForTimeout(1000);
+    const landing=await page.evaluate(()=>window.readFixedLab());
+    await loginUI(page,g.username,password);
+    await page.evaluate(()=>window.markFixedLabStage("scope-selection"));
+    await select(page,id);
+    await page.evaluate(()=>window.markFixedLabStage("report-preview"));
+    await page.locator("#report").click();await wait(page,"گزارش پیش‌نویس دریافت شد");
+    await page.evaluate(()=>window.markFixedLabStage("filter-interactions"));
+    const day=page.locator("#agenda-day");
+    await day.focus();
+    for(let i=0;i<6;i++){
+     await page.keyboard.press(i%2?"Home":"End");
+     await page.keyboard.press("Enter");
+     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    }
+    await day.selectOption("all");
+    await page.evaluate(()=>window.markFixedLabStage("report-repeat"));
+    await page.locator("#report").click();await wait(page,"گزارش پیش‌نویس دریافت شد");
+    await page.evaluate(()=>document.fonts.ready);
+    await page.waitForTimeout(1000);
+    const workspace=await page.evaluate(()=>window.readFixedLab());
+    for(const sample of [landing,workspace]){
+     assert.equal(sample.viewportWidth,width);assert.equal(sample.viewportHeight,900);
+     assert.equal(sample.resized,false,"Fixed-viewport evidence invalidated by resize");
+     assert.ok(Number.isFinite(sample.lcpMs)&&sample.lcpMs>0);
+     assert.ok(Number.isFinite(sample.cls)&&sample.cls>=0);
+    }
+    assert.ok(Number.isInteger(workspace.interactionCount)&&workspace.interactionCount>0);
+    assert.ok(Number.isFinite(workspace.maxInteractionMs));
+    const targets={landingLcp:landing.lcpMs<=2500,landingCls:landing.cls<=.1,
+     workspaceLcp:workspace.lcpMs<=2500,workspaceCls:workspace.cls<=.1,
+     interactionUpperEstimate:workspace.maxInteractionMs<=200};
+    fixedViewportProfiles.push({width,landing,workspace,targets,targetsMet:Object.values(targets).every(Boolean)});
+    // Closing this separate browser context does not invalidate the original manager session.
+   }finally{await context.close();}
+  }
+  const journey=await a.evaluate(()=>window.syntheticMetrics);
+  assert.ok(journey.lcpMs>0&&journey.largestShiftWindow>=0&&journey.maxTaskMs>=0);
+  const profile={fixedViewportProfiles,fixedViewportBoundary:"Two separate fixed-viewport lab documents per width; landing and login-to-manager journey; max Event Timing duration is a conservative lab estimate, not field INP; target misses remain explicit and block UX acceptance",journey,journeyScope:"Manager navigation through report preview including viewport changes, lab observations only",syntheticOnly:true,renderer:typedDir?"typed":"native",browser:browser.version(),fixtureSessions:2,measurementBoundary:"390px local synthetic HTTPS; filter change dispatch through two animation frames, report Playwright click through response/render and two animation frames; not INP or production capacity",filters:filterProfiles,reportPreview:{routeCallsPerSample:1,...summaryStats(reportSamples)}};
+  console.log("Scoped browser performance "+JSON.stringify(profile));if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});fs.writeFileSync(path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-performance-"+profile.renderer+".json"),JSON.stringify(profile,null,2)+"\n");}
+  await a.locator("#agenda-mode").selectOption("both");if(measurementViewport)await a.setViewportSize(measurementViewport);
+  const oldViewport=a.viewportSize();for(const width of [320,390,768,1440]){await a.setViewportSize({width,height:900});await a.locator("#overview").scrollIntoViewIfNeeded();assert.equal(await a.locator("footer img").count(),7);assert.ok(await a.locator("footer").evaluate(e=>{const b=e.querySelector(".footer-brand .brand img").getBoundingClientRect(),p=e.querySelector(".footer-partners").getBoundingClientRect(),c=e.querySelector(".footer-copyright").getBoundingClientRect();return b.bottom<=p.top&&p.bottom<=c.top&&[...e.querySelectorAll(".partner-marks img")].every(x=>x.getBoundingClientRect().height<=30&&b.height>=2*x.getBoundingClientRect().height);}));assert.equal(await a.locator("#overview-metrics > div").count(),4);assert.ok(await a.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Unexpected document horizontal overflow at "+width);await a.locator("#agenda-heading").scrollIntoViewIfNeeded();await a.locator(".timeline-scroll").focus();assert.equal(await a.locator(".timeline-scroll").evaluate(e=>e===document.activeElement),true);const axis=await a.locator(".agenda-axis .axis-start").count();if(axis)assert.ok(await a.locator(".agenda-axis .axis-start").evaluate(e=>e.getBoundingClientRect().top>=e.parentElement.getBoundingClientRect().top-1),"First clock label clipped");if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});await a.screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-agenda-"+width+".png")});await a.locator("#agenda").screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-agenda-panel-"+width+".png")});}}if(oldViewport)await a.setViewportSize(oldViewport);await a.emulateMedia({reducedMotion:"reduce"});assert.equal(await a.locator("#agenda").evaluate(e=>getComputedStyle(e).scrollBehavior),"auto");assert.equal(await a.locator("#report").evaluate(e=>getComputedStyle(e).transitionDuration),"0s");await a.locator(".agenda-list-link").focus();await a.keyboard.press("Enter");assert.equal(await a.locator("#agenda-list").evaluate(e=>document.activeElement===e),true);await a.emulateMedia({reducedMotion:"no-preference"});assert.match(await a.locator("#report").evaluate(e=>getComputedStyle(e).transitionDuration),/0\.12s/);const nav=a.locator(".section-nav a[href=\"#reports-heading\"]");await nav.focus();await a.keyboard.press("Enter");assert.equal(await nav.getAttribute("aria-current"),"location");assert.equal(await a.locator("#reports-heading").evaluate(e=>e===document.activeElement),true);const contrast=await a.locator("#report").evaluate(e=>{const s=getComputedStyle(e),lum=v=>{const rgb=v.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];};const a=lum(s.color),b=lum(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);});assert.ok(contrast>=4.5,"Report action text contrast below 4.5:1");
   await a.locator("#education-preview").click();await wait(a,"بازبینی گزارش آموزش دریافت شد");assert.equal(await a.locator("#education-review").isVisible(),true);assert.match(await a.locator("#education-review-rows").textContent(),/0017/);assert.match(await a.locator("#education-review-rows").textContent(),/Synthetic head/);assert.doesNotMatch(await a.locator("#education-review-rows").textContent(),/SYNTHETIC_OFFICE_ONLY/);if(typedDir)assert.equal(await a.locator("#education-review-rows").getAttribute("data-renderer"),"react");
-  for(const [button,name] of [["png","vahedchi-student-r"+latest.revision+".png"],["mobile-png","vahedchi-student-r"+latest.revision+".zip"],["xlsx","vahedchi-education-r"+latest.revision+".xlsx"]]){const event=a.waitForEvent("download");await a.locator("#"+button).click();const d=await event;assert.equal(d.suggestedFilename(),name);assert.equal(await d.failure(),null);const bytes=fs.readFileSync(await d.path());if(button==="png")assert.ok(pngSize(bytes).width>=1800);else if(button==="xlsx"){const sheet=verifyEducationDownload(bytes,educationFiles(official).xlsx());for(const value of ["0017","007","09:30","Synthetic family","Synthetic given","SYNTHETIC_OFFICE_ONLY"])assert.ok(sheet.includes(value),value);if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});fs.writeFileSync(path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"browser-edited-education.xlsx"),bytes);}}else assert.deepEqual([...bytes.slice(0,4)],[80,75,3,4]);await wait(a,"فایل دریافت شد");}
+  for(const [button,name] of [["png","vahedchi-student-r"+latest.revision+".png"],["mobile-png","vahedchi-student-r"+latest.revision+".zip"],["student-xlsx","vahedchi-student-r"+latest.revision+".xlsx"],["xlsx","vahedchi-education-r"+latest.revision+".xlsx"],["student-pdf","vahedchi-student-r"+latest.revision+".pdf"],["education-pdf","vahedchi-education-r"+latest.revision+".pdf"]]){const event=a.waitForEvent("download");await a.locator("#"+button).click();const d=await event;assert.equal(d.suggestedFilename(),name);assert.equal(await d.failure(),null);const bytes=fs.readFileSync(await d.path());if(process.env.VAHEDCHI_REPORT_ARTIFACTS){const out=process.env.VAHEDCHI_REPORT_ARTIFACTS;fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,"browser-"+(typedDir?"typed":"native")+"-"+button+"."+name.split(".").pop()),bytes);}if(button.endsWith("-pdf")){assert.equal(bytes.subarray(0,5).toString(),"%PDF-");assert.ok(bytes.subarray(-32).toString().includes("%%EOF"));assert.ok(bytes.length>=100&&bytes.length<=32*1024*1024);}else if(button==="png")assert.ok(pngSize(bytes).width>=1800);else if(button==="student-xlsx"){
+   const entries=workbookEntries(bytes);assert.equal([...entries.keys()].filter(k=>k.startsWith("xl/media/")).length,7);
+   assert.match(entries.get("xl/worksheets/sheet2.xml"),/Synthetic UI mixed course/);
+   for(const text of entries.values())assert.doesNotMatch(text,/SYNTHETIC_OFFICE_ONLY|Synthetic family|Synthetic given|PRIVATE_|<f>/);
+  }else if(button==="xlsx"){const sheet=verifyEducationDownload(bytes,educationFiles(official).xlsx());for(const value of ["0017","007","09:30","Synthetic family","Synthetic given","SYNTHETIC_OFFICE_ONLY"])assert.ok(sheet.includes(value),value);if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});fs.writeFileSync(path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"browser-edited-education.xlsx"),bytes);}}else assert.deepEqual([...bytes.slice(0,4)],[80,75,3,4]);await wait(a,"فایل دریافت شد");}
   // Lock/unlock changes the identity signature: historical names must not silently project.
   await pickSession();await a.locator("#session-lock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();await a.locator("#session-unlock").click();await wait(a,"وضعیت جلسه ثبت شد");
   await readMeta("session",sessionId);assert.equal(await a.locator("#report-detail-save").isDisabled(),true);assert.equal(await a.locator("#report-stale-label").isVisible(),true);await a.locator("#report-detail [name=confirmStale]").check();assert.equal(await a.locator("#report-detail-save").isEnabled(),true);await submit(a,"report-detail",{givenName:"Synthetic revised given",familyName:"Synthetic revised family"},"اطلاعات آموزش ثبت شد");
+  // Real browser batch edit: swap the two distinct days in one transaction.
+  // Preview/cancel must preserve revisions; editing any field invalidates confirmation.
+  if(await a.locator("#move-board").getAttribute("open")===null)await a.locator("#move-board summary").click();
+  await a.locator("#move-load").click();await wait(a,"برنامه هفتگی خوانده شد");
+  await a.locator("#repair-editor summary").click();
+  const batchBefore=await call("file/read",{space:space.id,term:term.id,id},mgr);
+  // Suggested swap uses the same atomic preview, and never writes on discovery.
+  await a.locator("#repair-choice").selectOption(sessionId);
+  await a.locator("#repair-suggest").click();await wait(a,"بررسی جابه‌جایی پیشنهادی انجام شد");
+  assert.equal(await a.locator("#repair-rows fieldset").count(),2);
+  assert.equal(await a.locator('#repair-rows fieldset[data-session="'+sessionId+'"] [name=day]').inputValue(),"0");
+  assert.equal(await a.locator('#repair-rows fieldset[data-session="'+clone.id+'"] [name=day]').inputValue(),"1");
+  assert.equal(await a.locator("#repair-apply").isDisabled(),false);
+  assert.match(await a.locator("#repair-result").textContent(),/بررسی محدود/);
+  assert.equal((await call("file/read",{space:space.id,term:term.id,id},mgr)).revision,batchBefore.revision);
+  await a.locator("#repair-clear").click();assert.equal(await a.locator("#repair-apply").isDisabled(),true);
+  const chooseBatch=async()=>{
+   for(const [sid,day] of [[sessionId,"0"],[clone.id,"1"]]){
+    await a.locator("#repair-choice").selectOption(sid);await a.locator("#repair-add").click();
+    await a.locator('#repair-rows fieldset[data-session="'+sid+'"] [name=day]').selectOption(day);
+   }
+  };
+  await chooseBatch();
+  assert.equal(await a.locator("#repair-apply").isDisabled(),true);
+  await a.locator("#repair-preview").click();await wait(a,"پیش‌نمایش چند جلسه آماده شد");
+  assert.equal(await a.locator("#repair-apply").isDisabled(),false);
+  assert.equal((await call("file/read",{space:space.id,term:term.id,id},mgr)).revision,batchBefore.revision);
+  await a.locator("#repair-clear").click();assert.equal(await a.locator("#repair-apply").isDisabled(),true);
+  await chooseBatch();await a.locator("#repair-preview").click();await wait(a,"پیش‌نمایش چند جلسه آماده شد");
+  const batchDay=a.locator('#repair-rows fieldset[data-session="'+sessionId+'"] [name=day]');
+  await batchDay.selectOption("1");assert.equal(await a.locator("#repair-apply").isDisabled(),true);
+  await batchDay.selectOption("0");await a.locator("#repair-preview").click();await wait(a,"پیش‌نمایش چند جلسه آماده شد");
+  await a.locator("#repair-apply").click();await wait(a,"اصلاح چند جلسه ثبت شد");
+  assert.equal(await a.locator("#repair-apply").isDisabled(),true);
+  const batchAfter=await call("file/read",{space:space.id,term:term.id,id},mgr);
+  assert.equal(batchAfter.revision,batchBefore.revision+2);assert.equal(batchAfter.file.revision,batchBefore.file.revision+2);
+  assert.match(await a.locator("#move-week [data-move-session='"+sessionId+"']").locator("..").locator("h4").textContent(),/شنبه/);
+  assert.match(await a.locator("#move-week [data-move-session='"+clone.id+"']").locator("..").locator("h4").textContent(),/یکشنبه/);
+  assert.ok(observations.some(x=>x.path==="/scoped/v1/teaching/repair/preview"&&x.status===200));
+  assert.ok(observations.some(x=>x.path==="/scoped/v1/teaching/repair/apply"&&x.status===200));
   await pickSession(clone.id);a.once("dialog",d=>d.accept());await a.locator("#session-cancel").click();await wait(a,"وضعیت جلسه ثبت شد");
   const beforeAudit=await call("file/read",{space:space.id,term:term.id,id},mgr);
   const audit=await call("history",{space:space.id,expectedRevision:beforeAudit.revision,limit:100,cursor:null},mgr);
@@ -219,7 +439,10 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const readPeer=async()=>{await a.locator("#peer-files").click();await wait(a,"انجام شد");await a.locator("#peer-file").selectOption(right.id);await wait(a,"پرونده دوم خوانده شد");};
   await readPeer();
   await submit(a,"shared-offering",{main:ca,other:cb,capacity:"30",seats:"12",otherSeats:"18",program:"A",cohort:"A",otherProgram:"B",otherCohort:"B"},"گروه مشترک ثبت شد");
-  await readPeer();await submit(a,"shared-context",{name:"Shared room context",room:"Shared room",capacity:"30"},"محیط مشترک ثبت شد");
+  await readPeer();
+  await a.locator("#pin-peer").click();await wait(a,"پرونده به فهرست افزوده شد");
+  assert.ok(await a.locator("#pin-peer").isDisabled());
+  await submit(a,"shared-context",{name:"Shared room context",room:"Shared room",capacity:"30"},"محیط مشترک ثبت شد");
   const shared=await a.locator("#offering option").nth(1).getAttribute("value");await a.locator("#offering").selectOption(shared);await wait(a,"گروه خوانده شد");
   await a.locator("#configure-shared").click();await wait(a,"جزء مشترک ثبت شد");
   await a.locator("#offering").selectOption(shared);await wait(a,"گروه خوانده شد");
@@ -248,6 +471,20 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#shared-rule [name=instructor]").selectOption(ti);await a.locator("#shared-rule-read").click();await wait(a,"شرایط مشترک خوانده شد");
   assert.equal(await a.locator("#shared-rule-save").isEnabled(),true);await a.locator("#shared-rule [name=instructor]").selectOption(ti);assert.equal(await a.locator("#shared-rule-save").isEnabled(),true);
   await a.locator("#shared-rule [name=confirm]").check();await submit(a,"shared-rule",{instructor:ti,day:"0",day2:"1",start:"08:00",end:"16:00",cap:"240"},"شرایط مشترک ثبت شد");
+  // New native calendar preview is isolated and does not create policy data.
+  await a.locator("#policy-generator").evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==="DETAILS")p.open=true;});
+  const generator=a.locator("#policy-generator"),day=generator.locator("#generator-days fieldset").nth(0),rule=generator.locator("#generator-rules fieldset").first();
+  assert.equal(await generator.locator("[name=theory]").inputValue(),"");assert.equal(await day.getByLabel("شروع",{exact:true}).inputValue(),"");
+  await generator.locator("[name=reference]").fill("Synthetic generated policy");
+  await generator.locator("[name=theory]").fill("40");await generator.locator("[name=practice]").fill("80");
+  await day.getByLabel("روز فعال").check();await day.getByLabel("شروع",{exact:true}).fill("09:00");await day.getByLabel("پایان",{exact:true}).fill("11:00");
+  await rule.getByLabel("واحد نظری",{exact:true}).fill("1");await rule.getByLabel("واحد عملی",{exact:true}).fill("0");
+  await rule.getByLabel("روش تولید").selectOption("auto");await rule.getByLabel("برخورد با استراحت").selectOption("split");
+  await rule.getByLabel("فاصله میان نوبت‌های متوالی",{exact:false}).fill("0");await rule.getByLabel("شنبه",{exact:true}).check();
+  await generator.locator("button[type=submit]").click();await wait(a,"پیش‌نمایش سیاست آماده شد");
+  assert.equal(await generator.locator("#generator-preview-rows tr").count(),3);assert.equal(await generator.locator("#generator-save").isEnabled(),true);
+  await generator.locator("[name=theory]").fill("45");assert.equal(await generator.locator("#generator-save").isDisabled(),true);
+  // Continue the established legacy/manual policy journey unchanged.
   await pickSplit();await a.locator("#shared-policy [name=confirm]").check();
   await submit(a,"shared-policy",{reference:"Synthetic split timing",theory:"60",practical:"120",gap:"0",day:"0",start:"08:00",day2:"1",start2:"08:00",day3:"0",start3:"10:00",minimum:""},"الگوی مشترک ثبت شد");
   // Append a policy slot before active sessions, preserving every existing template and cohort link.
@@ -263,6 +500,12 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   const localId=(await a.locator("#offering option").evaluateAll(xs=>xs.map(x=>x.value))).find(x=>x&&x!==splitId);assert.ok(localId);
   await a.locator("#offering").selectOption(localId);await wait(a,"گروه خوانده شد");await a.locator("#configure-component").click();await wait(a,"جزء ثبت شد");
   const preA=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),preB=await call("file/read",{space:space.id,term:term.id,id:bb.id},mgr);
+  await a.locator("#context-targets summary").click();
+  await a.locator("#batch-source").selectOption(bb.id);
+  await a.locator("#batch-read").click();await wait(a,"گروه‌ها خوانده شدند");
+  await a.locator("#batch-row").selectOption(splitId);
+  await a.locator("#batch-add").click();await wait(a,"گزینه افزوده شد");
+  assert.equal(await a.locator("#batch-plan [name=targets] option").count(),2);
   await a.locator("#batch-plan [name=targets]").selectOption([splitId,localId]);await submit(a,"batch-plan",{newGroups:"0"},"پیشنهاد آماده است");
   const prop=await a.locator("#proposals option").nth(1).getAttribute("value");assert.ok(prop);await a.locator("#proposals").selectOption(prop);assert.ok(await a.locator("#proposal-detail .proposal-rows li").count()>0);if(process.env.VAHEDCHI_REPORT_ARTIFACTS){fs.mkdirSync(process.env.VAHEDCHI_REPORT_ARTIFACTS,{recursive:true});await a.locator("#proposal-detail").screenshot({path:path.join(process.env.VAHEDCHI_REPORT_ARTIFACTS,"workspace-proposal-review.png")});}await a.locator("#proposal-technical-box summary").focus();await a.keyboard.press("Enter");assert.equal(await a.locator("#proposal-technical-box").getAttribute("open"),"");await a.locator("#apply-plan").click();await wait(a,"پیشنهاد ثبت شد");
   const la=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),lb=await call("file/read",{space:space.id,term:term.id,id:bb.id},mgr),p2={space:space.id,term:term.id,expectedRevision:la.revision,expectedTermRevision:la.termRevision};
@@ -271,6 +514,16 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   assert.equal(la.file.revision,preA.file.revision+3);assert.equal(lb.file.revision,preB.file.revision+2);
   const localRead=await call("offering/read",{...p2,id:localId},mgr);assert.equal(localRead.offering.components[0].activeDraftSessions,1);
   for(const [f,n] of [[la.file,1],[lb.file,2]]){const v=await call("report/snapshot",{...p2,file:f.id,expectedFileRevision:f.revision,audience:"student"},mgr);assert.equal(v.offerings.find(x=>x.id===splitId).sessions.length,n);assert.equal(v.offerings.length,f.id===aa.id?2:1);assert.equal(v.publicationAllowed,false);}
+  // The earlier generator journey may already have opened this disclosure.
+  const policyEditor=a.locator("#policy-editor");
+  if(await policyEditor.getAttribute("open")===null)await policyEditor.locator(":scope > summary").click();
+  assert.notEqual(await policyEditor.getAttribute("open"),null);
+  await a.locator("#policy-check").click();
+  await a.locator("#policy-review-result").filter({hasText:"جلسه بررسی شد"}).waitFor();
+  assert.ok((await a.locator("#policy-revision textarea").inputValue()).includes("T"));
+  await a.locator("#coordination-editor summary").click();
+  await a.locator("#external-first").click();
+  await a.locator("#external-info").filter({hasText:"درخواستی ثبت نشده است"}).waitFor();
   // Correct the previously checked rule after planning without losing eligible links.
   assert.equal(await a.locator("#append-policy button").isDisabled(),true);
   const ruleAt={...p2,context:beforePolicyCtx.context.id,instructorFile:aa.id,instructor:ti};
@@ -280,9 +533,70 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#edit-rule [name=confirm]").check();await submit(a,"edit-rule",{cap:"300"},"اصلاح شرایط ثبت شد");
   const corrected=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr),newRule=(await call("teaching/rules/read",{...ruleAt,expectedRevision:corrected.revision},mgr)).rules;
   assert.deepEqual(newRule.eligible,oldRule.eligible);assert.deepEqual(newRule.availability,oldRule.availability);assert.equal(newRule.maxOccupiedMinutes,300);
+  // Actual browser: record a deliberately unmet commitment, observe current-schedule
+  // review, then explicitly release it before the unrelated file-pagination fixture.
+  await a.locator("#commitment-form [name=instructor]").selectOption(ti);
+  await a.locator("#commitment-read").click();await wait(a,"تعهدات استاد خوانده شد");
+  await a.locator("#commitment-form [name=course]").selectOption({index:1});
+  await a.locator("#commitment-form [name=count]").fill("9");
+  await a.locator("#commitment-form [name=confirm]").check();
+  await a.locator("#commitment-save").click();await wait(a,"تعهد قطعی ثبت شد");
+  await a.locator("#commitment-current").filter({hasText:"تعهدات نیازمند اصلاح: 1"}).waitFor();
+  await a.locator("#commitment-form [name=instructor]").selectOption(ti);
+  await a.locator("#commitment-read").click();await wait(a,"تعهدات استاد خوانده شد");
+  await a.locator("#commitment-form [name=course]").selectOption({index:1});
+  assert.equal(await a.locator("#commitment-form [name=count]").inputValue(),"9");
+  await a.locator("#commitment-form [name=confirm]").check();await a.locator("#commitment-release").click();await wait(a,"تعهد آزاد شد");
+  await a.locator("#commitment-current").filter({hasText:"تمام تعهدات ثبت‌شده"}).waitFor();
+  let afterCommitment=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr);
+  assert.equal(afterCommitment.revision,corrected.revision+2);
+  // Actual browser portfolio save/read/clear across both eligible files; use a
+  // deliberately unmet category to exercise diagnostic and explicit clearing.
+  await a.locator("#choice-form [name=instructor]").selectOption(ti);
+  await a.locator("#choice-read").click();await wait(a,"سبد استاد خوانده شد");
+  await a.locator("#choice-form [name=minCourses]").fill("2");
+  await a.locator("#choice-add").click();
+  const qr=a.locator("#choice-rows fieldset").first();
+  await qr.locator('[data-choice=label]').fill("Synthetic laboratory quota");
+  await qr.locator('[data-choice=category]').selectOption("laboratory");
+  await qr.locator('[data-choice=min]').fill("1");
+  await qr.locator('[data-choice=max]').fill("1");
+  await a.locator("#choice-form [name=confirm]").check();
+  await a.locator("#choice-save").click();await wait(a,"سبد تدریس ثبت شد");
+  await a.locator("#choice-current").filter({hasText:"Synthetic laboratory quota"}).waitFor();
+  await a.locator("#choice-form [name=instructor]").selectOption(ti);
+  await a.locator("#choice-read").click();await wait(a,"سبد استاد خوانده شد");
+  assert.equal(await a.locator("#choice-form [name=minCourses]").inputValue(),"2");
+  assert.equal(await qr.locator('[data-choice=category]').inputValue(),"laboratory");
+  await qr.getByRole("button",{name:"حذف شرط"}).click();
+  await a.locator("#choice-form [name=minCourses]").fill("");
+  await a.locator("#choice-form [name=confirm]").check();
+  await a.locator("#choice-save").click();await wait(a,"سبد تدریس ثبت شد");
+  assert.equal(await a.locator("#choice-current").textContent(),"");
+  afterCommitment=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr);
+  // Cross-file resource repair: give an eligible second-file instructor the exact
+  // same existing shared session. Other sessions and time/component stay intact.
+  const secondFile=await call("file/read",{space:space.id,term:term.id,id:bb.id},mgr);
+  const secondTeacher=await call("catalog/instructor/create",{stamp:{space:space.id,term:term.id,file:bb.id,expectedRevision:afterCommitment.revision,expectedTermRevision:afterCommitment.termRevision,expectedFileRevision:secondFile.file.revision},name:"Synthetic cross-file repair teacher",appointment:"visiting",max100:500,external:false,department:null},mgr);
+  const secondRule=await call("teaching/rules/create",{space:space.id,term:term.id,context:beforePolicyCtx.context.id,expectedRevision:secondTeacher.revision,expectedTermRevision:afterCommitment.termRevision,files:[{file:aa.id,expectedFileRevision:afterCommitment.file.revision},{file:bb.id,expectedFileRevision:secondTeacher.fileRevision}],instructorFile:bb.id,instructor:secondTeacher.instructor.id,eligible:[{file:aa.id,course:ca2},{file:bb.id,course:cb2}],availability:[{day:0,startMinute:480,endMinute:960},{day:1,startMinute:480,endMinute:960}],maxOccupiedMinutes:300},mgr);
+  const repairAt={space:space.id,term:term.id,context:beforePolicyCtx.context.id,expectedRevision:secondRule.revision,expectedTermRevision:afterCommitment.termRevision,limit:100,after:null};
+  const beforeRepair=(await call("teaching/sessions",repairAt,mgr)).items;
+  const targetRepair=beforeRepair.find(x=>x.offering===splitId&&x.instructor===ti&&x.state==="draft"&&!x.locked);assert.ok(targetRepair);
+  await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a,aa.id);
+  if(await a.locator("#move-board").getAttribute("open")===null)await a.locator("#move-board summary").click();
+  await a.locator("#move-load").click();await wait(a,"برنامه هفتگی خوانده شد");
+  await a.locator("#move-mode").selectOption("teacher");
+  await a.locator("#move-week [data-move-session='"+targetRepair.id+"']").click();await wait(a,"مقصدهای مجاز بررسی شدند");
+  const alternate=a.locator("#move-week [data-move-option]").filter({hasText:"Synthetic cross-file repair teacher"});assert.equal(await alternate.count(),1);
+  await alternate.click();await a.locator("#move-confirm").click();await wait(a,"جلسه ویرایش شد");
+  const repairedFile=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr);
+  assert.equal(repairedFile.revision,secondRule.revision+1);
+  const afterRepair=(await call("teaching/sessions",{...repairAt,expectedRevision:repairedFile.revision},mgr)).items;
+  assert.equal(afterRepair.length,beforeRepair.length);
+  for(const old of beforeRepair){const current=afterRepair.find(x=>x.id===old.id);assert.ok(current);if(old.id!==targetRepair.id){assert.deepEqual(current,old);continue;}assert.equal(current.instructor,secondTeacher.instructor.id);assert.equal(current.instructorFile,bb.id);assert.equal(current.revision,old.revision+1);for(const field of ["offering","component","day","startMinute","endMinute","room"])assert.equal(current[field],old[field]);}
   // Actual HTTP fixture: more than 200 additional files, traverse every revision-pinned page,
   // then return to the previous page, filter a Persian/mixed-script name and verify a stale cursor.
-  let listRev=corrected.revision;
+  let listRev=repairedFile.revision;
   const created=new Set();for(let i=0;i<205;i++){const v=await call("file/create",{space:space.id,term:term.id,expectedRevision:listRev,expectedTermRevision:corrected.termRevision,name:"پرونده مصنوعی "+String(i).padStart(3,"0")+" کد"},mgr);listRev=v.revision;created.add(v.file.id);}
   await a.locator("#refresh").click();await wait(a,"انجام شد");await select(a);
   const seen=new Set(),pageIDs=()=>a.locator("#files option").evaluateAll(xs=>xs.map(x=>x.value).filter(Boolean));let pages=0,prior=[];

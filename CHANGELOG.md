@@ -1,8 +1,798 @@
 # Changelog
 
+**VC-022 room classification increment:** Migration 000023 stores explicit small/medium/large classification and revision for stable context room IDs. Actual capacity is the authoritative existing room value, not the class ceiling. New browser-created rooms within the approved bands receive a class; existing rooms are not silently reclassified. Authorized manager/root edits require all context file pins and confirmation, reject incompatible active offerings and shared seat totals, and conservatively refuse reductions with unresolved active allocation. Existing native planner and manual checks consume the updated room capacity. Recovery checks current metadata against original creation or latest edit audit; source regressions cover bounds and unauthorized/incompatible changes. Exact CI, successful edit/browser recovery acceptance, cross-context physical room identity, and heterogeneous resource-feasible group creation remain open. No release or issue closure.
+
+**VC-022 structured semester registry:** Add migration 000022 with immutable official code/year/season metadata separate from legacy term name and identity; new valid codes are canonicalized at creation, legacy terms are linked only by explicit root confirmation, duplicate and legacy alias collisions refused, exact revision and audit required. Expose official Persian academic-year/season label in scoped selectors, reuse and both audience projections (all five output generators share the projection); prior checkpoints remain unchanged. Recovery validates metadata against root audit and schema inventory. Native and browser helper regression source added; exact CI and browser/recovery acceptance pending. Room registry and resource-feasible heterogeneous group generation remain mandatory, no issue closure or release.
+
+**#183 new-file historical baseline:** An authenticated earlier edition that provably omits a file may be compared against a later edition containing that file. Native route verifies both immutable manifests and the later audience snapshot digest, never converts a generic 404, revoked scope or listed-but-missing snapshot into an empty schedule. The renderer reauthorizes both exact responses before sending; new-file comparisons mark all visible entities added and label absence in Persian in previews and five export formats. Added scoped native HTTP and isolated renderer/format regression sources. Exact CI pending; official finalization, active-round enforcement, rollback and history capacity still required. No publication.
+
+**Integrated V1 software qualification:** Exact main-target predecessor `5efdbdd` passed all 13 applicable workflows; print reconciliation `13041260` and teaching-policy repair `6c001b6` each passed all seven applicable workflows. Preserve both qualified lines and their complete source history in the new integration candidate. The owner requests completing and publishing V1 software before remaining host-only work; do not treat that direction as a waiver of unfinished V1 functionality or independent release checks. Keep deployment, DNS/TLS and host activation separate. Fresh exact combined CI, #183 finalization/rollback/retention, #185 capacity registry/resource-feasible generation and #193 hierarchy/draft activation/parity remain required. No main merge or release.
+
+**VC-023 qualification repair:** Exact `e479a63` native browser process failed at the hidden `#policy-check` button after the generator journey had opened its disclosure; the later unconditional summary click could close it. Use a unique disclosure ID, open only if closed, and retain the actual click and review assertions. Combined renderer startup failed in the isolated fixture, which omitted `registration-rounds.js`; include the dependency exactly as on green tagged-report candidate `5efdbdd`. These are targeted test/fixture repairs, not a weakening of production checks. Fresh policy CI and reconciliation with print/tagged reports remain required.
+
+## Unreleased — configurable policy CI repair
+
+- Exact predecessor `84de5fe` failed Rust qualification (50172923534), combined runtime (50172923824) and optimized qualification (50172923677): the test helper `gen` is a reserved Rust 2024 keyword, including when parsing a cfg-gated module. Rename it to `parse_generation`; add regressions for coincident internal/public breaks, prohibited occupancy, half-open boundaries and nonintegral credit minutes requiring explicit duration. Source correction only; successor CI and all outstanding #193 acceptance remain pending.
+
+## Unreleased — configurable policy category and separation follow-up
+
+- Add independent catalog category timing rates and exact matching, reject ambiguous category links, protect active generated-policy timing from category edits. Add optional minimum independent gap for shared resources and hard cohorts, canonical reviewed digest confirmation and older-client downgrade refusal. Expand synthetic tests and browser preview journey source; exact CI and remaining hierarchical/lifecycle/parity acceptance pending.
+
+## Unreleased — configurable teaching-time policy compiler (VC-023)
+
+- Audit current scoped policy architecture and reference paths. Add optional explicit weekday calendar and exact signature rule compiler into existing immutable policy; auto/manual/mixed starts, exclusions, protected/optional/prohibited breaks, internal pause union and duration overrides. Add authenticated preview, Persian editor and native regression source; no schema rewrite, operational defaults or historical change. Full category/hierarchy/lifecycle/downstream parity and exact qualification remain mandatory.
+
+## Unreleased — print reconciliation
+
+- Reconciled #182 print-only date wrapping and partner-mark sizing with the tagged historical report stack. Preserved change notices, legacy bundle parity and dense A4 geometry regression. Exact successor CI and private print acceptance pending; no release.
+
+## Unreleased — historical XLSX qualification repair
+
+- Exact `12ed9a8` passed combined runtime, renderer, Node pilot, public shell and docs, but native process and both optimized runs failed the historical student XLSX branding assertion (50168127851, 50168127844): independent verifier expected logos immediately after filtered active rows (6), while the tagged comparison correctly placed them after the separate printable change appendix (8). Verify actual final worksheet row, consecutive row inventory, merged appendix/footer outside the filter, dedicated footer height and print area; still require all six named marks and exact archive/XML parity. No renderer change, weakened branding requirement or release claim. Fresh CI pending.
+
+## Unreleased — historical report change labels and notices (#183)
+
+- Add optional explicit historical baseline, authorized same-audience delta, active textual labels and separate before/after notices including removed groups/sessions, printable single-sheet XLSX appendices, PDF notices and bounded student PNG/ZIP change pages. Add selection in Persian UI and actual five-format HTTPS regression source. Fix the separate renderer startup fixture inventory. Exact CI/visual/dense qualification pending; no official publication, rollback or release claim.
+
+## Unreleased — runtime contract follow-up
+
+- Synchronize independent receiver allowlist and renderer receipt cardinality with the required registration delta runtime module (29 files). Preserve exact checks and previous failure evidence; fresh CI required.
+
+## Unreleased — optional examination metadata regression and runtime contract
+
+- Exercise missing and partial exam dates/times, preserve blank values and independent weekly reports, and test actual historical five-format downloads from a checkpoint before exam entry. Correct exact runtime-only allowlist and 29-file count for comparison module. CI pending. Record owner-approved post-V1 enhancements #190 (course exam defaults/exceptions and separate exam timetable) and #191 (building/room fields and separate location report); no prior V1 requirement deferred.
+
+## Unreleased — historical registration artifacts and comparison (#183)
+
+- Regenerate five historical report formats from authorized immutable internal snapshots; label phase/round/edition, preserve no-store and reauthorization. Add same-scope earlier-edition comparison via shared delta engine and Persian before/after paginated view. Include delta engine in candidate/runtime allowlists; add historical workbook/refusal and real HTTPS/restore regression source. These are not official publication or byte-archived artifacts; tags/removal notices within exports, rollback and finalization remain mandatory.
+
+## Unreleased — durable registration checkpoints (#183)
+
+- Add ordered scoped registration round configuration, exact full-file dual-audience checkpoint review and atomic immutable capture, correction/next-round sequence, history and recovery digest checks. Add Persian editor and historical session viewer; preserve existing backup size limit. Native six-round test source added. Checkpoints remain internal, not official finalization; rollback, active-round enforcement, historical artifact download and tagged exports, dense encrypted recovery and CI acceptance remain mandatory.
+
+## Unreleased — native seat-aware draft planning (#185)
+
+- Read persisted student/group demand directly in constrained native planner; share seat budgets across competing template clones, count physical participation once, rank complete headcount coverage and minimize surplus, preserve hard constraints and original group-only ranking. Add single-template automatic count with bounded preview and explicit apply, diagnostics and real HTTP regression. Pending successor CI and full heterogeneous capacity automation, room registry, registration edition lifecycle and release acceptance.
+
+## Unreleased — durable demand modes (#185)
+
+- Add additive native migration and scoped demand mode persistence, explicit confirmed mode switch, exact null/zero handling, known-seat and unknown-allocation accounting, Persian form, education-only notice and audience delta fields. Add HTTP and export regression sources, preserve original group-mode and migration import. Native seat-aware optimizer and full recovery/acceptance remain pending.
+
+## Unreleased — capacity, demand and semester foundation (VC-022)
+
+- Add a bounded advisory headcount-to-group preview and inferred capacity bands, normalize valid new Iranian code-form term names and refuse duplicate numeral aliases, display Persian term label in selector. Add synthetic regression source and private reference folder locator (no private URLs or content). Correct VC-021 decision ledger mismatch; native persisted headcount mode, resource-feasible proposals, explicit category registry and full report acceptance remain V1 blockers.
+
+## Unreleased — registration rounds and operational metadata (VC-021)
+
+- Add optional editable opaque registration series and operational instructions to existing authenticated audited metadata; file defaults, offering overrides, student privacy and education output notes. Add pure phase ordering and scoped audience delta module with synthetic regression source. Durable rounds, immutable finalization, correction/rollback, history and tagged exports are mandatory remaining V1 work; no verified release claim.
+
+## Unreleased — teaching portfolio recovery safety
+
+- Validate persisted quota structure, explicit scoped identities and category metadata at startup/recovery; extend encrypted backup/restore regression source with authenticated portfolio creation/read, exact revisions and legitimate deficits. No live-data or release claim.
+
+## Unreleased — flexible portfolio quality completion
+
+- Independent overall course/group advisory flags, conservative contradiction diagnostics and synthetic two-of-three/eight-course regression source. No fresh CI or release claim.
+
+## Unreleased — read-only live host inventory
+
+- Add a standalone first-install inventory and fixture workflow for manual operator handoff. No host changes, secret intake, package transfer or activation.
+
+## Unreleased — portfolio browser corrections
+
+- Fix form control collection usage, support multiple eligible courses in local rules, expose hard quota preview warnings, and add actual browser journey test source. Predecessor public shell failed; successor evidence pending.
+
+## Unreleased — portfolio request validation correction
+
+- Correct Laravel Rust nested validation incompatibility using validated JSON input and strict typed decoding. Extend existing authenticated planner fixture with choice save, stale write and quota preview assertions. Fresh CI pending.
+
+## Unreleased — course taxonomy and portfolio editor (#168)
+
+- Draft explicit category metadata, category quota resolution, authenticated Persian editor, cancellation review, conservative contradiction warnings. No verified runtime or release claim.
+
+## Unreleased — composite teaching quotas (#168)
+
+- Draft source for multiple simultaneous credit/shape/explicit-membership course or group quotas, hard/advisory bounds, global group minimum, automatic and manual upper-bound checks, and scoped review. Tests authored, not executed; catalog taxonomy, UI and integrated qualification pending.
+
+## Unreleased — flexible teaching choice (#168)
+
+- Draft backend source: optional distinct-course bounds and independent physical-group maximum, scoped audited revisioned storage, additive migration, and bounded automatic planner count/penalty and review. Manual enforcement, UI, advisory preferences, migration/recovery and CI pending; not release-ready.
+
+## Unreleased — combined report fixture
+
+Update the authenticated combined report fixture for the visible student academic scope header and shifted XLSX filter/freeze rows.
+
+
+## Unreleased — appointment priority safety
+
+Keep unknown appointment out of automatic candidate generation with an explicit visible diagnostic until authorized correction. Add regression for missing scores so incomplete evidence cannot favor visiting/assistant over faculty.
+
+
+## Unreleased — full V1 integration reconciliation
+
+Reconcile the complete #166 source patch and restore the one missing historical upgrade evidence record without changing its scope. Close the superseded review lane while retaining all delivery issues and release gates.
+
+
+## Unreleased — professional report and brand requirement reconciliation
+
+Restore the owner-directed student/education export-brand requirement and document why the older #159 workbook/test implementation is superseded by the current single-sheet, visible-scope and independently verified branded export path.
+
+
+## Unreleased — generated output parity
+
+Synchronize the checked-in pilot demo and Apps Script bundles with the student SVG academic-scope header. Previous Node 22/26 tests and demo build passed; rerun Apps Script bundle parity and full candidate CI.
+
+
+## Unreleased — generated demo parity
+
+Synchronize the checked-in pilot demo with the student SVG academic-scope header. Exact previous Node 22/26 test suites passed; rerun generated-artifact parity and full candidate CI.
+
+
+## Unreleased — student report identity header
+
+Expose the validated major/degree/track on the student workbook's printable worksheet and standalone SVG header, align frozen panes, filters and repeating print rows, preserve the seven branded marks, and strengthen synthetic workbook/ZIP assertions. First exact-head CI exposed the SVG omission; successor fixes it and requires fresh qualification.
+
+
+## Unreleased — student XLSX identity header
+
+Expose the validated major/degree/track on the student workbook's printable worksheet, align frozen panes, filters and repeating print rows, preserve the seven branded marks, and strengthen synthetic workbook/ZIP assertions.
+
+
+## Unreleased — main-target V1 integration
+
+Prepare the existing #167 as the full-stack candidate with exact ancestry preserved from #170 and #172–#177. Record qualified predecessor evidence and preserve #179 in-flight CI. No feature additions, delivery issue closure, main merge, host activation or release in this consolidation.
+
+
+## Unreleased — isolated live host service templates
+
+Prepare version-pinned non-autostart systemd writer/renderer units and exact Chromium AppArmor profile, static negative isolation assertions and retained deny-all TLS policy. No installation or host change.
+
+
+## Unreleased — protected live renderer entrypoint
+
+Wire an explicit guarded live renderer startup using root-protected scope and evidence, exact runtime/renderer inventories, bounded byte and metadata verification, loopback-only sandboxed rendering, and fail-closed custody. Add negative request tests; keep synthetic startup separate. Exact successor CI pending; no host deployment.
+
+
+## Unreleased — protected live loopback service dispatcher
+
+Add fixed root-controlled serving request and permit-bound review evidence, exact binary/scope and pinned custody checks through session retirement and HTTP authorization. Fixed loopback port, no public proxy activation. Negative request tests added; exact native qualification pending.
+
+
+## Unreleased — live report attachment boundary
+
+Add a distinct live-mode report handler requiring independent custody and live no-store backend checks before and after rendering; preserve two authenticated snapshots, audience and revision checks, and latch observed withdrawal. Add synthetic tests for missing custody, mode/cache mismatch and late refusal. Native and Node successor CI pending; no production entrypoint or release.
+
+
+## Unreleased — guarded inactive provisioning
+
+Extend the fixed offline operator with explicit fresh initialization and one-shot root bootstrap, protected generated credential input, precommit authorization and rollback/consumed-attempt negative regressions. Native and integrated qualification pending; no listener, host action or release.
+
+
+## Unreleased — protected offline operator adapter
+
+Add a separate non-activating `live-offline` command with exact protected inputs, binary/permit validation, bounded key custody input, authenticated recovery digest and strict action shapes; retain synthetic isolation. Negative test source added. Exact successor CI pending; no live operation or publication.
+
+
+## Unreleased — integrated live security and durable encrypted backup staging
+
+Reconcile guarded HTTP/permit identity and stopped recovery lanes without discarding exact predecessor histories. Add locked encrypted-only staging, digest receipt, authenticated readback, sync, duplicate/nested-destination/revocation/partial-stage regressions. Exact integrated CI pending; off-host custody and release remain unverified.
+## Unreleased — stopped live backup and isolated recovery inspection
+
+Add guarded stopped-store encrypted capture and fresh isolated restore inspection with exact byte readback and internal schema/domain checks. No overwrite or startup receipts. Existing rehearsal size cap preserved; native CI pending.
+
+
+## Unreleased — live permit custody hardening
+
+Pin the verified permit file identity and metadata along with its digest, deny byte-identical replacement in an existing guard, and add synthetic replacement/fresh-pin/expiry regression. Exact-head native qualification pending.
+
+## Unreleased — static live routing callback correction
+
+Capture immutable live mode by value in Laravel's inner static routes callback (E0373). Preserve all routes and guards. Exact successor CI pending. Release-critical work remains protected operator, recovery, renderer/proxy and independent acceptance; no optional expansion.
+
+## Unreleased — guarded HTTP compile correction
+
+Correct pinned middleware registration callback return type (E0308) and live workspace pagination test request. No runtime authorization change. Exact #176 prior head fully green; #177 successor CI pending.
+
+## Unreleased — guarded live HTTP library
+
+Share scoped route graph with dedicated live connection and configured origin, held writer lock and pre/post request permit gate with irreversible per-instance denial latch. Retire old sessions before loopback listen; add actual in-process live HTTP regression. No CLI or deployment; exact CI pending. In-flight commit rollback not implied.
+
+## Unreleased — manual permit pin and stopped session retirement
+
+Add fixed root-owned bounded manual permit and exact pin revalidation; share stopped-store checks with transactional session retirement and deny on revocation. Native negative and rollback test source added. Prior three exact heads fully green; successor CI pending. No CLI, listener or production activation.
+
+## Unreleased — startup inspection and dense admission evidence
+
+Added read-only live-store startup inspection with exact receipt, schema, journal, root and shared domain checks; no writes, session retirement or permission to start. Updated protected release admission to require dense print job and exact attempt-bound byte-verified artifact. Negative test source added; exact native/Node CI pending.
+
+## Unreleased — offline root bootstrap foundation
+
+Added exact inactive store/receipt checks, locked one-shot root account creation with bcrypt cost 12 and non-secret inactive receipt. No plaintext credential output, session, CLI or activation. Native tests extended; hosted CI pending.
+
+## Unreleased — fresh inactive live-store initialization
+
+Added dedicated offline native live-store initialization using the existing deterministic migration registry, atomic journal and identity creation, exact bound schema/executable validation, rollback and inactive receipt. No listener, CLI, credentials or synthetic conversion. Native test source added; hosted qualification pending.
+
+## Unreleased — suggested swap negative regression
+
+Add six mocked-client scenarios for bounded search, ranking, cancellation, no solution, stale/denied/malformed response and explicit apply. Direct isolated execution passed; exact hosted CI pending.
+
+## Unreleased — bounded automatic swap suggestion
+
+Added read-only search of up to eight same-template two-session swaps on the selected-file board; server validates every preview, commitment improvement and warnings rank feasible candidates, and confirmation stays explicit. Browser regression covers preview/cancel without writes. All nine predecessor workflows and optional 0.4 probe passed; retain 0.3 for V1 based on measured comparison and remaining license review. New exact CI pending.
+
+## Unreleased — dense PDF artifact provenance
+
+Add canonical API run-attempt resolver for the new dense print job and strengthen the resolver-count contract to cover both combined jobs. Fixes exact prior contract failure 50092197804 without weakening artifact or runtime gates. Fresh CI pending.
+
+## Unreleased — integrated professional reports and dense print evidence
+
+Reconciled compatible #159 brand controls and #161 dense PDF tests/job with green #172 editor. Added muted ordered partners to PDF/PNG/workbook raster output, exact header/footer validation, education PDF optional partner footer, actual branded workbook evidence and exact identity/anchor regression. Preserved existing single-sheet XLSX contracts and all combined runtime controls. Fresh integrated CI pending; no release.
+
+## Unreleased — explicit multi-session repair editor
+
+Added scoped 2–8-session draft editor, context-pinned teacher/room/time choices, independent revision-delta validation, before/after review and confirmation invalidation, and actual browser swap regression source. Prior #170 five workflows green; successor exact CI pending. No automatic application or release.
+
+## Unreleased — integrate repair and PDF race coverage
+
+Reconciled four exact #169 source/specification blobs and #164 controlled PDF authorization race regression. Root-rotation fixture observes persistent quota headroom read-only and waits for natural expiry only if necessary; no runtime security change. #169 passed four exact workflows; #170 predecessor optimized lane b failed at HTTP 429. Fresh integrated evidence pending.
+
+## Unreleased — integrated account reset and upgrade safety
+
+Preserved seven exact blobs from #160 and #162 on green #167: bounded password hashing outside the writer, atomic generation revalidation and HTTP race tests; strict private stopped-copy upgrade reconciliation, typed-row preservation and recovery tests. Fresh integrated qualification pending; no deployment or release.
+
+## Unreleased — browser qualification fix
+
+Added the two explicit commitment endpoints to the actual browser fixture proxy allowlist and visible local route-denial diagnostics. Fixes the identified 404 in predecessor qualification; exact successor CI pending.
+
+## Unreleased — cross-file resource alternatives
+
+Extended instructor repair discovery to active authorized context files, with individual revision pins, source labels and shared-session browser regression source. Existing preview/write gates retained; exact CI pending.
+
+## Unreleased — targeted resource repair
+
+Extended weekly board edit preview from time-only to separate room and selected-file instructor choices at fixed timing. Added browser room preview/cancel test source. Existing pinned writes and commitment checks preserved. Exact CI pending; no deployment.
+
+## Unreleased — automatic current-schedule review
+
+Added context-wide read-only current teaching rule, workload, physical overlap and policy review on the first schedule page with localized affected-session warnings; incomplete evidence is explicit. Added synthetic HTTP assertion; exact CI pending.
+
+## Unreleased — commitment-aware time repair
+
+Added read-only per-obligation impact to edit preview, filtered worsening time-move suggestions and ranked improving options; added regression for tradeoffs between obligations. No automatic application or production changes. Exact CI pending.
+
+## Unreleased — commitment editor and current schedule review
+
+Added Persian commitment input and release, scoped cross-file eligible course choices, current-schedule exact count/fixed meeting review and deficit display after refresh. Added native readback assertion. Exact CI and full browser acceptance pending.
+
+## Unreleased — automatic teaching commitment gate
+
+Native preview prioritizes commitment deficits and excludes unsatisfied automatic proposals, reports physical group and fixed-time counts, and adds a browser warning and synthetic matching test. Exact CI and full manual/editor acceptance pending.
+
+## Unreleased — teaching commitment records
+
+Added additive native storage and scoped revisioned read/save/release endpoints, fixed slot validation and audit, test source for persistence and denial. Updated product slogan and documentation index. Solver/UI and upgrade/recovery acceptance remain pending; no live data changes.
+
+## Unreleased — VC-020 allocation priority
+
+Added native discretionary faculty preference after complete group coverage and before soft conflict/quality ranking; synthetic regression source covers faculty vs nonfaculty, within-tier score and workload denial. Owner scope for explicit exact commitments and automatic edit revalidation recorded in #168; these remaining capabilities are not yet implemented. Exact CI pending.
+
+## Unreleased — integrated report and store checks
+
+Corrected branded-workbook HTTPS smoke comparison, extended actual attachment coverage, and added native internal live-store identity/schema read verification with synthetic refusal tests. Exact CI pending; no deployment or database migration.
+
 ## Unreleased — owner direction VC-019 (2026-12-17)
 
 - Added [manual-first V1 and DarsChin convergence roadmap](docs/MANUAL_V1_DARSCHIN_ROADMAP.md). Prioritized professional education and student reports (#152/#153) for V1.0.0; manual runtime-only deployment with preserved security and recovery gates; safe versioned upgrades; incremental convergence with DarsChin. Documentation only; no code, tests, deployment or release claims.
+
+## Integrated V1 candidate — manual-first
+
+Preserves frozen #143, live-profile #155 (`0850829`) and reports #157 (`6e6a62b`) as historical evidence. This integration combines their source with the merged VC-019 policy from main; report predecessor CI was not yet fully complete at assembly. Exact integration tests, actual Office/print review, independent acceptance, distinct authorized live runtime/store and manual host rehearsal remain required. No deployment, publication, real-data intake or issue closure authorized. Prior sections are historical where superseded.
+
+
+## Unreleased — workbook branding
+
+Added embedded local product/partner marks to authenticated XLSX downloads with a reserved student footer and package parity tests; corrected long-row test selection. Pending exact CI and actual office/print inspection.
+
+## Unreleased — printable workbook update
+
+Education XLSX now uses one editable sheet with review metadata below the official print area; student XLSX uses day-banded, wrapped, filtered RTL table and print titles. Source/tests pending exact CI; embedded XLSX marks remain outstanding.
+
+## Unreleased — printable PDF candidate (#157)
+
+Added education/student PDF format selection, local branded print rendering and browser download buttons; added synthetic attachment and client regression cases. Exact CI and visual/print inspection pending. No schema or deployment changes.
+
+## Live runtime identity binding
+
+Add bounded, streaming SHA-256 verification of the currently running executable against the trusted v2 live scope, plus origin/store identity checks and regression coverage. No live listener, review-journal enforcement or activation.
+
+## Admission snapshot and revocation boundary — implementation added
+
+The off-host CD preflight authenticates the signed journal and external checkpoint before remote CI collection, reopens all private inputs afterward, rejects changed inputs and rechecks the journal and expiry with the current time. Scope bytes now use the same descriptor-pinned private-parent, single-link, bounded reader as review evidence; malformed UTF-8 is refused. Regressions cover disabled policy without network access, mid-collection policy change, withdrawal, expiry, exposed parent, links and oversized scope. Hosted exact-head verification pending. No new dependency, runtime payload, live listener, store or activation permission. Ref #154.
+
+
+## Artifact-attempt identity hardening
+
+Resolve the authoritative GitHub Actions run attempt through the read-only REST API in the combined, optimized and renderer evidence workflows. Use the same resolved attempt for artifact uploads and downloads, including matrix replicas and independent comparison jobs. Add a pinned workflow contract test to prevent stale attempt-context naming on selective reruns. Exact-head qualification pending.
+
+## Native live-profile foundations — #154
+
+Implement the canonical v2 activation-scope contract in Rust, binding all independently retained identities and exact bytes with a regression against the versioned schema. Reserve only a new private inactive store directory with `live.sqlite`, a writer-lock file and a non-activating reservation receipt; never reuse an existing synthetic directory. Define an isolated authenticated live-backup format and SQLite application identity `0x5643484c`; reject that database domain at synthetic schema and backup checks. Tests cover exact scope bytes, invalid identities, no-replace reservations, an actual migrated SQLite header, wrong-key/store and tampered backups, and cross-mode denial. No new dependency or lock change.
+
+No live CLI, listener, database migration/identity writer, real-data intake, production restore or signed runtime authorization is enabled. The in-memory backup primitive still needs independently verified internal store identity, full stopped-writer checks, separate key custody, and measured production capacity before use. The 8 MiB / 64 MiB limits are rehearsal bounds only. Fresh exact-head hosted qualification required; no host action or closure.
+
+## Live activation scope v2 identity binding
+
+Strengthen the off-host live activation scope with a versioned JSON Schema and executable drift check; bind the runtime executable/manifest, renderer, proxy, service unit, TLS and host profile, fresh store schema, backup/recovery policy, real-intake scope, academic policy, migration and rollback identities to independently held digests. Reject legacy v1 and incomplete or substituted scopes. The validator continues to return `activationAllowed=false`; no live runtime, deployment or host behavior is enabled.
+
+
+
+## Signed review-journal regressions enforced in Runtime-only CI
+
+Run the Ed25519 journal, checkpoint CLI and review-status matrix regression suites in the pinned Runtime-only hosted workflow; trigger the workflow when any suite changes. This closes the missing CI wiring only after exact-head hosted qualification passes. No runtime payload or production deployment behavior changes.
+
+
+## CI qualification event isolation
+
+Separate push, pull_request and workflow_dispatch concurrency groups for the four long-running V1 qualification workflows while retaining cancellation of obsolete runs within the same event class. Add a hosted regression contract and trigger it when any of those workflow files change. This prevents required push evidence from being cancelled by a separate PR validation. Exact-head CI pending.
+
+
+## Signed review-journal filesystem boundary
+
+Pin the private journal directory with a no-follow directory descriptor; require an operator-owned mode-0700 journal under a private parent; read entries relative to the pinned descriptor; append exclusively and fsync both record and directory. Require trust, decision and checkpoint files to be private single-link regular files in private operator-owned directories, and verify metadata around reads. Add refusal coverage for exposed parents and symlinked journal paths. Local review, checkpoint, status-matrix and admission regressions pass; exact-head hosted CI pending. No live runtime or host operation.
+
+
+## Unreleased — exact-head synthetic qualification completed
+
+- All five required V1 synthetic qualification workflows passed on `3cce52718545dfbc9cc22902acaa9ee277f00190`; the optimized build A/B comparison also passed with matching binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`.
+- Runtime-only receiver tests passed 6/6 and deterministic runtime-bundle tests passed 3/3. Rust supply-chain and separate SQLite research workflows passed.
+- Qualification evidence remains synthetic-only and publication-disabled. No live runtime, production activation, transfer or host/CDN change is claimed. Independent human license and security/institutional/operator reviews remain open.
+
+
+## Exact runtime-path allowlist enforcement
+
+Embed the canonical 28-file runtime path set in the standalone synthetic receiver and reject receipts that match only the count but substitute an unapproved path. Add a hostile archive regression with a canonical receipt and recomputed digest to exercise this independent allowlist boundary. No live release or host change; exact-head CI pending.
+
+
+## Runtime-only transfer artifact cleanup
+
+After the immutable inactive candidate is committed and fsynced, the receiver safely reopens the incoming bundle without following links, verifies its original inode/metadata, unlinks it and fsyncs the private incoming directory. Failed verification leaves the bundle for controlled retry/investigation. This avoids leaving duplicate runtime payloads on the host.
+
+
+## Receiver negative-test fidelity correction
+
+Set repacked malicious test bundles to the exact private incoming-file mode so tampered payload, traversal, extra-entry and symlink tests exercise the receiver parser and digest checks rather than stopping at the file-permission guard. Local root-only suite 5/5 passed; hosted exact-head rerun pending.
+
+
+## Root-only receiver CI interpreter correction
+
+Fix the root-only receiver test to invoke the interpreter selected by `actions/setup-python` rather than `sudo`'s reset system PATH. Remove the bundle builder's Python 3.11-only `hashlib.file_digest` dependency in favor of bounded streaming SHA-256, keeping the helper compatible with Ubuntu 22.04's Python 3.10. No runtime or server change; exact-head CI rerun pending.
+
+
+## Deterministic runtime-only transfer bundle
+
+Add an off-host deterministic USTAR/GZIP builder for a previously verified private runtime projection. The builder revalidates the canonical receipt, source archive and commit identities, hashes every file while streaming, rejects source changes, symlinks, extra/missing files and wrong modes, and writes an exclusive mode-0600 bundle under a private mode-0700 parent. The archive contains only the runtime allowlist, receipt and required directories; compressed size is capped at 160 MiB.
+
+Add exact membership, deterministic output, no-overwrite and negative source-integrity tests to the runtime-only contract workflow. No transfer, activation, service or symlink change. Candidate remains synthetic-only and publication-disabled. The bundle-builder commit `013b2c62469b0d60ea18f01b17f9c186e68c2646` passed all six push workflows.
+
+
+## Raw GitHub artifact-byte verification — #119 / #154
+
+The isolated \`validation/v1-live-profile\` lane now verifies the bytes behind every selected exact-attempt qualification artifact, not only GitHub metadata. The off-host collector requests each artifact ZIP through the canonical API, accepts only a bounded HTTPS redirect to GitHub/Actions/Azure artifact hosts, never forwards the API token to the signed storage URL, streams SHA-256 without persisting archives, and matches both raw byte count and GitHub's \`sha256:\` digest. Per-artifact and aggregate download ceilings prevent unbounded transfer; the collector rechecks all workflow/run/artifact metadata and current \`main\` after the byte reads. Admission refuses missing byte proof, mismatched digest/size, duplicate artifact IDs, stale attempts and changed evidence.
+
+This is byte-level transport integrity, not semantic approval of artifact contents, deployment permission, package transfer to a server or activation. Exact-head hosted regression and protected read-only GitHub API integration remain pending; frozen PR #143 and its qualification evidence are unchanged. No server, DNS/CDN, real-data, credential or owner action was performed.
+
+
+## Ubuntu 24.04 renderer sandbox and runtime-size gate
+
+At exact code commit `69a834eae9fa4514d97887b74a1c0e1772f78bdf`, all five required qualification workflows passed: runtime/CD contract 49934847470, combined runtime 49934847594, renderer 49934847520, TLS proxy 49934847448, optimized workload/rebuild 49934847504. Independent Rust builds matched exactly: binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1` (41,206,440 bytes), draft archive SHA-256 `19816834a33c2d3d97a1cc82f9f1137dbfd40718ccdf7fdc905425fa3e3911ed`; comparison artifact 17062778561 says allMatch=true, zero differing ELF sections, syntheticOnly=true, publicationAllowed=false. Full-term synthetic workload: 205 files, 5 editors, 18 contexts, 210 sessions; 204 new sessions across 17 independent contexts, 204 courses/instructors and 34 rooms. Rust HTTP preview p95 40.97 ms, CPU 660 ms, peak RSS 39,680 KiB; Node HTTP p95 290.66 ms, CPU 3,851 ms, peak RSS 268,000 KiB. Measurement boundaries differ (long-lived Rust service vs fresh Node child); do not generalize as universal speedup. All 204 groups completed, measured quality minimum/mean 80 and spread 0. Encrypted backup restore verified; 40,214,552-byte envelope, backup 491 ms, verify 249 ms, restore 283 ms, exact report readback.
+
+Renderer is now headless-shell-only: two independent builds match, 475,859,242 bytes / 475 files / 50 directories, versus previous 923,748,202 bytes / 843 files (48.5% fewer bytes). Full Chromium and FFmpeg are excluded. Explicit renderer budget reduced to 768 MiB and 5,000 files. Notice review queue: 368 registry packages, 687 candidate references, 232 unique candidate hashes, 455 duplicate references, 684,692 unique bytes, 26 declared expressions; 256 packages across 19 compound-expression groups remain pending independent review. No raw license text uploaded; publicationAllowed=false.
+
+The shared Arvan host runs Ubuntu 24.04 with `kernel.apparmor_restrict_unprivileged_userns=1`. Keep that global restriction enabled and never use `--no-sandbox`. Add a path-scoped AppArmor profile only for the immutable versioned Chromium headless-shell binary, plus a hosted Ubuntu 24.04 test that proves `userns` permission while asserting the sysctl remains 1. This profile is a one-file host security dependency, not part of the application runtime payload. Actual server loading and Chromium sandbox acceptance remain pending; no server changes or owner action requested. Candidate runtime remains synthetic-only; live activation, legal review and owner acceptance remain open.
+
+## Five-workflow gate regression correction
+
+Exact five-workflow qualification triggers were added in `758755886f9a1ad2f1bd790678a27642209bc742`. Hosted CI caught two stale test assertions still hard-coding the previous two-run list; the actual collector correctly returned five runs. Correct the assertions to derive expected identities from the required workflow contract, and preserve the other four records when mutating one CI record so each negative test exercises the intended mismatch rather than merely failing due to a truncated list. First five-workflow test run: Python runtime-promotion 5/5 passed; proxy rehearsal passed; Node contract failed 2 assertions for this test-only stale expectation; other jobs pending at inspection. Rerun exact head and do not call it green until every required workflow succeeds. No production code change, transfer, activation, host action or issue closure.
+
+## Five-workflow exact-main release gate — #119 / #154
+
+The previous `f48b3e1f793e8e4b6bda1a1bc93a3dbeb69e195f` passed hosted push CI [runtime-only/activation contract 49929348652](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49929348652) and [synthetic pilot 49929348619](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49929348619). Expand the CD admission gate from two to five exact workflow identities: runtime-only/activation, combined runtime/browser, independently reproduced optimized binary and notice collection, isolated renderer runtime/rebuild, and deny-by-default TLS proxy routing. All five now run on both `main` and the live-profile validation lane; the collector refuses missing, skipped, failed, stale, fork or mismatched latest runs. Add regression tests for exact five-workflow policy and branch triggers. This is qualification, not permission to deploy: all candidate artifacts remain synthetic-only, live runtime and independent approvals remain blockers; transfer/activation flags remain false. New exact-head hosted CI pending. Frozen PR #143 unchanged; no host, DNS/CDN action or owner action.
+
+## Direct GitHub CI evidence collection for CD — #119 / #154
+
+Exact predecessor `d5fa11806212fee14f7e73cffdc31d361d43f4f3` passed [synthetic pilot 49928342522](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49928342522) and [runtime-only/activation/CD admission contract 49928342225](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49928342225). Add a bounded, read-only canonical GitHub REST collector for the current main SHA and every workflow in the protected minimum-plus policy. Require active exact workflow identity, complete filtered listing, latest run number and matching current attempt; requery each workflow and main to detect movement. Refuse missing, truncated, fork, wrong-head, failed/skipped and changed runs, API failure/redirect; no writes or secret output. Integrate collector directly into the off-host admission CLI using the protected read-only GITHUB_TOKEN instead of accepting a caller-supplied CI JSON file. Four fixture groups exercise collector and error paths with mock REST responses; actual network integration and new exact-head hosted tests pending. Main-push triggers and full protected workflow policy, actual live profile, artifact transport/receiver and atomic rollback still outstanding. Scope, signed journal and checkpoint remain required; transferAllowed and activationAllowed stay false. No server work or owner action, no issue closure; frozen #143 unchanged.
+
+## V1 CD admission preflight — #119 / #154
+
+Previous successor `e4dd70d0c1fd6979f3317db3ca7b295ccb43017e` passed both hosted push workflows: runtime-only projection and activation-scope contract [49927197374](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49927197374), synthetic pilot [49927197223](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49927197223). Add off-host CD admission preflight combining canonical scope validation, the existing independent signed decision journal and current checkpoint, and a protected workflow policy requiring exact canonical-repository main-push success. Reject missing/expired/withdrawn/stale reviews, stale checkpoint, wrong SHA/fork/ref/event, failed/skipped/incomplete or duplicate CI, disabled policy and missing required workflows. Tests use actual ephemeral Ed25519 signatures and temporary journals. No new dependency. CI evidence must be fetched directly by trusted automation and latest attempts checked; this component checks shape/identity, not authenticity of arbitrary JSON. Required workflow paths are a minimum contract, not the complete release gate set; protected policy and main push triggers must be finalized before live use. No real secret or evidence in public CI. Output explicitly keeps transferAllowed=false and activationAllowed=false; authenticated artifact retrieval, byte verification, secure transport/receiver, live runtime, rollback and private host adoption remain separate. New exact-head CI pending. Frozen #143 remains unchanged. No server, DNS or CDN action requested; no issue closure.
+
+## Binding owner runtime-only architecture — public GitHub Actions, no laptop runner
+
+Owner reiterates clean, extensible runtime-only production from first installation, based on the principles of the newer shared-host architecture. GitHub is the canonical source, documentation, tests, skills, build tools, locks, evidence and recovery procedures. For this public repository, use disposable GitHub-hosted Actions for build/test/audit/package; no laptop/self-hosted runner and no build/test on VPS. Never clone the repo onto production. Transfer only exact verified allowlisted runtime bytes, required runtime dependencies, legal notices, and minimal identity/health metadata. Immutable versioned releases, separate writer/renderer identities, private persistent SQLite/config/keys and encrypted backup custody, atomic reviewed activation and compatible rollback; no shared project state or credentials. Server-side operator receiver/health/recovery essentials are narrowly scoped; full source and runbooks remain off-host. No unrelated packages, package-manager caches, CI, tests, toolchains or documentation in the payload. Separate verified Node/Chromium distribution still requires measured minimal-footprint review; do not strip files blindly or weaken sandbox.
+
+Source inspection: current application projection has an explicit 28-file runtime allowlist plus derived receipt; the larger release review archive contains off-host evidence and must not be copied wholesale. Make runtime-only the default of signed private promotion; full review stage requires explicit --review-only opt-in (off-host only), --runtime-only remains compatible. Add an exact independent allowlist regression and promotion-default/refusal tests, with a separate GitHub-hosted qualification workflow on the live-profile branch. Frozen #143 remains unchanged. This is a private synthetic staging safeguard, not live activation, actual host installation, or release approval. #154 live mode and final accepted renderer/package qualification remain open. No changes to private reference repository or public disclosure of its private paths, identifiers or implementation. No infrastructure action requested from owner.
+
+## V1 live-profile implementation gap and first scope-binding component — #154
+
+The frozen #143 head `2c65fa7a531fa0ca570b2d0f6573f4ae8d5cd490` retains 14 successful workflow runs. Exact source inspection confirms the executable requires synthetic mode and a synthetic store marker; health, export adapter and archive flags are synthetic/non-publication; promotion only stages a private tree. A genuine live activation path is not yet implemented. Track this existing #119 blocker explicitly in #154, not as a new top-level delivery. Do not equate green synthetic tests or signed private staging with a deployable service. Start a separate V1 implementation lane from the frozen source, with no server/CDN work or hardware requests. V1.0.1 #152/#153 remain deferred.
+
+First off-host component `scripts/live-activation-scope.cjs` validates a bounded canonical private scope document, exact independently held commit, source-archive and renderer digests, origin, fresh store identity and scope digest; binds protected intake, policy, migration and rollback digests; refuses duplicate/extra fields, synthetic mode and blanket academic publication. Returns the existing signed-review identity tuple with activationAllowed=false. Four local Node test groups passed including 26 refusal inputs (exact blobs to verify after commit); no new dependency. It neither validates artifact bytes nor runs the signature journal or authorizes activation. Remaining implementation: integrate the existing independently held review journal/checkpoint, separate live store and backup mode, startup and revocation enforcement, verified live artifact/renderer/proxy and complete actual end-to-end negative tests. Independent reviews and operator acceptance remain required. No runtime change or release claim in this first component; no new hosted CI result yet.
+
+## Verified combined TLS journey and integrated candidate evidence — #105 / #111 / #112 / #116 / #118
+
+Exact successor `631637495733c27bf026be9ecc8207a42da75a10` passed both push workflows: [combined TLS qualification](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49912696605) and [pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49912696619). Independently downloaded and rehashed evidence ZIP 17052795861 (SHA-256 `2c89e0b1d597c306a807249a424523c037781a3610101cf94ade5652fc0dde7f`), checked all 14 members/CRCs and exact JSON commit. Real transferred renderer/native debug binary through verified HTTPS: 13 direct health/denial probes, eight TLS probes, authenticated report journeys, exact education XLSX, student XLSX/privacy, weekly PNG, seven mobile PNG entries, seven attachment denials, graceful stop. Renderer archive remains `2ae851b0a04960e55a53088a7ab4385b6dd614b3bc91a4f23c3820ca57755d74`; debug binary `6a6e3ddf85deb5fa4c047f0092440f3b2fb56b75338ffea5d854ce1b9529b20c`. No TLS verification bypass or public ingress.
+
+Integrated parent `7b4d94be6db48076f905cd07647ca92d19534e59`: independently verified SHA-256 and CRCs of 11 additional evidence ZIPs (17051444905, 17053165071, 17051981784, 17051792879, 17050943550, 17053181217, 17051972829, 17052552048, 17052517839, 17051982770, 17050269716). Decoded all 12 public shell PNGs and visually inspected landing/login at 320/390/768/1440. Both RustSec audits report zero vulnerabilities/warnings, renderer npm audit reports zero; independent security/license review still required. Renderer comparator: 780 files, 63 directories, 923748202 bytes, independent rebuilds matched. Optimized comparator: allMatch=true, no differing ELF sections, binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`, draft archive `71a6ec3883ed200b2821827c731aa85c5bf277227b3d1fec3f24460e4afd2202`. Both workload replicas 205 files / 18 independent contexts / 210 sessions / five editors; common 204 complete groups and zero remaining, minimum/mean quality 80, spread 0. First HTTP preview p95 Rust 30.94/27.39 ms vs preloaded Node 217.12/174.68 ms, peak RSS 39416/39252 vs 308160/294416 KiB; distinct persistence/auth boundaries, synthetic lab not production SLA. At evidence preparation 12/13 parent PR runs passed, final storage/extracted candidate qualification pending. Preserve parent until that final check finishes; integrate only with exact-head evidence, then requalify. No independent review, actual institutional or operator approval, reviewed release archive, main merge, production activation or issue closure. 17/25 closed by count.
+
+## Draft real combined TLS qualification — #105 / #112 / #116 / #118
+
+Preserve the currently qualifying #143 head. Extend the existing isolated native + transferred sandboxed renderer replay through a temporary unprivileged nginx TLS proxy using the exact checked-in deny-all template copied with a loopback-only ACL and ephemeral locally trusted IP-SAN certificate. Keep all 13 direct health/denial probes, add eight TLS public/private/foreign-host probes, require single canonical policy headers on every HTTPS response, then route the entire existing synthetic invitation/login/catalog/schedule/report/logout journey and all seven attachment denials through the same verified TLS endpoint. No public DNS, system nginx configuration or actual host access; no credentials or report bytes in evidence. Dedicated push CI pending, not independent review or host acceptance. No main merge or delivery closure.
+
+## Integrate qualified export envelope and isolated TLS proxy — #105 / #116 / #118
+
+Prior main-target #143 `fd68f0faefa2845ae0a618fd4b0647dd052e19f5` passed all 12 PR workflow runs. Exact #151 `9cc28613645dd239cf267cecdec2b9ff59af0f07` passed all seven PR workflow categories, including [storage](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49910389157), [combined runtime](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49910389068), [optimized independent rebuild](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49910389187) and Node 22/26. Independently rehashed five evidence ZIPs (17052050849, 17052565326, 17051327526, 17052131143, 17051326379) against GitHub metadata; all CRCs passed. Combined report replay: 13 health/denial probes, exact education XLSX, student XLSX/privacy, weekly PNG, 7 mobile PNG entries, 7 attachment denials, graceful stop; transferred renderer archive unchanged. Optimized comparator allMatch=true, zero differing ELF sections, binary SHA-256 `6cc56858dbaaa47900ee4c11ea9ad17afafe860cac69f55a69e5a0c4b014cee1`, non-promotable draft archive `9d1f28fae95348532a5af9b287b0f3b8b711153427dfb273cfa7e0daf9391982`. Exact proxy successor `7145d5cc276cb128f0851955db86c92d74c6b06c` passed [actual nginx TLS CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49911736680) (11 default-denial + 22 isolated routing/header cases) and [pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49911736473). Consolidate three original source commits and this evidence handoff into the single main-target PR. New exact-head CI required; no independent approval, legal/institutional/host/owner acceptance, main merge, production activation or delivery closure. 17/25 closed by count.
+
+## Isolated TLS reverse-proxy routing and canonical security headers — #118 / #116
+
+The existing deny-all nginx template adds canonical security headers but only hides the upstream Cache-Control header. A disposable loopback TLS fixture with fake native and renderer upstreams reproduces duplicate X-Content-Type-Options when the upstream also sends it. Hide the six other upstream policy headers before adding the reviewed vhost policy, preserving attachment headers and the shipped deny-all ACL. Add a dedicated actual nginx HTTPS regression: 22 cases, nine fake upstream requests, route ownership, canonical host/scheme, stripped spoofed forwarding metadata, intact cookie/origin/body and attachment, health/foreign-host denial and canonical single policy headers on success and denial. A local unprivileged nginx 1.26.3 / OpenSSL 3.5.5 fixture passed 22/22 after correction and failed before correction; no production nginx, DNS, CDN or host configuration touched. Exact GitHub CI pending. Preserve running #151 qualification; no independent approval, main merge or delivery closure.
+
+## Export snapshot envelope hardening — #105 / #116
+
+On a separate successor of #143 at `fd68f0faefa2845ae0a618fd4b0647dd052e19f5`, require one exact JSON media type and no-store header on both upstream report snapshots; reject unexpected cookies/attachments and incomplete or interrupted responses as upstream failures. Extend the real-loopback HTTP regression with malformed/duplicate media type and duplicate cache headers, unsolicited cookies/attachments, truncated first and second snapshots, oversized snapshots (preserving 413 before synchronous abort), and recovery of the single export slot. No weakening of authorization or revision pinning. Exact successor CI pending; no independent approval, main merge, delivery closure or host action. Preserve #143 qualification.
+
+## Integrate combined native and transferred renderer report qualification — #112 / #116 / #118
+
+Prior integrated #143 `088b26fbc3dbb8ed37f9ca1848d14f8d22de7cfd` passed all ten existing workflow categories (eleven runs). Exact combined successor `8e90884fd323ae1e0ad6d45804ba038b0b0746ea` passed [synthetic pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49906597931) and [combined runtime qualification](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49906597926) on Ubuntu 22.04. Downloaded evidence ZIP 17049799455; independently matched SHA-256 `400ee4f6a81cd8d2d11e10149295ae04c084e13ce9805fdfd5793bf6589aa1ab`, ZIP CRCs valid. All 46 native debug candidate files verified before and after replay; native binary SHA-256 `f1b091f5d02c044c8b6c0068fc8432e8ce5f8804d6d43213e797d5537103207f`, archive SHA-256 `cb564896a7fe16da79dd45ebd043d60262e15ee38ee865321350b441ea14cfe3`. Transferred renderer archive SHA-256 unchanged `2ae851b0a04960e55a53088a7ab4385b6dd614b3bc91a4f23c3820ca57755d74`; manifest SHA-256 `14bb1cefc2a5c4454e52c523c1b883cbceb5e5c9511b8f29925b8d272905dfe9`. Sandbox requested, offline PNG smoke passed, 6 standalone startup probes, 13 combined health/denial probes, exact education XLSX, student XLSX CRC/privacy, weekly PNG, 7 mobile PNG ZIP entries, 7 attachment denials, graceful stop. Prior strict preflight failure corrected by explicitly setting manifest mode 0644 inside private tree and checking all member sizes/modes before archiving; no relaxation. Parallel alternative 71b7db2 is not integrated; live branch correction already passed. Three combined commits and this evidence handoff integrated into #143; fresh exact-head checks required. Native debug archive plus separate exact-checkout gateway projection is not a reviewed release archive; no actual Excel/physical print acceptance, independent review, Ubuntu 24.04 sandbox/real-host qualification or institutional/owner acceptance. No main merge, domain/server action, release authorization or delivery closure; 17/25 closed by count.
+
+
+## Combined archive mode prerequisite correction — #116 / #118
+
+Exact `3dcab1580a9a6cd2ab839dacc12c296371c7d22b` [combined run](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49905756296) passed locked native debug build and 46-file candidate creation, then strict preflight refused member size or mode before staging, renderer download or service launch. Under umask 077 the candidate manifest was written with requested 0644 but without the explicit chmod already applied to every payload file; correct the manifest mode deterministically while keeping the parent private. Add explicit prearchive manifest and payload size/mode assertions; no verifier relaxation. Retry on the combined reports successor; exact diagnosis remains subject to new CI. No combined pass or release/host acceptance claimed. Preserve #143. No delivery closure.
+
+
+## Draft authenticated reports through combined runtime — #112 / #116 / #118
+
+Extend the isolated native/renderer qualification with real synthetic invitation/login, mixed-credit course and single scheduled session, report metadata and independent other-workspace manager. Use the actual separately started gateway for education XLSX exact byte comparison against the native snapshot, student XLSX CRC and private-field exclusion, weekly PNG dimensions and seven mobile PNG ZIP entries with CRC/dimensions. Seven attachment denials: no session, foreign scope, stale revision, invalid format, wrong origin, revoked membership, logged-out cookie. Preserve the existing 13 health/denial probes and graceful stop, no credentials or report bytes uploaded. New branch and CI separate from active combined predecessor. No actual Excel/physical print, institutional or real-host approval, reviewed release archive or closure claimed.
+
+
+## Draft combined native and transferred renderer qualification — #116 / #118
+
+Add a dedicated exact-head Ubuntu 22.04 disposable builder lane: locked native debug build, pinned typed assets, complete existing synthetic debug archive creation, USTAR SHA-256 preflight and private extraction, independent extracted verification before/after combined replay. Run actual Rust writer and transferred Node/Chromium gateway concurrently on isolated loopback with fresh synthetic store, 13 existing health/authorization-denial probes, graceful stop and unchanged selected file hashes. The gateway entrypoint and health script are exact checkout bytes added only to a separate minimal fixture projection, not members of the debug archive. No reviewed release projection, authenticated report acceptance or production host action is claimed. Only sanitized digest and lab evidence uploaded; no archive, state or credentials. New CI pending, preserve ongoing #143 checks. No independent approval or delivery closure.
+
+
+## Integrate actual renderer entrypoint qualification — #116 / #118
+
+Prior integrated #143 `584719af7791ba0a268100f8935c1c664fdaae69` passed all ten workflow categories (eleven runs), including [native storage and exact candidate replay](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49903273854), [optimized independent rebuilds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49903273783) and [renderer reproducibility](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49903273796). Entrypoint successor `dee43ad73194a242722bfddfe73f2af380ec7b1d` passed [both independent renderer builds, actual entrypoint process probes and comparator](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49904488502) and [synthetic pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49904488434). Each replay used transferred Node/Chromium, pinned typed asset build and actual candidate startup script with deny-only loopback backend. Six probes passed: public home, login, exact typed JS, wrong Host, unknown route and traversal-like route denial; zero backend requests, graceful SIGTERM. This is a copied real-file synthetic projection, not full reviewed archive or real host acceptance. Archive SHA-256 `2ae851b0a04960e55a53088a7ab4385b6dd614b3bc91a4f23c3820ca57755d74` remains identical to prior qualified builds; 780 files, 63 directories, 923748202 bytes, Chromium 160.0.8195.19. Manifest SHA-256 `f42ff7cb030957851999b8040f935c9c8c16e5e2e146db657b4ef9976cad5df1` binds exact successor. Comparator artifact 17048895832 ZIP SHA-256 `59962f002144e437dce2bcb50543a12d7a661f43100bb798006e19fc143d3b9a`. Consolidate three entrypoint commits and this evidence handoff into #143; require fresh exact-head checks. Live review inventory contains a single historical non-approval comment and zero inline review threads; all eight bounded delivery issues remain open (17/25 closed by count). Actual independent engineering/security/license review, protected institutional acceptance, Ubuntu 24.04 sandbox/host rehearsal and explicit owner authorization remain required. No main merge, domain/server action or release closure.
+
+
+## Draft actual packaged renderer entrypoint replay — #116 / #118
+
+Exact predecessor f78c280 passed four Node host/path contract tests and six Python fixture groups in both independent builds; both sandbox smoke runs passed. Extend CI with a separate actual startup process fixture using transferred Node/Chromium, copied real allowlisted entrypoint and public asset files, pinned typed build, current symlink and a deny-only loopback backend. Check public home/login, exact typed JS, wrong Host, unknown and traversal-like route refusal, zero backend calls and graceful SIGTERM. This is a synthetic fixture projection, not the complete release archive or real Rust backend. Require exact entrypoint process evidence in both comparator inputs and reject its absence. New CI pending; no deployment or independent approval. Preserve main-target checks.
+
+
+## Renderer entrypoint qualification lane — #116 / #118
+
+Trigger the existing two-replica renderer workflow on the separate entrypoint validation branch and relevant service/environment/host-test PR paths. Execute the actual Node host/path contract tests before renderer packaging, then preserve all existing transfer and reproducibility checks. No interruption of the current main-target qualification; no production action or delivery closure. New exact-head CI pending.
+
+
+## Draft renderer entrypoint binding — #116 / #118
+
+Remove the duplicate operator-path renderer script from the disabled service template. Execute the already allowlisted and verified candidate entrypoint directly; resolve candidate root once and check it matches the executing script, resolve Node path and exact sibling Playwright package and browser roots, refuse mismatched or external paths, clear NODE_OPTIONS and NODE_PATH from the unit and use explicit package loading. Keep the existing sandbox, service users and denial paths. Add filesystem fixtures for current symlink resolution, copied entrypoint, wrong executable/browser roots and external package symlink; no fixture executable runs. Stop both services before switching current; actual host trust and renderer sandbox remain independent gates. Staged separately from running #143; new tests not executed. No deployment, main merge or delivery closure.
+
+
+## Renderer permission and reproducibility integration — #116 / #118
+
+Prior main-target #143 `ca83b82aa886853b849d503f67582dfa39573348` passed all ten workflow categories (eleven runs). Renderer `35e70ae98c1f6f0a21870a6b77358d22ab912ce4` passed both independent builds and comparator in [49901829518](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49901829518). Successor `a1b3b99c46e7829c40ca34eb09d0f82b1f8a5259` passed [both independent builds, mapped permission regressions as unprivileged user and root, and strict comparator](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49902888582) and [synthetic pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49902888417). Six fixture groups in each privilege mode on each disposable runner; actual synthetic numeric-identity read/execute and write denials, named/default ACL denial, wrong GID, trusted receipt and seven comparator negative cases. All four builds produced archive SHA-256 `2ae851b0a04960e55a53088a7ab4385b6dd614b3bc91a4f23c3820ca57755d74`, 780 files, 63 directories, 923748202 bytes, Chromium 160.0.8195.19; unchanged lock SHA-256 `a1cb3330f2ccca2bf68eaecff6780d354ec685d7afb102ec5ad955ea52d40a22`. Exact successor manifest SHA-256 `fa53bf86c0a040d6a83044a2959852a55ac8ad8eb340fc3756537dbabbf0ea3d` binds its source commit. Comparator artifact 17048022937, ZIP SHA-256 `26bafd5c0160fc03db8a1fa93c2e5b541ba2eeede7a611bd9e5bde1c970dae67`. These are exact lab checks, not independent human review or deployed host acceptance. Integrate four renderer commits and this evidence handoff into the single main-target PR; require fresh exact-head CI. Ubuntu 24.04 sandbox compatibility, actual native dependencies and host permissions, license/provenance, institutional and independent approvals remain open. No main merge, domain/server action, release authorization or delivery closure; 17/25 closed by count.
+
+
+## Renderer permission and comparison regression qualification — #116 / #118
+
+The integrated #143 exact `ca83b82aa886853b849d503f67582dfa39573348` passed all ten workflow categories (eleven runs), including native and optimized independent rebuild comparison. Preserve that exact-head evidence. Add separate renderer-service-mapping branch CI trigger without cancelling the existing renderer inventory lane. Extend synthetic mapped-tree tests with directory default ACL denial, root-owned CLI verification and wrong GID rejection, two disposable numeric member identities and one unrelated identity verifying read/execute and no write access. Run root-only fixtures only on the dedicated push branch in a disposable hosted runner; no account creation, host access or fixture execution. Add comparator regression for exact-match acceptance and seven negative evidence mutations (commit, stage, lock, manifest, archive hash, sandbox, high-severity audit). New tests and matrix qualification pending; no actual host or independent approval. No main merge or delivery closure.
+
+
+## Draft separate renderer service-group transfer verification — #116 / #118
+
+Preserve original independently pinned private renderer manifest. Add explicit read-only verification of separately materialized root-owned renderer tree with trusted non-root numeric GID, 0550 directories/executables and 0440 ordinary files, Linux POSIX ACL denial and exact original byte/path/mode reconstruction. The private builder manifest must match unchanged; normalization is permitted only after the actual mapped permissions and ownership are checked. Do not copy, chmod, chown, install or activate anything on a real host. Add synthetic owner/group/mode/ACL denial fixtures. Stage separately from the active independent rebuild CI; not yet executed. Parent/mount trust, exclusive group membership, systemd isolation, native libraries and actual host sandbox still require authorized operator acceptance. No independent approval or delivery closure.
+
+
+## Renderer locked build and independent rebuild determinism — #116 / #118
+
+Exact `df5710975f8c3a1d67efed79b8acfa44fea970b0` [locked renderer CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49901272271) and synthetic pilot passed. Downloaded evidence ZIP 17047945997; verified SHA-256 `a52ec1fcb210be5bea1b6716b3f093cc4f752f17a99021dc03ff489df06ef66c`, CRCs, exact commit and lock digest `a1cb3330f2ccca2bf68eaecff6780d354ec685d7afb102ec5ad955ea52d40a22`, zero npm vulnerabilities at all severities, sandbox-requested offline PNG 6495 bytes. Compared the earlier integrated artifact 17048075765 against this exact run: all 780 file content hashes and byte counts and 63 directory records match; only node/LICENSE mode differs (0500 versus 0400), so archive hashes differ. Normalize this license to 0400, pin GNU tar format and add two independent hosted builds plus a strict same-commit manifest/lock/archive SHA-256 comparison, checking audit and sandbox smoke evidence. New CI pending; no claim of archive reproducibility yet. Keep Ubuntu 24.04 sandbox and independent approval/host acceptance open. No production action, merge or delivery closure.
+
+
+## Freeze renderer dependency candidate from verified integrated evidence — #116 / #118
+
+Exact integrated `ca83b82aa886853b849d503f67582dfa39573348` [renderer run](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49900823800) succeeded. Downloaded evidence ZIP 17048075765 locally, independently matched SHA-256 `6f41e13dcb11a2eb1fb23575596cf73bf05527f781535a8a4c44a2fc03a60b9c`, ZIP CRCs valid; manifest SHA-256 `bdf7ae5bb84b4285641cfb6d76987f1d4f772888d1ec531a2e6946926ee80691`, 843 file/directory records, 923748202 file bytes. Exact tested commit matched, offline Persian PNG 6495 bytes, Chromium 160.0.8195.19, sandbox requested, Ubuntu 22.04.5. Freeze the two exact npm packages and their registry integrity digests from this evidence as a committed candidate lock (not independent approval). Future rehearsal uses only npm ci from that lock, compares unchanged bytes, records lock SHA-256 and runs npm audit with high/critical failure threshold. No host dependency installation; no production action or delivery closure. New exact-head qualification pending on the separate renderer branch; do not interrupt #143 CI. Ubuntu 24.04 sandbox and independent provenance, licenses and operator acceptance remain open.
+
+
+## Qualified renderer rehearsal and integrated V1 candidate — #116 / #118
+
+The prior main-target #143 head `761627b56294ff35714caf62fab757b1d78ed931` passed all nine workflow categories (ten runs), including [native storage and exact candidate replay](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49898718052), [optimized independent rebuild comparison](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49898718134), and supply-chain review. Renderer successor `05f9599822846520f04fc2c0a4a0f4ed231f972a` passed both push workflows: [renderer rehearsal](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49900355554) and [synthetic pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49900355536). Actual pinned Python 3.12.12/Node 26.15.0/Playwright 1.66.0 on unmodified Ubuntu 22.04; five release fixture groups, private renderer archive transfer and exact manifest verification, transferred Node and sandbox-requested offline Chromium PNG smoke all succeeded. Evidence artifact 17046393202 (27866 bytes), archive ZIP SHA-256 `717aec8104e795bbc7630e689f64141701d2c4e8a0d66af1730b8aa414b45c5e`. No runtime archive uploaded. The earlier Ubuntu 24.04 sandbox refusal remains a separate target-platform blocker; no global policy changes or unsafe fallback. Candidate generated dependency lock, independent provenance/license review, exact host OS/native library/group/mount compatibility and operator acceptance remain required. Consolidate complete renderer ancestry into #143 with this evidence-only handoff; rerun applicable main-target CI on the new exact head. No main merge, production activation, domain change, independent approval or delivery closure. 17/25 bounded delivery issues closed by count.
+
+
+## Renderer alternate-runner Python prerequisite — #116 / #118
+
+Exact `76874e67d06d9d5c8b1106768aab8ccd504afee1` [Ubuntu 22.04 experiment](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49900105976) stopped before packaging or browser launch: default Python lacks the standard-library `tomllib` module required by existing release tests. Pin Python 3.12.12 explicitly, check the exact interpreter and shell syntax, record toolchain versions, and rerun without changing global sandbox settings. This failure does not establish sandbox behavior on Ubuntu 22.04. Prior Ubuntu 24.04 transferred archive verification remains valid for its exact head; sandbox smoke is still blocked. No actual host change, merge, or closure.
+
+
+## Renderer sandbox compatibility blocker — #116 / #118
+
+Exact `aed956bc25e858f4bfb950e7aed672ac333c576a` [Ubuntu 24.04 CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49899653185) passed all five Python release fixture groups, actual Node/Playwright installation and Chromium/headless-shell 160.0.8195.19 (revision 1259) download, private archive assembly and transferred byte inventory verification. Execution refused with Chromium `No usable sandbox!` on the hosted runner; no PNG smoke pass and no host acceptance. Preserve sandbox=true; do not disable AppArmor or global user-namespace restrictions. Try a separate unmodified Ubuntu 22.04 hosted runner as a compatibility experiment, retaining platform/sysctl inventory, stage status and byte evidence even on failure. Ubuntu 24.04 remains blocked until its exact sandbox policy is reviewed and demonstrated; a pass on 22.04 is not transferable. See [Chromium's AppArmor guidance](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md). No production action, merge or delivery closure.
+
+
+## Actual renderer package rehearsal lane — #116 / #118
+
+Add a dedicated off-host synthetic CI lane triggered only by the renderer validation branch or relevant PR paths. Use Node 26.15.0 and Playwright 1.66.0 with a newly generated candidate npm lock retained for review and clean installation. Curate executable/license, package and Chromium runtime roots; deny links/special entries, normalize read-only modes, inventory and privately archive, verify pinned replay tree before actual transferred Node and sandbox-requested offline Chromium PNG smoke. Upload evidence only, not the runtime archive. The generated lock is not independently approved; actual execution is pending, OS/browser provenance and licenses, host permissions and operator acceptance remain required. No production action, merge or delivery closure.
+
+
+## Draft renderer inventory and transfer verifier — #116 / #118
+
+Add a separate deterministic bounded inventory of a curated off-host renderer tree (Node executable/license, Playwright and core package metadata/license, Chromium and headless-shell roots), independently pinned manifest verification, no-follow traversal, mode/size/entry checks and synthetic transfer denial fixtures. No runtime source, host configuration, or dependency version changed. Actual official distribution provenance, browser revision/license and native OS dependency review, packaging, group mapping and sandbox execution are outstanding. Staged separately from running #143; fixtures authored but not executed. No production action, merge or delivery closure.
+
+
+## Service permission mapping qualification candidate — #116 / #118
+
+Prior integrated #143 exact head `955fc979e6ad70aad27030c43ca89895cf1dd67b` passed all nine workflow categories (ten runs). Preserve that evidence and qualify this successor separately. Align both disabled service templates with a dedicated runtime supplementary group; primary service identities remain distinct, state access remains writer-only. Extend the mapped verifier's Linux boundary and regression with actual POSIX access/default ACL denial, stable receipt, incorrect modes and identities, and optional root-only synthetic privilege-drop checks. Template contract tests verify read-only system protection and renderer state denial. No actual user/group creation, host access, deployment or approval. New tests require CI; no independent approval or delivery closure.
+
+
+## Draft separate runtime service-group verification — #116 / #118
+
+The strict private projection uses directory/executable 0500 and other files 0400; two independent unprivileged systemd service identities cannot both read that operator-owned tree. Preserve the original transfer contract and add an explicit, read-only mapped-tree verifier: root owner in the CLI, trusted non-root numeric group, directory/executable 0550 and other files 0440, no extended POSIX ACLs, unchanged independently pinned receipt and exact bytes/entries. Separate materialization, parent/mount trust, group membership, renderer payload, actual service access and operator acceptance remain outside this check. Add mode/owner/group regression cases; actual execution not yet verified. Stage on a separate branch without opening a new PR or disturbing frozen #143. No deployment, activation, merge or delivery closure.
+
+
+## Consolidated V1 engineering candidate — #143 / #148–#150
+
+All applicable exact-head workflows passed on #148 (`7967bf9f514995a6d9e32f5752e01da354bc14b6`: five), #149 (`e6f04b7e6c696dfc3ba03054a359b7aae9da2229`: [storage](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49892747411), [optimized](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49892747123), [decisions](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49892747318)), and #150 (`b708d2af6dcb3a259630ad379d26d7a636878917`: [storage](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49893265269), [optimized](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49893258873), [decisions](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49893258859)). The final stacked head is 13 commits ahead and zero behind the prior #143 head `d8b2f3f3ecd561b189a139d97f96f7f7fa36ca2b`, with 21 changed paths and no deletions. The #150 browser-contract job confirms dense paging of 61 offerings, 61 instructors and 205 sessions plus seven negative cases; native storage, actual browser replay, recovery and both independent optimized rebuilds with comparison all passed. Integrate this complete source ancestry into #143 with this documentation-only handoff; rerun all nine main-target workflow categories for the new exact head. Historical evidence is not transferable as exact-head approval.
+
+Qualified staged changes: narrow sign-in first viewport, bounded complete weekly board and validated moves, runtime-only projection and transfer receipt, no-write edit preview regression and dense independent paging regression. Consolidation preserves the original 13 commits. New head requires fresh CI. No release or main merge.
+
+
+## Dense weekly board contract regression — #109 / #111 / #116
+
+Stage a deterministic client-contract fixture separately from the running reconciliation candidate. Exercise 61 offerings, 61 instructors and 205 sessions across independent 50/100-row pagination, preserve the manual 50-row page, exclude cancelled/unrelated sessions, and assert exact request cursors and revision pins. Seven fail-closed variants cover duplicate IDs, out-of-order rows, repeated cursor, incomplete page, stale revision, wrong context and the 1000-offering bound. No production source changed. This authored fixture is not yet executed; qualify before incorporation. No main merge, independent approval or delivery closure.
+
+
+## Reconcile runtime-only and weekly planner lanes — #148 / #149
+
+Both divergent candidate heads passed their five applicable workflows independently (`7967bf9f514995a6d9e32f5752e01da354bc14b6` and `f19f9ad4f5c8d3d8803c6b833c56577b8cb93926`). Use #148's stricter directory-relative no-follow receipt verifier, segmented policy-shape matching, bounded independent pagination, and documented edit-preview API as the canonical implementation. Preserve #149's additional server-side edit-preview negative and no-write regression on that canonical API. Retain the separate runtime and interactive planning contracts, adapted to the canonical receipt/slot paging behavior. This is a reconciliation candidate; fresh exact-head CI is required. Do not treat earlier green runs as evidence of this merge, or close delivery issues. No main merge, independent approval, deployment, DNS/CDN action or real data. Runtime renderer distribution, dense paging regression, independent review and protected institutional/operator/owner acceptance remain outstanding. 17/25 bounded delivery issues closed by count.
+
+
+## Complete selected-file weekly board and accessible navigation — #109 / #111 / #116
+
+Replace the initial loaded-page-only move editor with an independent, explicitly refreshed, revision-pinned full selected-file board. Read existing bounded offering and instructor pages (50 per request, max 1000 each) and context session pages (100 per request, max 3000); reject unexpected order, duplicate IDs, cursors, scope/revision drift or excessive bounds, never display a partial collection as complete. Filter sessions to active offerings linked to the selected file. Read exact offering identity before preview, use current context participant/instructor file pins without changing the existing offering editor selection. Show all accepted same-shape destinations regardless of search/day filters during review, sort source and target cards by time, show course units, instructor/room where available and explicit warning text. Search and day filters, keyboard focus restoration, touch/click or drag selection and explicit confirmation; successful write reloads the board at fresh revisions and leaves the report read-only. Add browser journey coverage for load, filters, cancel, drag, no preview write and post-commit destination. This remains a day-column editor of existing policy slots, not arbitrary time-grid placement or a full-context multi-file editable board. Real pinned CI, large-page regression, device and independent accessibility/academic acceptance remain pending. No runtime host or production action. Stage on the successor of running PR #148.
+
+## Runtime transfer integrity gate — #118 / #119
+
+Add a read-only `scoped_release.py verify-runtime <projection-root> --commit <trusted-commit> --sha256 <approved-source-archive-digest> --receipt-sha256 <trusted-off-host-receipt-digest>` command. The existing gated runtime-only promotion verifies the projection and emits its receipt digest for independent retention before transfer. Check exact file/directory sets, no symlinks or hardlinks, single trusted owner, private read-only modes, bounded bytes and file digests, exact commit/archive/receipt identities and unchanged synthetic/non-publication flags. Use directory-relative no-follow opens; reject mutations detected during inspection. Run from trusted tooling, not from the untrusted payload. Requires stopped private tree; does not prove active service integrity, reviewer authority, production permission mapping or renderer distribution integrity. Regression covers valid projection, wrong identities, tampering, changed modes, extra/missing entries and symlink/hardlink refusal. The verifier is off-host tooling and not included in the 28-file payload. Fresh CI pending on a successor kept separate from the running exact PR #148. No activation, main merge, server access, DNS or CDN changes.
+
+## Interactive draft move board implementation — #111 / #109 / #116
+
+Add a separate weekly editor in the planning section. Read-only edit preview uses the existing Rust edit validator with exact session identity/revision and self-exclusion (teacher/room/cohort conflicts, capacities, availability, workloads and policy); no new write semantics or relaxed constraint. Browser scans at most 32 candidate slots per page from the current revision-pinned policy, preserving original instructor, room, component, occupied duration and relative segment/break shape; re-pins scope after ambiguous conflict/invalid responses. Display only server-accepted destinations; amber warns of unknown limits/capacity or soft conflicts. Select by touch/click/keyboard or drag the selected card to an offered destination, then explicit confirm using cached exact request; validate write acknowledgement, refresh, clear preview after any scope/data change. No automatic write or local optimistic mutation. Current editor is bounded to sessions and offerings in the loaded pages; complete dense term-wide navigation, arbitrary placement beyond registered templates, alternate rooms, richer per-destination diagnostics and full device/accessibility acceptance are still outstanding. Student report remains read-only. Add OpenAPI route and actual browser journey checks for click selection, cancel, drag selection, no revision change during preview and exactly one confirmed edit. New source has not yet been compiled or run; full pinned CI required. Runtime-only projection and this editor share a temporary successor branch; no production action or main merge.
+
+## Owner V1 runtime-only and interactive planning direction — #111 / #118 / #119
+
+Build, test, reproduce and review in GitHub Actions or a trusted off-host builder; never clone the repository or install development dependencies on the production server. The domain has been purchased only; CDN, DNS/TLS and host provisioning are not configured or authorized. Separate build/review evidence from the runtime projection. The new `scoped_release.py promote --runtime-only` option retains the existing exact-archive signed review and external checkpoint gate, validates every original archive member, then extracts only the explicit runtime allowlist and a derived receipt into a new private read-only stage. Cargo and npm locks, inventories, test fixtures, CI, source compiler inputs, Git metadata and build attestations remain off-host; required browser JS/CSS/HTML, Rust executable, report renderer runtime modules, font/brand assets, reviewed license notices and health entrypoint are retained. The receipt binds the tested commit, approved source archive digest, exact projected file digests/sizes/modes and non-publication boundary. The separate pinned Node/Playwright/Chromium runtime distribution and minimal operator files must still be packaged, qualified and permission-mapped before isolated host adoption; no network install, repository checkout or compilation on target. Keep persistent database, private config, keys, encrypted backups and logs outside immutable release roots; atomic activation and compatible rollback remain separately authorized and tested. No actual release, DNS/CDN action or private repository content published. Runtime projection unit coverage added; fresh CI pending.
+
+V1 also explicitly requires a writable weekly scheduling board, separate from the student-safe report: click/touch or drag an existing session, obtain authoritative legal alternatives preserving session duration, components, instructor and room by default, show unavailable/conditional states without relying on browser guesses, choose a destination, explicitly confirm and revalidate the exact revisions transactionally. Preserve locks, permissions, policy segments/breaks, audit and data on stale/conflicting edits; accessible keyboard/touch fallback is mandatory. Full visual, actual process and institutional acceptance remain open. No scope-completion claim until these requirements are delivered.
+
+## Narrow sign-in first-viewport usability finding — #6 / #116
+
+Author-side review of current main-target public-shell artifact 17037800415, SHA-256 df28daee3a41324f78c5e087a875ae4023ce8db9349137c20fa5158a8a8ec0fc: ZIP digest and CRC verified; all 12 PNGs decoded. At 320 and 390 CSS px the initial sign-in submit falls below the 900px viewport. Local static Chromium geometry probe using exact Git blobs index b0afa5a27dc91fef02e523c3886a5035315aa423 and style 9b4605fec6ebdb33b9ba7d46f88752ce1b887ba3 extracted from prior synthetic package: reduce narrow sign-in spacing only through 850px, preserving the 76px reserved status slot, 48px input and 50px submit heights. Button bottom before/after: 320px 944.75/866.75; 390px 928.75/850.75; 600px 910/826; 768px 930.31/835.92; 850px 941/842.5. At 851 and 1440px unchanged (608px). All seven widths show no horizontal overflow and zero button displacement when injecting one representative two-line Persian denial message. Add actual public-shell regression asserting complete submit visibility at the existing 900px profiles and stable submit position under the representative message. Static local fixture uses inlined original assets and simulated login shell, not authenticated browser or formal accessibility conformance; navigation to local URL was blocked by the local browser environment. Full real CI of this patch pending. Stage separately from current running PR #143; integrate only after qualification and batch decision. No authentication, runtime API, status behavior, dependency or desktop CSS change. No independent signoff, main merge, closure or release. 17/25 closed by delivery count.
+
+## Batch integration of qualified acceptance controls — #105 / #116 / #118 / #119
+
+Both temporary validation PRs #146 (84d645f7d81fc2dc35f60b4431c380c54ecf5bb0) and #147 (bcf76309b2c362171bc01779e799869b0f5a5d9d) passed all three applicable PR workflows. #147 exact [storage](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49874347428), [synthetic pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49874347431), and [documentation](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49874347390) succeeded. Actual browser-contract log confirms 34 CLI checks and 66 scenarios / 522 assertions. Actual storage log confirms 57 Rust tests, 8 encrypted recovery cases, 13 packaged gateway probes, 46 exact package files, both extracted browser journeys and all six lab profiles meeting all five targets. 205 synthetic files, five editors, 204 common-domain scheduled groups; debug preview p95 302.63 ms, full-term Rust HTTP p95 161.98 ms vs Node reference 283.13 ms (distinct persistence and process boundaries). Workspace lab LCP 64–80 ms, maximum observed interaction 24–32 ms, mobile CLS 0.025324 and desktop 0.003634. Artifact metadata only for #147: executable 17035849531 (SHA-256 dce81962f4b86212c132af3de577357ba5e6a149c073931219ec1959cd05c791), report 17034604693 (SHA-256 97ab6ed0d1137ce18bb1e36648072bd47c6145033800d69f90bf698a7b2586a6). These are synthetic debug results, not production capacity or real institutional acceptance. Fast-forward the seven qualified commits and this documentation-only handoff to the integration branch in one main-target update; all main-target workflows must requalify the new exact commit. No main merge, independent approval, delivery closure, actual operator action or release. 17/25 bounded delivery issues closed by count. The previous green 9e9131b evidence remains historical; do not transfer its optimized-release result to a new exact head.
+
+## Required acceptance matrix coverage — #116 / #119
+
+Wire the supplementary 66-scenario, 522-assertion review status matrix into the existing scoped contracts command and its storage CI path filters. No old test removed, no runtime or dependency change. Re-executed all three exact review suites together on local Node 22.16.0: 3/3 passed, including 34 CLI checks and all 522 matrix assertions. Verified Git blob identities of the implementation a6c97fc396b5a7b42cc8df60bc1b1095f9220ba3, review test ee03f3fdfb6ea4d26a0b9b358b96a0abb6d90aa7, CLI test 06e3d1cf697b3835e71f6422c5045af8dd2a9535 and matrix b9b66bad23c3a9c46ca9f967fd83e50ec926a96b. PR #146's exact 84d645f CI has passed the pinned browser-contract and typed UI jobs, actual Rust migration/HTTP tests, synthetic pilot and documentation; actual executable workload still running at inspection. Keep this successor on the acceptance-crosscheck branch until #146 is qualified. Required CI of this successor not yet run; no merge, independent approval, closure or release. 17/25 closed by delivery count.
+
+## Acceptance status cross-check matrix — #116 / #119
+
+Added a supplementary synthetic matrix covering each of the eleven gates under six conditions (missing, rejected, withdrawn, expired, renewed, complete). Actual local Node 22.16.0 execution: 66 scenarios, 522 assertions passed. Each case checks status readiness against the existing signed-set verifier, exact gate classification, owner dependency/chronology, unchanged journal bytes, no private fields and denial of a modified checkpoint. Tested tool blob a6c97fc396b5a7b42cc8df60bc1b1095f9220ba3; test blob b9b66bad23c3a9c46ca9f967fd83e50ec926a96b. Reproduce with `node tests/review-status-matrix.test.cjs`. Synthetic keys and records only. Staged on a separate lane based on PR #146 head 84d645f; preserve its ongoing CI and PR #143. This supplementary test is not yet a required CI step; reconcile with the next integration batch and add to scoped contracts then. No runtime change, real decisions, independent signoff, main merge or issue closure. 17/25 closed by delivery count.
+
+## Stacked qualification and regression-only trigger coverage — #105 / #116 / #118 / #119
+
+Re-executed the staged exact local Node 22.16.0 review journal and CLI suites: 2/2 passed, 34 subprocess checks. Three tested Git blobs match the pushed sources. The synthetic pilot workflow 49872111793 also passed on the code commit 2e5a5d0, but its test command does not execute the scoped review suites. Add explicit storage-qualification path triggers for checkpoint CLI, scoped health and actual packaged gateway process test changes so test-only edits cannot bypass their applicable qualification. Only three trigger entries added; all jobs, commands, permissions, timeouts and protections unchanged. Qualify on a temporary stacked PR targeting the frozen integration branch, not main. This retains PR #143's exact green head for independent review. Full stacked CI pending; do not transfer predecessor success or close issues. No live decisions, host changes or independent approval. 17/25 closed by delivery count.
+
+## Authenticated read-only acceptance status — #116 / #119
+
+Add `--checkpoint <trusted-file> --status` to the offline review CLI. With the existing commit/archive/scope/trust/journal arguments, it authenticates every record and matches the externally retained checkpoint before reporting the eleven gate names and status only (missing, approved, rejected, withdrawn, expired, blocked or stale). The owner gate is blocked by incomplete prerequisites and stale if a prerequisite approval is as recent or newer. A second journal scan detects changes; readiness also runs the existing all-gates verifier. Exit zero indicates successful status inspection, not authorization or promotion; only the unchanged verification/promotion path can accept the signed set. No records, signatures, evidence digests, paths or private keys in output. New unit and CLI fixtures cover empty/complete journals, expiry, withdrawal, renewed prerequisite, stale or deleted checkpoint history and invalid arguments. Local Node 22.16.0: both exact regression files passed via node --test (2/2 suites, 34 actual CLI subprocess checks); source and test Git blob identities a6c97fc396b5a7b42cc8df60bc1b1095f9220ba3, ee03f3fdfb6ea4d26a0b9b358b96a0abb6d90aa7 and 06e3d1cf697b3835e71f6422c5045af8dd2a9535 matched the staged commit. Synthetic keys only, no real decisions. Full pinned exact-head CI and integration remain pending. No live review decisions, main merge, closure or release. Preserve exact green PR #143 `9e9131b3d7902e36e933fe49e871423ef9eb15ba` for independent review. 17/25 bounded delivery issues closed by count.
+
+## Throughput policy — freeze green candidate, parallelize acceptance
+
+Owner directs maximum development throughput without quality loss. Exact PR #143 `9e9131b3d7902e36e933fe49e871423ef9eb15ba` is clean and all nine CI categories pass. Latest job durations: storage 473s, optimized A 431s/B 445s, notices 30s, browser contract 23s, typed UI 26s. Native build and real process tests dominate; keep both independent rebuilds, actual packaged browser replays and every acceptance gate. Do not spend another full qualification cycle on speculative changes or repetitive evidence edits. Batch concrete findings on a separate lane; run focused regressions first, then exact full CI after integration. Do not share compiled outputs across the independent optimized replicas.
+
+Parallel acceptance critical path: independent engineering (#111), security (#105/#116), institution/report/device (#109/#112/#117), license/accessibility (#116), and separately authorized operator (#118). Owner release (#119) follows all applicable decisions. Keep each decision tied to its exact candidate and protected evidence; do not infer approvals or appoint unauthorized reviewers. Current 17/25 delivery issues closed by count. No release-time promise.
+
+Use issue #120 as the concise live status, link the exact acceptance packet, keep historical evidence in Git and issue history. The former dashboard body is preserved verbatim in [history/V1_DASHBOARD_120_BEFORE_STREAMLINING.md](https://github.com/mohammadrezamie/university-course-scheduler/blob/validation/v1-parallel-hardening/docs/history/V1_DASHBOARD_120_BEFORE_STREAMLINING.md). This is a coordination-only change, not a speed benchmark result or independent signoff; the green PR head is unchanged.
+
+## Integrated exact-head acceptance evidence — 9e9131b
+
+PR #143 exact `9e9131b3d7902e36e933fe49e871423ef9eb15ba`, all nine main-target CI categories passed after #145 incorporation. [Storage 49830340546](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49830340546): 57 Rust tests, weighted policy regression, 8 actual recovery cases, 13 actual packaged gateway/backend probes with zero renderer access and both extracted browser replays. All six fixed-viewport lab profiles meet all five targets; mobile CLS 0.048621, desktop 0.003634, workspace LCP 44–68ms, maximum observed interaction estimate 16–24ms. [Optimized 49830341028](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49830341028): verified two replica ZIPs 17016825130/17014369309 and comparison 17014733618, SHA-256/CRC, eight byte-identical non-timing entries, allMatch=true, zero differing ELF sections, executable 6846f3af5488533650570d0791315c5f3563ef4d4b714f99d57ffba6b49ecda3, non-promotable draft archive 8563cc61d144d7bab5678f10bb5e299984becb863b0f300cd0c2b1edd66bce0c. 205 files, five editors, 204 common-domain scheduled groups; preview p95 51.51–54.74ms. [Supply-chain CI 49830340714](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49830340714) passed; legal review remains separate.
+
+Downloaded exact debug artifact 17016466752, outer SHA-256 9cca78740d958089d11b7a601803e4bf9a74b01702894eeb8240a6686488d034, CRC and inner receipt c8d3bffa54c97a4c4574a795902baed3695555d76721aee9a6a8dcf894f418e3 verified. All 46 manifest payload entries match hashes/sizes/modes and exact synthetic-only commit. Report artifact 17014883278 outer SHA-256 aac6b0fcbf0b034ccac990d388f387bd0f06c7dda922154c956a0c7b2a1add77 and CRC verified; all 77 PNGs decoded, three XLSX opened with 15-column education sheet, A4 landscape, repeated rows 1–7, separate page and brand footers. Local inspection initially selected the two-column metadata sheet; corrected the inspection to select the education report sheet, not a product defect.
+
+New local static Chromium accessibility probe using exact extracted HTML/CSS and embedded local assets, scripts removed, simulated initial landing, inert login, ready login and expanded static panels at 390/1440. 262 unique DOM IDs, all seven referenced IDs resolve, all eight images have alt attributes; 334 markup controls. Chromium AX tree: 15/7/11/318 exposed interactive-role nodes respectively at each width, zero empty accessible names; inert login exposes no textboxes; first tab sequence skip link, brand, login navigation, username, password, sign-in, invitation summary, footer links. This is static geometry/accessibility evidence, not actual dynamic authenticated, assistive-technology/device or WCAG acceptance. No source changes. Keep exact green head frozen; documentation-only successor staged separately. No independent review, main merge, new issue closure, host action or release. 17/25 bounded delivery issues closed by count.
+
+
+## Actual packaged gateway health and denial regression — #105 / #118
+
+Use the real operator HTTP handler via a shared server factory; production startup retains exact environment/Node/Playwright checks, Chromium sandbox and loopback binding, with browser cleanup if server construction fails. Add a denial-only process fixture after exact debug package extraction/verification and before the existing typed/native browser replays. The fixture verifies the extracted manifest, initializes disposable synthetic Rust storage, starts the actual backend with rehearsal origin, serves actual packaged public assets and runs the expanded 13-request health/denial probe. A fail-on-access renderer sentinel asserts that unauthenticated/foreign-origin probes never reach rendering. No browser-startup, authenticated export or production-host claim from this fixture; existing browser replays remain mandatory.
+
+Actual local Node 22.16.0 under unprivileged user: exact source blobs 3a4c0e1947d28bca71a4b8602e88ae71cd8052fb and ea71f88f50869a7556bb603034ab489e4ccad964, health blob dd055f55431fca97dccf5bd0dda3d3e912ae647f, verified main-target artifact 17005296947 SHA-256 8ee8d9e3f0776316048e9788c33a2c02715f4b6dcf14d9f5e52af59b31adbceb and binary SHA-256 1fd4dffa9ccc9439c836d2271ce3cd13490b7a62f584c0d2c1674b255f2898a4. All 13 actual packaged gateway/backend probes passed; zero renderer method accesses; backend stopped gracefully and temporary store removed. The verified binary/assets are the previous green main-target candidate, not an exact new-head build. Fresh stacked CI will exercise the successor; no actual host, domain/CDN, independent approval, main merge or closure. 17/25 bounded delivery issues closed by count.
+
+
+## Expanded local rehearsal health boundary — #105 / #118
+
+The prior health command checked only the backend health JSON, landing page markers and one missing SQLite route. A broken sign-in shell, missing typed assets, unsafe download response or wrong host could still appear healthy. Extend the operator's loopback-only read/denial probe to verify the distinct initial landing/login shells, hidden workspace and inert login, both typed assets with bounded sizes and MIME types, absent SQLite/root-credential/health gateway paths, foreign-host refusal, unauthenticated and foreign-origin education/student download refusal. Reject unexpected cookies/attachments, non-no-store, incomplete or oversized responses. No valid credentials, report IDs, real user records or writes in probe; POSTs deliberately lack authentication and use empty synthetic JSON. Local Node 22.16.0 real loopback HTTP regression with synthetic mock endpoints passed: 13 expected requests in healthy case, 13 faulty response scenarios refused, three invalid configurations refused without network calls. Exact tested blobs dd055f55431fca97dccf5bd0dda3d3e912ae647f and cac0b0a467173d8f85169cfd1b0340499e9664c0. Main-target artifact 17005296947 rechecked: actual HTML 49,698 bytes, JS 225,230 bytes, CSS 3,268 bytes fit bounds. Add regression to test:scoped-contracts. This is a health-check contract test, not proof of actual gateway runtime, real domain/CDN or host acceptance. Fresh pinned CI needed if integrated. Keep fully green PR #143 at 1a3a8abe0ea5c6073e98851c37e94bc217b53e32 unchanged for independent review. No actual deployment, merge or issue closure. 17/25 bounded delivery issues closed by count.
+
+
+## Exact-head acceptance packet — #105 / #109 / #111 / #112 / #116 / #117 / #118 / #119
+
+All nine main-target CI categories at `1a3a8abe0ea5c6073e98851c37e94bc217b53e32` passed, including required encrypted recovery 8/8 and six fixed-viewport profiles meeting lab targets. Independently rehashed the fresh main-target debug and report ZIPs (17005296947 and 17004767353), checked CRC, exact inner archive receipt, 46 manifest payload entries, decoded 77 PNGs and opened three A4 landscape XLSX reports with 15 columns, repeated rows and distinct footers. Add [V1_ACCEPTANCE_PACKET.md](docs/V1_ACCEPTANCE_PACKET.md) as a concise cross-issue acceptance/evidence index; documentation only, staged on the parallel branch to preserve the green PR head. No independent review, legal or institutional approval, live host action, merge or issue closure. 17/25 closed by count.
+
+
+## Required CI recovery process regression — #118 / #119
+
+Promote the previously optional non-root cross-device synthetic recovery fixture (test blob 5301b36832b487437705719ed8dd4250072f5085, recovery blob 8d30f52cbb9af3a91db9861e2901aa5de4c80377) to a required step of Laravel Rust SQLite qualification, after the exact debug executable build/process smoke and before packaging. Use the actual canonical binary path and computed SHA-256, explicitly select /tmp, bound the step to five minutes, and fail if unprivileged or distinct-filesystem prerequisites or any of the eight recovery cases fail. No network backup or live host. The fixture has already passed locally against the verified green predecessor binary; this CI change itself has not yet run. A stacked draft PR targeting the existing qualification branch, not main, will qualify the parallel backup lane without modifying the already green main-target PR #143. Keep the two branches coordinated and do not close delivery issues on a stacked merge. Independent review, institutional/operator and owner decisions remain separate; 17/25 bounded delivery issues closed by count.
+
+
+## Real encrypted cross-device recovery qualification — #118 / #119
+
+Added optional `python3 tests/test_scoped_recovery_process.py --binary "$BIN" --binary-sha256 "$BIN_SHA"` for a disposable unprivileged Linux environment with /tmp and /dev/shm on distinct filesystems. Exact test blob 5301b36832b487437705719ed8dd4250072f5085, staged recovery source blob 8d30f52cbb9af3a91db9861e2901aa5de4c80377 and real debug binary extracted from exact green 0b581db artifact 16989588967 (outer SHA-256 6e1644a28223632430c4daf711aa404531c7bfb971389a98ce4008e97a91fa41; binary 1fd4dffa9ccc9439c836d2271ce3cd13490b7a62f584c0d2c1674b255f2898a4) were exercised locally under an unprivileged user. Eight actual recovery CLI cases passed: three occupied-output denials, successful encrypted backup and cross-device copy with matching receipt, wrong digest and wrong key restore denial, fresh restore, existing-store refusal. SQLite integrity, all table counts, exact fresh synthetic database bytes, original database digest and both encrypted envelope digests match. Initial test attempt opened a normal read-only SQLite connection before backup and was refused; corrected the test to close an immutable read-only connection against the stopped fixture, then reran successfully. No runtime change or weakened backup validation. Temporary synthetic keys and stores only, not a real host, network off-host transfer, populated institutional data, production retention or recovery SLA. Keep green PR #143 unchanged for independent review; this new optional test and earlier parallel backup changes still require successor CI and operator acceptance. No merge or closure; 17/25 bounded delivery issues closed by count.
+
+
+## Backup lane verification — #118 / #119
+
+Local exact-source checks for staged `7bd02da36f46f710602cd689f496b1cd53f6daad`: two recovery tests passed under root and unprivileged user, plus three occupied-output denials and one clean cross-device backup path with a mock executable under unprivileged user. See [project state](PROJECT_STATE.md#backup-lane-local-qualification--118--119). No real encryption, host operation, new exact-head CI or external approval; actual operator rehearsal remains pending. Preserve green PR #143. No new issue closure.
+
+## Offline backup destination preflight — #118 / #119
+
+On the separate `validation/v1-parallel-hardening` lane, refuse an occupied local envelope, remote envelope or adjacent checksum receipt (including dangling symlinks and directories) before invoking the backup writer. Preserve exclusive publication and authentication, which remain necessary against races after preflight. Existing artifacts are never removed or overwritten; a mid-operation failure still requires quarantine and reconciliation. New synthetic regression covers all three output paths and an empty destination set. No actual host execution or data access; local/CI validation pending at this commit. The sole PR #143 exact `0b581db08cef45a18551cde70e90637178dd32f8` retains all nine green workflow categories; this staged successor is not yet qualified. Independent review, institutional/operator and release approvals remain outstanding. 17/25 delivery issues closed by count.
+
+## Measured desktop and mobile targets passed — #6 / #111 / #112 / #116
+
+Exact candidate `0b581db08cef45a18551cde70e90637178dd32f8`: all nine distinct CI categories green, 57 Rust tests, weighted policy regression and both extracted browser replays passed ([storage 49779184954](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49779184954), [optimized 49779184975](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49779184975)). All six fixed-viewport samples (three native/typed runs at 390/1440) meet all five lab targets; workspace CLS 0.025324 mobile and 0.003634 desktop, workspace LCP 60–80ms, maximum observed interaction estimate 24–32ms. No field INP or formal accessibility conformance claim. Four artifact ZIPs 16989228174,16989197736,16990900714,16991190698 verified outer SHA-256 and CRC; eight non-timing optimized members byte-identical; comparison allMatch=true, zero different ELF sections, binary 6846f3af5488533650570d0791315c5f3563ef4d4b714f99d57ffba6b49ecda3, non-promotable draft archive 26f88dc7dd1c964fa54b8af42646eb49c69fca6511f00693018b98c59e11e2c9. All 77 PNGs decoded and three XLSX opened in Openpyxl with 15-column report sheets, repeated header rows 1–7 and independent left/right footers. Not actual institutional Excel/print approval.
+
+Tree comparison identified a single accidentally deleted file, docs/V1_PARALLEL_FINISH.md, restored byte-for-byte from 299e6dc (blob 3e8584658baff4fe309011865c48635b032fe12a). This documentation-only successor is staged on the parallel branch; keep fully qualified PR #143 head unchanged for independent review. No more speculative UI edits needed for measured targets. Independent engineering/security review not yet recorded, no reviewer assigned; license, institutional, operator and owner gates remain. No actual deployment, merge or issue closure. 17/25 bounded delivery issues closed by count.
+
+
+## Desktop scope stability and exact-head qualification — #6 / #112 / #116
+
+Exact predecessor `299e6dc2d4a5e9552b286ac7d623263af0bd3236` passed all nine workflow categories, 57 Rust tests, weighted policy regression and both extracted browser replays ([storage 49721086720](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49721086720), [optimized 49721086690](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49721086690)). Fixed viewport mobile workspace CLS now 0.025324–0.048621 (all three runs meet <=0.1; predecessor 0.612078), desktop 0.273332 (all three fail <=0.1; predecessor 0.492935), maximum observed interaction estimate 24ms. No full UX acceptance. Five exact-run ZIPs 16963594350,16964976441,16964712794,16963949490,16963682873 verified outer SHA-256 and CRC; archive inner checksum 94389830df3f91fa0eddad1865fdd80db392be21669366743f11c9c5b29f6f43 matched. Two optimized evidence ZIPs embed exact commit, eight non-timing members identical, comparison reports matching binaries 6846f3af5488533650570d0791315c5f3563ef4d4b714f99d57ffba6b49ecda3 and draft archives 358d68babca4efe59c9a5ec7a9b7f915bb1fc7bd00ee31025231b0a5e2413ad3, no differing ELF sections, publication disallowed. All 77 PNGs decode; all three XLSX open with Openpyxl, 15-column report sheets, repeated rows 1–7 and separate footer sections. Not actual institutional Excel/print approval.
+
+Reproduced remaining desktop geometry locally using extracted exact CI HTML/CSS and embedded local assets in Chromium, simulated view toggles (no authenticated HTTP): at 1440px, footer initially at y665 then moved below viewport; revealing term-dependent controls displaced admin panel y641→923 (282px). Proposed desktop-only reservation for signed-in non-root scope controls and minimum main height: footer initially y947; admin y923→923. At 390px the same probe shows unchanged geometry. Hidden controls retain hidden attribute and visibility; root/stale/sessionless states do not reserve member controls. Add public-shell regression including visibility, focus and root checks, and footer-specific static attribution in fixed-viewport observer. Three changed JS files syntax compiled; new full CI and actual CLS required. Tradeoff: temporary reserved vertical space for large-screen member workspace. No metric exclusion or changed target. No independent review, actual deployment, merge or issue closure. 17/25 bounded delivery issues closed by count.
+
+
+## Parallel finish routing and accessible status slot — #105 / #109 / #111 / #112 / #116 / #117 / #118 / #119
+
+Keep the initially empty status live region in the rendered accessibility tree while reserving its geometry (transparent background rather than visibility:hidden). Re-ran the exact local static Chromium geometry probe at 320/390/768/1440; header/status/pagination positions and hidden-control focus/overflow checks still pass. Tested CSS blob 2069cc10083387307cc50160adade3da4dc1b9c1; no full authenticated CLS or screen-reader conformance claim. Add bounded concurrent work lanes in docs/V1_PARALLEL_FINISH.md with explicit file ownership and protected acceptance boundaries. No coding agents launched by this change; owner can route independent reviewers and parallel agents. Baseline e0682dbfd15b825d583b6bdec3aa14640246d7f5 fully green; successor requires exact CI. No release, host action, independent approval or issue closure. 17/25 closed by count.
+
+
+## Parallel scope-navigation geometry correction — #6 / #116
+
+Exact predecessor `e0682dbfd15b825d583b6bdec3aa14640246d7f5` passed all nine CI categories (storage 49719480400, optimized 49719480317), 57 Rust tests, new weighted policy fixture and both extracted browser replays. The exact weighted JS fixture blob b53dcdfe4fa0f48d0c12da514696fcbb485780f6 also independently executed locally with a verified predecessor binary: 23 HTTP status checks, including unchanged report after denied write. Fixed viewport workspace CLS remained 0.49294–0.61208; no waiver or release approval.
+
+Preserve that fully green PR head for independent review. Correct confirmed geometry defects on parallel branch: server-rendered /login uses a compact consistent header before sign-in, reserve the status slot, group scope selectors with stable pagination slots (hidden controls remain invisible and unfocusable), preserve root file-picker absence and all API authorization. Actual local Chromium comparison using exact predecessor HTML/CSS and actual local font/assets at 320, 390, 768, 1440 widths; simulated view toggles only, not authenticated browser or field CLS. At 390px predecessor header 224→85px, term y489→547 and file y635→751 when pagination appeared; new header 101→101px, terms 549→549 and files 711→711. At 1440px prior term and file positions reflowed; new positions unchanged. At all four widths header/status/term/file positions stable under tested toggles, hidden control invisible/unfocusable, no horizontal overflow. Tested HTML/CSS blobs b0afa5a27dc91fef02e523c3886a5035315aa423 / 8430bb20445f3667148fcf7142830f4d09eefa07. Add equivalent geometry-only CI regression in public shell; three JS sources syntax compile and renderer checked. Tradeoff: reserved header/status/control space, more stable but uses some vertical space on small screens. No claim of whole-journey CLS acceptance, exact successor CI not yet run. No host action, independent approval, merge or issue closure. 17/25 bounded delivery issues closed by count.
+
+
+## First-paint login shell correction — #105 / #116 / #6
+
+Exact 93cbb45 qualification all nine CI categories successful, 57 Rust tests and both extracted browser replays passed. The measured workspace document CLS remains above 0.1 (0.49294–0.72356 across typed/native and both widths). Stage evidence locates large shifts during initial document and scope selection, not report filtering. Source inspection confirms /login was served identical landing HTML until deferred client render. Implement one pure bounded route renderer shared by the actual host renderer, public-shell fixture and typed/native HTTPS browser gateway: /login initially hides the landing and shows the login panel; / stays unchanged in route selection; unknown routes or drifted template anchors fail closed. Keep login panel inert until all client handlers and initial render are installed; both credential forms explicitly POST to /login as non-JS fallback (not a credential endpoint); no credentials in URL, no server-side session inference, no authorization change. Add pure tests and real no-JS first-paint assertions at 390 and 1440. Local exact helper 16/16 checks passed with mocked imports and six changed JS files syntax compiled. Browser and actual new-head CI required; no claimed CLS fix until measured; scope-selection shifts remain under investigation. No real data, deployment, independent review, approval or closure. 17/25 bounded delivery issues closed by count.
+
+
+## Parallel weighted academic threshold regression — #109 / #111 / #117
+
+Actual local HTTP probe on verified synthetic predecessor debug executable 9cfa94d (binary SHA-256 1fd4dffa9ccc9439c836d2271ce3cd13490b7a62f584c0d2c1674b255f2898a4) passed 22 expected HTTP status checks and additional value assertions. Distinct fictional six-criterion scores 90/70/80/60/100/50 produce exact direct score 75.5 with existing 30/25/15/15/5/10 weights. Minimum 76 denied both preview and write (422), minimum 75 admitted deterministic preview and draft creation, 125 teaching / 155 occupied minutes, private policy reference omitted from student projection and publication disallowed. No real records or official policy. Add equivalent reusable actual-process fixture plus unchanged-snapshot assertion after denied write to the required process smoke chain. Both JS files syntax compiled; new JS fixture has not yet been executed in pinned CI. No scheduler runtime or dependency change. Keep 93cbb45 qualification running; integrate successor after exact predecessor evidence is available. Institution, independent review and release authorization remain outstanding; no merge or closure.
+
+Current exact 93cbb45 five downloaded dependency/typed/notice artifact ZIPs (16961848367,16961779620,16962137659,16962012759,16962503506) verified outer SHA-256 and CRC, exact commit and all six typed inner digests, typed build/audit lock and inventory byte equality. Both RustSec audits report zero vulnerabilities/warnings; npm zero all severities. Notice candidate collection passed, not legal approval. No source runtime change. 17/25 bounded delivery issues closed by count.
+
+
+## Parallel offline deployment and report qualification — #105 / #112 / #118
+
+Preserve the active PR's exact `93cbb451bbcd75a0d6e31f5e95c19792c8e925b8` CI. Add optional `python3 tests/test_scoped_nginx_rehearsal.py` in a disposable Linux environment as a non-root user with local nginx and openssl. Exact test blob b54aa7e43d84bcfbc5b9231823260f83822f2351 and template blob 8892ba298ac4f6bd56f24937e3afd39cb778e0c9 were executed under an unprivileged identity with nginx 1.26.3: configuration test and all 11/11 real TLS request cases passed. Use an ephemeral loopback port and temporary IP-SAN certificate trusted only by the fixture; no system nginx changes, real domain lookup, upstream service, cloud or account access. Check deny-all on public, authentication, report/download and font paths, hidden health, wrong-host 421 and no-store/frame/security headers. This proves only local template behavior, not actual CDN, operator isolation or host acceptance.
+
+Additional actual Node 22.16.0 export probe used five source files whose Git blobs exactly match `93cbb451bbcd75a0d6e31f5e95c19792c8e925b8`; 43/43 actual XLSX generation and refusal assertions passed. Generated workbook independently opened in Openpyxl 3.1.5 with both footer sections, 15 columns and repeated headers. This supersedes mock-only evidence for the tested cases; pinned-runtime CI and real Excel/physical print still required. Separate predecessor binary SHA-256 1fd4dffa9ccc9439c836d2271ce3cd13490b7a62f584c0d2c1674b255f2898a4 (9cfa94d) verified and exercised in a disposable store: 23 actual HTTP status/security checks passed including wrong origin, scope isolation, invitation replay/race, reset invalidation and pending invitation denial. GitHub compare confirms no Rust runtime source change through 93cbb45. Not a substitute for exact-head CI or independent security review. No actual host or real records accessed. No approval or merge. 17/25 bounded delivery issues closed by count.
+
+
+## Parallel qualification checkpoint — #111 / #112 / #116 / #118
+
+Exact predecessor `0c02940acade06a6275131b37a2e8c43b4ed172b` passed all nine CI categories, 57 Rust tests and both extracted browser replays ([storage 49716277287](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49716277287), [optimized 49716277386](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49716277386)). Verified four downloaded ZIP hashes and CRCs: 16961898650, 16962342504, 16961814146, 16962845613. Both independent optimized binaries match 6846f3af5488533650570d0791315c5f3563ef4d4b714f99d57ffba6b49ecda3, draft archives match b3dc022d7b53259e6816394524c79888696d3daab67b1b4723b6f7c6c55d4c1d, zero differing ELF sections; eight non-timing members identical. Fixed viewport typed/native runs report landing LCP 84–120ms, landing CLS 0.00126–0.02524, login-to-manager document LCP 48–100ms and maximum observed interaction estimate 16–32ms. Workspace CLS 0.58749–0.72810 at both widths exceeds <=0.1; technical workflow green does not equal UX acceptance. Add bounded top-12 shift stage and static region diagnostics only (no text, values or dynamic identifiers) to identify cause in next CI. No claim that diagnostics fix the shift.
+
+In parallel, the report and host correction branch includes strengthened external projections and systemd inventory (48 local pure-model/parser checks). Independent spreadsheet consumer Openpyxl 3.1.5 opened all three prior synthetic workbooks without warnings, but parsed the right-then-left footer as one right-side section. Reorder footer control markers left then right; in-memory substitution of the exact old footer in all three artifacts preserved separate page-number and brand sections, Persian text, zero-prefixed codes, 15 columns, repeated headers, merge ranges and edit/save/reopen roundtrip. Add exact footer assertions to report and export fixtures. This is consumer interoperability evidence, not Excel/physical print acceptance. Four additional modified JS files syntax compiled; full new-head CI required. No independent approval, actual host action, data access, merge, issue closure or release authorization. 17/25 bounded delivery issues closed by count.
+
+
+## Parallel report and host hardening — #112 / #117 / #118
+
+Preserve the current qualification PR while preparing a separate review branch from `0c02940acade06a6275131b37a2e8c43b4ed172b`. External report adapter now mirrors the server's 1000-record bound, unique identities, exact credit/interval and seat validation, rejects collisions with local session IDs and refuses pending/untimed student projections. Retain zero reserved seats and untimed pending education coordination. Host first-install inventory now accepts an explicitly absent/inactive systemd unit with exit 0 or 1 only when both requested properties appear exactly once; conflicting, missing, signalled, timed-out or unexpected command results fail closed. No actual host, production data, credentials, policy approval or release authorization. Local exact-source pure model and parser checks: 48 passed with mocked imports, including two reproduced predecessor defects; four changed code/test files compile. Full Node, native/browser and integration CI required after integration. These are engineering checks, not independent review. Previous CI remains attached to its exact head. 17/25 bounded delivery issues closed by count.
+
+
+## Fixed-viewport UX measurement — #116 / #6
+
+Exact predecessor `9cfa94d0e0a8545a430f3a4b148082e7946e7785` passed all nine distinct CI categories, 57 Rust tests, both extracted browser replays and strict separate-build reproducibility. The predecessor journey layout-shift value 0.329006 included viewport resizing, so it does not demonstrate the <=0.1 CLS target. Add fresh 390x900 and 1440x900 browser contexts in the authenticated synthetic journey, separately record initial public landing and login-to-manager navigation/report/filter interaction, reject resize-contaminated samples, use session-window CLS and trusted browser Event Timing interaction IDs. Report conservative maximum duration (16 ms observer threshold) separately from network-inclusive preview duration and from field INP. Report LCP <=2500 ms, CLS <=0.1 and interaction upper estimate <=200 ms as individual booleans; any missing measurement invalidates the fixture, any target miss remains explicitly unaccepted. Existing visual matrix and functional assertions remain. No production dependency, source runtime, schema or release permission change. New-head browser and full CI pending; no field metrics, independent review or issue closure claimed. 17/25 bounded delivery issues closed by count. The new test is not a waiver of UX acceptance.
+
+
+## Enforced independent journal checkpoint — #105 / #116 / #119
+
+Exact predecessor `ac48c4142b4f5c44d0c1cd526a5f80cfde9ffa9b` passed all nine workflow categories: separate runner optimized binaries and private non-promotable archives byte-identical ([comparison](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49711781069/job/153137474231)), full debug package and extracted browser replay ([CI](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49711781037)), both RustSec and typed audits, public shell and issue linkage. No independent reviewer approval; 17/25 bounded delivery issues closed. The existing private journal required operator-maintained separate sequence/digest reconciliation, but the CLI did not enforce it: truncating a final signed withdrawal can reveal an otherwise valid earlier approval set. No actual private decision or live store was accessed.
+
+Require a current externally retained checkpoint on every intake/verification/promotion. Bind exact commit/archive/scope and count to a domain-separated SHA-256 of all authenticated canonical records, not only latest approvals. Require canonical private checkpoint path outside journal; reject missing, stale, wrong-scope, same-count replacement and tail deletion. Initialize explicitly only on a fresh empty journal. Append checks previous checkpoint, fsyncs decision and directory, re-reads complete history, emits next receipt for separately protected custody. Verification rechecks current history. The operator must reconcile freshness/custody and serialize operations; simultaneous rollback of both journal and trusted checkpoint is not prevented by this tool. No new keys, private inputs, signatures or real approvals in Git. Synthetic regressions exercise deletion of the latest withdrawal, signed same-count substitution and missing/stale checkpoint; Python promotion fixture ensures refusal prevents staging. Existing signature, chronology, expiry, archive verification and no-activation gates unchanged. Updated CLI is intentionally incompatible with the older unpinned invocation; follow the documented migration/reconciliation procedure. Local exact-file checks: Git blob identities of the revised review tool and existing regression suite matched the staged commit; Node 22.16.0 syntax and regression tests passed. A separate actual subprocess CLI fixture completed 25/25 checks using only temporary synthetic Ed25519 keys, including empty initialization, all eleven gates, missing/stale checkpoint, symlink, journal-local path, wrong file mode, withdrawal and deleted withdrawal denial. Add that same fixture to the required scoped contracts suite. GitHub's pinned runtime and full exact-head CI remain pending; this is author-side engineering validation, not independent review. Fresh exact-head CI pending, no merge or release authorization.
+
+
+## Deterministic scoped migration registration — #116
+
+Exact predecessor `11bb3ab605bc98ab5fcaabdd1e8daf8003b4eed1`: both independent optimized workloads and same-input private archive reproductions passed, notices passed, all other eight workflow categories passed, and six comparator tests passed. [Comparison job](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49708919454/job/153128319506) correctly failed strict byte reproducibility. Downloaded all three exact artifacts; ZIP CRC and SHA-256 matched GitHub (16959881054, 16957908736, 16958249199). Recorded environment, source lock and typed digests match; binary A 852167977ba0f095792648f69826158a178202ad07d142f5af086d339f38b09e differs from B 7c3ad40ac3e36fca35636d5b56c835b200e9a1d513a534d751f8426ab07fda54; archive A 420e548f546b84a4f85afd4836072c64abcefb21e2c430b62c78cac63a172b06 differs from B 76744c2eb95b76d0fd976c3f9dfca98b12a2a8da16f0f112b820ffd5eb78f7e4. No waiver.
+
+Inspected the pinned Laravel Rust 0.3.0 [migration macro](https://github.com/laravel/rust-framework/blob/v0.3.0/macros/database/src/migrations.rs): its build identity includes SystemTime and process ID on each expansion for framework test database invalidation. The exact scoped standalone runtime registers migrations through this macro; this is a concrete nondeterministic build input, not yet proof that it is the only binary difference. Register the same 18 original migration functions and exact journal names explicitly as transactional steps through the pinned framework constructors, using a stable length-framed content fingerprint; preserve original framework macro and test cache behavior for scoped unit tests. No migration SQL, order, schema, runtime crypto, dependency or lock change. New registry fixtures check exact directory and journal agreement and content-sensitive stable fingerprint. Existing actual process tests exercise the standalone registry including initialization, schema, restart, backup and restore. Add bounded ELF section digest evidence to each runner and comparator; upload only section names/metadata/hashes, not executable bytes, and fail if either full binary, archive or section evidence differs. New fixture tests section content changes and malformed bounds. Full exact-head CI required; no independent approval, legal review, production action or issue closure. 17/25 closed by delivery count.
+
+
+## Separate-runner reproducibility — #116
+
+Exact predecessor `061f03a78257e6e170732e644284e66426327d24` passed all nine applicable workflow categories, including [optimized process and private rehearsal](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49707510452), [debug package/extracted browser](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49707510465), [supply chain](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49707510459), [issue linkage](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49707537347). Downloaded the exact optimized evidence ZIP 16957718132 (SHA-256 bcfe4defa7ee94ee2657dd35d8faa0ee6e0a1332e51e8f1fee51386a766adca9) and notice evidence 16958511936 (8acb16635c56697027bf67398499528d31ae75d651278ae0e501037c4dc47b4d), independently checked ZIP hashes and CRC and embedded commit. Actual optimized binary recorded cc3476a0fae55646f2d7cf6b6c10a2e3d5be038eebe55f1da1e6d93fcdf5440e; same-input non-promotable archive hash 27d0391eb8feb670d5f2f1ae1800c9dc43562b26484840bb20d1d6d3e9280a9c; cross-profile staging/verification, overwrite and tamper refused. All 368 registry packages, 687 candidate files, zero missing. Optimized five-editor p95 54.07 ms; 205 files, 18 contexts, 210 sessions, 204 common-domain groups complete, 51 audited alternatives, 17 deterministic Node replays. Rust HTTP p95 31.27 ms vs preloaded Node 226.09 ms; RSS 39284 vs 319568 KiB, CPU 490 vs 2708 ms; separate service measurement boundaries, not production capacity.
+
+Extend exact workflow to two fresh parallel optimized jobs on separate hosted runners, each rebuilding locked Rust and typed assets, exercising actual workload and privately reproducing the non-promotable archive. Compare only sanitized evidence after both jobs and the notice lane pass: exact tested commit, binary digest, draft archive digest, lock and frontend digest maps and toolchain/environment fingerprint. Require exact equality, reject missing/extra/duplicate evidence or mismatched workload identity; on mismatch publish sanitized comparison and fail qualification, never silently accept. Distinguish toolchain version/environment match from comprehensive independent builder attestation. Six comparison fixtures. Each retry must use both fresh replicas from the same run attempt; rerun the entire workflow if needed, not a single leg. No extra production dependency, runtime or deployment change, no draft text or executable archive uploaded. A matching synthetic comparison is not an independently reviewed release artifact, signed approval or legal decision. Fresh exact-head CI pending. No merge or closure; 17/25 delivery issues closed. Independent engineering/legal/security/institutional/operator/owner gates remain mandatory.
+
+
+## Non-promotable optimized archive rehearsal — #116
+
+Exact predecessor `6d7417bd0a793e79c6af1b80a29b55d9a0145461` has nine successful applicable workflow categories, including [optimized process and all 368 provisional notice entries](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49705024023), [debug package and extracted browser](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49705023775), [supply chain](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49705023587), and [issue linkage](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49706675866). PR #143 was ready and clean; no independent approval. An additional separate local synthetic HTTP replay of the exact debug executable passed 17 checks including concurrent invitation consumption, denied foreign scope/origin/authorization, stale revision, logout, restart invalidation and persistent readback. Local Chromium navigation was blocked by sandbox policy; direct binary root returns 404 by design because the rehearsal gateway serves UI. Do not count local browser replay as passed; exact predecessor CI browser passed.
+
+The independent legal gate still prevents assembling a *reviewed* archive. Add a distinct non-promotable private engineering rehearsal using the actual optimized binary, exact typed build and draft notice text. It uses a different manifest schema and draft-only archive member; normal release verification and staging reject it even with its correct trusted hash. Rehearsal verification cannot extract files. CI builds two archives from identical inputs, checks deterministic bytes, exact preflight, no overwrite, tamper rejection and cross-profile refusal, and publishes only digest/status, never archive, private metadata or draft notices. Same-input archive reproducibility is not a separately rebuilt binary or reviewed release artifact. Preserve the existing reviewed assembly and signed promotion gates. New fixture tests both profiles, missing reviewed inputs, and stage cleanup. Exact new-head CI pending; no merge or closure; 17/25 delivery issues closed.
+
+
+## Legacy Windows notice provenance correction — #116
+
+Exact predecessor `5f968c34eaba60fecb7bcb2d9a84ca1f70d3cf12`: [parallel notice job](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49704404862/job/153109348997) passed all five collector regression tests and rejected a legacy source mismatch. The collector processed the seven exact Cargo VCS fallback entries before reaching the legacy Windows entries; the failed run did not emit complete coverage. Do not claim full collection or independent license approval. Published 0.4.0 package source on docs.rs includes the original copyright header in build.rs and src/lib.rs; the initially pinned upstream 0.3.9 revision removed it. Upstream [0.3.6 revision](https://github.com/retep998/winapi-rs/tree/4ac6c90e4ab92850c78b6103137290fe4ab9d273) has matching visible source and both manifests name version 0.4.0. Pin its exact blob identities instead: i686 build.rs 7130b307eaf3878398e95fdf882008775a7492f8, x86_64 build.rs a655b7c9e0797586874273c7c96c64e90f0c331a, both src/lib.rs 3b7f827d8f03ed1b991c9f149288bd73569a3177. Both upstream license blobs remain identical. Keep original lock checksum, exact source comparisons and fail-closed behavior; emit package-relative expected/observed public blob identities on a mismatch. Actual Cargo runner byte verification is still required. Limited legacy source match is not proof of the original publication commit or binary library licensing. Prior exact public, Node, education header, migration and decision checks passed; debug, optimized and supply-chain jobs were still running when inspected. New exact-head qualification pending; no runtime/dependency change, waiver, review approval, release or issue closure. 17/25 deliveries closed.
+
+
+## Locked candidate notice provenance and parallel qualification — #116
+
+Exact predecessor `9265b98aaf1cdb8ef39c97cac65bbf95d7c80b1a` passed [actual debug package and extracted replays](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49701953506), [public browser matrix](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49701953499), [Node pilot](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49701953481), [RustSec](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49701953549), education header, migration and decision consistency. [Optimized workflow](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49701953520) passed the actual optimized workload and three collector regression tests, then failed on nine missing notice candidates (down from eleven; encodify and mail-builder recovered). Optimized five-editor p95 53.01 ms; 205 files, 18 contexts, 210 sessions; exact evidence artifact 16955967984, GitHub SHA-256 42a290c3b3921fca78b79670d28ca32007d1d9d36fde90bbd0325d89ce91e86a. No production SLA.
+
+Add an explicitly pinned, bounded offline candidate manifest for the nine remaining entries. Nine upstream legal text blobs were fetched from exact Git revisions and the new Git tree verified byte-identical upstream blob identities. For seven packages, confirm the published Cargo VCS revision/path and exact lock checksum; r-efi uses the original packaged AUTHORS file with verified upstream blob identity. For two legacy Windows import-library packages without Cargo VCS metadata, use the same-version upstream manifests and exact build.rs/src/lib.rs blob matches as **candidate-only** provenance, not proof of original publication or binary licensing. Any mismatch fails the collector; no generic license declaration, generated substitute or missing text is accepted. Review all original obligations, including Windows import libraries, Android native components and dual/triple-license choices independently. The offline collector never fetches remotely at runtime. Split notice qualification into a parallel required job so its failures surface without waiting for optimized compilation; the overall workflow still fails if either job fails. Both jobs use exact checkout and locked inputs, and publish only sanitized evidence. New regression fixtures reject changed checksum, VCS path/revision, source and notice bytes. Fresh CI pending; no independent approval, reviewed release archive, production action or issue closure. 17/25 accepted deliveries.
+
+
+## Exact integrated technical qualification and remaining license collection — #143
+
+Exact predecessor `574aa6b9614b53fd48ecf74a125c804efef4c697`: [49700429796](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49700429796) passed locked Rust tests, authenticated process including actual XLSX, debug package preflight and both extracted browser replays. [49700429817](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49700429817) passed the owner-directed header/footer geometry on four widths and sign-in; independently downloaded public artifact 16953269933 (12 PNGs, SHA-256 071aa33d2654222ede95e4bea63b6cc820ad022c6176b071bf0bd72b06a586c5, ZIP CRC verified). [49700429801](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49700429801) passed actual optimized process/workload/browser and identity assertions; overall failed at provisional notice collection, not the executable. Exact independently downloaded/rehashed report artifact 16955289617 (83 files, SHA-256 f2627a08a41a6671fe2a87c3007ffb6cee3838deebaf6a6507c3a590e0867e72) and optimized evidence 16954753422 (6 files, SHA-256 a0ea1588bd08405d07fe4e2a1fa2e8ea03c847651cd7f241b43ecaaca566db2d) passed ZIP CRC. Optimized workload: 205 files, 18 contexts, 210 sessions; five-editor p95 52.34 ms, full-term Rust HTTP p95 31.02 ms, Node preloaded HTTP p95 186.74 ms, peak RSS 39576 vs 309044 KiB; CPU 540 vs 2522 ms with different measurement boundaries. Encrypted backup/verify/restore 384/204/228 ms; no production SLA. Debug counterpart five-editor p95 173.04 ms, Rust HTTP p95 99.87 ms. Exact typed npm audit zero vulnerabilities; storage RustSec zero vulnerabilities/warnings, artifact hashes and CRC independently checked. No independent reviewer approval yet; no issue closure.
+
+Observed missing root-level notice files for 11 locked entries: encodify-1.0.3, jni-0.22.4, jni-macros-0.22.4, jni-sys-macros-0.4.1, mail-builder-2.0.1, r-efi-5.3.0, r-efi-7.2.0, rustls-platform-verifier-android-0.2.0, valuable-0.1.1, winapi-i686-pc-windows-gnu-0.4.0, winapi-x86_64-pc-windows-gnu-0.4.0. Extend the collector to bounded nested conventional legal/documentation paths and exact Cargo-declared license files confined to the package, deduplicate paths, reject links/traversal, emit package-relative candidate digests and unresolved list even when the collection fails. Missing text remains a hard failure; declarations alone never count as notices; manual legal review still required. New regression fixtures, no lock/runtime/dependency change. New-head CI not yet verified at commit creation; preserve all historical results and no release claim. Single PR #143; 17/25 accepted deliveries.
+
+
+## Observed workbook regression and full-term evidence
+
+Exact predecessor `db63126cc9450d368b559a21ea2983ba42862eec` [CI 49698787203](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49698787203) completed the full 205-file/18-context/210-session workload and exact encrypted restore, including all 17 independent common-domain Node/Rust contexts, 204 new groups, zero remaining, 51 Rust alternatives audited, 17 deterministic Node replays. Five-editor preview p95 186.73 ms, full-term Rust HTTP p95 100.68 ms, Node preloaded HTTP p95 202.26 ms, distinct service boundaries; backup/verify/restore 9440/4398/4528 ms. The run failed later during authenticated student XLSX inspection on `ReferenceError: workbookEntries is not defined`. Import the already exported independent bounded ZIP/CRC reader; preserve all workbook-content and privacy assertions. New exact-head full-matrix CI required, including both extracted browser profiles. No issue closure or release readiness claim. Consolidate the optimized/brand successor against main once reconciled; do not merge parallel histories.
+
+
+## Owner-directed header/footer hierarchy and repository hygiene
+
+Use the exact Vahedchi mark as the primary header brand and a larger footer lockup. Public navigation links to features, workflow, about, privacy and sign-in; preserve the authenticated workspace navigation and route/security semantics. Display the six unchanged institutional and Takin marks together in a subordinate row immediately above the copyright; identify the owners as Artificial Intelligence and Data Analysis Research Center, Islamic Azad University Science and Research Branch, and Takin Noavaran Ayandeh Company, in Persian using the owner-supplied names. Preserve MIT source license and separate brand rights. Add browser assertions at all four widths for the navigation, logo hierarchy, footer placement and names. No new assets, external services, dependencies or private data. Exact visual and authenticated checks pending; no owner visual acceptance claimed. Superseded #137–#142 and legacy Node-only #16 were closed without merging, retaining historical branches. #143 alone targets main and includes #142 as an ancestor; #16's unique historical Node-only proposal is not integrated and its actual deployment gate remains #118. Do not inflate delivery counts from PR cleanup. No release authorization.
+
+
+## Optimized-profile qualification lane — #116
+
+The existing integrated CI exercises the debug binary. Add a separate, read-only-permission, synthetic-only GitHub Actions lane for the pinned optimized build (`cargo build --locked --release`), exact typed assets, the full authenticated process and 205-file workload, independent Node references and encrypted restore. Assert that the emitted metrics identify the actual release-profile binary and record the commit, binary/lock/typed digests, sanitized inventory and performance measurements. Collect provisional notices privately; missing notices fail that step rather than inventing license approval. No executable, raw metadata, draft notices, signed decisions or release archive is published by this lane. Actual independent license review, reviewed-notice assembly/reproduction, protected approvals and host work remain required. This is a stacked qualification-only change based on the integrated candidate; it does not replace or cancel the current debug qualification. New workflow not yet run at commit creation; no delivery closure.
+
+
+## Unified V1 qualification candidate
+
+Reconcile the premium public shell with integrated backend correction `db63126cc9450d368b559a21ea2983ba42862eec`, preserving both histories and all acceptance criteria. Exact predecessor runs [49697995826](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49697995826) and [49698041334](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49698041334) passed 55 locked Rust tests and actual HTTPS, recovery, catalog, invitation, report and teaching-policy journeys before failing the full-term reference assertion on positive versus negative zero. Preserve the exact signed integer rank via subtraction from zero; no oracle or hard-constraint relaxation. The arithmetic was checked for zero and nonzero spread. Public shell predecessor [49698481269](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49698481269) passed its browser matrix; that does not qualify this new combined head. Run all relevant exact-head CI against main, not only the stacked shell delta. No issue closure or production authorization; 17/25 verified deliveries. Independent reviews and external gates remain required.
+
+
+## Premium public shell — separate synthetic review candidate
+
+Owner rejected the utilitarian header/footer and absence of an independent product landing. Implement a public explanation at `/` and a dedicated invited-account sign-in at `/login`, in the existing scoped HTML/client and allowlisted HTTPS gateway/renderer. Preserve the exact logo and all six partner marks, Estedad, native form IDs, typed view bridge, security boundaries, no-store and original authenticated behavior. Add full landing and sign-in screenshot/keyboard matrix at 320/390/768/1440, with actual navigation and no credentials visible on landing. Static illustrative timetable explicitly labeled, not an actual runtime screenshot. Existing brand palette; no new dependencies or remote assets, no invented support contacts. All real publication and intake remain disabled. Separate draft pending backend qualification and actual visual review. No issue closure or claim of accessibility conformance.
+
+
+### First integrated checks and corrections
+
+Exact validation head `230fb23e18a676278f779813e8ae4a393bd42977`: [scoped contract and typed build](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49697474523) passed, docs 49697474505, migration inventory 49697474550 and shared header 49697474620 passed. Both Node versions ran the full unit suite successfully but [generated artifact check 49697474651](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49697474651) failed because the demo and Apps Script bundle still used the old education-report source. Both were regenerated with the committed build scripts using exact checked-in inputs (virtual filesystem; no generated-file hand edit). The diff is only the expected three additions/one deletion in each generated file. The actual Chromium synthetic gateway also omitted nine newly integrated routes that the explicit client allowlist and Rust routes support; add those exact routes, preserving the existing origin/cookie/body checks. The browser test source parses; actual integrated replay remains pending. Keep the original in-flight Rust qualification intact. No issue closure or release authorization.
+
+## Integrated V1 validation — post VC-018
+
+Owner requested continuation after Codex exhausted its allocation. Preserve original implementation head `5658e4161c3c58f0e80fafad65cbb6796a0a6813` (23 commits, 70 changed files relative to main). Validation branch `validation/v1-integrated` resumes tests and fixes; no production activation or acceptance waiver. Expand the existing fast browser-contract lane to execute the entire newly added `test:scoped-contracts` suite, including signed review, release, notices and recovery fixtures, while typed build and Rust qualification run in their established lanes. Exact integrated results pending. 17/25 delivery issues closed; all eight remaining gates open. The public landing page and premium header/footer remain explicit UI work after backend functional qualification. No deadline.
 
 **VC-018 — owner-authorized Codex implementation-only mission.** When explicitly asked to execute this mission, follow [docs/CODEX_V1_IMPLEMENTATION.md](docs/CODEX_V1_IMPLEMENTATION.md). Complete all approved V1 source and test-source work in one continuous mission on a dedicated GitHub branch; do not execute tests, builds, lint, type checks, audits, CI or the application; do not merge, close issues, deploy or publish. Write truthful pending evidence and a single exact-head handoff. This is a phase-specific exception to instructions to execute checks, not a waiver of acceptance/security/release gates. The later validation mission must execute all required checks. Use supported CI skip directives without weakening workflow protections. See the mission for branch reconciliation and completion criteria.
 
@@ -741,3 +1531,23 @@ The exact #134 predecessor `2c6f9419bcfac621e27cacff1e5c5bd0df794fe8` completed 
 
 ## Exact combined predecessor verified — #136
 The integrated code head `1c228a23bde35a10c2de51bdcee900eb18dfb713` passed [native/typed/browser/extracted CI 49683602887](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49683602887), [Node pilot 49683602876](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49683602876) and [docs 49683602927](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49683602927). 55 Rust tests; actual direct quality and exhausted-demand review, all process journeys, typed and native extracted replays, 205 files/18 independent contexts/210 sessions, exact encrypted recovery and all-report readback. Five-editor preview p95 178.47 ms and concurrent apply 66 ms; full-term p95 101.63 ms. Common two-course best objective remains 46.8/50/19.2, five additions, zero remaining. Node pure-solver median 17.91 ms, Rust authenticated HTTP 35.23 ms; different boundaries, no direct speed equivalence or production SLA. GitHub-reported combined executable artifact 16947653650 SHA-256 d9e453ee6bce48c35349e79ba5a4d07d952f9f60de7d4f7281bd39f4dc3ec2c1 (97,651,784 bytes), visuals 16947439552 SHA-256 30f212234382944523e893c3b01add91c5d93a550fee0039c03c707e818e080a; not independently rehashed in this turn. Incorporate the #135 documentation-only successor `3648710` by retaining its evidence status pending and preserving the UI and safety suffixes. The new mobile/preflight code is not covered by the predecessor CI: exact successor qualification and independent review remain required. No merge to main, publication or issue closure.
+
+
+## Staged UI resource qualification and mobile rendering reduction — #116
+On combined head `f79d29f6c7f8624b48b494add9274869de32c17d`, preserve active #136 CI. When the report is in list-only mode, the native renderer no longer creates the hidden agenda axis, timeline tracks, grid events or break markers; the typed React bridge unmounts and clears its grid root. Switching to combined view reconstructs the grid from the same authorized in-memory model, with the same day/instructor filter; no extra HTTP or persistent data. Add actual Chromium assertions for empty hidden grid and restored combined grid. Measure 20 alternating day-filter changes per mode at 390 CSS pixels through two animation frames, with zero observed API requests, and five actual authenticated report previews with exactly one scoped snapshot per action. Save numeric-only synthetic metrics separately for typed/native renderers, including p50/p95/max, fixture size and browser version. No fixed CI latency threshold or claim of standard INP/Web Vitals/production SLA; this is a two-session synthetic localhost measurement. JavaScript parsed; fresh exact typed build, native and browser/artifact runs required. No dependency, data, host or security-boundary change; #116 remains open, no new issue closure.
+
+
+## Reconciled performance and fresh advisory candidate — #116
+Reconcile stacked `ca7d241` against actual main `9593ccc42718afb094e7f91d8faec31ff1695b47` (squash merge #136, verified #115 closure). Copy the four UI/test blobs only after confirming the old base and main blob hashes are identical; preserve post-merge handoff/evidence and append the performance suffixes. The new advisory qualification checks out the exact candidate head without persisted credentials, records Rust scanner version, lock checksum, exact commit and RustSec DB revision (missing revision fails), verifies the lock remains unchanged, and stores the complete npm JSON advisory response, exact commit and npm version alongside the typed inventory, including failure artifacts. Preserve existing deny-warnings Rust and high/critical npm thresholds; lower-severity findings remain visible and require disposition. No scanner success or independent review is claimed before fresh CI. No license approval, live deployment, new dependency or closure. Prepared successor does not cancel the running #137 baseline qualification.
+
+
+## Exact stacked performance predecessor passed — #137
+The exact `ca7d24191a5b6f87170afd1cd2ee5bfaaea4cd44` passed [CI 49686244125](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49686244125) and docs 49686244262: 55 locked Rust tests, actual scoped HTTPS/browser, pre-extraction allowlist of 46 files and both extracted typed/native replays. Chromium 160, 390 CSS pixels, two synthetic sessions: 20 filter samples per mode, p95 33.4 ms (two-frame timing), zero API requests; list grid had zero mounted columns, combined seven. Extracted typed report preview p95 100.74 ms, native 83.47 ms (five samples each, exactly one scoped snapshot per action); no equivalence claim or production Web Vitals. GitHub artifacts 16949896051 SHA-256 e7a3ecc25518642756d6c5dd6fc291e4a9b7ca5c01a29910e11e38eaadae73ab and visuals 16950055306 SHA-256 38eccde1b71c5d8c25e9aa9073e824856bc386c8b2160541513ba50c93c4fb2c, metadata only in this turn. Fast-forward the existing #137 to reconciled main and fresh advisory successor, then retarget main. Exact successor CI/advisories/independent security and license acceptance remain required. No new issue closure.
+
+## VC-018 implementation candidate
+
+Reconciled the #137 resource/advisory work, #138 independent full-term planner comparison and authenticated private artifact staging. Added a scoped synthetic ArvanCloud HTTPS rehearsal kit and exact-origin refusal fixtures. Education reports now surface physical group capacity once in the XLSX without duplicating participant allocations or exposing it to student reports. The education preview reports missing physical capacity. No checks were run. The [handoff](docs/CODEX_V1_HANDOFF.md) records current scope and deferred review.
+
+## VC-018 continuation — IMPLEMENTED / NOT RUN
+
+Continued from `f223da25ff9854cc5d4d40bbd549c15831d3d446` through code head `d33fdea2b5eaf5da4a9612768edb47a64259e9c0`. Added scoped manager controls for multi-course delivery, segmented policy revisions, manual candidates and assignment preview, cross-file batch planning, history and external coordination. Added private faculty projections, long-text continuation rows, authenticated student spreadsheet fallback and dense image delivery. Added executable-bound workload fixtures, release-profile assembly, notice collection, signed decision recording, first-install inventory and offline transfer/restore templates. [Qualification handoff](docs/CODEX_V1_HANDOFF.md). All validation, approvals and release actions remain pending.

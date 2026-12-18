@@ -1,0 +1,156 @@
+name: Scoped renderer runtime rehearsal (synthetic only)
+on:
+  push:
+    branches:
+      - main
+      - validation/v1-live-profile
+      - validation/v1-renderer-inventory
+      - validation/v1-renderer-service-mapping
+      - validation/v1-renderer-entrypoint
+  pull_request:
+    paths:
+      - '.github/workflows/scoped-renderer-runtime.yml'
+      - 'scripts/scoped_renderer_inventory.py'
+      - 'deploy/scoped/export-rehearsal.cjs'
+      - 'deploy/scoped/vahedchi-scoped-exports.service'
+      - 'deploy/scoped/runtime.env.example'
+      - 'tests/scoped-host.test.cjs'
+      - 'scripts/scoped_renderer_rehearsal.sh'
+      - 'deploy/scoped/apparmor/**'
+      - 'scripts/scoped_apparmor_profile_smoke.sh'
+      - 'tests/scoped-renderer-entrypoint-process.cjs'
+      - 'scripts/compare_renderer_rebuilds.py'
+      - 'deploy/renderer-lock/**'
+      - 'tests/test_scoped_release.py'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: scoped-renderer-runtime-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  renderer:
+    strategy:
+      fail-fast: false
+      matrix:
+        replica: [a, b]
+    name: Renderer (${{ matrix.replica }})
+    # Compatibility experiment on an unmodified hosted runner; Ubuntu 24.04
+    # sandbox qualification remains separately blocked, not waived.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.15.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.12'
+      - name: Record exact toolchain
+        run: |
+          python3 --version
+          python3 -c 'import sys,tomllib; assert sys.version_info[:3] == (3,12,12)'
+          node --version
+          bash -n scripts/scoped_renderer_rehearsal.sh
+      - name: Verify renderer runtime path and host contracts
+        run: node --test tests/scoped-host.test.cjs
+      - name: Verify synthetic transfer contracts
+        run: python3 -m unittest discover -s tests -p test_scoped_release.py
+      - name: Verify root-owned mapping with disposable numeric identities
+        if: github.event_name == 'push' && github.ref == 'refs/heads/validation/v1-renderer-service-mapping'
+        run: |
+          sudo -- "$(command -v python3)" -m unittest discover -s tests -p test_scoped_release.py
+      - name: Build pinned typed assets for actual entrypoint fixture
+        working-directory: research/laravel-rust-storage/typed-ui
+        run: |
+          node check-lock.cjs
+          npm ci --ignore-scripts --no-audit --fund=false
+          npm run build
+          git diff --exit-code -- package-lock.json
+      - name: Build and verify disposable runtime-only renderer
+        run: bash scripts/scoped_renderer_rehearsal.sh "$RUNNER_TEMP/renderer-runtime-evidence"
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-renderer-runtime-evidence-${{ matrix.replica }}-${{ steps.attempt.outputs.value }}
+          path: ${{ runner.temp }}/renderer-runtime-evidence/
+          if-no-files-found: warn
+          retention-days: 7
+  compare-rebuilds:
+    needs: renderer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: scoped-renderer-runtime-evidence-a-${{ steps.attempt.outputs.value }}
+          path: ${{ runner.temp }}/renderer-a
+      - uses: actions/download-artifact@v4
+        with:
+          name: scoped-renderer-runtime-evidence-b-${{ steps.attempt.outputs.value }}
+          path: ${{ runner.temp }}/renderer-b
+      - name: Compare exact independent renderer rebuilds
+        run: |
+          set -o pipefail
+          python3 scripts/compare_renderer_rebuilds.py "$RUNNER_TEMP/renderer-a" "$RUNNER_TEMP/renderer-b" "$(git rev-parse HEAD)" | tee "$RUNNER_TEMP/renderer-rebuild-comparison.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scoped-renderer-rebuild-comparison-${{ steps.attempt.outputs.value }}
+          path: ${{ runner.temp }}/renderer-rebuild-comparison.json
+          if-no-files-found: error
+          retention-days: 7
+  apparmor-profile:
+    name: AppArmor profile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install AppArmor inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apparmor apparmor-utils
+      - name: Verify scoped Chromium user namespace permission without sysctl relaxation
+        run: bash scripts/scoped_apparmor_profile_smoke.sh "${{ runner.temp }}/apparmor-profile-evidence"
+      - name: Resolve authoritative current workflow attempt
+        id: attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          attempt="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_attempt)"
+          [[ "$attempt" =~ ^[1-9][0-9]*$ ]]
+          printf 'value=%s\n' "$attempt" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scoped-renderer-apparmor-profile-${{ steps.attempt.outputs.value }}
+          path: ${{ runner.temp }}/apparmor-profile-evidence/
+          if-no-files-found: warn
+          retention-days: 7

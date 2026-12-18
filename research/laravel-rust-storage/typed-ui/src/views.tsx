@@ -1,11 +1,19 @@
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
-import type { Agenda, AgendaFilter, AuditEvent, Day, Overview, Proposal, Session, ViewBridge } from "./contracts";
+import type { Agenda, AgendaFilter, AuditEvent, Day, FacultyGroup, Overview, Proposal, Session, ViewBridge } from "./contracts";
 import "./theme.css";
 const weekdays=["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"] as const;
 const fa=(n:number)=>n.toLocaleString("fa-IR");
 const clock=(n:number)=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");
 const label=(d:number)=>weekdays[d]??"نامشخص";
+function FacultyList({groups}:{groups:readonly FacultyGroup[]}){
+ return <>{groups.map(group=><li key={group.id}>
+  <strong>{group.title} · {fa(group.people.length)}</strong>
+  <ul>{group.people.map(person=><li key={person.id}>
+   <bdi>{person.name}</bdi> · {person.detail}
+  </li>)}</ul>
+ </li>)}</>;
+}
 function OverviewCards({model}:{model:Overview|null}){
  if(!model)return null;
  const cards=[["درس",model.courses],["استاد",model.instructors],["گروه فیزیکی",model.groups],["جلسه فعال محیط",model.contextSessions]] as const;
@@ -40,8 +48,13 @@ const bridge:ViewBridge=Object.freeze({
  history(host:HTMLElement,rows:readonly AuditEvent[]){flushSync(()=>root(host).render(<AuditRows rows={rows}/>));host.dataset.renderer="react";},
  proposal(host:HTMLElement,model:Proposal){flushSync(()=>root(host).render(<ProposalReview model={model}/>));host.dataset.renderer="react";},
  overview(host:HTMLElement,model:Overview|null){if(!model){clear(host);return;}flushSync(()=>root(host).render(<OverviewCards model={model}/>));host.dataset.renderer="react";},
- agenda(grid:HTMLElement,list:HTMLElement,model:Agenda,filter:AgendaFilter){flushSync(()=>{root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});grid.dataset.renderer="react";list.dataset.renderer="react";},
+ agenda(grid:HTMLElement,list:HTMLElement,model:Agenda,filter:AgendaFilter){if(!filter.showGrid)clear(grid);flushSync(()=>{if(filter.showGrid)root(grid).render(<Timeline model={model} filter={filter}/>);root(list).render(<AgendaList model={model} filter={filter}/>);});if(filter.showGrid)grid.dataset.renderer="react";list.dataset.renderer="react";},
  table(host:HTMLElement,rows:readonly (readonly (string|number)[])[]){if(!rows.length){clear(host);return;}flushSync(()=>root(host).render(<>{rows.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</>));host.dataset.renderer="react";},
+ faculty(host:HTMLElement,groups:readonly FacultyGroup[]){
+  if(!groups.length){clear(host);return;}
+  flushSync(()=>root(host).render(<FacultyList groups={groups}/>));
+  host.dataset.renderer="react";
+ },
  names(host:HTMLElement,rows:readonly Readonly<{id:string;name:string}>[]){if(!rows.length){clear(host);return;}flushSync(()=>root(host).render(<>{rows.map(row=><li key={row.id}>{row.name}</li>)}</>));host.dataset.renderer="react";},
  clear
 });

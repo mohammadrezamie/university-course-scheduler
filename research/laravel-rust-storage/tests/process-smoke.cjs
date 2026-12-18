@@ -1,6 +1,25 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),os=require("node:os"),path=require("node:path"),http=require("node:http"),net=require("node:net"),{spawn,spawnSync}=require("node:child_process"),{once}=require("node:events"),{DatabaseSync}=require("node:sqlite");
 const binary=path.resolve(process.argv[2]);
+const binaryProfile=path.basename(path.dirname(binary));
+const build=["debug","release"].includes(binaryProfile)?binaryProfile:"external";
+const binaryDigest=()=>{
+ const fd=fs.openSync(binary,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
+ try{
+  const stat=fs.fstatSync(fd);
+  assert.ok(stat.isFile()&&stat.size>0&&stat.size<=512*1024*1024);
+  const buffer=Buffer.alloc(1024*1024),hash=require("node:crypto").createHash("sha256");
+  let remaining=stat.size;
+  while(remaining){
+   const count=fs.readSync(fd,buffer,0,Math.min(remaining,buffer.length),null);
+   assert.ok(count>0);
+   hash.update(buffer.subarray(0,count));remaining-=count;
+  }
+  assert.equal(fs.readSync(fd,buffer,0,1,null),0);
+  return hash.digest("hex");
+ }finally{fs.closeSync(fd);}
+};
+const binarySha256=binaryDigest();
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),"vahedchi-process-")),dir=path.join(temp,"candidate");
 const env={...process.env,VAHEDCHI_SYNTHETIC_ONLY:"1",VAHEDCHI_DATA_DIR:dir};
 const clock=spawnSync("getconf",["CLK_TCK"],{encoding:"utf8"});assert.equal(clock.status,0,"cannot determine Linux process clock tick rate");
@@ -55,6 +74,11 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   cli(["bootstrap"],false);assert.ok(!fs.existsSync(credential));
   cli(["migrate:fresh"],false);
   cli(["migrate","--force"],true);
+  cli(["serve"],false,{VAHEDCHI_PORT:"18080",VAHEDCHI_REHEARSAL_ORIGIN:"https://other.invalid"});
+  await start({VAHEDCHI_REHEARSAL_ORIGIN:"https://vahedchi.ir"});
+  await post("/scoped/v1/terms",{},undefined,403);
+  await post("/scoped/v1/terms",{},undefined,401,"https://vahedchi.ir");
+  await stop();
   await start();
   cli(["migrate","--force"],false);cli(["serve"],false,{VAHEDCHI_PORT:String(await freePort())});
   await post("/scoped/v1/terms",{},undefined,401);
@@ -145,6 +169,22 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   assert.equal(fs.statSync(path.join(dir,"root-recovery-credential")).mode&0o777,0o600);
   fs.unlinkSync(path.join(dir,"root-recovery-credential"));
   cli(["root-recover"],false,opts);
+  // The original private fixture store retains authentication quotas across
+  // restarts. Random synthetic usernames can share the root hash bucket.
+  // Reserve room for the two exact rotation assertions without clearing or
+  // modifying any rate-limit row, credential, or runtime security setting.
+  const rootBucket=require("node:crypto").createHash("sha256").update("root").digest()[0]+1;
+  const rateDb=new DatabaseSync(path.join(dir,"scope.sqlite"),{readOnly:true});
+  let rate;
+  try{
+   rate=rateDb.prepare("SELECT unixepoch() AS now, coalesce((SELECT attempts FROM scoped_auth_limits WHERE bucket=0 AND window=unixepoch()/60),0) AS globalAttempts, coalesce((SELECT attempts FROM scoped_auth_limits WHERE bucket=? AND window=unixepoch()/60),0) AS bucketAttempts").get(rootBucket);
+  }finally{rateDb.close();}
+  if(rate.globalAttempts>58||rate.bucketAttempts>8){
+   const delay=(60-rate.now%60)*1000+100;
+   assert.ok(delay>0&&delay<=60100);
+   console.log("Synthetic root rotation: waiting for the existing authentication quota window to expire.");
+   await wait(delay);
+  }
   await start();
   cli(["backup"],false,{...opts,VAHEDCHI_BACKUP_PATH:path.join(backupDir,"locked-source.vch")});cli(["root-info"],false,opts);
   await post("/research/v1/auth/login",{username:"root",secret:rootSecret},undefined,401);
@@ -170,7 +210,9 @@ async function login(username,secret){const r=await post("/research/v1/auth/logi
   await require("./report-recovery-smoke.cjs")({temp,cli,start,stop,post,login,acceptFixture,getPort:()=>port});
   await require("./student-download-smoke.cjs")({temp,cli,start,stop,post,login});
   await require("./teaching-policy-smoke.cjs")({temp,cli,start,stop,post,login,acceptFixture});
-  await require("./planner-workload-smoke.cjs")({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture});
+  await require("./weighted-policy-smoke.cjs")({temp,cli,start,stop,post,login});
+  await require("./planner-workload-smoke.cjs")({temp,cli,start,stop,post,login,request,serviceResources,acceptFixture,build,binarySha256});
+  assert.equal(binaryDigest(),binarySha256,"Binary changed during qualification");
   if(process.env.VAHEDCHI_TEST_BROWSER_AUTH==="1")await require("./scoped-browser-journey.cjs")({temp,cli,start,stop,post,login,acceptFixture,getPort:()=>port});
   console.log("Actual scoped process: initialization/migration/bootstrap, health, writer exclusion, HTTP scope/stale denial, graceful restart/session retirement, schema and corruption refusal passed.");
  }finally{if(proc&&proc.exitCode===null&&proc.signalCode===null){proc.kill("SIGKILL");await once(proc,"exit")}fs.rmSync(temp,{recursive:true,force:true})}

@@ -5,15 +5,30 @@ mod offerings;
 mod offering_review;
 mod components;
 mod teaching;
+mod commitments;
+mod choices;
+pub(crate) async fn validate_persisted_choices(tx:&mut db::Transaction<'_>)->laravel::Result<()>{choices::validate_persisted(tx).await}
 mod policy;
+pub(crate) async fn validate_persisted_policies(tx:&mut db::Transaction<'_>)->laravel::Result<()>{policy::validate_persisted(tx).await}
 mod optimizer;
 mod lifecycle;
 mod account_lifecycle;
 mod auth;
 pub(crate) mod file_recovery;
 mod report;
+mod registration;
+mod semesters;
+mod rooms;
+pub(crate) async fn validate_room_classes(tx:&mut db::Transaction<'_>)->laravel::Result<()>{rooms::validate_persisted(tx).await}
+pub(crate) async fn validate_term_semesters(tx:&mut db::Transaction<'_>)->laravel::Result<()>{semesters::validate_persisted(tx).await}
+pub(crate) async fn validate_registration_history(tx:&mut db::Transaction<'_>)->laravel::Result<()>{registration::validate_persisted(tx).await}
 mod legacy_archive;
+#[cfg(test)]
 db::migrations!(fn scope_migrations = "migrations-scoped");
+#[cfg(not(test))]
+fn scope_migrations() -> db::Migrations {
+    crate::scoped_migrations::load()
+}
 const AUTH:&str="SELECT a.id,a.role FROM auth_accounts a JOIN members m ON m.id=a.id JOIN auth_sessions s ON s.account_id=a.id WHERE s.token_digest=? AND m.active=1 AND s.generation=a.generation AND s.expires_at>unixepoch()";
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields)]
@@ -102,14 +117,22 @@ async fn create_space(request:Request)->laravel::Result<Response>{
         Ok(value)
     }).await?;Ok(reply(v))
 }
+// Canonicalize valid four-digit Iranian term codes without renaming legacy labels.
+fn semester_code(name:&str)->Option<String>{
+    let s:String=name.chars().map(|c|match c{'۰'..='۹'=>char::from(b'0'+(c as u32-'۰' as u32) as u8),'٠'..='٩'=>char::from(b'0'+(c as u32-'٠' as u32) as u8),_=>c}).collect();
+    let b=s.as_bytes();
+    if b.len()==4&&b.iter().all(|c|c.is_ascii_digit())&&&b[..3]!=b"000"&&matches!(b[3],b'1'|b'2'|b'3'){Some(s)}else{None}
+}
 async fn publish(request:Request)->laravel::Result<Response>{
-    let token=session(&request)?;let input:Named=request.parse()?;let name=label(&input.name)?;
+    let token=session(&request)?;let input:Named=request.parse()?;let raw=label(&input.name)?;let code=semester_code(&raw);let name=code.clone().unwrap_or(raw);
     let conn=db::default_connection()?;
     let v=conn.transaction(async |tx|{
         writer(tx).await?;let (actor,role)=actor(tx,&token).await?;laravel::abort_unless(role=="root",403)?;
         laravel::abort_unless(tx.query("SELECT id FROM scope_terms WHERE name=?").bind(&name).select_one().await?.is_none(),409)?;
-        let id=accounts::random();let value=json!({"id":id,"name":name,"archived":false,"revision":1});
+        if let Some(code)=&code{semesters::available(tx,code,None).await?;}
+        let id=accounts::random();let mut value=json!({"id":id,"name":name,"archived":false,"revision":1});
         tx.query("INSERT INTO scope_terms VALUES(?,?,0,1)").bind(&id).bind(&name).insert().await?;
+        if let Some(code)=&code{value["semester"]=semesters::insert(tx,&id,code,1).await?;}
         event(tx,None,Some(&id),1,&actor,&role,"publishTerm",&id,Value::Null,value.clone()).await?;Ok(value)
     }).await?;Ok(reply(v))
 }
@@ -123,8 +146,9 @@ async fn archive(request:Request)->laravel::Result<Response>{
         let rev:i64=row.try_get("revision")?;
         laravel::abort_unless(rev==input.expected_revision&&rev<MAX_REV&&row.try_get::<i64>("archived")?==0,409)?;
         let name:String=row.try_get("name")?;
-        let before=json!({"id":input.term,"name":name,"archived":false,"revision":rev});
-        let after=json!({"id":input.term,"name":name,"archived":true,"revision":rev+1});
+        let mut before=json!({"id":input.term,"name":name,"archived":false,"revision":rev});
+        let semester=semesters::read(tx,&input.term).await?;if !semester.is_null(){before["semester"]=semester;}
+        let mut after=before.clone();after["archived"]=json!(true);after["revision"]=json!(rev+1);
         tx.query("UPDATE scope_terms SET archived=1,revision=revision+1 WHERE id=?").bind(&input.term).update().await?;
         event(tx,None,Some(&input.term),rev+1,&actor,&role,"archiveTerm",&input.term,before,after.clone()).await?;Ok(after)
     }).await?;Ok(reply(v))
@@ -134,7 +158,7 @@ async fn terms(request:Request)->laravel::Result<Response>{
     let v=conn.transaction(async |tx|{
         let (_,role,revision)=access(tx,&token,&input.space).await?;let mut terms=Vec::new();
         for row in tx.query("SELECT id,name,archived,revision FROM scope_terms ORDER BY id").select().await?{
-            terms.push(json!({"id":row.try_get::<String>("id")?,"name":row.try_get::<String>("name")?,"archived":row.try_get::<i64>("archived")?==1,"revision":row.try_get::<i64>("revision")?}));
+            let id:String=row.try_get("id")?;let mut item=json!({"id":id,"name":row.try_get::<String>("name")?,"archived":row.try_get::<i64>("archived")?==1,"revision":row.try_get::<i64>("revision")?});let semester=semesters::read(tx,&id).await?;if !semester.is_null(){item["semester"]=semester;}terms.push(item);
         }
         Ok(json!({"revision":revision,"role":role,"terms":terms}))
     }).await?;Ok(reply(v))
@@ -301,15 +325,27 @@ async fn history(request:Request)->laravel::Result<Response>{
 }
 
 pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Application{
+    scoped_app_inner(path,create,testing,None)
+}
+pub(crate) fn live_app(path:&std::path::Path,gate:crate::live_profile::RequestGate)->Application{
+    scoped_app_inner(path,false,false,Some(gate))
+}
+fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<crate::live_profile::RequestGate>)->Application{
     let base=path.to_owned();
-    Application::configure().replace_env(Env::from_iter([("APP_ENV",if testing{"testing"}else{"local"}),("APP_DEBUG","false")]))
+    let live=gate.is_some();
+    let builder=Application::configure().replace_env(Env::from_iter([("APP_ENV",if testing{"testing"}else{"local"}),("APP_DEBUG","false")]))
         .with_config(move |config,_|{
-            config.app.url=ORIGIN.to_owned();config.app.debug=false;config.server.max_connections=64;config.hashing.rounds=if testing{4}else{12};config.app.base_path=base.clone();
+            config.app.url=if live {"https://vahedchi.ir".to_owned()}else{browser_origin().to_owned()};config.app.debug=false;config.server.max_connections=64;config.hashing.rounds=if testing{4}else{12};config.app.base_path=base.clone();
             config.app.key=Some(Encrypter::generate_key(Cipher::Aes256Cbc));config.database.default="primary".into();
-            let mut connection=ConnectionConfig::new(if create{"sqlite://scope.sqlite?mode=rwc&journal_mode=wal&synchronous=full&busy_timeout=5000"}else{"sqlite://scope.sqlite?mode=rw&journal_mode=wal&synchronous=full&busy_timeout=5000"}).initialize("PRAGMA foreign_keys=ON");
+            let mut connection=ConnectionConfig::new(if live{"sqlite://live.sqlite?mode=rw&journal_mode=delete&synchronous=full&busy_timeout=5000"}else if create{"sqlite://scope.sqlite?mode=rwc&journal_mode=wal&synchronous=full&busy_timeout=5000"}else{"sqlite://scope.sqlite?mode=rw&journal_mode=wal&synchronous=full&busy_timeout=5000"}).initialize("PRAGMA foreign_keys=ON");
             connection.max_connections=1;config.database.connections.insert("primary".into(),connection);
-        }).with_migrations(scope_migrations()).with_routing(|routing,_|{routing.routes(|route|{
-            route.get("/health",health);
+        });
+    // Never register migration commands on the live route graph.
+    let builder=if let Some(gate)=gate {
+        builder.with_middleware(move |middleware,_|{middleware.prepend(crate::live_profile::enforce_live_permit(gate));})
+    }else{builder.with_migrations(scope_migrations())};
+    builder.with_routing(move |routing,_|{routing.routes(move |route|{
+            if live {route.get("/health",live_health);}else{route.get("/health",health);}
             route.post("/research/v1/auth/login",auth::login);
             route.post("/scoped/v1/auth/accept-invitation",auth::accept);
             route.post("/research/v1/auth/logout",accounts::logout);
@@ -319,6 +355,7 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/term/page",domain::discovery::terms);
             route.post("/scoped/v1/term/publish",publish);
             route.post("/scoped/v1/term/archive",archive);
+            route.post("/scoped/v1/term/assign-semester",semesters::assign);
             route.post("/scoped/v1/terms",terms);
             route.post("/scoped/v1/invite",invite);
             route.post("/scoped/v1/revoke",revoke);
@@ -352,19 +389,36 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
             route.post("/scoped/v1/external/save",domain::external::save);
             route.post("/scoped/v1/external/page",domain::external::page);
             route.post("/scoped/v1/teaching/context/create",teaching::create_context);
+            route.post("/scoped/v1/teaching/room/change",rooms::change);
             route.post("/scoped/v1/teaching/context/read",domain::discovery::teaching_context);
+            route.post("/scoped/v1/teaching/session/preview",teaching::preview_session);
             route.post("/scoped/v1/teaching/session/create",teaching::create_session);
             route.post("/scoped/v1/teaching/session/edit",teaching::edit_session);
+            route.post("/scoped/v1/teaching/session/edit-preview",teaching::preview_edit_session);
+            route.post("/scoped/v1/teaching/repair/preview",teaching::preview_repair_batch);
+            route.post("/scoped/v1/teaching/repair/apply",teaching::apply_repair_batch);
             route.post("/scoped/v1/teaching/rules/create",teaching::create_rules);
             route.post("/scoped/v1/teaching/rules/read",teaching::read_rules);
+            route.post("/scoped/v1/teaching/commitments/read",commitments::read);
+            route.post("/scoped/v1/teaching/commitments/save",commitments::save);
+            route.post("/scoped/v1/teaching/choices/read",choices::read);
+            route.post("/scoped/v1/teaching/choices/save",choices::save);
             route.post("/scoped/v1/teaching/rules/change",teaching::change_rules);
+            route.post("/scoped/v1/teaching/policy/compile",policy::compile_preview);
             route.post("/scoped/v1/teaching/policy/save",policy::save);
             route.post("/scoped/v1/teaching/policy/read",policy::read);
             route.post("/scoped/v1/teaching/policy/revalidate",policy::revalidate);
             route.post("/scoped/v1/teaching/sessions",teaching::sessions);
             route.post("/scoped/v1/report/snapshot",report::snapshot);
+            route.post("/scoped/v1/registration/read",registration::read);
+            route.post("/scoped/v1/registration/configure",registration::configure);
+            route.post("/scoped/v1/registration/preview",registration::preview);
+            route.post("/scoped/v1/registration/checkpoint",registration::checkpoint);
+            route.post("/scoped/v1/registration/history",registration::history);
+            route.post("/scoped/v1/registration/snapshot",registration::snapshot);
             route.post("/scoped/v1/report/details/read",domain::report_meta::read);
             route.post("/scoped/v1/report/details/save",domain::report_meta::save);
+            route.post("/scoped/v1/plan/options",optimizer::options);
             route.post("/scoped/v1/plan/preview",optimizer::preview);
             route.post("/scoped/v1/plan/apply",optimizer::apply);
             route.post("/scoped/v1/teaching/session/change",lifecycle::change_session);
@@ -372,6 +426,33 @@ pub(super) fn scoped_app(path:&std::path::Path,create:bool,testing:bool)->Applic
         });}).create()
 }
 async fn health()->Response{reply(json!({"ok":true,"syntheticOnly":true,"publicationAllowed":false}))}
+async fn live_health()->Response{reply(json!({"ok":true,"syntheticOnly":false,"publicationAllowed":false}))}
+#[cfg(test)]
+#[tokio::test]
+async fn semester_codes_are_canonical_and_duplicate_safe()->laravel::Result<()>{
+    let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);
+    app.command("migrate").await.assert_successful();
+    let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;
+    let root=accounts::login_token(&app,"root",&secret).await;
+    assert_eq!(semester_code("۴۰٥۱").as_deref(),Some("4051"));
+    assert_eq!(semester_code("4053").as_deref(),Some("4053"));
+    assert_eq!(semester_code("Legacy term"),None);
+    let response=browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"۴۰۵۱"})).await;
+    response.assert_ok();assert_eq!(response.json()["name"],"4051");assert_eq!(response.json()["semester"]["code"],"4051");assert_eq!(response.json()["semester"]["academicYear"],1405);assert_eq!(response.json()["semester"]["nextYear"],1406);assert_eq!(response.json()["semester"]["season"],1);
+    browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"٤٠٥١"})).await.assert_status(409);
+    browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"4052"})).await.assert_ok();
+    let legacy=browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"Legacy semester"})).await;legacy.assert_ok();let id=legacy.json()["id"].as_str().unwrap().to_owned();assert!(legacy.json().get("semester").is_none());
+    let assign=|code:&str,revision:i64,confirmed:bool|json!({"term":id,"code":code,"expectedRevision":revision,"confirmed":confirmed});
+    browser(&app,"/scoped/v1/term/assign-semester").cookie(SESSION_COOKIE,&root).json(assign("4052",1,true)).await.assert_status(409);
+    browser(&app,"/scoped/v1/term/assign-semester").cookie(SESSION_COOKIE,&root).json(assign("4053",1,false)).await.assert_status(422);
+    browser(&app,"/scoped/v1/term/assign-semester").cookie(SESSION_COOKIE,&root).json(assign("4053",2,true)).await.assert_status(409);
+    let v=browser(&app,"/scoped/v1/term/assign-semester").cookie(SESSION_COOKIE,&root).json(assign("۴۰۵۳",1,true)).await;v.assert_ok();assert_eq!(v.json()["id"],id);assert_eq!(v.json()["name"],"Legacy semester");assert_eq!(v.json()["revision"],2);assert_eq!(v.json()["semester"]["code"],"4053");
+    browser(&app,"/scoped/v1/term/publish").cookie(SESSION_COOKIE,&root).json(json!({"name":"4053"})).await.assert_status(409);
+    browser(&app,"/scoped/v1/term/assign-semester").cookie(SESSION_COOKIE,&root).json(assign("4051",2,true)).await.assert_status(409);
+    assert!(db.query("UPDATE scoped_term_semesters SET code='4031'").update().await.is_err());
+    db.transaction(async |tx|semesters::validate_persisted(tx).await).await?;
+    Ok(())
+}
 #[cfg(test)]
 #[tokio::test]
 async fn global_terms_scoped_invites_205_files_and_restart()->laravel::Result<()>{

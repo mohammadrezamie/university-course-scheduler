@@ -1,0 +1,7 @@
+# Off-host template only. Keep global Ubuntu userns restriction enabled.
+abi <abi/4.0>,
+include <tunables/global>
+
+/opt/vahedchi-live/renderers/@REVIEWED_RENDERER_SHA256@/browsers/chromium_headless_shell-@REVIEWED_CHROMIUM_REVISION@/chrome-headless-shell-linux64/chrome-headless-shell flags=(unconfined) {
+    userns,
+}

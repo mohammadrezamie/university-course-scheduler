@@ -13,20 +13,24 @@ use sha2::{Digest, Sha256};
 
 mod accounts;
 mod scoped;
+mod scoped_migrations;
 mod faculty_quality;
 mod catalog_text;
 mod runtime;
+pub mod live_profile;
 pub use runtime::run;
 const MAX_REV:i64=9_007_199_254_740_991;
 #[cfg(test)]
 const TERM:&str="T-1";
 fn digest(token: &str) -> String { hex::encode(Sha256::digest(token.as_bytes())) }
-// Fixed fictional origin, not derived from untrusted Host or forwarded headers.
+// Exact browser origin selected at standalone startup, never from request headers.
 const ORIGIN: &str = "https://example.invalid";
+static SCOPED_ORIGIN: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+fn browser_origin() -> &'static str { SCOPED_ORIGIN.get().copied().unwrap_or(ORIGIN) }
 const SESSION_COOKIE: &str = "__Host-vahedchi-research";
 fn browser_guard(request: &Request) -> laravel::Result<()> {
     laravel::abort_unless(request.headers().get_all("origin").iter().count()==1
-        && request.header("origin")==Some(ORIGIN),403)?;
+        && request.header("origin")==Some(laravel::config().app.url.as_str()),403)?;
     laravel::abort_unless(request.header("content-type").and_then(|v|v.split(';').next()).is_some_and(|v|v.trim().eq_ignore_ascii_case("application/json")),415)?;
     laravel::abort_unless(!request.headers().contains_key("authorization"),401)?;
     Ok(())

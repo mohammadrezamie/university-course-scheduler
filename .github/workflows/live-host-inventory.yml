@@ -1,0 +1,22 @@
+name: Live first-install inventory contract (read-only)
+on:
+  pull_request:
+    paths:
+      - scripts/live_host_inventory.py
+      - tests/test_live_host_inventory.py
+      - .github/workflows/live-host-inventory.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/live_host_inventory.py
+      - tests/test_live_host_inventory.py
+      - .github/workflows/live-host-inventory.yml
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_live_host_inventory.py

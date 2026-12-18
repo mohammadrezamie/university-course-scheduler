@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "scope": "Candidate provenance only; no legal approval. Legacy source matches do not establish original publication commit.",
+  "packages": [
+    {
+      "name": "jni",
+      "version": "0.22.4",
+      "checksum": "5efd9a482cf3a427f00d6b35f14332adc7902ce91efb778580e180ff90fa3498",
+      "repository": "jni-rs/jni-rs",
+      "commit": "5ae9458a4ec44c5318f37ddc7569c1d4ae8a69e7",
+      "packagePath": "crates/jni",
+      "mode": "cargo-vcs",
+      "files": [
+        {
+          "path": "LICENSE-MIT",
+          "blob": "74323882c4eeb6ce9f75f1f3269d212038f394d2",
+          "kind": "upstream"
+        },
+        {
+          "path": "LICENSE-APACHE",
+          "blob": "16fe87b06e802f094b3fbb0894b137bca2b16ef1",
+          "kind": "upstream"
+        }
+      ]
+    },
+    {
+      "name": "jni-macros",
+      "version": "0.22.4",
+      "checksum": "a00109accc170f0bdb141fed3e393c565b6f5e072365c3bd58f5b062591560a3",
+      "repository": "jni-rs/jni-rs",
+      "commit": "33045a124105c939d1e2cbdcb5a39e5d868ffa03",
+      "packagePath": "crates/jni-macros",
+      "mode": "cargo-vcs",
+      "files": [
+        {
+          "path": "LICENSE-MIT",
+          "blob": "74323882c4eeb6ce9f75f1f3269d212038f394d2",
+          "kind": "upstream"
+        },
+        {
+          "path": "LICENSE-APACHE",
+          "blob": "16fe87b06e802f094b3fbb0894b137bca2b16ef1",
+          "kind": "upstream"
+        }
+      ]
+    },
+    {
+      "name": "jni-sys-macros",
+      "version": "0.4.1",
+      "checksum": "38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264",
+      "repository": "jni-rs/jni-sys",
+      "commit": "64d77b7a5f119d7b55b4e2c169a4668067ff59e6",
+      "packagePath": "jni-sys-macros",
+      "mode": "cargo-vcs",
+      "files": [
+        {
+          "path": "LICENSE-APACHE",
+          "blob": "8f71f43fee3f78649d238238cbde51e6d7055c82",
+          "kind": "upstream"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "blob": "2008402b8a1299cf118ea38e02116bfcc72e53c3",
+          "kind": "upstream"
+        }
+      ]
+    },
+    {
+      "name": "r-efi",
+      "version": "5.3.0",
+      "checksum": "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f",
+      "repository": "r-efi/r-efi",
+      "commit": "97b55bed1c2c91dcbf787674849f05337ff80b33",
+      "packagePath": "",
+      "mode": "cargo-vcs",
+      "files": [
+        {
+          "path": "AUTHORS",
+          "blob": "7397b2bd6a8580d51fe7b23783f8f1a05fa70291",
+          "kind": "package"
+        }
+      ]
+    },
+    {
+      "name": "r-efi",
+      "version": "7.2.0",
+      "checksum": "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4",
+      "repository": "r-efi/r-efi",
+      "commit": "c0371abfefa6e779867c378f62f750747e320ca9",
+      "packagePath": "",
+      "mode": "cargo-vcs",
+      "files": [
+        {
+          "path": "AUTHORS",
+          "blob": "d4a0956a0facf1a4ea7f8df94b0910c0a983fc68",
+          "kind": "package"
+        }
+      ]
+    },
+    {
+      "name": "rustls-platform-verifier-android",
+      "version": "0.2.0",
+      "checksum": "eec689c0bc40ff2458a5977b6619cb718087084a18e02a131c599b62d05e1a5f",
+      "repository": "rustls/rustls-platform-verifier",
+      "commit": "252e25161a91af476cbea620e29d277592d27ec7",
+      "packagePath": "android-release-support",
+      "mode": "cargo-vcs",
+      "files": [
+        {
+          "path": "LICENSE-APACHE",
+          "blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+          "kind": "upstream"
+        },
+        {
+          "path": "LICENSE-MIT",
+          "blob": "9964122648c6348a3c8e61d6d46a87d5942d036c",
+          "kind": "upstream"
+        }
+      ]
+    },
+    {
+      "name": "valuable",
+      "version": "0.1.1",
+      "checksum": "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65",
+      "repository": "tokio-rs/valuable",
+      "commit": "9efc29b6e58cef28f6566a47aa7e142a55fead77",
+      "packagePath": "valuable",
+      "mode": "cargo-vcs",
+      "files": [
+        {
+          "path": "LICENSE",
+          "blob": "4ca822a5cb54142a14070f5be388e60497781615",
+          "kind": "upstream"
+        }
+      ]
+    },
+    {
+      "name": "winapi-i686-pc-windows-gnu",
+      "version": "0.4.0",
+      "checksum": "ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6",
+      "repository": "retep998/winapi-rs",
+      "commit": "4ac6c90e4ab92850c78b6103137290fe4ab9d273",
+      "packagePath": "i686",
+      "mode": "legacy-source-match",
+      "files": [
+        {
+          "path": "i686/LICENSE-APACHE",
+          "blob": "8dada3edaf50dbc082c9a125058f25def75e625a",
+          "kind": "upstream"
+        },
+        {
+          "path": "i686/LICENSE-MIT",
+          "blob": "6f1b4c850cd2bd0d165f122c0274afc95e10a851",
+          "kind": "upstream"
+        }
+      ],
+      "sourceMatches": [
+        {
+          "path": "build.rs",
+          "blob": "7130b307eaf3878398e95fdf882008775a7492f8"
+        },
+        {
+          "path": "src/lib.rs",
+          "blob": "3b7f827d8f03ed1b991c9f149288bd73569a3177"
+        }
+      ]
+    },
+    {
+      "name": "winapi-x86_64-pc-windows-gnu",
+      "version": "0.4.0",
+      "checksum": "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f",
+      "repository": "retep998/winapi-rs",
+      "commit": "4ac6c90e4ab92850c78b6103137290fe4ab9d273",
+      "packagePath": "x86_64",
+      "mode": "legacy-source-match",
+      "files": [
+        {
+          "path": "x86_64/LICENSE-APACHE",
+          "blob": "8dada3edaf50dbc082c9a125058f25def75e625a",
+          "kind": "upstream"
+        },
+        {
+          "path": "x86_64/LICENSE-MIT",
+          "blob": "6f1b4c850cd2bd0d165f122c0274afc95e10a851",
+          "kind": "upstream"
+        }
+      ],
+      "sourceMatches": [
+        {
+          "path": "build.rs",
+          "blob": "a655b7c9e0797586874273c7c96c64e90f0c331a"
+        },
+        {
+          "path": "src/lib.rs",
+          "blob": "3b7f827d8f03ed1b991c9f149288bd73569a3177"
+        }
+      ]
+    }
+  ]
+}

@@ -19,7 +19,11 @@
     "VC-016",
     "VC-017",
     "VC-018",
-    "VC-019"
+    "VC-019",
+    "VC-020",
+    "VC-021",
+    "VC-022",
+    "VC-023"
   ],
   "entries": [
     {
@@ -2382,6 +2386,257 @@
       "rollback": "Keep the Node reference; reviewed revert only, no unapproved live data or deployment."
     },
     {
+      "id": "integrated-143-technical-license",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "574aa6b9614b53fd48ecf74a125c804efef4c697",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49700429796",
+          "outcome": "passed",
+          "scope": "Locked Rust, actual authenticated process, XLSX, exact synthetic package and extracted replays"
+        },
+        {
+          "id": "49700429817",
+          "outcome": "passed",
+          "scope": "Four-width public shell and shared footer hierarchy"
+        },
+        {
+          "id": "49700429864",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot"
+        },
+        {
+          "id": "49700429793",
+          "outcome": "passed",
+          "scope": "Rust supply-chain review"
+        },
+        {
+          "id": "49700429801",
+          "outcome": "failed",
+          "scope": "Optimized executable process passed; provisional notice collection missing 11 package entries"
+        }
+      ],
+      "scope": "Exact synthetic engineering results, optimized process and artifact checks",
+      "limitations": "No complete notice coverage, independent license/security/institutional/host approval or release; service measurement boundaries differ.",
+      "next": "Bounded nested and declared notice discovery; unresolved entries require manual provenance; fresh exact-head checks and independent review.",
+      "rollback": "Keep existing main; retain historical branch and exact evidence."
+    },
+    {
+      "id": "integrated-143-nested-notice-result",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "9265b98aaf1cdb8ef39c97cac65bbf95d7c80b1a",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49701953506",
+          "outcome": "passed",
+          "scope": "Locked Rust, actual authenticated process, XLSX and extracted debug profiles"
+        },
+        {
+          "id": "49701953499",
+          "outcome": "passed",
+          "scope": "Public shell and login browser matrix"
+        },
+        {
+          "id": "49701953549",
+          "outcome": "passed",
+          "scope": "Rust supply-chain audit"
+        },
+        {
+          "id": "49701953481",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot"
+        },
+        {
+          "id": "49701953520",
+          "outcome": "failed",
+          "scope": "Optimized executable passed, three collector tests passed, nine provisional notice candidates missing"
+        }
+      ],
+      "scope": "Exact synthetic integration and notice discovery",
+      "limitations": "Nine missing notice candidates; no independent legal/security/institutional/host approvals or release",
+      "next": "Pinned upstream text and package provenance, parallel notice lane, exact checks, independent review",
+      "rollback": "Retain main and previous evidence; no live data or deployment change."
+    },
+    {
+      "id": "integrated-143-legacy-notice-mismatch",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "5f968c34eaba60fecb7bcb2d9a84ca1f70d3cf12",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49704404862",
+          "outcome": "failed",
+          "scope": "Parallel notice job: five regression tests passed, legacy source mismatch; optimized job in progress when inspected"
+        },
+        {
+          "id": "49704404923",
+          "outcome": "passed",
+          "scope": "Public shell visual matrix"
+        },
+        {
+          "id": "49704404935",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot"
+        },
+        {
+          "id": "49704404878",
+          "outcome": "passed",
+          "scope": "Decision/evidence consistency"
+        }
+      ],
+      "scope": "Pinned legacy package notice provenance",
+      "limitations": "Exact package match not yet verified for both Windows entries; candidate-only license coverage; independent approvals absent.",
+      "next": "Pin earlier upstream source identity, preserve exact comparisons, rerun notice and full matrix.",
+      "rollback": "Keep previous main and historical evidence, no runtime changes."
+    },
+    {
+      "id": "integrated-143-green-technical-rehearsal",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "6d7417bd0a793e79c6af1b80a29b55d9a0145461",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49705024023",
+          "outcome": "passed",
+          "scope": "Actual optimized process and complete provisional candidate coverage"
+        },
+        {
+          "id": "49705023775",
+          "outcome": "passed",
+          "scope": "Debug package and extracted UI replays"
+        },
+        {
+          "id": "49705023587",
+          "outcome": "passed",
+          "scope": "Rust supply-chain audit"
+        },
+        {
+          "id": "49705024117",
+          "outcome": "passed",
+          "scope": "Public shell visual matrix"
+        },
+        {
+          "id": "49705024256",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot"
+        },
+        {
+          "id": "49706675866",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Nine technical workflow categories passed and additional local HTTP replay",
+      "limitations": "No independent engineering/legal/security/institutional/host approvals or reviewed reproducible release artifact. Local browser blocked by sandbox.",
+      "next": "Non-promotable private optimized assembly rehearsal, same-input reproduction, cross-profile rejection, then separate reviewed archive and independent gates.",
+      "rollback": "Keep main and exact predecessor evidence; no live data or activation."
+    },
+    {
+      "id": "integrated-143-private-archive-reproduction",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "061f03a78257e6e170732e644284e66426327d24",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49707510452",
+          "outcome": "passed",
+          "scope": "Actual optimized process, 368 notice candidates, two same-input private archives and negative verification/staging"
+        },
+        {
+          "id": "49707510465",
+          "outcome": "passed",
+          "scope": "Debug package and extracted UI replays"
+        },
+        {
+          "id": "49707510459",
+          "outcome": "passed",
+          "scope": "Rust supply-chain audit"
+        },
+        {
+          "id": "49707537347",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Nine technical categories and deterministic non-promotable archive assembly",
+      "limitations": "No separately rebuilt binary or reviewed release artifact yet; no independent approval or production capacity claim.",
+      "next": "Two separate hosted-runner builds with strict exact-commit digest comparison, then independent reviewed archive and remaining gates.",
+      "rollback": "Keep main and exact predecessor evidence; no live data or activation."
+    },
+    {
+      "id": "integrated-143-rebuild-digest-mismatch",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "11bb3ab605bc98ab5fcaabdd1e8daf8003b4eed1",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "49708919454",
+          "outcome": "failed",
+          "scope": "Two actual optimized workloads and archive rehearsals passed; full binary and draft archive hashes differ; strict comparison failed"
+        },
+        {
+          "id": "49708919480",
+          "outcome": "passed",
+          "scope": "Debug package and extracted UI replays"
+        },
+        {
+          "id": "49708919442",
+          "outcome": "passed",
+          "scope": "Rust supply-chain audit"
+        },
+        {
+          "id": "49708954663",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Independent runner byte reproducibility",
+      "limitations": "Exact cause of all byte differences not yet proven; upstream macro demonstrably injects nondeterministic identity. No legal or independent review.",
+      "next": "Deterministic scoped runtime registration and ELF section evidence, repeat all exact tests.",
+      "rollback": "Keep prior main, unchanged migrations and exact evidence; no activation."
+    },
+    {
+      "id": "integrated-143-rebuild-reproducible",
+      "decision": "VC-018",
+      "pr": 143,
+      "head": "ac48c4142b4f5c44d0c1cd526a5f80cfde9ffa9b",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49711781069",
+          "outcome": "passed",
+          "scope": "Two independently rebuilt optimized synthetic profiles and strict complete binary/archive/ELF/lock/typed digest equality"
+        },
+        {
+          "id": "49711781037",
+          "outcome": "passed",
+          "scope": "Actual process, debug package and extracted browser replays"
+        },
+        {
+          "id": "49711781142",
+          "outcome": "passed",
+          "scope": "Rust supply-chain audit"
+        },
+        {
+          "id": "49713778799",
+          "outcome": "passed",
+          "scope": "Issue linkage"
+        }
+      ],
+      "scope": "Nine technical workflow categories passed",
+      "limitations": "No independent review or reviewed release artifact. Operator must enforce external journal rollback protection.",
+      "next": "Enforce trusted checkpoint on private intake, verification and promotion, rerun exact CI.",
+      "rollback": "Keep previous main and prior synthetic evidence. No live decisions or activation."
+    },
+    {
       "id": "manual-v1-roadmap-first-ci",
       "decision": "VC-019",
       "pr": 156,
@@ -2403,6 +2658,158 @@
       "limitations": "No application, real-data or deployment acceptance.",
       "next": "Register decisions consistently, link actual governance issue, rerun exact-head checks.",
       "rollback": "Revert documentation only; no runtime changes."
+    },
+    {
+      "id": "vc019-offline-upgrade-162",
+      "decision": "VC-019",
+      "pr": 162,
+      "head": "5836d1c418507f09ec8bbec113e952885d9caeb5",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49958095304",
+          "outcome": "passed",
+          "scope": "Ten unit cases plus strict source/restored row comparison and eight encrypted recovery CLI cases"
+        },
+        {
+          "id": "49958095350",
+          "outcome": "passed",
+          "scope": "Synthetic pilot"
+        },
+        {
+          "id": "49958095344",
+          "outcome": "passed",
+          "scope": "Decision consistency"
+        }
+      ],
+      "scope": "Isolated synthetic offline reconciliation, exact prior head",
+      "limitations": "Not a version migration matrix, schema/trigger proof, production backup, or integrated candidate approval.",
+      "next": "Requalify consolidated candidate and perform private operator acceptance.",
+      "rollback": "Keep original and verified encrypted backups; no live changes."
+    },
+    {
+      "id": "report-workbook-predecessor-node-green",
+      "decision": "VC-019",
+      "pr": 157,
+      "head": "6e6a62b194db7cbbfa593bf61c616a8bacd48b5b",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49961498459",
+          "outcome": "passed",
+          "scope": "Node synthetic pilot including generated artifact parity"
+        }
+      ],
+      "scope": "Node functional and generated artifact checks only.",
+      "limitations": "Native, renderer and exact integrated qualification and visual Office acceptance still pending at recording.",
+      "next": "Qualify integrated candidate and inspect actual reports.",
+      "rollback": "Keep predecessor branches unchanged."
+    },
+    {
+      "id": "live-profile-identity-corrected",
+      "decision": "VC-019",
+      "pr": 155,
+      "head": "0850829ea746c916d13807824e4d1855f16741bc",
+      "status": "passed",
+      "runs": [
+        {
+          "id": "49957108500",
+          "outcome": "passed",
+          "scope": "Exact-head synthetic PR workflow"
+        },
+        {
+          "id": "49957108589",
+          "outcome": "passed",
+          "scope": "Exact-head synthetic PR workflow"
+        },
+        {
+          "id": "49957108379",
+          "outcome": "passed",
+          "scope": "Exact-head synthetic PR workflow"
+        },
+        {
+          "id": "49957108468",
+          "outcome": "passed",
+          "scope": "Exact-head synthetic PR workflow"
+        },
+        {
+          "id": "49957108490",
+          "outcome": "passed",
+          "scope": "Exact-head synthetic PR workflow"
+        },
+        {
+          "id": "49957108381",
+          "outcome": "passed",
+          "scope": "Exact-head synthetic PR workflow"
+        },
+        {
+          "id": "49957108506",
+          "outcome": "passed",
+          "scope": "Exact-head synthetic PR workflow"
+        },
+        {
+          "id": "49957108437",
+          "outcome": "passed",
+          "scope": "Exact-head synthetic PR workflow"
+        }
+      ],
+      "scope": "Eight successful PR workflows on the corrected live-profile identity foundation.",
+      "limitations": "Synthetic only; no live listener/store or production authorization.",
+      "next": "Qualify combined source and finish live runtime.",
+      "rollback": "Preserve original candidate and no host changes."
+    },
+    {
+      "id": "vc021-registration-foundation-184",
+      "decision": "VC-021",
+      "pr": 184,
+      "head": "374096b0333bfce3cd24e87732d54895c3517b44",
+      "status": "failed",
+      "runs": [
+        {
+          "id": "50154005929",
+          "outcome": "failed",
+          "scope": "Decision/evidence consistency: new VC-021 missing from decisions index"
+        },
+        {
+          "id": "50154005861",
+          "outcome": "passed",
+          "scope": "Synthetic pilot including registration delta fixture"
+        },
+        {
+          "id": "50154005988",
+          "outcome": "passed",
+          "scope": "Native storage and browser qualification"
+        },
+        {
+          "id": "50154005877",
+          "outcome": "passed",
+          "scope": "Combined synthetic runtime"
+        },
+        {
+          "id": "50154005990",
+          "outcome": "passed",
+          "scope": "Optimized binary"
+        },
+        {
+          "id": "50154005890",
+          "outcome": "passed",
+          "scope": "Public shell"
+        },
+        {
+          "id": "50154005938",
+          "outcome": "passed",
+          "scope": "Migration inventory"
+        },
+        {
+          "id": "50154006174",
+          "outcome": "passed",
+          "scope": "Shared education header"
+        }
+      ],
+      "scope": "Exact #184 source qualification, seven successful workflows and one documentation failure.",
+      "limitations": "Pure delta foundation and report metadata only; no durable rounds, finalization, rollback, private acceptance or live authorization.",
+      "next": "Repair decision index on successor; rerun exact head and complete mandatory registration lifecycle.",
+      "rollback": "Keep #167 and #184 ancestry and exact historic results; no live changes."
     }
   ]
 }
