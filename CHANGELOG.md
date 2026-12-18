@@ -1571,3 +1571,7 @@ Strip Playwright browser installers, test entrypoints, type declarations, bundle
 ## Unreleased — scoped print pagination (#206)
 
 Both PDF audiences now show page and total counts in the existing A4 margin. Dense synthetic acceptance reads every page footer with Poppler. Local Chromium 160 verification covered 19 education and 6 student pages. Physical printing and institutional review remain pending.
+
+### Teaching portfolio diagnostics (#216)
+
+Recompute eligibility, fixed-time and hard quota conflicts on authorized portfolio and commitment reads. Show Persian reasons with affected labels and discard stale instructor forms on selection changes. No migration or student report change.

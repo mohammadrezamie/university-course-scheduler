@@ -1392,3 +1392,7 @@ Reconcile stacked `ca7d241` against actual main `9593ccc42718afb094e7f91d8faec31
 
 ## Exact stacked performance predecessor passed — #137
 The exact `ca7d24191a5b6f87170afd1cd2ee5bfaaea4cd44` passed [CI 49686244125](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49686244125) and docs 49686244262: 55 locked Rust tests, actual scoped HTTPS/browser, pre-extraction allowlist of 46 files and both extracted typed/native replays. Chromium 160, 390 CSS pixels, two synthetic sessions: 20 filter samples per mode, p95 33.4 ms (two-frame timing), zero API requests; list grid had zero mounted columns, combined seven. Extracted typed report preview p95 100.74 ms, native 83.47 ms (five samples each, exactly one scoped snapshot per action); no equivalence claim or production Web Vitals. GitHub artifacts 16949896051 SHA-256 e7a3ecc25518642756d6c5dd6fc291e4a9b7ca5c01a29910e11e38eaadae73ab and visuals 16950055306 SHA-256 38eccde1b71c5d8c25e9aa9073e824856bc386c8b2160541513ba50c93c4fb2c, metadata only in this turn. Fast-forward the existing #137 to reconciled main and fresh advisory successor, then retarget main. Exact successor CI/advisories/independent security and license acceptance remain required. No new issue closure.
+
+## Teaching portfolio diagnostic review (#216)
+
+Current instructor editors now recalculate commitment and quota warnings on read. Native transaction and browser regressions added. Exact CI and academic acceptance are separate gates. The wider #168 qualification remains open.

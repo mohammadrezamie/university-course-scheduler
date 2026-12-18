@@ -589,8 +589,13 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#choice-form [name=confirm]").check();
   await a.locator("#choice-save").click();await wait(a,"سبد تدریس ثبت شد");
   await a.locator("#choice-current").filter({hasText:"Synthetic laboratory quota"}).waitFor();
+  const conflict=a.locator("#choice-status [role=alert] li").filter({hasText:"درس‌های مجاز برای این شرط کافی نیستند"});
+  await conflict.waitFor();assert.match(await conflict.textContent(),/Synthetic laboratory quota/);
+  await a.locator("#choice-form [name=instructor]").selectOption("");
+  assert.equal(await conflict.count(),0);
   await a.locator("#choice-form [name=instructor]").selectOption(ti);
   await a.locator("#choice-read").click();await wait(a,"سبد استاد خوانده شد");
+  await conflict.waitFor();
   assert.equal(await a.locator("#choice-form [name=minCourses]").inputValue(),"2");
   assert.equal(await qr.locator('[data-choice=category]').inputValue(),"laboratory");
   await qr.getByRole("button",{name:"حذف شرط"}).click();
@@ -598,6 +603,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await a.locator("#choice-form [name=confirm]").check();
   await a.locator("#choice-save").click();await wait(a,"سبد تدریس ثبت شد");
   assert.equal(await a.locator("#choice-current").textContent(),"");
+  assert.equal(await conflict.count(),0);
   afterCommitment=await call("file/read",{space:space.id,term:term.id,id:aa.id},mgr);
   // Cross-file resource repair: give an eligible second-file instructor the exact
   // same existing shared session. Other sessions and time/component stay intact.

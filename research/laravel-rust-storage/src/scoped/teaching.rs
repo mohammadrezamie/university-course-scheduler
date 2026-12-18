@@ -601,6 +601,16 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
  post!(&manager,"/scoped/v1/teaching/commitments/save",commitment).assert_status(409);
  let final_rev=final_rev+1;
  let audit_before=db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?;
+ // The two authorized editors must derive the same live diagnostics after rule drift.
+ let read_promises=json!({"space":a,"term":t,"context":cid,"expectedRevision":final_rev,"expectedTermRevision":1,"instructorFile":f1,"instructor":teachers[0]});
+ db.query("UPDATE scoped_teacher_rules SET availability=?,max_occupied_minutes=? WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind("[[0,600,720]]").bind(60_i64).bind(&a).bind(&t).bind(cid).bind(f1).bind(&teachers[0]).update().await?;
+ for path in ["/scoped/v1/teaching/choices/read","/scoped/v1/teaching/commitments/read"]{
+  post!(&other_token,path,read_promises.clone()).assert_status(404);
+  let response=post!(&manager,path,read_promises.clone());response.assert_ok();
+  assert_eq!(response.json()["warnings"],json!(["commitment-outside-availability","fixed-commitments-exceed-time-cap"]));
+ }
+ db.query("UPDATE scoped_teacher_rules SET availability=?,max_occupied_minutes=? WHERE space=? AND term=? AND context=? AND instructor_file=? AND instructor=?").bind("[[0,480,540],[0,540,720]]").bind(150_i64).bind(&a).bind(&t).bind(cid).bind(f1).bind(&teachers[0]).update().await?;
+ post!(&manager,"/scoped/v1/teaching/commitments/read",read_promises).assert_ok().assert_json(json!({"warnings":[]}));
  let repair=json!({"id":sid,"expectedSessionRevision":1,"session":session(final_rev,cid,&one,f1,&teachers[0],room1,630,720,vec![fr(f1,11),fr(f2,10)])});
  post!(&manager,"/scoped/v1/teaching/session/edit-preview",repair.clone()).assert_ok().assert_json(json!({"commitmentImpact":{"worsens":true,"improves":false,"before":[{"assignedGroups":1,"matchedFixedGroups":1}],"after":[{"assignedGroups":1,"matchedFixedGroups":0}]}}));
  post!(&other_token,"/scoped/v1/teaching/session/edit-preview",repair).assert_status(404);
