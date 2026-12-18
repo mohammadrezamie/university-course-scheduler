@@ -98,6 +98,7 @@ pub(super) async fn schema(conn:&db::Connection)->laravel::Result<()> {
 // domain, exact schema and authorization before entering this transaction.
 pub(crate) async fn check_domain_invariants(tx:&mut db::Transaction<'_>)->laravel::Result<()> {
   crate::scoped::validate_persisted_choices(tx).await?;
+  crate::scoped::validate_persisted_policies(tx).await?;
   crate::scoped::validate_registration_history(tx).await?;
   laravel::abort_unless(tx.query("SELECT 1 FROM scoped_course_demand WHERE demand_mode NOT IN (\'groups\',\'students\') OR (demand_mode=\'groups\' AND requested_students IS NOT NULL) OR (demand_mode=\'students\' AND requested IS NOT NULL) OR requested_students NOT BETWEEN 0 AND 1000000 LIMIT 1").select_one().await?.is_none(),409)?;
   laravel::abort_unless(tx.query("SELECT count(*) FROM auth_accounts a JOIN members m ON m.id=a.id WHERE a.role='root' AND m.active=1").scalar::<i64>().await?==Some(1),409)?;

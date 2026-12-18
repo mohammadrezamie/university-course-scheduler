@@ -93,8 +93,27 @@
 <button>ثبت بازبینی گروه</button>
 <button type="button" id="cancel-offering">لغو گروه بدون جلسهٔ فعال</button>
 </form></details>
-<details><summary>اصلاح سیاست و بررسی تعارض‌های آموزشی</summary>
+<details id="policy-editor"><summary>اصلاح سیاست و بررسی تعارض‌های آموزشی</summary>
 <button type="button" id="policy-check">بررسی دوبارهٔ جلسات</button><p id="policy-review-result" role="status"></p>
+<h3>تقویم آموزشی و تولید نوبت‌های استاندارد</h3>
+<p>مقادیر از پیش تعیین نشده‌اند. روزهای فعال، ساعت‌ها و قواعد را در همین فضای آموزشی وارد کنید. پیش‌نمایش چیزی ذخیره نمی‌کند.</p>
+<form id="policy-generator">
+<label>مرجع سیاست<input name="reference" required maxlength="120"></label>
+<label>دقیقه هر واحد نظری<input name="theory" inputmode="numeric" required></label>
+<label>دقیقه هر واحد عملی<input name="practice" inputmode="numeric" required></label>
+<label>حداقل امتیاز مستقیم (اختیاری)<input name="quality" inputmode="numeric"></label>
+<label><input name="known" type="checkbox">سقف واحد استاد باید مشخص باشد</label>
+<label>حداقل فاصله الزامی میان کلاس‌های دارای استاد، اتاق، گروه یا ورودی مشترک (دقیقه، اختیاری)<input name="minimumGap" inputmode="numeric"></label>
+<h4>روزها و بازه‌های فعالیت</h4>
+<div id="generator-days"></div>
+<h4>قواعد مستقل تعداد واحد</h4>
+<div id="generator-rules"></div>
+<button id="generator-add-rule" type="button">افزودن قاعده</button>
+<button type="submit">پیش‌نمایش نوبت‌های معتبر</button>
+<p id="generator-status" role="status"></p>
+<div class="table-wrap" role="region" aria-label="پیش‌نمایش نوبت‌های آموزشی" tabindex="0"><table><thead><tr><th>روز</th><th>نظری / عملی</th><th>شروع و پایان</th><th>تدریس مفید</th><th>وقفه‌ها</th></tr></thead><tbody id="generator-preview-rows"></tbody></table></div>
+<button id="generator-save" type="button" disabled>تأیید و ذخیره سیاست جدید</button>
+</form>
 <form id="policy-revision">
 <label>مرجع سیاست<input name="reference" required></label>
 <label>حداقل امتیاز مستقیم<input name="quality" inputmode="numeric"></label>

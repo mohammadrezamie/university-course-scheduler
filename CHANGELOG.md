@@ -1,5 +1,21 @@
 # Changelog
 
+**Integrated V1 software qualification:** Exact main-target predecessor `5efdbdd` passed all 13 applicable workflows; print reconciliation `13041260` and teaching-policy repair `6c001b6` each passed all seven applicable workflows. Preserve both qualified lines and their complete source history in the new integration candidate. The owner requests completing and publishing V1 software before remaining host-only work; do not treat that direction as a waiver of unfinished V1 functionality or independent release checks. Keep deployment, DNS/TLS and host activation separate. Fresh exact combined CI, #183 finalization/rollback/retention, #185 capacity registry/resource-feasible generation and #193 hierarchy/draft activation/parity remain required. No main merge or release.
+
+**VC-023 qualification repair:** Exact `e479a63` native browser process failed at the hidden `#policy-check` button after the generator journey had opened its disclosure; the later unconditional summary click could close it. Use a unique disclosure ID, open only if closed, and retain the actual click and review assertions. Combined renderer startup failed in the isolated fixture, which omitted `registration-rounds.js`; include the dependency exactly as on green tagged-report candidate `5efdbdd`. These are targeted test/fixture repairs, not a weakening of production checks. Fresh policy CI and reconciliation with print/tagged reports remain required.
+
+## Unreleased — configurable policy CI repair
+
+- Exact predecessor `84de5fe` failed Rust qualification (50172923534), combined runtime (50172923824) and optimized qualification (50172923677): the test helper `gen` is a reserved Rust 2024 keyword, including when parsing a cfg-gated module. Rename it to `parse_generation`; add regressions for coincident internal/public breaks, prohibited occupancy, half-open boundaries and nonintegral credit minutes requiring explicit duration. Source correction only; successor CI and all outstanding #193 acceptance remain pending.
+
+## Unreleased — configurable policy category and separation follow-up
+
+- Add independent catalog category timing rates and exact matching, reject ambiguous category links, protect active generated-policy timing from category edits. Add optional minimum independent gap for shared resources and hard cohorts, canonical reviewed digest confirmation and older-client downgrade refusal. Expand synthetic tests and browser preview journey source; exact CI and remaining hierarchical/lifecycle/parity acceptance pending.
+
+## Unreleased — configurable teaching-time policy compiler (VC-023)
+
+- Audit current scoped policy architecture and reference paths. Add optional explicit weekday calendar and exact signature rule compiler into existing immutable policy; auto/manual/mixed starts, exclusions, protected/optional/prohibited breaks, internal pause union and duration overrides. Add authenticated preview, Persian editor and native regression source; no schema rewrite, operational defaults or historical change. Full category/hierarchy/lifecycle/downstream parity and exact qualification remain mandatory.
+
 ## Unreleased — print reconciliation
 
 - Reconciled #182 print-only date wrapping and partner-mark sizing with the tagged historical report stack. Preserved change notices, legacy bundle parity and dense A4 geometry regression. Exact successor CI and private print acceptance pending; no release.
