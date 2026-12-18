@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — print reconciliation
+
+- Reconciled #182 print-only date wrapping and partner-mark sizing with the tagged historical report stack. Preserved change notices, legacy bundle parity and dense A4 geometry regression. Exact successor CI and private print acceptance pending; no release.
+
 ## Unreleased — historical XLSX qualification repair
 
 - Exact `12ed9a8` passed combined runtime, renderer, Node pilot, public shell and docs, but native process and both optimized runs failed the historical student XLSX branding assertion (50168127851, 50168127844): independent verifier expected logos immediately after filtered active rows (6), while the tagged comparison correctly placed them after the separate printable change appendix (8). Verify actual final worksheet row, consecutive row inventory, merged appendix/footer outside the filter, dedicated footer height and print area; still require all six named marks and exact archive/XML parity. No renderer change, weakened branding requirement or release claim. Fresh CI pending.

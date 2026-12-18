@@ -4,7 +4,7 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path");
 const {execFileSync}=require("node:child_process"),crypto=require("node:crypto");
-const {scopedPdf}=require("../src/scoped-student-png.cjs");
+const {scopedPdf,educationPrintHtml,studentPrintHtml}=require("../src/scoped-student-png.cjs");
 const {educationModel,studentModel}=require("../src/scoped-export-bridge");
 const playwright=require(path.resolve(__dirname,"../deploy/renderer-lock/node_modules/playwright"));
 const marker=i=>"CSE"+String(i).padStart(3,"0");
@@ -51,6 +51,39 @@ function inspect(file,audience){
  console.log(audience+" "+fontEvidence);
  return {pages:count,markerBoxes:seen.size,fontEvidence,sha256:crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex")};
 }
+// Check print-media layout at the actual A4 landscape content width, not
+// only at a convenient desktop viewport. PDF text/geometry checks below
+// remain independent and still exercise the complete generated document.
+async function inspectPrintLayout(browser,education,student){
+ const page=await browser.newPage({viewport:{width:1062,height:740}});
+ try{
+  await page.route("**/*",route=>route.abort());
+  await page.emulateMedia({media:"print"});
+  for(const [audience,html] of [["education",educationPrintHtml(education)],["student",studentPrintHtml(studentModel(student))]]){
+   // A4 minus 16 mm education margins or 20 mm student margins.
+   await page.setViewportSize({width:audience==="education"?1062:1046,height:740});
+   await page.setContent(html,{waitUntil:"load"});
+   const metrics=await page.evaluate(async()=>{
+    await document.fonts.ready;await Promise.all([...document.images].map(img=>img.decode()));
+    const dates=[...document.querySelectorAll("td")].filter(cell=>cell.textContent==="1405/01/01");
+    const singleLine=dates.every(cell=>{
+     if(getComputedStyle(cell).whiteSpace!=="nowrap")return false;
+     const range=document.createRange();range.selectNodeContents(cell);
+     const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0),box=cell.getBoundingClientRect();
+     return rects.length>0&&rects.every(r=>Math.abs(r.top-rects[0].top)<1&&r.left>=box.left-1&&r.right<=box.right+1);
+    });
+    const partners=[...document.querySelectorAll("footer .partner,.education-marks .partner")].map(img=>{
+     const box=img.getBoundingClientRect();return {width:box.width,height:box.height,opacity:getComputedStyle(img).opacity,fit:getComputedStyle(img).objectFit,valid:img.naturalWidth>0&&img.naturalHeight>0};
+    });
+    return {dates:dates.length,singleLine,partners,overflow:document.documentElement.scrollWidth>innerWidth+1};
+   });
+   assert.equal(metrics.overflow,false,audience+" print layout overflow");
+   if(audience==="education"){assert.equal(metrics.dates,54);assert.ok(metrics.singleLine,"ordinary exam date wraps or clips at A4 width");}
+   assert.equal(metrics.partners.length,6);
+   for(const mark of metrics.partners){assert.ok(mark.valid&&mark.fit==="contain"&&mark.opacity==="1");assert.ok(mark.width>=(audience==="education"?64:76)&&mark.height>=(audience==="education"?48:56),"print mark too small");}
+  }
+ }finally{await page.close();}
+}
 async function main(){
  assert.equal(process.versions.node,"26.15.0");
  const dir=process.argv[2];assert.ok(dir,"output directory required");
@@ -64,6 +97,7 @@ async function main(){
  const browser=await playwright.chromium.launch({headless:true,chromiumSandbox:true});
  try{
   const result={syntheticOnly:true,publicationAllowed:false,chromium:browser.version(),failures:[]};
+  await inspectPrintLayout(browser,education,student);
   // Preserve evidence for both audiences even if the first fails. No partial
   // success is accepted as a green qualification.
   for(const [audience,snapshot] of [["education",education],["student",student]]){

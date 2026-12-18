@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+- [ ] #182: Reconciled the seven-workflow-green print legibility patch with `5efdbdd` tagged reports; qualify exact successor dense A4 geometry, all five historical formats, runtime and browser checks, then obtain private print acceptance. #183 finalization/rollback, #185 capacity registry, #193 policy and other release gates remain open.
+
 **#183 next qualification:** rerun actual native/optimized browser export with the appendix-aware independent XLSX verifier. Keep logos after the complete printable report, preserve filtered active rows and separate removal notices; no closure until remaining acceptance passes.
 
 **#183 tagged artifacts successor:** source for five-format baseline-labelled historical reports, active labels, separate removal/other change appendix, and actual HTTPS regression. Corrected isolated renderer fixture's missing delta dependency; predecessor receiver contract passed. Verify exact CI, dense image/worksheet limits, actual student/education visual and Office acceptance, missing-baseline/new-file lifecycle, complete provenance, official finalization/active-round enforcement/rollback, retained history and all existing V1 gates. Keep prior scope; #190/#191 only owner-deferred enhancements.
