@@ -67,14 +67,18 @@
  }
  // Reconcile exactly the revisions touched by each physical group clone and session.
  function planDeltas(pins,targets,assignments){
-  const delta=new Map(pins.map(p=>[p.file,0])),byTarget=new Map(),groups=new Set(),parts=new Set();
+  const delta=new Map(pins.map(p=>[p.file,0])),byTarget=new Map(),groups=new Set(),parts=new Set(),fitted=new Map();
   received(Array.isArray(assignments)&&assignments.length>0&&assignments.length<=32);
   const add=ids=>{for(const id of new Set(ids)){received(delta.has(id));delta.set(id,delta.get(id)+1);}};
   for(const a of assignments){const t=targets.find(t=>t.offering===a.template),x=a.assignment;
    received(t&&x&&Number.isSafeInteger(x.target)&&x.target>=0&&Number.isSafeInteger(x.part)&&x.part>=0&&typeof a.newGroup==="boolean"&&a.newGroup===(t.newGroups>0)&&typeof x.instructorFile==="string"&&x.slot&&Number.isSafeInteger(x.slot.day)&&Number.isSafeInteger(x.slot.startMinute)&&Number.isSafeInteger(x.slot.endMinute));
    if(t.fitRooms){
     const size=x.sizing;
-    received(t.autoDemand&&t.newGroups>0&&targets.length===1&&x.part===0&&Number.isSafeInteger(size?.seats)&&Number.isSafeInteger(size.roomCapacity)&&size.seats>0&&size.seats<=size.roomCapacity&&size.roomCapacity<=55);
+    received(t.autoDemand&&t.newGroups>0&&targets.length===1&&Number.isSafeInteger(size?.seats)&&Number.isSafeInteger(size.roomCapacity)&&size.seats>0&&size.seats<=size.roomCapacity&&size.roomCapacity<=55);
+    received(Array.isArray(t.componentIds)&&t.componentIds.length>0&&x.part<t.componentIds.length&&t.componentIds[x.part]===a.sourceComponent);
+    const group=fitted.get(x.target)||{seats:size.seats,seen:0,expected:t.componentIds.length};
+    received(group.seats===size.seats);
+    group.seen++;fitted.set(x.target,group);
    }else received(x.sizing===undefined);
    const previous=byTarget.get(x.target);received(!previous||previous===a.template);byTarget.set(x.target,a.template);
    const part=x.target+":"+x.part;received(!parts.has(part));parts.add(part);
@@ -82,6 +86,7 @@
    add([...t.files,x.instructorFile]);
   }
   for(const t of targets){const count=[...byTarget.values()].filter(id=>id===t.offering).length;received(count<=Math.max(1,t.newGroups));}
+  for(const g of fitted.values())received(g.seen===g.expected);
   return {delta,groups:[...groups]};
  }
  function parseRuleWindows(value){
@@ -370,7 +375,8 @@
     const v=pinned(await api("offering/read",{...base(),id:t.offering}),at),o=v.offering;
     received(o?.id===t.offering&&o.state==="draft"&&o.publicationAllowed===false&&Array.isArray(o.participants)&&o.participants.length>0&&Array.isArray(o.components));
     const ids=[...new Set(o.participants.map(x=>x.file))];need(ids.includes(picked?.sourceFile??file.id)&&ids.every(id=>pins.some(p=>p.file===id)),"Every participant must be active in the context");
-    need(o.components.length>0,"Configure delivery components first");targets.push({...t,files:ids});
+    need(o.components.length>0,"Configure delivery components first");if(t.fitRooms)need(o.participants.length===1&&o.components.length<=32,"Select one course with at most 32 components");
+    targets.push({...t,files:ids,componentIds:o.components.map(x=>x.id)});
    }
    const slots=policySlots(indices);
    const plan={...at,files:pins,targets:requested.map(({offering,newGroups,autoDemand,fitRooms})=>({offering,newGroups,...(autoDemand?{autoDemand:true}:{}),...(fitRooms?{fitRooms:true}:{})})),slots};
@@ -380,7 +386,7 @@
      const seats=candidate.assignments.reduce((sum,{assignment:x})=>{
       const room=details.context.rooms.find(r=>r.id===x.room);
       received(room&&Object.hasOwn(ROOM_CEILINGS,room.class)&&room.capacity===x.sizing.roomCapacity&&room.capacity<=ROOM_CEILINGS[room.class]);
-      return sum+x.sizing.seats;
+      return sum+(x.part===0?x.sizing.seats:0);
      },0);
      received(candidate.studentCoverage===seats&&Number.isSafeInteger(candidate.unservedStudents)&&candidate.unservedStudents>=0&&value.targets[0].headcountBudgets[0].remainingStudents===seats+candidate.unservedStudents);
     }

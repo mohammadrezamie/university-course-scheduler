@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**Multi-component room fitting (#229).** Verify multi-component fitting with #185. Shared resizing across courses and files still requires explicit allocation rules.
+
 **Published evaluation baseline.** [v0.12.0-alpha.2](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.2) at 6e6f67877d4c4be91f36ebdb257a3e6366f656e9 passed 19 exact-revision runs. Includes registration finalization, explicit reopening, structured calendar editing, PDF pagination and a filtered renderer. The [optimized review builds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841) have limited retention. Only synthetic testing is authorized. Independent release and host gates remain open. Subsequent changes need fresh qualification.
 
 - [ ] #213 qualify the pinned time correction API under #183. Verify the browser journey and follow with broader rollback.

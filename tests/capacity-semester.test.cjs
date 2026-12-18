@@ -22,11 +22,19 @@ assert.equal(termDisplay({name:"4051",semester}),official.label);
 assert.equal(termDisplay({name:"Legacy",semester}),official.label+" · Legacy");
 console.log("Capacity-only demand estimates, room classes and semester code contracts passed.");
 const {planDeltas}=require("../research/laravel-rust-storage/browser/client");
-const fitTarget={offering:"o",newGroups:12,autoDemand:true,fitRooms:true,files:["f"]};
+const fitTarget={offering:"o",newGroups:12,autoDemand:true,fitRooms:true,files:["f"],componentIds:["c"]};
 const assignment={target:0,part:0,instructorFile:"f",slot:{day:0,startMinute:480,endMinute:540}};
-const check=(sizing,target=fitTarget)=>planDeltas([{file:"f"}],[target],[{template:"o",newGroup:true,assignment:{...assignment,sizing}}]);
+const check=(sizing,target=fitTarget)=>planDeltas([{file:"f"}],[target],[{template:"o",newGroup:true,sourceComponent:"c",assignment:{...assignment,sizing}}]);
 assert.equal(check({seats:24,roomCapacity:26}).delta.get("f"),2);
 for(const sizing of [undefined,null,{seats:0,roomCapacity:26},{seats:27,roomCapacity:26},{seats:24,roomCapacity:56},{seats:24.5,roomCapacity:26}]){
  assert.throws(()=>check(sizing));
 }
 assert.throws(()=>check({seats:24,roomCapacity:26},{...fitTarget,fitRooms:false}));
+
+const multi={...fitTarget,componentIds:["c","d"]};
+const component=(part,seats,roomCapacity)=>({template:"o",newGroup:true,sourceComponent:multi.componentIds[part],assignment:{...assignment,part,sizing:{seats,roomCapacity}}});
+const tally=rows=>planDeltas([{file:"f"}],[multi],rows);
+const first=component(0,26,55),second=component(1,26,26);
+assert.equal(tally([first,second]).delta.get("f"),3);
+assert.deepEqual(tally([first,second]).groups,[0]);
+for(const rows of [[first],[second],[first,first],[first,component(1,25,26)],[first,{...second,sourceComponent:"c"}]])assert.throws(()=>tally(rows));

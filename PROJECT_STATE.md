@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**Multi-component room fitting (#229).** Single-course room fitting now reconciles all components against the smallest selected room. Exact native and authenticated qualification pending. Shared allocation remains under #185.
+
 **Published evaluation baseline.** [v0.12.0-alpha.2](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.2) at 6e6f67877d4c4be91f36ebdb257a3e6366f656e9 passed 19 exact-revision runs. Includes registration finalization, explicit reopening, structured calendar editing, PDF pagination and a filtered renderer. The [optimized review builds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841) have limited retention. Only synthetic testing is authorized. Independent release and host gates remain open. Subsequent changes need fresh qualification.
 
 **VC-022 (#214)** [Room-sized group proposals](docs/CAPACITY_DEMAND_SEMESTERS.md) are implemented for one participant and one component with explicit opt-in. Exact-head native and integration checks remain pending.

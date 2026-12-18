@@ -221,6 +221,20 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   // Return to the Sunday fixture through the ordinary validated editor.
   await moveCard.click();await wait(a,"مقصدهای مجاز بررسی شدند");
   await destination.click();await a.locator("#move-confirm").click();await wait(a,"جلسه ویرایش شد");
+  // Multiple teaching sessions share one group's demand and one clone revision.
+  assert.deepEqual(await a.evaluate(()=>{
+   const pins=[{file:"f"}],targets=[{offering:"o",newGroups:12,autoDemand:true,fitRooms:true,files:["f"],componentIds:["c","d"]}];
+   const rows=["c","d"].map((sourceComponent,part)=>({template:"o",newGroup:true,sourceComponent,assignment:{
+    target:0,part,instructorFile:"f",slot:{day:part,startMinute:480,endMinute:540},sizing:{seats:26,roomCapacity:part?26:41}
+   }}));
+   const check=items=>globalThis.VahedchiScopedClient.planDeltas(pins,targets,items);
+   const full=check(rows);
+   let rejected=0;
+   for(const items of [rows.slice(0,1),[rows[0],rows[0]]]){
+    try{check(items);}catch{rejected++;}
+   }
+   return [full.groups.length,full.delta.get("f"),rejected];
+  }),[1,3,2]);
   await pickOffering();await submit(a,"auto-plan",{newGroups:"1"},"پیشنهاد آماده است");const proposal=await a.locator("#proposals option").nth(1).getAttribute("value");assert.ok(proposal);await a.locator("#proposals").selectOption(proposal);assert.ok(await a.locator("#proposal-detail .proposal-rows li").count()>0);assert.equal(await a.locator("#proposal-technical-box").isVisible(),true);assert.match(await a.locator("#proposal-detail").textContent(),/اهداف بدون تخصیص: ۰/);assert.match(await a.locator("#plan-best-outcomes").textContent(),/همه اهداف/);assert.doesNotMatch(await a.locator("#proposal-detail").textContent(),/اهداف بدون تخصیص: نامشخص/);assert.match(await a.locator("#proposal-detail").textContent(),/کمترین میانگین درس: ۸۰/);assert.match(await a.locator("#proposal-detail").textContent(),/میانگین کل: ۸۰/);assert.match(await a.locator("#proposal-detail").textContent(),/فاصله میان درس‌ها: ۰/);if(typedDir)assert.equal(await a.locator("#proposal-detail").getAttribute("data-renderer"),"react");await a.locator("#apply-plan").click();await wait(a,"پیشنهاد ثبت شد");assert.equal(await a.locator("#proposal-detail .proposal-rows li").count(),0);assert.equal(await a.locator("#proposal-technical").textContent(),"");
   assert.equal(await a.locator("#sessions tr").count(),2);
   // A fulfilled demand cannot authorize a further clone; no-proposal review stays visible.
