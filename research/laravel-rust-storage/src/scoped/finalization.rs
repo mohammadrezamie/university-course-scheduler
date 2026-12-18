@@ -70,6 +70,7 @@ pub(super) async fn validate_persisted(tx:&mut db::Transaction<'_>)->laravel::Re
   laravel::abort_unless(audit.is_some(),409)?;let audit:Value=serde_json::from_str(&audit.expect("audit").try_get::<String>("after_value")?)?;
   laravel::abort_unless(audit==record(tx,&space,&term,seq).await?,409)?;
  }
+ registration::validate_active_rounds(tx).await?;
  laravel::abort_unless(tx.query("SELECT 1 FROM scope_events e WHERE e.operation='finalizeRegistrationEdition' AND NOT EXISTS(SELECT 1 FROM scoped_registration_finalizations f WHERE f.space=e.space AND f.term=e.term AND f.revision=e.revision AND CAST(f.seq AS TEXT)=e.entity) LIMIT 1").select_one().await?.is_none(),409)?;
  Ok(())
 }

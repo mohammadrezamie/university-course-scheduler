@@ -72,6 +72,27 @@ async fn active_round(tx:&mut db::Transaction<'_>,space:&str,term:&str)->laravel
  }
  Ok(json!({"state":"finalized","finalizedSeq":seq,"finalizedRoundIndex":index,"roundId":id,"finalizedRevision":rev}))
 }
+// Validate transition audit on recovery, including open events followed by no capture.
+pub(super) async fn validate_active_rounds(tx:&mut db::Transaction<'_>)->laravel::Result<()>{
+ let opens=tx.query("SELECT space,term,revision,entity,before_value,after_value FROM scope_events WHERE operation='openRegistrationRound' ORDER BY space,term,revision").select().await?;
+ for row in opens{
+  let space:String=row.try_get("space")?;let term:String=row.try_get("term")?;let revision:i64=row.try_get("revision")?;let entity:String=row.try_get("entity")?;
+  let before:Value=serde_json::from_str(&row.try_get::<String>("before_value")?)?;let after:Value=serde_json::from_str(&row.try_get::<String>("after_value")?)?;
+  let last=tx.query("SELECT f.seq,f.revision,e.round_index,e.round_id FROM scoped_registration_finalizations f JOIN scoped_registration_editions e ON e.space=f.space AND e.term=f.term AND e.seq=f.seq WHERE f.space=? AND f.term=? AND f.revision<? ORDER BY f.revision DESC LIMIT 1").bind(&space).bind(&term).bind(revision).select_one().await?;
+  laravel::abort_unless(last.is_some(),409)?;let last=last.expect("prior finalization");
+  let seq:i64=last.try_get("seq")?;let fr:i64=last.try_get("revision")?;let index:i64=last.try_get("round_index")?;let id:String=last.try_get("round_id")?;
+  let correction=after["correction"].as_bool();laravel::abort_unless(correction.is_some(),409)?;let selected=index+if correction==Some(true){0}else{1};
+  laravel::abort_unless(before==json!({"state":"finalized","finalizedSeq":seq,"finalizedRoundIndex":index,"roundId":id,"finalizedRevision":fr})&&after==json!({"state":"draft","finalizedSeq":seq,"finalizedRoundIndex":index,"roundId":entity,"roundIndex":selected,"correction":correction,"openedRevision":revision}),409)?;
+  let scope=Scope{space:space.clone(),term:term.clone(),expected_revision:revision,expected_term_revision:1};
+  let (_,rounds)=plan(tx,&scope).await?;laravel::abort_unless(rounds.get(selected as usize).is_some_and(|r|r.id==entity),409)?;
+  let previous=tx.query("SELECT count(*) FROM scope_events WHERE space=? AND term=? AND operation='openRegistrationRound' AND revision>? AND revision<?").bind(&space).bind(&term).bind(fr).bind(revision).scalar::<i64>().await?;
+  laravel::abort_unless(previous==Some(0),409)?;
+ }
+ // Every scoped mutation after any finalization must follow an opening, with
+ // only future configuration and lifecycle transitions exempt.
+ laravel::abort_unless(tx.query("SELECT 1 FROM scope_events e WHERE e.space IS NOT NULL AND e.term IS NOT NULL AND e.operation NOT IN ('configureRegistrationRounds','openRegistrationRound','finalizeRegistrationEdition') AND EXISTS(SELECT 1 FROM scoped_registration_finalizations f WHERE f.space=e.space AND f.term=e.term AND f.revision<e.revision AND NOT EXISTS(SELECT 1 FROM scope_events o WHERE o.space=e.space AND o.term=e.term AND o.operation='openRegistrationRound' AND o.revision>f.revision AND o.revision<e.revision)) LIMIT 1").select_one().await?.is_none(),409)?;
+ Ok(())
+}
 pub(super) async fn guard_event(tx:&mut db::Transaction<'_>,space:&str,term:&str,operation:&str)->laravel::Result<()>{
  // Configuration of future rounds, opening and finalization have their own
  // explicit transition validators. Membership and global term administration
