@@ -1,5 +1,7 @@
 # Changelog
 
+**Printed class times (#218).** Both scoped RTL workbooks preserve chronological time ranges and date order. Education reports separate individual teaching segments from Persian labels, and the capacity subheadings have space for two lines. Synthetic LibreOffice print previews and openpyxl edit round trips passed. Native Excel, private reference comparison and physical print approval remain pending.
+
 **Alpha package review (#203).** Both optimized review archives were recovered and checked against the pinned source. Keep evaluation isolated from production. See [package evidence and replay](docs/ALPHA_RUNTIME_PACKAGE.md). The registration, calendar and page-number changes require a new build.
 
 **Registration shell budget (#204):** Both typed entry routes now fit the unchanged 64 KiB gateway health limit. Regression coverage measures rendered UTF-8 bytes after asset injection.

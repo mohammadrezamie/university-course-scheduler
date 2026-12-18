@@ -19,7 +19,10 @@ function zip(parts,{maxEntryBytes=4_000_000,maxTotalBytes=16_000_000,maxEntries=
 }
 const W=[5,24,21,21,9,10,11,8,8,12,12,12,10,11,20];
 const cell=(v,r,c,style)=>{const a=String.fromCharCode(65+c)+r;if(String(v??"").length>32000)throw Error("Cell exceeds editable text limit");return typeof v==="number"&&Number.isFinite(v)?'<c r="'+a+'" s="'+style+'"><v>'+v+'</v></c>':'<c r="'+a+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+x(v)+'</t></is></c>';};
-const row=(values,n,style,height)=>'<row r="'+n+'" ht="'+height+'" customHeight="1">'+values.map((v,i)=>cell(v,n,i,style)).join("")+'</row>';
+// Keep numbers in chronological order inside RTL sheets without editing cell text.
+// Zero-based columns: education exam date/time and class time, student start/end and segments.
+const educationTimes=[11,12,14],studentTimes=[5,6,10];
+const row=(values,n,style,height,timeColumns=[])=>'<row r="'+n+'" ht="'+height+'" customHeight="1">'+values.map((v,i)=>cell(v,n,i,timeColumns.includes(i)?(style===3?6:7):style)).join("")+'</row>';
 const full=(v,n,style,height)=>row([v,...Array(14).fill("")],n,style,height);
 function height(values,widths=W){
  let lines=1;for(let i=0;i<values.length;i++){const perLine=Math.max(3,Math.floor(widths[i]*.80));const n=String(values[i]??"").split(/\r?\n/).reduce((a,b)=>a+Math.max(1,Math.ceil([...b].length/perLine)),0);lines=Math.max(lines,n);}
@@ -48,8 +51,8 @@ function styles(){
  const font=(size,bold,color)=>'<font>'+(bold?'<b/>':'')+'<sz val="'+size+'"/><color rgb="'+color+'"/><name val="Tahoma"/></font>';
  const fill=c=>'<fill><patternFill patternType="solid"><fgColor rgb="'+c+'"/><bgColor indexed="64"/></patternFill></fill>';
  const edge=n=>'<'+n+' style="thin"><color rgb="FFD0D8DE"/></'+n+'>';
- const xf=(font,fill,border,align)=>'<xf numFmtId="0" fontId="'+font+'" fillId="'+fill+'" borderId="'+border+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+align+'" vertical="center" wrapText="1" readingOrder="2"/></xf>';
- return XML+'<styleSheet xmlns="'+NS+'"><fonts count="3">'+font(11,false,"FF172E42")+font(11,true,"FFFFFFFF")+font(18,true,"FF0F1F5C")+'</fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fill("FF0F1F5C")+fill("FFEAF4F4")+fill("FFFFF8E8")+'</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>'+["left","right","top","bottom"].map(edge).join("")+'<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6">'+xf(0,0,0,"right")+xf(1,2,1,"center")+xf(2,0,0,"center")+xf(0,3,1,"right")+xf(0,0,1,"right")+xf(0,4,1,"right")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ const xf=(font,fill,border,align,order=2)=>'<xf numFmtId="0" fontId="'+font+'" fillId="'+fill+'" borderId="'+border+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+align+'" vertical="center" wrapText="1" readingOrder="'+order+'"/></xf>';
+ return XML+'<styleSheet xmlns="'+NS+'"><fonts count="3">'+font(11,false,"FF172E42")+font(11,true,"FFFFFFFF")+font(18,true,"FF0F1F5C")+'</fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+fill("FF0F1F5C")+fill("FFEAF4F4")+fill("FFFFF8E8")+'</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>'+["left","right","top","bottom"].map(edge).join("")+'<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8">'+xf(0,0,0,"right")+xf(1,2,1,"center")+xf(2,0,0,"center")+xf(0,3,1,"right")+xf(0,0,1,"right")+xf(0,4,1,"right")+xf(0,3,1,"center",1)+xf(0,0,1,"center",1)+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 }
 // Expose exactly one worksheet, retaining its original physical part name.
 function singleSheet(parts){
@@ -94,8 +97,8 @@ function scopedPrintWorkbook(meta,rows,widths,name,changes){
  }
  const summary=meta.map(([key,value])=>[key,key==="ردیف‌های اکسل"?data.length:value]);
  const parts=singleSheet(createScheduleWorkbook(summary,[rows[0],...data],widths,name).workbookParts());
- let body=full("واحدچی | گزارش برنامه درسی آموزش",1,2,38)+full(label(info.slice(0,1)),2,3,height([label(info.slice(0,1))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(1,4)),3,3,height([label(info.slice(1,4))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(4)),4,3,height([label(info.slice(4))],[W.reduce((a,b)=>a+b,0)]))+full("پیش‌نویس؛ نیازمند تأیید | نسخه "+(m.get("نسخه")||"—")+" | ظرفیت هر گروه فقط یک بار درج شده است؛ خانه خالی نامشخص یا تکراری است.",5,5,34)+row(header[0],6,1,44)+row(header[1],7,1,28);
- data.forEach((r,i)=>body+=row(r,i+8,4,height(r)));
+ let body=full("واحدچی | گزارش برنامه درسی آموزش",1,2,38)+full(label(info.slice(0,1)),2,3,height([label(info.slice(0,1))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(1,4)),3,3,height([label(info.slice(1,4))],[W.reduce((a,b)=>a+b,0)]))+full(label(info.slice(4)),4,3,height([label(info.slice(4))],[W.reduce((a,b)=>a+b,0)]))+full("پیش‌نویس؛ نیازمند تأیید | نسخه "+(m.get("نسخه")||"—")+" | ظرفیت هر گروه فقط یک بار درج شده است؛ خانه خالی نامشخص یا تکراری است.",5,5,34)+row(header[0],6,1,44)+row(header[1],7,1,44);
+ data.forEach((r,i)=>body+=row(r,i+8,4,height(r),educationTimes));
  const appendix=appendChanges(changes,7+data.length,W,full),last=appendix.last+1;body+=appendix.body;
  body+=full("نام و امضای مدیر گروه:  ....................................      بررسی و تأیید آموزش:  ....................................",last,3,38);
  // Preserve administrative review below the official print area on the same sheet.
@@ -123,7 +126,7 @@ function scopedStudentWorkbook(meta,rows,widths,name,changes){
   const chunks=source.map((value,i)=>printableChunks(value,cols[i]));
   const count=Math.max(1,...chunks.map(c=>c.length));
   if(number+count>3005)throw Error("Student printable row limit");
-  for(let i=0;i<count;i++){const line=chunks.map(c=>c[i]??"");if(i){line[0]=day;line[12]="ادامه ردیف "+(number-i+1)+(line[12]?" | "+line[12]:"");}body+=row(line,++number,band?3:4,height(line,cols));}
+  for(let i=0;i<count;i++){const line=chunks.map(c=>c[i]??"");if(i){line[0]=day;line[12]="ادامه ردیف "+(number-i+1)+(line[12]?" | "+line[12]:"");}body+=row(line,++number,band?3:4,height(line,cols),studentTimes);}
  }
  const last=number,appendix=appendChanges(changes,last,cols,merged),footer=appendix.last+1;body+=appendix.body+merged("",footer,0,52);
  const parts=singleSheet(createScheduleWorkbook(meta,rows,widths,name).workbookParts()),quoted="'"+String(name).replace(/'/g,"''")+"'";
