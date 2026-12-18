@@ -21,6 +21,9 @@ struct Scope{space:String,term:String,expected_revision:i64,expected_term_revisi
 struct Configure{scope:Scope,expected_plan_revision:i64,rounds:Vec<Round>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
+struct OpenRound{scope:Scope,expected_plan_revision:i64,expected_finalized_seq:i64,round_id:String,correction:bool,confirmed:bool}
+#[derive(Deserialize,laravel::validation::Validate)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Capture{scope:Scope,expected_plan_revision:i64,expected_previous:i64,round_id:String,correction:bool,files:Vec<teaching::FileRevision>}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
@@ -55,11 +58,51 @@ async fn latest(tx:&mut db::Transaction<'_>,s:&Scope)->laravel::Result<Option<(i
  let row=tx.query("SELECT seq,round_index,edition FROM scoped_registration_editions WHERE space=? AND term=? ORDER BY seq DESC LIMIT 1").bind(&s.space).bind(&s.term).select_one().await?;
  if let Some(row)=row{Ok(Some((row.try_get("seq")?,row.try_get("round_index")?,row.try_get("edition")?)))}else{Ok(None)}
 }
+// The append-only workspace audit is the durable source of explicit round opening.
+async fn active_round(tx:&mut db::Transaction<'_>,space:&str,term:&str)->laravel::Result<Value>{
+ let row=tx.query("SELECT f.seq,f.revision,e.round_index,e.round_id FROM scoped_registration_finalizations f JOIN scoped_registration_editions e ON e.space=f.space AND e.term=f.term AND e.seq=f.seq WHERE f.space=? AND f.term=? ORDER BY f.seq DESC LIMIT 1").bind(space).bind(term).select_one().await?;
+ let Some(row)=row else{return Ok(json!({"state":"unmanaged"}))};
+ let seq:i64=row.try_get("seq")?;let rev:i64=row.try_get("revision")?;let index:i64=row.try_get("round_index")?;let id:String=row.try_get("round_id")?;
+ let events=tx.query("SELECT after_value FROM scope_events WHERE space=? AND term=? AND operation='openRegistrationRound' AND revision>? ORDER BY revision LIMIT 2").bind(space).bind(term).bind(rev).select().await?;
+ laravel::abort_unless(events.len()<=1,409)?;
+ if let Some(event)=events.first(){
+  let v:Value=serde_json::from_str(&event.try_get::<String>("after_value")?)?;
+  laravel::abort_unless(v["state"]=="draft"&&v["finalizedSeq"]==seq&&v["finalizedRoundIndex"]==index&&v["openedRevision"].as_i64().is_some_and(|n|n>rev),409)?;
+  return Ok(v)
+ }
+ Ok(json!({"state":"finalized","finalizedSeq":seq,"finalizedRoundIndex":index,"roundId":id,"finalizedRevision":rev}))
+}
+pub(super) async fn guard_event(tx:&mut db::Transaction<'_>,space:&str,term:&str,operation:&str)->laravel::Result<()>{
+ // Configuration of future rounds, opening and finalization have their own
+ // explicit transition validators. Membership and global term administration
+ // do not pass through this scoped schedule guard.
+ if matches!(operation,"configureRegistrationRounds"|"openRegistrationRound"|"finalizeRegistrationEdition"){return Ok(())}
+ let state=active_round(tx,space,term).await?;
+ laravel::abort_unless(state["state"]!="finalized",409)?;Ok(())
+}
+pub(super) async fn open_round(request:Request)->laravel::Result<Response>{
+ let token=session(&request)?;let input:OpenRound=request.parse()?;let s=&input.scope;
+ laravel::abort_unless(input.confirmed,422)?;let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|{
+  let (actor,role,rev)=pins(tx,&token,s,true).await?;
+  let (pr,rounds)=plan(tx,s).await?;let state=active_round(tx,&s.space,&s.term).await?;
+  laravel::abort_unless(pr>0&&pr==input.expected_plan_revision&&state["state"]=="finalized"&&state["finalizedSeq"]==input.expected_finalized_seq,409)?;
+  let (seq,index,_)=latest(tx,s).await?.expect("finalized edition");
+  laravel::abort_unless(seq==input.expected_finalized_seq&&state["finalizedRoundIndex"]==index,409)?;
+  let selected=index+if input.correction{0}else{1};
+  laravel::abort_unless(rounds.get(selected as usize).is_some_and(|r|r.id==input.round_id),409)?;
+  let next=bump(tx,&s.space,rev,s.expected_revision).await?;
+  let after=json!({"state":"draft","finalizedSeq":seq,"finalizedRoundIndex":index,"roundId":input.round_id,"roundIndex":selected,"correction":input.correction,"openedRevision":next});
+  event(tx,Some(&s.space),Some(&s.term),next,&actor,&role,"openRegistrationRound",&input.round_id,state,after.clone()).await?;
+  recoverable_size(tx).await?;
+  Ok(json!({"revision":next,"termRevision":s.expected_term_revision,"activeRound":after,"publicationAllowed":false}))
+ }).await?;Ok(reply(v))
+}
 pub(super) async fn read(request:Request)->laravel::Result<Response>{
  let token=session(&request)?;let s:Scope=request.parse()?;let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
   pins(tx,&token,&s,false).await?;let (revision,rounds)=plan(tx,&s).await?;let last=latest(tx,&s).await?;
-  Ok(json!({"revision":s.expected_revision,"termRevision":s.expected_term_revision,"planRevision":revision,"rounds":rounds,"latest":last.map(|(seq,index,edition)|json!({"seq":seq,"roundIndex":index,"edition":edition})),"publicationAllowed":false}))
+  Ok(json!({"revision":s.expected_revision,"termRevision":s.expected_term_revision,"planRevision":revision,"rounds":rounds,"latest":last.map(|(seq,index,edition)|json!({"seq":seq,"roundIndex":index,"edition":edition})),"activeRound":active_round(tx,&s.space,&s.term).await?,"publicationAllowed":false}))
  }).await?;Ok(reply(v))
 }
 pub(super) async fn configure(request:Request)->laravel::Result<Response>{
@@ -69,7 +112,7 @@ pub(super) async fn configure(request:Request)->laravel::Result<Response>{
   let (actor,role,rev)=pins(tx,&token,s,true).await?;let (prior,old)=plan(tx,s).await?;
   laravel::abort_unless(prior==input.expected_plan_revision&&prior<MAX_REV,409)?;
   laravel::abort_unless(old!=input.rounds,422)?;
-  if let Some((_,index,_))=latest(tx,s).await?{let frozen=index as usize+1;laravel::abort_unless(old.get(..frozen).is_some()&&old.get(..frozen)==input.rounds.get(..frozen),409)?;}
+  if let Some((_,index,_))=latest(tx,s).await?{let state=active_round(tx,&s.space,&s.term).await?;let frozen=index.max(state["roundIndex"].as_i64().unwrap_or(index)) as usize+1;laravel::abort_unless(old.get(..frozen).is_some()&&old.get(..frozen)==input.rounds.get(..frozen),409)?;}
   tx.query("INSERT INTO scoped_registration_plans(space,term,revision,rounds) VALUES(?,?,?,?) ON CONFLICT(space,term) DO UPDATE SET revision=excluded.revision,rounds=excluded.rounds").bind(&s.space).bind(&s.term).bind(prior+1).bind(serde_json::to_string(&input.rounds)?).insert().await?;
   let next=bump(tx,&s.space,rev,s.expected_revision).await?;
   event(tx,Some(&s.space),Some(&s.term),next,&actor,&role,"configureRegistrationRounds",&s.term,json!({"planRevision":prior,"rounds":old}),json!({"planRevision":prior+1,"rounds":input.rounds})).await?;
@@ -87,6 +130,8 @@ async fn review(tx:&mut db::Transaction<'_>,token:&str,input:&Capture)->laravel:
  }else{laravel::abort_unless(!input.correction,422)?;(0,0,1)};
  laravel::abort_unless(previous==input.expected_previous&&previous<MAX_REV,409)?;
  let round=rounds.get(index as usize);laravel::abort_unless(round.is_some_and(|r|r.id==input.round_id),409)?;let round=round.expect("checked round");
+ let state=active_round(tx,&s.space,&s.term).await?;
+ if state["state"]!="unmanaged"{laravel::abort_unless(state["state"]=="draft"&&state["roundIndex"]==index&&state["roundId"]==input.round_id&&if state["finalizedSeq"]==previous{state["correction"]==input.correction}else{input.correction},409)?;}
  // All active files in the workspace/term must participate, even shared groups across files.
  laravel::abort_unless(!input.files.is_empty()&&input.files.len()<=MAX_FILES,422)?;
  let mut requested=BTreeMap::new();for f in &input.files{laravel::abort_unless(requested.insert(f.file.clone(),f.expected_file_revision).is_none(),422)?;}
@@ -300,6 +345,20 @@ async fn registration_checkpoint_preserves_two_audiences_and_prior_rounds()->lar
  post!(&root,"/scoped/v1/registration/finalize",confirm).assert_status(409);
  let frozen=post!(&root,"/scoped/v1/registration/snapshot",read(8,"education"));frozen.assert_ok();assert_eq!(frozen.json()["finalization"],finalization["finalization"]);
  let prior=post!(&root,"/scoped/v1/registration/snapshot",read(1,"education"));prior.assert_ok();assert_eq!(prior.json(),e);
+ rev+=1;
+ // Finalized scope is read-only until an explicit, revision-pinned opening.
+ let file_request=json!({"space":a,"term":t,"expectedRevision":rev,"expectedTermRevision":1,"name":"After freeze"});
+ post!(&root,"/scoped/v1/file/create",file_request.clone()).assert_status(409);
+ let mut blocked=capture(rev,8,"a2",true,3);blocked["files"].as_array_mut().unwrap().push(json!({"file":third,"expectedFileRevision":1}));
+ post!(&root,"/scoped/v1/registration/preview",blocked).assert_status(409);
+ let open=json!({"scope":scope(rev),"expectedPlanRevision":1,"expectedFinalizedSeq":8,"roundId":"a2","correction":true,"confirmed":true});
+ post!(&other,"/scoped/v1/registration/open-round",open.clone()).assert_status(404);
+ let mut bad=open.clone();bad["correction"]=json!(false);post!(&root,"/scoped/v1/registration/open-round",bad).assert_status(409);
+ let mut bad=open.clone();bad["confirmed"]=json!(false);post!(&root,"/scoped/v1/registration/open-round",bad).assert_status(422);
+ let opened=post!(&root,"/scoped/v1/registration/open-round",open.clone());opened.assert_ok();assert_eq!(opened.json()["activeRound"]["state"],"draft");rev+=1;
+ post!(&root,"/scoped/v1/registration/open-round",open).assert_status(409);
+ let mut next_file=file_request;next_file["expectedRevision"]=json!(rev);post!(&root,"/scoped/v1/file/create",next_file).assert_ok();
+ let prior=post!(&root,"/scoped/v1/registration/snapshot",read(8,"education"));prior.assert_ok();assert_eq!(prior.json(),frozen.json());
  assert!(db.query("DELETE FROM scoped_registration_finalizations").delete().await.is_err());
  db.transaction(async |tx|finalization::validate_persisted(tx).await).await?;
  assert!(db.query("UPDATE scoped_registration_snapshots SET body='{}'").update().await.is_err());

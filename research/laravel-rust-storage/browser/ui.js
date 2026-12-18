@@ -945,8 +945,11 @@
   const writable=registrationWritable(s),loaded=!!regPlan,dirty=registrationDirty(),index=regPlan?.latest?.roundIndex??-1,valid=regDraft.length>0&&regDraft.every((r,i)=>r.label.trim()&&(!i||phases.findIndex(x=>x[0]===regDraft[i-1].phase)<=phases.findIndex(x=>x[0]===r.phase)));
   $("registration-add").disabled=!writable||!loaded||regDraft.length>=1000;
   $("registration-save").disabled=!writable||!dirty||!valid;
-  $("registration-prepare").disabled=!writable||!loaded||dirty||!regPlan.rounds[index+1];
-  $("registration-correction").disabled=!writable||!loaded||dirty||index<0;
+  const active=regPlan?.activeRound,closed=active?.state==="finalized",opened=active?.state==="draft";
+  $("registration-open-next").disabled=!writable||dirty||!closed||!regPlan.rounds[index+1];
+  $("registration-open-correction").disabled=!writable||dirty||!closed||index<0;
+  $("registration-prepare").disabled=!writable||!loaded||dirty||closed||!regPlan.rounds[index+1]||(opened&&active.roundIndex!==index+1);
+  $("registration-correction").disabled=!writable||!loaded||dirty||closed||index<0||(opened&&active.roundIndex!==index);
   $("registration-confirm").disabled=!writable||dirty||!regReview;
   const latest=regHistory?.items.find(x=>x.seq===regPlan?.latest?.seq);$("registration-finalize-preview").disabled=!writable||dirty||!latest||!!latest.finalization||latest.manifest.sourceRevision+1!==s.workspace?.revision;$("registration-finalize").disabled=$("registration-finalize-preview").disabled||regFinalReview?.review.ready!==true;
   $("registration-history-first").disabled=!loaded;$("registration-history-more").disabled=!regHistory?.nextBefore;
@@ -962,7 +965,8 @@
   $("registration-panel").hidden=!key;
   $("registration-status").textContent=regPlan?(regPlan.rounds.length+" نوبت ثبت‌شده · "+(regPlan.latest?"آخرین نسخه داخلی "+regPlan.latest.seq:"هنوز نسخه داخلی ثبت نشده است")):"برای شروع، نوبت‌ها را بازخوانی کنید.";
   const list=$("registration-rounds");list.replaceChildren();
-  const frozen=regPlan?.latest?.roundIndex??-1,editable=registrationWritable(s);
+  const active=regPlan?.activeRound;$("registration-active-round").textContent=active?.state==="finalized"?"نسخه نهایی‌شده؛ برای ویرایش ابتدا نوبت بعد یا اصلاحیه را شروع کنید.":active?.state==="draft"?"نوبت فعال برای ویرایش: "+(regPlan.rounds[active.roundIndex]?.label??"")+" · "+(active.correction?"اصلاحیه":"نوبت جدید"):"";
+  const frozen=Math.max(regPlan?.latest?.roundIndex??-1,active?.roundIndex??-1),editable=registrationWritable(s);
   for(const [i,r] of regDraft.entries()){
    const li=document.createElement("li"),field=document.createElement("fieldset"),legend=document.createElement("legend");
    legend.textContent="نوبت "+(i+1)+(i<=frozen?" · ثبت‌شده و غیرقابل تغییر":"");field.append(legend);
@@ -990,6 +994,8 @@
  $("registration-read").onclick=()=>act(loadRegistration,"نوبت‌ها و نسخه‌ها خوانده شدند");
  $("registration-add").onclick=()=>{if(!regPlan)return;const phase=regDraft.at(-1)?.phase??"main";regDraft.push({id:crypto.randomUUID(),phase,label:"نوبت "+(regDraft.filter(r=>r.phase===phase).length+1),date:null});registrationEdited();renderRegistration(c.state());};
  $("registration-save").onclick=()=>act(async()=>{await c.registrationConfigure(regDraft,regPlan.planRevision);await loadRegistration();},"ترتیب نوبت‌ها ثبت شد",true);
+ const openRegistration=correction=>{const i=regPlan?.latest?.roundIndex??-1,round=regPlan?.rounds[correction?i:i+1];if(round&&confirm("ویرایش در نوبت "+round.label+" شروع شود؟ نسخه نهایی قبلی حفظ می‌شود."))act(async()=>{await c.registrationOpenRound(regPlan.planRevision,regPlan.activeRound.finalizedSeq,round.id,correction);await loadRegistration();},"نوبت فعال باز شد",true);};
+ $("registration-open-next").onclick=()=>openRegistration(false);$("registration-open-correction").onclick=()=>openRegistration(true);
  const prepareRegistration=correction=>act(async()=>{const i=regPlan.latest?.roundIndex??-1,round=regPlan.rounds[correction?i:i+1];regReview=await c.registrationPrepare(regPlan.planRevision,regPlan.latest?.seq??0,round.id,correction);},"پیش‌نمایش نسخه داخلی آماده شد");
  $("registration-prepare").onclick=()=>prepareRegistration(false);$("registration-correction").onclick=()=>prepareRegistration(true);
  $("registration-confirm").onclick=()=>{if(confirm("نسخه ثابت داخلی برای همه پرونده‌های فعال ذخیره شود؟ این عملیات انتشار رسمی نیست."))act(async()=>{await c.registrationConfirm();await loadRegistration();},"نسخه داخلی ذخیره شد",true);};

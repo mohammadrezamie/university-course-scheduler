@@ -94,6 +94,7 @@ async fn access(tx:&mut db::Transaction<'_>,token:&str,space:&str)->laravel::Res
     let row=row.expect("authorized scope");Ok((id,row.try_get("role")?,row.try_get("revision")?))
 }
 async fn event(tx:&mut db::Transaction<'_>,space:Option<&str>,term:Option<&str>,rev:i64,actor:&str,role:&str,op:&str,entity:&str,before:Value,after:Value)->laravel::Result<()>{
+    if let (Some(space),Some(term))=(space,term){registration::guard_event(tx,space,term,op).await?;}
     let mut keys=std::collections::BTreeSet::new();
     if let Some(o)=before.as_object(){keys.extend(o.keys().cloned());}
     if let Some(o)=after.as_object(){keys.extend(o.keys().cloned());}
@@ -418,6 +419,7 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
             route.post("/scoped/v1/registration/checkpoint",registration::checkpoint);
             route.post("/scoped/v1/registration/finalize-preview",finalization::preview);
             route.post("/scoped/v1/registration/finalize",finalization::finalize);
+            route.post("/scoped/v1/registration/open-round",registration::open_round);
             route.post("/scoped/v1/registration/history",registration::history);
             route.post("/scoped/v1/registration/snapshot",registration::snapshot);
             route.post("/scoped/v1/report/details/read",domain::report_meta::read);
