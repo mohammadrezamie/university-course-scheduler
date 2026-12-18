@@ -546,6 +546,20 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await day.getByText("حذف استراحت",{exact:true}).click();
   assert.equal(await generator.locator("#generator-save").isDisabled(),true);
   assert.equal(await generator.locator("#generator-preview-rows tr").count(),0);
+  // Local hierarchy changes require a fresh exact preview, including provenance-only edits.
+  const hierarchical=generator.getByLabel("محاسبه زمان بر اساس مقررات چندسطحی",{exact:true});
+  await hierarchical.check();
+  for(const title of ["دانشگاه","واحد دانشگاهی","دانشکده","گروه آموزشی"]){
+   await generator.getByLabel("مرجع "+title,{exact:true}).fill("Synthetic "+title);
+  }
+  await generator.getByLabel("دقیقه نظری واحد دانشگاهی",{exact:true}).fill("45");
+  await generator.getByLabel("دقیقه عملی دانشکده",{exact:true}).fill("90");
+  await generator.locator("button[type=submit]").click();
+  await generator.locator("#generator-preview-rows tr").first().waitFor();
+  assert.match(await generator.locator("#generator-status").textContent(),/45 دقیقه از واحد دانشگاهی.*90 دقیقه از دانشکده/);
+  await generator.getByLabel("مرجع دانشکده",{exact:true}).fill("Another reference");
+  assert.equal(await generator.locator("#generator-save").isDisabled(),true);
+  await hierarchical.uncheck();
   // Continue the established legacy/manual policy journey unchanged.
   await pickSplit();await a.locator("#shared-policy [name=confirm]").check();
   await submit(a,"shared-policy",{reference:"Synthetic split timing",theory:"60",practical:"120",gap:"0",day:"0",start:"08:00",day2:"1",start2:"08:00",day3:"0",start3:"10:00",minimum:""},"الگوی مشترک ثبت شد");

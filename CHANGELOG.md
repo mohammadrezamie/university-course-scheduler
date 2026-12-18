@@ -1590,3 +1590,7 @@ Added a separate deny-by-default HTTPS origin profile with explicit methods, sam
 ### Teaching portfolio diagnostics (#216)
 
 Recompute eligibility, fixed-time and hard quota conflicts on authorized portfolio and commitment reads. Show Persian reasons with affected labels and discard stale instructor forms on selection changes. No migration or student report change.
+
+### Context-local teaching rates (#233)
+
+Resolve documented institution, unit, faculty and group credit minutes independently. Pin explicit provenance to generated calendar review and validate the same rates on recovery.

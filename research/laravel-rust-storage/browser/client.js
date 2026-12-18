@@ -617,6 +617,8 @@
     received(v.publicationAllowed===false&&v.policyRevision===expectedPolicyRevision&&typeof v.activationBlocked==="boolean"&&typeof v.reviewDigest==="string"&&/^[a-f0-9]{64}$/.test(v.reviewDigest)&&v.policy&&Array.isArray(v.policy.templates)&&v.policy.templates.length>=1&&v.policy.templates.length<=200);
     const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==="object"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
     received(JSON.stringify(canonical(v.policy.generation))===JSON.stringify(canonical(generation)));
+    received(JSON.stringify(canonical(v.policy.rateHierarchy))===JSON.stringify(canonical(policy.rateHierarchy))&&
+     v.policy.minutesPerTheoryCredit===policy.minutesPerTheoryCredit&&v.policy.minutesPerPracticalCredit===policy.minutesPerPracticalCredit);
     for(const t of v.policy.templates)received(Number.isInteger(t.day)&&t.day>=0&&t.day<=6&&Number.isInteger(t.startMinute)&&Number.isInteger(t.endMinute)&&t.startMinute>=0&&t.endMinute<=1440&&t.startMinute<t.endMinute&&Array.isArray(t.segments)&&t.segments.length>=1&&t.segments.length<=20&&Array.isArray(t.breaks));
     generatedPolicyPreview={at,pins,expectedPolicyRevision,policy:copy(v.policy),reviewDigest:v.reviewDigest,blocked:v.activationBlocked};return copy(v);
    }),

@@ -675,6 +675,57 @@
   const button=document.createElement("button");button.type="button";button.textContent="حذف قاعده";button.onclick=()=>{box.remove();genInvalidate();};box.append(button);$("generator-rules").append(box);
  }
  function genNumber(v,max){const n=bound(v,max);if(n===null)throw Error("Explicit numeric value required");return n;}
+ const rateLevels=[["institution","دانشگاه"],["unit","واحد دانشگاهی"],["faculty","دانشکده"],["group","گروه آموزشی"]];
+ const rateBox=document.createElement("section"),rateRows=document.createElement("div");
+ const rateMode=genCheck(rateBox,"محاسبه زمان بر اساس مقررات چندسطحی",false);
+ rateBox.append(rateRows);
+ form("policy-generator").practice.closest("label").after(rateBox);
+ const rateInputs={};
+ function populateRateLayers(chain){
+  rateRows.replaceChildren();rateMode.checked=!!chain;
+  const note=document.createElement("p");
+  note.textContent="دو مقدار بالا برای دانشگاه هستند. مقدار خالی در سطوح بعدی از سطح بالاتر گرفته می‌شود. برای هر سطح مرجع را بنویسید. فقط همین فضای آموزشی تغییر می‌کند. زمان اختصاصی هر قاعده اولویت دارد.";
+  rateRows.append(note);
+  for(const [key,title] of rateLevels){
+   const box=document.createElement("fieldset"),legend=document.createElement("legend");
+   legend.textContent=title;box.append(legend);rateRows.append(box);
+   const item=chain?.[key],reference=genInput(box,"مرجع "+title,item?.reference??"");
+   reference.maxLength=120;
+   rateInputs[key]={reference};
+   if(key!=="institution"){
+    rateInputs[key].theory=genInput(box,"دقیقه نظری "+title,item?.theory??"","numeric");
+    rateInputs[key].practice=genInput(box,"دقیقه عملی "+title,item?.practice??"","numeric");
+   }
+  }
+ }
+ function updateRateControls(enabled,locked){
+  rateMode.disabled=!enabled||locked;
+  rateRows.hidden=!rateMode.checked;
+  for(const item of Object.values(rateInputs)){
+   item.reference.required=rateMode.checked;
+   for(const input of Object.values(item))input.disabled=!enabled||!rateMode.checked;
+  }
+ }
+ rateMode.onchange=()=>{updateRateControls(!rateMode.disabled,false);genInvalidate();};
+ function rateFields(f){
+  let theory=genNumber(f.theory.value,1440),practice=genNumber(f.practice.value,1440);
+  const fields={};
+  if(rateMode.checked){
+   const chain={};
+   for(const [key] of rateLevels){
+    const row=rateInputs[key];
+    chain[key]={reference:row.reference.value.trim(),theory:row.theory?bound(row.theory.value,1440):theory,practice:row.practice?bound(row.practice.value,1440):practice};
+    theory=chain[key].theory??theory;practice=chain[key].practice??practice;
+   }
+   fields.rateHierarchy=chain;
+  }
+  return {...fields,minutesPerTheoryCredit:theory,minutesPerPracticalCredit:practice};
+ }
+ function rateSummary(p){
+  if(!p.rateHierarchy)return "";
+  const source=field=>rateLevels.slice().reverse().find(([key])=>p.rateHierarchy[key][field]!=null)[1];
+  return " زمان پایه هر واحد نظری "+p.minutesPerTheoryCredit+" دقیقه از "+source("theory")+" و عملی "+p.minutesPerPracticalCredit+" دقیقه از "+source("practice")+" است.";
+ }
  function genPayload(){
   const f=form("policy-generator"),generation={days:[],rules:[],...(f.minimumGap.value.trim()?{minimumSessionGap:genNumber(f.minimumGap.value,1440)}:{})};
   for(const [day,b] of [...$("generator-days").children].entries())if(b.enabled.checked){
@@ -684,19 +735,19 @@
    if(!b.theory.value.trim()||!b.practice.value.trim()||!b.mode.value||!b.behavior.value)throw Error("Complete rule");
    generation.rules.push({theory100:credits100(b.theory.value),practical100:credits100(b.practice.value),...(b.category.value?{category:b.category.value}:{}),...(b.tRate.value.trim()?{minutesPerTheoryCredit:genNumber(b.tRate.value,1440)}:{}),...(b.pRate.value.trim()?{minutesPerPracticalCredit:genNumber(b.pRate.value,1440)}:{}),theoryMinutes:bound(b.tMinutes.value,1440),practicalMinutes:bound(b.pMinutes.value,1440),mode:b.mode.value,breakBehavior:b.behavior.value,spacingMinutes:genNumber(b.spacing.value,1440),days:b.weekdays.flatMap((x,i)=>x.checked?[i]:[]),starts:b.starts(),excludedStarts:b.excluded(),pauses:b.pauses().sort((a,b)=>a.afterTeachingMinutes-b.afterTeachingMinutes)});
   }
-  return {fields:{evidenceReference:f.reference.value.trim(),minutesPerTheoryCredit:genNumber(f.theory.value,1440),minutesPerPracticalCredit:genNumber(f.practice.value,1440),minimumDirectQuality:bound(f.quality.value,100),requireKnownCreditCap:f.known.checked},generation};
+  return {fields:{evidenceReference:f.reference.value.trim(),...rateFields(f),minimumDirectQuality:bound(f.quality.value,100),requireKnownCreditCap:f.known.checked},generation};
  }
  function renderGenerator(s){
   const d=s.details,key=s.session&&!s.stale&&s.workspace&&s.term&&s.file&&d?.context?JSON.stringify([s.workspace.id,s.workspace.revision,s.term.id,s.term.revision,s.file.id,s.file.revision,d.context.id]):null;
   const enabled=!!key&&!s.term.archived&&!s.file.archived&&d.context.files.every(x=>!x.archived);
-  if(key!==genKey||!key){genKey=key;genInvalidate();$("policy-generator").reset();$("generator-days").replaceChildren();$("generator-rules").replaceChildren();
-   if(key){const p=d.policy?.policy,g=p?.generation,f=form("policy-generator");if(p){f.reference.value=p.evidenceReference;f.theory.value=p.minutesPerTheoryCredit;f.practice.value=p.minutesPerPracticalCredit;f.quality.value=p.minimumDirectQuality??"";f.known.checked=p.requireKnownCreditCap;f.minimumGap.value=g?.minimumSessionGap??"";}
+  if(key!==genKey||!key){genKey=key;genInvalidate();$("policy-generator").reset();populateRateLayers(key?d.policy?.policy.rateHierarchy:null);$("generator-days").replaceChildren();$("generator-rules").replaceChildren();
+   if(key){const p=d.policy?.policy,g=p?.generation,f=form("policy-generator");if(p){f.reference.value=p.evidenceReference;f.theory.value=p.rateHierarchy?.institution.theory??p.minutesPerTheoryCredit;f.practice.value=p.rateHierarchy?.institution.practice??p.minutesPerPracticalCredit;f.quality.value=p.minimumDirectQuality??"";f.known.checked=p.requireKnownCreditCap;f.minimumGap.value=g?.minimumSessionGap??"";}
     days.forEach((_,i)=>genDay(i,g?.days.find(x=>x.day===i)));for(const r of g?.rules??[])genRule(r);if(!g)genRule(null);
    }
   }
-  setEnabled("policy-generator",enabled);$("generator-save").disabled=!enabled||!genPreview||genPreview.activationBlocked;
+  setEnabled("policy-generator",enabled);updateRateControls(enabled,!!d?.policy?.policy.rateHierarchy);$("generator-save").disabled=!enabled||!genPreview||genPreview.activationBlocked;
   if(genPreview){const slots=genPreview.policy.templates;tableRows("generator-preview-rows",slots.map(t=>[days[t.day],t.theory100/100+" / "+t.practical100/100+(t.category?" · "+({laboratory:"آزمایشگاهی",workshop:"کارگاهی",project:"پروژه",internship:"کارآموزی",seminar:"سمینار",fieldwork:"میدانی",other:"سایر"}[t.category]??t.category):""),clock(t.startMinute)+" – "+clock(t.endMinute),t.segments.reduce((n,x)=>n+x.endMinute-x.startMinute,0)+" دقیقه",t.breaks.map(x=>clock(x.startMinute)+" – "+clock(x.endMinute)).join(" / ")||"بدون وقفه"]));
-   $("generator-status").textContent=slots.length+" نوبت معتبر"+(genPreview.activationBlocked?"؛ جلسات فعال وجود دارند. ذخیره بدون تغییر برنامه قبلی مجاز نیست.":"؛ هنوز ذخیره نشده است.");
+   $("generator-status").textContent=slots.length+" نوبت معتبر"+(genPreview.activationBlocked?"؛ جلسات فعال وجود دارند. ذخیره بدون تغییر برنامه قبلی مجاز نیست.":"؛ هنوز ذخیره نشده است.")+rateSummary(genPreview.policy);
   }
  }
  $("policy-generator").addEventListener("input",genInvalidate);

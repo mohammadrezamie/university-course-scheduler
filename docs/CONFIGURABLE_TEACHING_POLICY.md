@@ -49,3 +49,11 @@ Exact predecessor `84de5fe` failed Rust qualification (50172923534), combined ru
 ## Structured editing (#207)
 
 Calendar inputs retain their day, minute and enum values through a preview and reload. The editor uses Persian weekday names and explicit break types. Add and remove actions invalidate the reviewed preview and move keyboard focus to the new field or add button. No row implies an empty list. Native validation and revision checks remain authoritative. The authenticated regression exercises a five-minute pause entirely within a ten-minute protected break and excludes the second manual start. Forty useful minutes beginning at 09:00 should end at 09:50.
+
+## Context-local credit-rate inheritance (#233)
+
+The generated policy may contain a documented `rateHierarchy` snapshot with `institution`, `unit`, `faculty` and `group` layers. All four have an explicit `reference`. The institution supplies both positive minute rates. A lower level can override `theory` or `practice` independently, with null meaning inheritance. The nearest supplied value wins for each field. All supplied values must be 1–1440, including shadowed rates. Signature-specific explicit rates or durations still take precedence in the existing compiler.
+
+The Persian generator shows the applicable source for each base rate before confirmation. The native server checks the two materialized rates against the hierarchy before compilation, saving and recovery. The existing scoped operational roles may record local evidence only. No level is an authorization grant. There are no writes to another context or global parent, and no global institution approval. A source change requires a new pinned review even if the resulting rates do not change. Existing active-session protections remain in force. Older clients cannot remove a saved hierarchy. A user can explicitly clear a lower-level override to inherit its parent's rate.
+
+This covers a locally reviewed copy. Organization-wide parent publication, review of upstream changes, delegated institutional authority and inheritance of other policy fields still require separate qualification under #193.
