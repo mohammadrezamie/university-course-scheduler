@@ -1571,3 +1571,7 @@ Strip Playwright browser installers, test entrypoints, type declarations, bundle
 ## Unreleased — scoped print pagination (#206)
 
 Both PDF audiences now show page and total counts in the existing A4 margin. Dense synthetic acceptance reads every page footer with Poppler. Local Chromium 160 verification covered 19 education and 6 student pages. Physical printing and institutional review remain pending.
+
+### Live ingress qualification (#215)
+
+Added a separate deny-by-default HTTPS origin profile with explicit methods, same-origin POST checks, fixed loopback routes, bounded request handling and sanitized forwarding. Rehearsed isolated TLS with disposable upstreams. Host acceptance remains open.
