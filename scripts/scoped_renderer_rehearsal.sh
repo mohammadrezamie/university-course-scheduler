@@ -45,7 +45,12 @@ mkdir -p "$root/node/bin" "$root/node_modules" "$root/browsers"
 cp -- "$node_bin" "$root/node/bin/node"
 cp -- "$node_root/LICENSE" "$root/node/LICENSE"
 for package in playwright playwright-core; do
-  cp -a -- "$work/install/node_modules/$package" "$root/node_modules/$package"
+  # Filter only the off-host copy. Keep all notices, manifests and runtime modules.
+  tar -C "$work/install/node_modules" --anchored \
+    --exclude="$package/bin" --exclude="$package/types" --exclude="$package/lib/tools/skills" \
+    --exclude="$package/README.md" --exclude="$package/*.ts" --exclude="$package/cli.js" \
+    --exclude="$package/test.js" --exclude="$package/test.mjs" -cf - "$package" |
+    tar --no-same-owner -C "$root/node_modules" -xf -
 done
 shopt -s nullglob
 set -- "$work/cache"/chromium_headless_shell-*

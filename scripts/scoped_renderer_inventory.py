@@ -32,6 +32,14 @@ def permitted(name, directory):
         return True
     if not directory and name in ("node/bin/node", "node/LICENSE"):
         return True
+    for package in PACKAGE_ROOTS:
+        if name.startswith(package + "/"):
+            relative = name[len(package) + 1:]
+            if relative in {"README.md", "cli.js", "test.js", "test.mjs"} or relative.endswith(".ts"):
+                return False
+            if any(relative == part or relative.startswith(part + "/")
+                   for part in ("bin", "types", "lib/tools/skills")):
+                return False
     return (any(name == p and directory or name.startswith(p + "/") for p in PACKAGE_ROOTS)
             or name.startswith("browsers/chromium_headless_shell-"))
 

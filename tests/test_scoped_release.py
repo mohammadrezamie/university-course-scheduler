@@ -294,6 +294,17 @@ class ReleaseInputs(unittest.TestCase):
         self.assertEqual(renderer_inventory.MAX_BYTES, 768 * renderer_inventory.MIB)
         self.assertEqual(renderer_inventory.MAX_FILES, 5000)
 
+    def test_renderer_excludes_development_material(self):
+        from scoped_renderer_inventory import PACKAGE_ROOTS, permitted
+        for package in PACKAGE_ROOTS:
+            for path in ("README.md", "cli.js", "test.js", "test.mjs", "index.d.ts",
+                         "bin/setup.sh", "types/index.js", "lib/tools/skills/example.md"):
+                self.assertFalse(permitted(package + "/" + path, False), path)
+            for path in ("bin", "types", "lib/tools/skills"):
+                self.assertFalse(permitted(package + "/" + path, True), path)
+            for path in ("LICENSE", "NOTICE", "ThirdPartyNotices.txt", "lib/server/index.js"):
+                self.assertTrue(permitted(package + "/" + path, False), path)
+
     def test_renderer_inventory_transfer(self):
         from scoped_renderer_inventory import manifest_bytes, verify, REQUIRED
         commit = "a" * 40
