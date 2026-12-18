@@ -372,6 +372,14 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   // Lock/unlock changes the identity signature: historical names must not silently project.
   await pickSession();await a.locator("#session-lock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();await a.locator("#session-unlock").click();await wait(a,"وضعیت جلسه ثبت شد");
   await readMeta("session",sessionId);assert.equal(await a.locator("#report-detail-save").isDisabled(),true);assert.equal(await a.locator("#report-stale-label").isVisible(),true);await a.locator("#report-detail [name=confirmStale]").check();assert.equal(await a.locator("#report-detail-save").isEnabled(),true);await submit(a,"report-detail",{givenName:"Synthetic revised given",familyName:"Synthetic revised family"},"اطلاعات آموزش ثبت شد");
+  // Checkpoint both sessions before a swap. Reopening retains the immutable baseline.
+  if(await a.locator("#registration-panel").getAttribute("open")===null)await a.locator("#registration-panel > summary").click();
+  await registrationStep("registration-read","نوبت‌ها و نسخه‌ها خوانده شدند");
+  await registrationStep("registration-correction","پیش‌نمایش نسخه داخلی آماده شد");
+  await registrationStep("registration-confirm","نسخه داخلی ذخیره شد",true);
+  await registrationStep("registration-finalize-preview","بررسی نهایی انجام شد");
+  await registrationStep("registration-finalize","نسخه داخلی نهایی شد",true);
+  await registrationStep("registration-open-correction","نوبت فعال باز شد",true);
   // Real browser batch edit: swap the two distinct days in one transaction.
   // Preview/cancel must preserve revisions; editing any field invalidates confirmation.
   if(await a.locator("#move-board").getAttribute("open")===null)await a.locator("#move-board summary").click();
@@ -412,6 +420,23 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   assert.match(await a.locator("#move-week [data-move-session='"+clone.id+"']").locator("..").locator("h4").textContent(),/یکشنبه/);
   assert.ok(observations.some(x=>x.path==="/scoped/v1/teaching/repair/preview"&&x.status===200));
   assert.ok(observations.some(x=>x.path==="/scoped/v1/teaching/repair/apply"&&x.status===200));
+  await registrationStep("registration-read","نوبت‌ها و نسخه‌ها خوانده شدند");
+  await a.locator("#registration-history-choice").selectOption("2");
+  await a.locator("#registration-audience").selectOption("education");
+  await registrationStep("registration-snapshot","نسخه تاریخی خوانده شد");
+  await a.locator("#restore-session").selectOption(sessionId);
+  const alsoRestore=a.locator("#restore-additional input");
+  assert.equal(await alsoRestore.count(),1);
+  await alsoRestore.check();
+  await registrationStep("restore-preview","زمان قبلی بررسی شد");
+  assert.match(await a.locator("#restore-summary").textContent(),/جلسه 2/);
+  assert.equal((await correctionRead()).revision,batchAfter.revision);
+  await alsoRestore.uncheck();assert.equal(await a.locator("#restore-apply").isDisabled(),true);
+  await alsoRestore.check();await registrationStep("restore-preview","زمان قبلی بررسی شد");
+  await registrationStep("restore-apply","زمان جلسه در اصلاحیه ثبت شد",true);
+  const restoredBatch=await correctionRead();
+  assert.equal(restoredBatch.revision,batchAfter.revision+2);
+  assert.equal(restoredBatch.file.revision,batchAfter.file.revision+2);
   await pickSession(clone.id);a.once("dialog",d=>d.accept());await a.locator("#session-cancel").click();await wait(a,"وضعیت جلسه ثبت شد");
   const beforeAudit=await call("file/read",{space:space.id,term:term.id,id},mgr);
   const audit=await call("history",{space:space.id,expectedRevision:beforeAudit.revision,limit:100,cursor:null},mgr);

@@ -1010,7 +1010,10 @@
  restorePreview.id="restore-preview";restorePreview.type="button";restorePreview.textContent="بررسی زمان قبلی";
  restoreApply.id="restore-apply";restoreApply.type="button";restoreApply.textContent="ثبت زمان قبلی در پیش‌نویس";
  restoreText.id="restore-summary";restoreText.setAttribute("role","status");
- restorePanel.hidden=true;restorePanel.append(restoreTitle,restoreSelect,restorePreview,restoreText,restoreApply);
+ const restoreMore=document.createElement("fieldset");
+ restoreMore.id="restore-additional";
+ const checkedRestores=()=>[...restoreMore.querySelectorAll("input:checked")].map(e=>e.value);
+ restorePanel.hidden=true;restorePanel.append(restoreTitle,restoreSelect,restoreMore,restorePreview,restoreText,restoreApply);
  $("registration-snapshot-status").after(restorePanel);
  let restoreReview=null,restoreSnapshot=null;
  const timeLabel=x=>days[x.day]+" "+clock(x.startMinute)+" تا "+clock(x.endMinute);
@@ -1028,17 +1031,36 @@
   }
   values(restoreSelect,options,"انتخاب جلسه",selected);
   restorePanel.hidden=!eligible;
-  if(!eligible||!restoreSelect.value||restoreSelect.value!==restoreReview?.before.id)restoreReview=null;
+  const selectedIds=new Set(checkedRestores());
+  const legend=document.createElement("legend");
+  legend.textContent="جلسات دیگر برای بازگردانی هم‌زمان (حداکثر ۷ جلسه دیگر)";
+  restoreMore.replaceChildren(legend);
+  restoreMore.hidden=!restoreSelect.value||options.length<2;
+  for(const item of options){
+   if(!restoreSelect.value||item.id===selected)continue;
+   const label=document.createElement("label"),box=document.createElement("input");
+   box.type="checkbox";box.value=item.id;box.checked=selectedIds.has(item.id);
+   label.append(box,document.createTextNode(item.name));restoreMore.append(label);
+  }
+  const ids=[restoreSelect.value,...checkedRestores()];
+  const rows=restoreReview?.changes??(restoreReview?[restoreReview]:[]);
+  if(!eligible||!restoreSelect.value||rows.length!==ids.length||rows.some((r,i)=>r.before.id!==ids[i]))restoreReview=null;
   restoreSelect.disabled=!options.length;
-  restorePreview.disabled=!restoreSelect.value;
+  restorePreview.disabled=!restoreSelect.value||ids.length>8;
   restoreApply.disabled=!restoreReview;
-  restoreText.textContent=restoreReview?"زمان فعلی "+timeLabel(restoreReview.before)+"، زمان نسخه "+restoreReview.source.seq+" "+timeLabel(restoreReview.after)+"؛ استاد و کلاس فعلی حفظ می‌شوند.":options.length?"فقط زمان جلسه تغییر می‌کند. نسخه نهایی محفوظ می‌ماند.":"در صفحه فعلی جلسات و گروه‌ها، جلسه جابه‌جاشده و قابل ویرایش پیدا نشد.";
+  restoreText.textContent=restoreReview?rows.map((r,i)=>(rows.length>1?"جلسه "+(i+1)+"، ":"")+"زمان فعلی "+timeLabel(r.before)+"، زمان نسخه "+restoreReview.source.seq+" "+timeLabel(r.after)).join("؛ ")+"؛ استاد و کلاس فعلی حفظ می‌شوند.":ids.length>8?"حداکثر هشت جلسه انتخاب کنید.":options.length?"فقط زمان جلسه تغییر می‌کند. نسخه نهایی محفوظ می‌ماند.":"در صفحه فعلی جلسات و گروه‌ها، جلسه جابه‌جاشده و قابل ویرایش پیدا نشد.";
  }
- restoreSelect.onchange=()=>{restoreReview=null;renderRestore(c.state());};
- restorePreview.onclick=()=>act(async()=>{restoreReview=null;restoreReview=await c.registrationTimePreview(regSnapshot,restoreSelect.value);},"زمان قبلی بررسی شد");
+ restoreSelect.onchange=()=>{restoreReview=null;restoreMore.replaceChildren();renderRestore(c.state());};
+ restoreMore.onchange=()=>{
+  restoreReview=null;restoreApply.disabled=true;
+  const count=checkedRestores().length;
+  restorePreview.disabled=count>7;
+  restoreText.textContent=count>7?"حداکثر هشت جلسه انتخاب کنید.":"تعداد جلسات انتخاب‌شده: "+(count+1)+"؛ پیش از ثبت زمان‌ها را بررسی کنید.";
+ };
+ restorePreview.onclick=()=>act(async()=>{restoreReview=null;restoreReview=await c.registrationTimePreview(regSnapshot,restoreSelect.value,checkedRestores());},"زمان قبلی بررسی شد");
  restoreApply.onclick=()=>{
   if(restoreReview&&confirm(restoreText.textContent+" تغییر در پیش‌نویس ثبت شود؟"))act(async()=>{
-   restoreReview=null;await c.registrationTimeConfirm(regSnapshot.manifest.seq,restoreSelect.value);
+   restoreReview=null;await c.registrationTimeConfirm(regSnapshot.manifest.seq,restoreSelect.value,checkedRestores());
   },"زمان جلسه در اصلاحیه ثبت شد",loadRegistration);
  };
  function clearRegistration(){regFinalReview=null;$("registration-finalize-status").textContent="";regPlan=null;regDraft=[];regReview=null;regHistory=null;regSnapshot=null;clearRegistrationComparison();$("registration-baseline").value="";$("registration-rounds").replaceChildren();$("registration-history-choice").replaceChildren(new Option("انتخاب کنید",""));$("registration-preview").textContent="";$("registration-snapshot-status").textContent="";clearView($("registration-snapshot-rows"));}

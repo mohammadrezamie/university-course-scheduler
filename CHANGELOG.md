@@ -1590,3 +1590,7 @@ Added a separate deny-by-default HTTPS origin profile with explicit methods, sam
 ### Teaching portfolio diagnostics (#216)
 
 Recompute eligibility, fixed-time and hard quota conflicts on authorized portfolio and commitment reads. Show Persian reasons with affected labels and discard stale instructor forms on selection changes. No migration or student report change.
+
+### Joint historical time corrections (#228)
+
+Restore two to eight session times in one reviewed correction, including reversed swaps. Preserve sealed editions and current resources. Roll back the entire selection on stale input, conflict or audit failure.

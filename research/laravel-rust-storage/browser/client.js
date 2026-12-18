@@ -990,12 +990,41 @@
     const v=pinned(await api("history",{...p,limit:LIMIT,cursor}),p);return historyPageView(v,p,cursor);
    }),
    archiveFile:()=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"archive",name:null});received(v.file?.id===p.file&&v.file.archived===true&&v.file.revision===p.expectedFileRevision+1);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
-   registrationTimePreview:(snapshot,id)=>run(async()=>{
+   registrationTimePreview:(snapshot,id,additional=[])=>run(async()=>{
     const p=base();writable();timePreview=null;
     const seq=snapshot?.manifest?.seq,x=details?.sessions.find(x=>x.id===id);
     need(rev(seq)&&snapshot?.finalization?.seq===seq&&snapshot.snapshot.file===file.id&&snapshot.snapshot.audience==="education"&&x?.state==="draft"&&!x.locked&&x.component);
-    const prior=snapshot.snapshot.offerings.find(o=>o.id===x.offering)?.sessions.find(y=>y.id===id&&y.component===x.component);
-    need(prior);
+    const previous=x=>snapshot.snapshot.offerings.find(o=>o.id===x.offering)?.sessions.find(y=>y.id===x.id&&y.component===x.component);
+    const prior=previous(x);
+    need(prior&&Array.isArray(additional)&&additional.length<=7&&new Set([id,...additional]).size===1+additional.length);
+    if(additional.length){
+     const pins=fullPins(),delta=new Map(pins.map(p=>[p.file,0])),originals=[],changes=[];
+     for(const key of [id,...additional]){
+      const old=details.sessions.find(y=>y.id===key);
+      need(old?.state==="draft"&&!old.locked&&old.component);
+      const slot=previous(old),offering=await getOffering(old.offering);
+      need(slot&&offering.participants.some(y=>y.file===file.id));
+      for(const f of new Set([old.instructorFile,...offering.participants.map(y=>y.file)])){
+       need(delta.has(f));delta.set(f,delta.get(f)+1);
+      }
+      originals.push(old);
+      changes.push({id:key,expectedSessionRevision:old.revision,instructorFile:old.instructorFile,instructor:old.instructor,room:old.room,day:slot.day,startMinute:slot.startMinute,endMinute:slot.endMinute});
+     }
+     const body={...fullContext(),files:pins,changes};
+     const target={...p,context:body.context,file:file.id,seq,id,expectedSessionRevision:x.revision,files:pins,
+      additional:changes.slice(1).map(({id,expectedSessionRevision})=>({id,expectedSessionRevision}))};
+     const v=await api("registration/restore-time-preview",target),q=v.review;
+     received(v.publicationAllowed===false&&/^[a-f0-9]{64}$/.test(v.reviewDigest)&&q?.schema==="registration-time-batch-v1"&&q.publicationAllowed===false&&
+      q.context===target.context&&q.space===p.space&&q.term===p.term&&q.revision===p.expectedRevision&&q.termRevision===p.expectedTermRevision&&
+      q.source?.seq===seq&&q.source.file===file.id&&q.source.manifestDigest===snapshot.reviewDigest&&q.source.snapshotDigest===snapshot.snapshotDigest&&
+      Object.keys(q.files||{}).length===pins.length&&pins.every(f=>q.files[f.file]===f.expectedFileRevision)&&
+      Array.isArray(q.changes)&&q.changes.length===changes.length&&q.changes.every((d,i)=>
+       ["id","revision","offering","component","instructorFile","instructor","room","day","startMinute","endMinute"].every(k=>d.before?.[k]===originals[i][k])&&
+       ["day","startMinute","endMinute"].every(k=>Number.isSafeInteger(d.after?.[k])&&d.after[k]===changes[i][k])));
+     verifyRepair(v.result,body,originals,delta,true);
+     timePreview={target,reviewDigest:v.reviewDigest,review:q,body,originals,delta,result:v.result};
+     return copy(q);
+    }
     const o=await getOffering(x.offering),files=contextPins([x.instructorFile,...o.participants.map(y=>y.file)]);
     const target={...p,context:details.context.id,file:file.id,seq,id,expectedSessionRevision:x.revision,files};
     const v=await api("registration/restore-time-preview",target),q=v.review;
@@ -1007,10 +1036,17 @@
      ["day","startMinute","endMinute"].every(k=>Number.isSafeInteger(prior[k])&&q.after?.[k]===prior[k]));
     timePreview={target,reviewDigest:v.reviewDigest,review:q};return copy(q);
    }),
-   registrationTimeConfirm:(seq,id)=>run(async()=>{
+   registrationTimeConfirm:(seq,id,additional=[])=>run(async()=>{
     const p=base(),v=timePreview;writable();timePreview=null;
     need(v&&v.target.seq===seq&&v.target.id===id&&v.target.file===file.id&&Object.entries(p).every(([k,x])=>v.target[k]===x));
+    need(JSON.stringify(additional)===JSON.stringify((v.target.additional??[]).map(x=>x.id)));
     const result=await api("registration/restore-time",{target:v.target,reviewDigest:v.reviewDigest,confirmed:true});
+    if(v.body){
+     verifyRepair(result,v.body,v.originals,v.delta,false);
+     received(JSON.stringify(result.commitmentImpact)===JSON.stringify(v.result.commitmentImpact));
+     for(const f of files){const next=result.resultFiles.find(x=>x.file===f.id);if(next)f.revision=next.revision;}
+     return adopt({...result,fileRevision:result.resultFiles.find(x=>x.file===file.id).revision},v.body.changes.length,v.delta.get(file.id));
+    }
     received(result.session?.revision===v.target.expectedSessionRevision+1&&result.session.publicationAllowed===false&&
      ["id","offering","component","instructorFile","instructor","room"].every(k=>result.session[k]===v.review.before[k])&&
      ["day","startMinute","endMinute"].every(k=>result.session[k]===v.review.after[k]));

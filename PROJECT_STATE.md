@@ -1400,3 +1400,5 @@ The exact `ca7d24191a5b6f87170afd1cd2ee5bfaaea4cd44` passed [CI 49686244125](htt
 ## Teaching portfolio diagnostic review (#216)
 
 Current instructor editors now recalculate commitment and quota warnings on read. Native transaction and browser regressions added. Exact CI and academic acceptance are separate gates. The wider #168 qualification remains open.
+
+**#228** Joint correction of two to eight historical session times is implemented with an actor-bound digest, staged swaps and atomic rollback. Native and authenticated browser regression sources are included. Exact CI and full edition rollback remain open.

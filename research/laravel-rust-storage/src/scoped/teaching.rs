@@ -332,10 +332,10 @@ pub(super) async fn save_session_inner(tx:&mut db::Transaction<'_>,token:&str,in
 }
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct RepairChange{id:String,expected_session_revision:i64,instructor_file:String,instructor:String,room:String,day:i64,start_minute:i64,end_minute:i64}
+pub(super) struct RepairChange{pub(super) id:String,pub(super) expected_session_revision:i64,pub(super) instructor_file:String,pub(super) instructor:String,pub(super) room:String,pub(super) day:i64,pub(super) start_minute:i64,pub(super) end_minute:i64}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct RepairBatch{space:String,term:String,context:String,expected_revision:i64,expected_term_revision:i64,files:Vec<FileRevision>,changes:Vec<RepairChange>}
+pub(super) struct RepairBatch{pub(super) space:String,pub(super) term:String,pub(super) context:String,pub(super) expected_revision:i64,pub(super) expected_term_revision:i64,pub(super) files:Vec<FileRevision>,pub(super) changes:Vec<RepairChange>}
 pub(super) async fn preview_repair_batch(request:Request)->laravel::Result<Response>{
  repair_batch(request,true).await
 }
@@ -344,12 +344,17 @@ pub(super) async fn apply_repair_batch(request:Request)->laravel::Result<Respons
 }
 async fn repair_batch(request:Request,preview:bool)->laravel::Result<Response>{
  let token=session(&request)?;let input:RepairBatch=request.parse()?;
+ let conn=db::default_connection()?;
+ let v=conn.transaction(async |tx|execute_repair_batch(tx,&token,&input,preview,None).await).await?;
+ Ok(reply(v))
+}
+
+// Historical corrections and manual repairs share the same staged swap and audit logic.
+pub(super) async fn execute_repair_batch(tx:&mut db::Transaction<'_>,token:&str,input:&RepairBatch,preview:bool,restoration:Option<Value>)->laravel::Result<Value>{
  laravel::abort_unless((2..=8).contains(&input.changes.len()),422)?;
  let mut pins=revisions(&input.files)?;
- let conn=db::default_connection()?;
- let v=conn.transaction(async |tx|{
   writer(tx).await?;
-  let (_,role,rev)=access(tx,&token,&input.space).await?;
+  let (_,role,rev)=access(tx,token,&input.space).await?;
   laravel::abort_unless(matches!(role.as_str(),"root"|"manager"|"representative"),403)?;
   context_exists(tx,&input.space,&input.term,&input.context).await?;
   let tr=term_revision(tx,&input.term,true).await?;
@@ -384,7 +389,7 @@ async fn repair_batch(request:Request,preview:bool)->laravel::Result<Response>{
    laravel::abort_unless(affected.iter().all(|f|pins.contains_key(f)),422)?;
    let files=affected.iter().map(|f|FileRevision{file:f.clone(),expected_file_revision:pins[f]}).collect();
    let session=SessionCreate{space:input.space.clone(),term:input.term.clone(),context:input.context.clone(),expected_revision:next,expected_term_revision:tr,files,offering,component,instructor_file:c.instructor_file.clone(),instructor:c.instructor.clone(),room:c.room.clone(),day:c.day,start_minute:c.start_minute,end_minute:c.end_minute};
-   let result=save_session_inner(tx,&token,&session,Some((&c.id,c.expected_session_revision)),false,Some(old),None).await?;
+   let result=save_session_inner(tx,token,&session,Some((&c.id,c.expected_session_revision)),false,Some(old),restoration.clone()).await?;
    next=result["revision"].as_i64().expect("revision");
    for f in affected{*pins.get_mut(&f).expect("pin")+=1;}
    results.push(result["session"].clone());
@@ -397,7 +402,7 @@ async fn repair_batch(request:Request,preview:bool)->laravel::Result<Response>{
   let files=pins.iter().map(|(file,revision)|json!({"file":file,"revision":revision})).collect::<Vec<_>>();
   if preview{tx.query("ROLLBACK TO SAVEPOINT repair_preview").statement().await?;tx.query("RELEASE SAVEPOINT repair_preview").statement().await?;}
   Ok(json!({"revision":if preview{rev}else{next},"termRevision":tr,"preview":preview,"resultRevision":next,"resultFiles":files,"sessions":results,"teachingChoiceReview":choices_after,"commitmentImpact":{"before":commitments_before,"after":commitments_after,"worsens":false,"improves":improves},"publicationAllowed":false,"resourceBooking":false}))
- }).await?;Ok(reply(v))
+
 }
 // Recompute mutable teacher rules and policy against the entire active context,
 // independently of historical checked flags and current page. Never mutate evidence.
