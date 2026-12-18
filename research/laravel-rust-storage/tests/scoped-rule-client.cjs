@@ -112,7 +112,7 @@ async function verifySuggestedSwaps(createScopedBrowserClient,assert){
  const template=(day,start)=>({day,startMinute:start,endMinute:start+60,theory100:100,practical100:0,segments:[{kind:"theory",startMinute:start,endMinute:start+60}],breaks:[]});
  const session=(id,day,start,extra={})=>({id,context:"ctx",revision:1,state:"draft",locked:false,offering:"o",component:"co",instructorFile:"a",instructor:"i",room:"r",day,startMinute:start,endMinute:start+60,publicationAllowed:false,resourceBooking:false,capacityUnresolved:false,eligibilityAvailabilityChecked:true,occupiedLimitKnown:true,policyTiming:{template:template(day,start),creditCapKnown:true,softCohortConflicts:0},...extra});
  const rows=[session("s00",6,480),...Array.from({length:10},(_,i)=>session("s"+String(i+1).padStart(2,"0"),0,480+i*60)),session("s11",1,480,{locked:true}),session("s12",1,540,{component:null}),session("s13",1,600,{policyTiming:{template:null}})];
- const modes=["rank","none","stale","malformed","denied","apply"];
+ const modes=["rank","none","stale","malformed","missingPortfolio","worsePortfolio","denied","apply"];
  for(const mode of modes){
   let revision=10,fr=5,requests=[],selectedBody=null,active=false,checks=0;
   const response=(b,status=200)=>({ok:status===200,status,headers:{get:k=>k==="cache-control"?"no-store":"application/json"},text:async()=>JSON.stringify(b)});
@@ -148,7 +148,9 @@ async function verifySuggestedSwaps(createScopedBrowserClient,assert){
     if(preview&&mode==="denied")return response({},403);
     if(preview&&(mode==="none"||y.id==="s01"))return response({},422);
     const improves=y.id==="s03"||y.id==="s04",warn=y.id==="s03";
-    const result={revision:preview?10:12,termRevision:1,preview,resultRevision:12,resultFiles:[{file:"a",revision:7}],publicationAllowed:false,resourceBooking:false,commitmentImpact:{before:[],after:[],worsens:false,improves},sessions:b.changes.map(v=>session(v.id,v.day,v.startMinute,{revision:2,capacityUnresolved:warn}))};
+    const result={revision:preview?10:12,termRevision:1,preview,resultRevision:12,resultFiles:[{file:"a",revision:7}],publicationAllowed:false,resourceBooking:false,portfolioImpact:{worsens:false,improves:false,unresolvedInstructors:0},commitmentImpact:{before:[],after:[],worsens:false,improves},sessions:b.changes.map(v=>session(v.id,v.day,v.startMinute,{revision:2,capacityUnresolved:warn}))};
+    if(preview&&mode==="missingPortfolio")delete result.portfolioImpact;
+    if(preview&&mode==="worsePortfolio")result.portfolioImpact.worsens=true;
     if(preview&&mode==="malformed"){result.resultFiles[0].revision=6;}
     if(preview&&y.id==="s04")selectedBody=b;
     return response(result);
@@ -157,7 +159,7 @@ async function verifySuggestedSwaps(createScopedBrowserClient,assert){
   };
   const c=createScopedBrowserClient(fetcher);
   await c.login("x","y");await c.chooseWorkspace("w");await c.chooseTerm("t");await c.chooseFile("a");await c.loadMoveBoard();active=true;
-  if(["stale","malformed","denied"].includes(mode)){
+  if(["stale","malformed","missingPortfolio","worsePortfolio","denied"].includes(mode)){
    await assert.rejects(c.suggestRepairSwap("s00"),e=>mode==="denied"?e.status===403:mode==="stale"?e.status===409:e.transport===true);
    assert.equal(c.state().repairReview,null);assert.equal(c.state().repairSearch,null);assert.equal(c.state().moveBoard,null);
   }else{

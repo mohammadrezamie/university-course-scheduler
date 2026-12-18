@@ -110,11 +110,16 @@
  }
  function chooseMove(index){const s=c.state(),review=s.moveReview,option=review?.options[index];if(running||!option)return;
   chosenMove=index;for(const b of $("move-week").querySelectorAll("[data-move-option]"))b.setAttribute("aria-pressed",String(Number(b.dataset.moveOption)===index));
-  $("move-confirm-text").textContent="تغییر به "+repairLabel(option,review.mode,s)+(option.conditional||option.commitmentImproves?"؛ "+moveWarnings(option).join(" · "):"؛ بررسی قیود ثبت‌شده موفق");
+  $("move-confirm-text").textContent="تغییر به "+repairLabel(option,review.mode,s)+(option.conditional||option.commitmentImproves||option.portfolioImpact.improves?"؛ "+moveWarnings(option).join(" · "):"؛ بررسی قیود ثبت‌شده موفق");
   $("move-confirm").disabled=false;$("move-confirm").focus();
  }
+ function portfolioImpactText(impact){
+  const remaining=impact.unresolvedInstructors;
+  return (impact.improves?"وضعیت سبد تدریس بهتر می‌شود":"محدودیت‌های الزامی سبد تدریس بدتر نمی‌شوند")+
+   (remaining?"؛ سبد نیازمند اصلاح برای "+remaining.toLocaleString("fa-IR")+" استاد":"");
+ }
  function moveWarnings(x){
-  return [!x.commitmentChecked?"اثر بر تعهدات بررسی نشده":null,x.commitmentImproves?"بهبود تعهدات قطعی":null,x.capacityUnresolved?"ظرفیت نامشخص":null,!x.availabilityChecked?"شرایط حضور یا صلاحیت بررسی نشده":null,
+  return [x.portfolioImpact.improves||x.portfolioImpact.unresolvedInstructors?portfolioImpactText(x.portfolioImpact):null,!x.commitmentChecked?"اثر بر تعهدات بررسی نشده":null,x.commitmentImproves?"بهبود تعهدات قطعی":null,x.capacityUnresolved?"ظرفیت نامشخص":null,!x.availabilityChecked?"شرایط حضور یا صلاحیت بررسی نشده":null,
    !x.occupiedLimitKnown?"سقف زمانی نامشخص":null,!x.creditCapKnown?"سقف واحد نامشخص":null,
    x.softCohortConflicts?"هشدار تداخل ورودی: "+x.softCohortConflicts.toLocaleString("fa-IR"):null].filter(Boolean);
  }
@@ -192,7 +197,7 @@
   const review=s.repairReview;
   $("repair-apply").disabled=!review;
   if(review){
-   const summary=document.createElement("p");summary.textContent="پیش‌نمایش "+review.sessions.length+" جلسه؛ "+(review.commitmentImpact.improves?"تعهدات بهتر می‌شوند.":"تعهدات بدتر نمی‌شوند.")+" هنوز هیچ تغییری ثبت نشده است.";result.append(summary);
+   const summary=document.createElement("p");summary.textContent="پیش‌نمایش "+review.sessions.length+" جلسه؛ "+(review.commitmentImpact.improves?"تعهدات بهتر می‌شوند.":"تعهدات بدتر نمی‌شوند.")+" "+portfolioImpactText(review.portfolioImpact)+". هنوز هیچ تغییری ثبت نشده است.";result.append(summary);
    const list=document.createElement("ul");
    const teacher=x=>board.instructors.find(t=>t.id===x.instructor&&t.instructorFile===x.instructorFile)?.name||"استاد نامشخص";
    const room=x=>d.context.rooms.find(r=>r.id===x.room)?.name||"اتاق نامشخص";

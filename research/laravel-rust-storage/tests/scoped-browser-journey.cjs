@@ -386,6 +386,7 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   assert.equal(await a.locator('#repair-rows fieldset[data-session="'+clone.id+'"] [name=day]').inputValue(),"1");
   assert.equal(await a.locator("#repair-apply").isDisabled(),false);
   assert.match(await a.locator("#repair-result").textContent(),/بررسی محدود/);
+  assert.match(await a.locator("#repair-result").textContent(),/سبد تدریس/);
   assert.equal((await call("file/read",{space:space.id,term:term.id,id},mgr)).revision,batchBefore.revision);
   await a.locator("#repair-clear").click();assert.equal(await a.locator("#repair-apply").isDisabled(),true);
   const chooseBatch=async()=>{

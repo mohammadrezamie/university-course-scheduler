@@ -418,7 +418,12 @@
   }
   // Validate the exact batch acknowledgement against the frozen proposal and
   // independently computed file revision deltas; never trust a partial reply.
+  function verifyPortfolioImpact(v){
+   received(typeof v?.worsens==="boolean"&&typeof v.improves==="boolean"&&!(v.worsens&&v.improves)&&Number.isSafeInteger(v.unresolvedInstructors)&&v.unresolvedInstructors>=0);
+  }
   function verifyRepair(v,body,originals,delta,previewing){
+   verifyPortfolioImpact(v.portfolioImpact);
+   received(!v.portfolioImpact.worsens);
    const next=body.expectedRevision+body.changes.length;
    received(v.preview===previewing&&v.termRevision===body.expectedTermRevision&&v.resultRevision===next&&v.revision===(previewing?body.expectedRevision:next)&&v.publicationAllowed===false&&v.resourceBooking===false);
    received(Array.isArray(v.resultFiles)&&v.resultFiles.length===body.files.length&&new Set(v.resultFiles.map(x=>x.file)).size===body.files.length&&body.files.every(p=>v.resultFiles.some(x=>x.file===p.file&&x.revision===p.expectedFileRevision+delta.get(p.file))));
@@ -461,7 +466,7 @@
     verifyRepair(v,body,originals,delta,true);
     return {pin,body,originals,delta,value:v};
   }
-  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,commitmentEditor,choiceEditor,coord,reportDetail,catalogDetail,reuse,moveBoard,repairSearch,repairReview:repairReview?.value??null,moveReview:moveReview?{id:moveReview.id,mode:moveReview.mode,offset:moveReview.offset,total:moveReview.total,examined:moveReview.examined,options:moveReview.choices.map(({body,evidence})=>({day:body.session.day,startMinute:body.session.startMinute,endMinute:body.session.endMinute,instructor:body.session.instructor,instructorFile:body.session.instructorFile,room:body.session.room,commitmentImproves:evidence.commitmentImpact?.improves===true,commitmentChecked:evidence.commitmentImpact?.worsens===false,conditional:evidence.commitmentImpact?.worsens!==false||evidence.capacityUnresolved||!evidence.eligibilityAvailabilityChecked||!evidence.occupiedLimitKnown||!evidence.policyTiming.creditCapKnown||evidence.policyTiming.softCohortConflicts>0,capacityUnresolved:evidence.capacityUnresolved,availabilityChecked:evidence.eligibilityAvailabilityChecked,occupiedLimitKnown:evidence.occupiedLimitKnown,creditCapKnown:evidence.policyTiming.creditCapKnown,softCohortConflicts:evidence.policyTiming.softCohortConflicts}))}:null,preview:preview?.value??null});
+  const state=()=>copy({manualPage,groupParts,external,contextPeers,batchPage,batchPicks,session,stale,globalRole,members:currentMembers(),accountPage:globalRole==="root"?accountPage:null,selectedAccount:globalRole==="root"?selectedAccount:null,workspaces,workspace,terms,term,files,file,workspaceAfter,termAfter,fileCursor,filePage:filePages.length,details,selectedOffering,evaluation,rule,commitmentEditor,choiceEditor,coord,reportDetail,catalogDetail,reuse,moveBoard,repairSearch,repairReview:repairReview?.value??null,moveReview:moveReview?{id:moveReview.id,mode:moveReview.mode,offset:moveReview.offset,total:moveReview.total,examined:moveReview.examined,options:moveReview.choices.map(({body,evidence})=>({day:body.session.day,startMinute:body.session.startMinute,endMinute:body.session.endMinute,instructor:body.session.instructor,instructorFile:body.session.instructorFile,room:body.session.room,portfolioImpact:evidence.portfolioImpact,commitmentImproves:evidence.commitmentImpact?.improves===true,commitmentChecked:evidence.commitmentImpact?.worsens===false,conditional:evidence.portfolioImpact.unresolvedInstructors>0||evidence.commitmentImpact?.worsens!==false||evidence.capacityUnresolved||!evidence.eligibilityAvailabilityChecked||!evidence.occupiedLimitKnown||!evidence.policyTiming.creditCapKnown||evidence.policyTiming.softCohortConflicts>0,capacityUnresolved:evidence.capacityUnresolved,availabilityChecked:evidence.eligibilityAvailabilityChecked,occupiedLimitKnown:evidence.occupiedLimitKnown,creditCapKnown:evidence.policyTiming.creditCapKnown,softCohortConflicts:evidence.policyTiming.softCohortConflicts}))}:null,preview:preview?.value??null});
   return {
    state,
    login:(username,secret)=>run(async()=>{clear();session=false;stale=false;const v=await send(AUTH+"login",{username,secret});received(v.ok===true);session=true;return loadWorkspaces();}),
@@ -887,12 +892,13 @@
        evidence.policyTiming?.template?.day===target.day&&evidence.policyTiming.template.startMinute===target.startMinute&&
        evidence.policyTiming.template.endMinute===target.endMinute&&shape(evidence.policyTiming.template)===same);
       // Recommendations never worsen any individual confirmed obligation.
-      // Older/mocked responses without evidence remain explicitly unknown.
+      verifyPortfolioImpact(evidence.portfolioImpact);
+      if(evidence.portfolioImpact.worsens)continue;
       if(evidence.commitmentImpact?.worsens===true||(mode!=="time"&&evidence.commitmentImpact?.worsens!==false))continue;
       choices.push({body,evidence});
      }catch(e){if(!(e instanceof ApiError)||![409,422].includes(e.status))throw e;}
     }
-    choices.sort((a,b)=>Number(b.evidence.commitmentImpact?.improves===true)-Number(a.evidence.commitmentImpact?.improves===true));
+    choices.sort((a,b)=>Number(b.evidence.commitmentImpact?.improves===true)-Number(a.evidence.commitmentImpact?.improves===true)||Number(b.evidence.portfolioImpact.improves)-Number(a.evidence.portfolioImpact.improves));
     const current=pinned(await api("teaching/sessions",{...base(),context:details.context.id,limit:1,after:null}),pin);
     received(current.termRevision===pin.expectedTermRevision&&Array.isArray(current.items));
     moveReview={id,mode,offset,total:candidates.length,examined:page.length,pin,choices};return choices.length;
@@ -935,7 +941,7 @@
      if(!v.refused)feasible.push(v);
     }
     const warning=v=>v.value.sessions.reduce((sum,y)=>sum+Number(y.capacityUnresolved)+Number(!y.eligibilityAvailabilityChecked)+Number(!y.occupiedLimitKnown)+Number(y.policyTiming?.creditCapKnown!==true)+(y.policyTiming?.softCohortConflicts??0),0);
-    feasible.sort((a,b)=>Number(b.value.commitmentImpact.improves)-Number(a.value.commitmentImpact.improves)||warning(a)-warning(b));
+    feasible.sort((a,b)=>Number(b.value.commitmentImpact.improves)-Number(a.value.commitmentImpact.improves)||Number(b.value.portfolioImpact.improves)-Number(a.value.portfolioImpact.improves)||warning(a)-warning(b));
     const at=fullContext(),current=pinned(await api("teaching/sessions",{...at,limit:1,after:null}),pin);
     received(current.termRevision===pin.expectedTermRevision&&current.context===at.context&&current.publicationAllowed===false);
     repairReview=feasible[0]??null;repairSearch={examined:Math.min(8,candidates.length),total:candidates.length,feasible:feasible.length};
@@ -948,6 +954,7 @@
     const {body,originals,delta,value}=reviewed,v=await api("teaching/repair/apply",body);
     verifyRepair(v,body,originals,delta,false);
     received(JSON.stringify(v.commitmentImpact)===JSON.stringify(value.commitmentImpact));
+    received(JSON.stringify(v.portfolioImpact)===JSON.stringify(value.portfolioImpact));
     for(const f of files){const next=v.resultFiles.find(x=>x.file===f.id);if(next)f.revision=next.revision;}
     return adopt({...v,fileRevision:v.resultFiles.find(x=>x.file===file.id).revision},body.changes.length,delta.get(file.id));
    }),

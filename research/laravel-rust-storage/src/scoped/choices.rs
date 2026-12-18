@@ -324,9 +324,58 @@ pub(super) fn worsens_upper(before:&[Value],after:&[Value])->bool{
  })
 }
 
+// A repair must not exchange a broken hard obligation for another. Both
+// snapshots come from the same transaction, ordered by instructor and by
+// the stored quota list. Advisory penalties are never used as hard bounds.
+fn worsens_minima(before:&[Value],after:&[Value])->bool {
+ if before.len()!=after.len(){return true}
+ before.iter().zip(after).any(|(old,new)|{
+  if old["instructor"]!=new["instructor"]||old["limits"]!=new["limits"]{return true}
+  for (bound,assigned,soft) in [("minCourses","assignedCourses","advisoryCourses"),
+                                 ("minGroups","assignedGroups","advisoryGroups")] {
+   if old["limits"][soft]==true{continue}
+   if let Some(min)=old["limits"][bound].as_u64(){
+    let (Some(a),Some(b))=(old[assigned].as_u64(),new[assigned].as_u64()) else{return true};
+    if b<min&&b<a{return true}
+   }
+  }
+  let (Some(a),Some(b))=(old["quotas"].as_array(),new["quotas"].as_array()) else{return true};
+  a.len()!=b.len()||a.iter().zip(b).any(|(x,y)|{
+   x["label"]!=y["label"]||x["advisory"]!=y["advisory"]||
+   (x["advisory"]!=true&&x["deficit"].as_u64().zip(y["deficit"].as_u64()).is_none_or(|(u,v)|v>u))
+  })
+ })
+}
+pub(super) fn repair_impact(before:&[Value],after:&[Value])->Value{
+ let worsens=worsens_upper(before,after)||worsens_minima(before,after);
+ let improves=!worsens&&(worsens_upper(after,before)||worsens_minima(after,before));
+ let unresolved=after.iter().filter(|v|v["satisfied"]!=true).count();
+ json!({"worsens":worsens,"improves":improves,"unresolvedInstructors":unresolved})
+}
+
 #[cfg(test)]
 mod tests{
  use super::*;
+ #[test]
+ fn repairs_must_not_exchange_hard_shortages(){
+  let a:Course=("f".into(),"a".into());let b:Course=("f".into(),"b".into());
+  let quota=|c:&Course|Quota{label:c.1.clone(),selector:Selector{members:BTreeSet::from([c.clone()]),..Selector::default()},unit:"groups".into(),min:Some(1),max:None,advisory:false,resolved:BTreeSet::from([c.clone()])};
+  let l=Limits{quotas:vec![quota(&a),quota(&b)],..Limits::default()};
+  let one=Workload::from([((false,"x".into()),BTreeSet::from([a.clone()]))]);
+  let other=Workload::from([((false,"x".into()),BTreeSet::from([b.clone()]))]);
+  let impact=repair_impact(&[l.review("t",&one)],&[l.review("t",&other)]);
+  assert_eq!(impact,json!({"worsens":true,"improves":false,"unresolvedInstructors":1}));
+  let shared=Workload::from([((false,"x".into()),BTreeSet::from([a.clone(),b]))]);
+  let repeated=Workload::from([((false,"x".into()),BTreeSet::from([a.clone()])),((false,"y".into()),BTreeSet::from([a]))]);
+  let mut totals=Limits{min_courses:Some(2),min_groups:Some(2),..Limits::default()};
+  for (current,next) in [(&shared,&repeated),(&repeated,&shared)]{
+   assert_eq!(repair_impact(&[totals.review("t",current)],&[totals.review("t",next)])["worsens"],true);
+  }
+  totals.advisory_courses=true;
+  assert_eq!(repair_impact(&[totals.review("t",&shared)],&[totals.review("t",&repeated)]),json!({"worsens":false,"improves":true,"unresolvedInstructors":0}));
+  totals.advisory_groups=true;
+  assert_eq!(repair_impact(&[totals.review("t",&repeated)],&[totals.review("t",&shared)])["worsens"],false);
+ }
  #[test]
  fn overlapping_credit_and_explicit_lab_quotas_are_independent(){
   let a=("f".into(),"a".into());let b=("f".into(),"b".into());let c=("f".into(),"c".into());

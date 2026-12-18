@@ -1590,3 +1590,7 @@ Added a separate deny-by-default HTTPS origin profile with explicit methods, sam
 ### Teaching portfolio diagnostics (#216)
 
 Recompute eligibility, fixed-time and hard quota conflicts on authorized portfolio and commitment reads. Show Persian reasons with affected labels and discard stale instructor forms on selection changes. No migration or student report change.
+
+### Teaching portfolio repair safeguards (#231)
+
+Prevent atomic repairs from trading one hard portfolio minimum for another. Show the remaining instructor count and suppress worsening single-session suggestions. Preserve nonbinding targets as advisory.

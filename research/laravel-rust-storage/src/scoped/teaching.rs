@@ -298,6 +298,7 @@ pub(super) async fn save_session_inner(tx:&mut db::Transaction<'_>,token:&str,in
   if preview {
    let commitment_impact=if let Some((id,_))=edit{Some(optimizer::review_commitment_change(tx,&input.space,&input.term,&input.context,Some((id,input))).await?)}else{None};
    return Ok(json!({
+    "portfolioImpact":choices::repair_impact(&choice_before,&choice_after),
     "commitmentImpact":commitment_impact,"teachingChoiceReview":choice_after,
     "revision":rev,"termRevision":tr,"publicationAllowed":false,"resourceBooking":false,
     "capacityUnresolved":unknown||capacity.is_none()||room_capacity.is_none(),
@@ -391,12 +392,13 @@ async fn repair_batch(request:Request,preview:bool)->laravel::Result<Response>{
   }
   let commitments_after=optimizer::current_commitments(tx,&input.space,&input.term,&input.context).await?;
   let choices_after=choices::review_change(tx,&input.space,&input.term,&input.context,None).await?;
-  laravel::abort_unless(!choices::worsens_upper(&choices_before,&choices_after),409)?;
+  let portfolio_impact=choices::repair_impact(&choices_before,&choices_after);
+  laravel::abort_unless(portfolio_impact["worsens"]==false,409)?;
   let (worsens,improves)=optimizer::commitment_delta(&commitments_before,&commitments_after);
   laravel::abort_unless(!worsens,409)?;
   let files=pins.iter().map(|(file,revision)|json!({"file":file,"revision":revision})).collect::<Vec<_>>();
   if preview{tx.query("ROLLBACK TO SAVEPOINT repair_preview").statement().await?;tx.query("RELEASE SAVEPOINT repair_preview").statement().await?;}
-  Ok(json!({"revision":if preview{rev}else{next},"termRevision":tr,"preview":preview,"resultRevision":next,"resultFiles":files,"sessions":results,"teachingChoiceReview":choices_after,"commitmentImpact":{"before":commitments_before,"after":commitments_after,"worsens":false,"improves":improves},"publicationAllowed":false,"resourceBooking":false}))
+  Ok(json!({"revision":if preview{rev}else{next},"termRevision":tr,"preview":preview,"resultRevision":next,"resultFiles":files,"sessions":results,"portfolioImpact":portfolio_impact,"teachingChoiceReview":choices_after,"commitmentImpact":{"before":commitments_before,"after":commitments_after,"worsens":false,"improves":improves},"publicationAllowed":false,"resourceBooking":false}))
  }).await?;Ok(reply(v))
 }
 // Recompute mutable teacher rules and policy against the entire active context,
@@ -659,10 +661,10 @@ async fn explicit_context_draft_sessions_conflicts_and_single_occupancy()->larav
   }
   assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,before);
  }
- batch!("/scoped/v1/teaching/repair/preview",swap.clone()).assert_ok().assert_json(json!({"revision":final_rev+1,"resultRevision":final_rev+3,"preview":true,"commitmentImpact":{"worsens":false}}));
+ batch!("/scoped/v1/teaching/repair/preview",swap.clone()).assert_ok().assert_json(json!({"revision":final_rev+1,"resultRevision":final_rev+3,"preview":true,"portfolioImpact":{"worsens":false,"improves":false},"commitmentImpact":{"worsens":false}}));
  assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,before);
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=1 AND start_minute=480 AND cancelled=0").bind(&sid).scalar::<i64>().await?,Some(1));
- batch!("/scoped/v1/teaching/repair/apply",swap.clone()).assert_ok().assert_json(json!({"revision":final_rev+3,"preview":false,"commitmentImpact":{"worsens":false}}));
+ batch!("/scoped/v1/teaching/repair/apply",swap.clone()).assert_ok().assert_json(json!({"revision":final_rev+3,"preview":false,"portfolioImpact":{"worsens":false,"improves":false},"commitmentImpact":{"worsens":false}}));
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=2 AND start_minute=570 AND end_minute=630 AND cancelled=0").bind(&sid).scalar::<i64>().await?,Some(1));
  assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions WHERE id=? AND revision=2 AND start_minute=480 AND end_minute=570 AND cancelled=0").bind(&second_id).scalar::<i64>().await?,Some(1));
  assert_eq!(db.query("SELECT count(*) FROM scope_events").scalar::<i64>().await?,before.map(|v|v+2));
