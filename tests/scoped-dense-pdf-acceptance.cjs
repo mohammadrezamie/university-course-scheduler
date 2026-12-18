@@ -29,6 +29,13 @@ function inspect(file,audience){
  assert.equal(dimensions.length,count,"all pages must declare size");
  for(const [,w,h] of dimensions)assert.ok(Math.abs(+w-841.89)<4&&Math.abs(+h-595.28)<4,"expected A4 landscape");
  const text=command("pdftotext",["-layout",file,"-"]);
+ // Poppler wraps RTL output with directional controls and may omit spaces.
+ const pages=text.trimEnd().split("\f");
+ assert.equal(pages.length,count,audience+" missing extracted page");
+ for(const [index,page] of pages.entries()){
+  const footer=page.trimEnd().split("\n").at(-1).replace(/[\s\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,"");
+  assert.equal(footer,(index+1)+"/"+count,audience+" incorrect page number");
+ }
  for(let i=0;i<54;i++)assert.ok(text.includes(marker(i)),audience+" missing course "+marker(i));
  for(let i=0;i<54;i++)assert.ok(text.includes("TCH"+String(i).padStart(3,"0")),audience+" missing instructor "+i);
  assert.equal(text.includes(privateMarker),audience==="education","audience-specific private marker");

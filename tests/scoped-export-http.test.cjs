@@ -7,6 +7,11 @@ const browser={newContext:async()=>({newPage:async()=>{let images=0;return {rout
 const {brandWorkbook,zipScopedParts}=require("../src/scoped-print-workbook");
 const index=require("node:fs").readFileSync(require("node:path").join(__dirname,"../research/laravel-rust-storage/browser/index.html"),"utf8");
 assert.equal(renderScopedPage(index,"/"),index);
+// The gateway health probe bounds each rendered HTML response at 64 KiB.
+for (const route of ["/", "/login"]) {
+ const bytes = Buffer.byteLength(renderScopedPage(index, route, true));
+ assert.ok(bytes <= 65536, `Typed ${route} exceeds health budget: ${bytes} bytes`);
+}
 for(const typed of [false,true]){const login=renderScopedPage(index,"/login",typed);
  assert.ok(login.includes('id="public-landing" class="public-landing" hidden')&&login.includes('id="login-panel" class="login-panel" inert'));
  assert.ok(login.includes('<title>واحدچی | ورود</title>')&&login.includes('<form id="signin" method="post" action="/login">')&&login.includes('<form id="accept-invite" method="post" action="/login">'));

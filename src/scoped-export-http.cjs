@@ -49,6 +49,7 @@ function snapshot(port,host,origin,cookie,query,signal){
     if(Object.hasOwn(query,"seq")){
      const m=x.manifest,b=x.snapshot,hash=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v),rev=v=>Number.isSafeInteger(v)&&v>0;
      requireStatus(x.publicationAllowed===false&&hash(x.reviewDigest)&&m?.schema==="registration-checkpoint-v1"&&m.status==="internal-review-checkpoint"&&m.publicationAllowed===false&&m.seq===query.seq&&m.space===query.space&&m.term===query.term&&rev(m.sourceRevision)&&rev(m.termRevision)&&rev(m.edition)&&Number.isSafeInteger(m.roundIndex)&&m.roundIndex>=0&&m.roundIndex<1000&&typeof m.round?.label==="string"&&m.round.label.length<=120&&["main","supplementary","addDrop"].includes(m.round.phase)&&Array.isArray(m.files)&&m.files.length<=250,502);
+     if(x.finalization!==undefined){const f=x.finalization;requireStatus(f?.status==="finalized-internal"&&f.seq===m.seq&&f.revision===m.sourceRevision+2&&f.manifestDigest===x.reviewDigest&&hash(f.reviewDigest)&&typeof f.createdAt==="string",502);}
      if(x.baselineFileAbsent===true){
       requireStatus(Number.isSafeInteger(query.baselineFor)&&query.baselineFor>query.seq&&x.baselineFor===query.baselineFor&&b===null&&x.snapshotDigest===null&&!m.files.some(f=>f.file===query.file),502);
      }else{
@@ -132,7 +133,7 @@ function createHandler({backendPort,browser,origin,liveCheck}){
    const {format,baselineSeq,query}=stamp(await boundedBody(req),audience);req.setTimeout(0);
    if(liveCheck)await liveCheck(controller.signal);
    const first=await snapshot(backendPort,host,origin,cookies[0],query,controller.signal);
-   const historical=Object.hasOwn(query,"seq"),body=historical?{...first.snapshot,registrationEdition:{seq:first.manifest.seq,edition:first.manifest.edition,roundLabel:first.manifest.round.label,phase:first.manifest.round.phase}}:first;
+   const historical=Object.hasOwn(query,"seq"),body=historical?{...first.snapshot,registrationEdition:{seq:first.manifest.seq,edition:first.manifest.edition,roundLabel:first.manifest.round.label,phase:first.manifest.round.phase,...(first.finalization?{finalized:true}:{})}}:first;
    const rev=historical?body.revision:query.expectedRevision;
    let out,baseline=null,baselineQuery=null;
    if(baselineSeq!==undefined){baselineQuery={...query,seq:baselineSeq,baselineFor:query.seq};baseline=await snapshot(backendPort,host,origin,cookies[0],baselineQuery,controller.signal);}
