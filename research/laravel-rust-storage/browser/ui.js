@@ -1006,7 +1006,7 @@
    const value=x.after??x.before,desc=value.name??(value.courses??value.participants??[]).map(p=>p.name).filter(Boolean).join(" / ");
    return [kinds[x.kind]+(desc?" · "+desc:"")+(value.groupNumber?" · گروه "+value.groupNumber:""),types[x.type],regSide(x.before,x.changedFields),regSide(x.after,x.changedFields)];
   }));
-  $("registration-compare-status").textContent=regComparison?"نسخه "+regComparison.baseline.seq+" ← "+regComparison.target.seq+" · "+rows.length+" تغییر (گروه و جلسه مستقل شمارش می‌شوند)"+(rows.length?" · صفحه "+(regComparisonPage+1)+" از "+Math.ceil(rows.length/size):"؛ بدون تغییر"):"";
+  $("registration-compare-status").textContent=regComparison?"نسخه "+regComparison.baseline.seq+" ← "+regComparison.target.seq+(regComparison.baselineFileAbsent?" · این پرونده در نسخه مبنا وجود ندارد":"")+" · "+rows.length+" تغییر (گروه و جلسه مستقل شمارش می‌شوند)"+(rows.length?" · صفحه "+(regComparisonPage+1)+" از "+Math.ceil(rows.length/size):"؛ بدون تغییر"):"";
   $("registration-compare-prev").disabled=regComparisonPage===0;$("registration-compare-next").disabled=(regComparisonPage+1)*size>=rows.length;
  }
  $("registration-history-choice").onchange=()=>{regSnapshot=null;clearRegistrationComparison();const seq=Number($("registration-history-choice").value);$("registration-baseline").value=seq>1?String(seq-1):"";renderRegistration(c.state());};

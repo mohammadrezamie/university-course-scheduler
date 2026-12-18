@@ -123,7 +123,7 @@ function reportSide(v,keys,education){
  return keys.filter(k=>education||!["offering","component","id","file","course"].includes(k)).map(k=>(FIELD_LABELS[k]??k)+": "+reportValue(k,v[k],education)).join("؛ ")||"—";
 }
 function registrationReportChanges(before,after,baselineSeq){
- if(!integer(baselineSeq)||before==null)fail("Explicit historical baseline required");
+ if(!integer(baselineSeq))fail("Explicit historical baseline required");
  const delta=compareRegistrationSnapshots(before,after),education=delta.audience==="education";
  if(delta.changes.length>3000)fail("Change appendix exceeds row limit");
  const notices=[],tags=[];let total=0;
@@ -138,6 +138,6 @@ function registrationReportChanges(before,after,baselineSeq){
   notices.push({type:x.type,text:notice});
   if(x.after&&["offering","session","external"].includes(x.kind))tags.push({kind:x.kind,id:x.id,type:x.type,label});
  }
- return {audience:delta.audience,baselineSeq,notices,tags};
+ return {audience:delta.audience,baselineSeq,notices,tags,...(before==null?{baselineFileAbsent:true}:{})};
 }
 module.exports={registrationRounds,nextRegistrationRound,compareRegistrationSnapshots,registrationReportChanges};

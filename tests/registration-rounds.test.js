@@ -56,4 +56,10 @@ assert.match(educationFiles(eTagged).workbookParts().get("xl/worksheets/sheet2.x
 assert.match(educationPrintHtml(eTagged),/دستور اجرایی/);
 assert.throws(()=>registrationReportChanges(education,b,1));
 assert.ok(!JSON.stringify(registrationReportChanges(a,privateOnly,1)).includes("PRIVATE_MARKER"));
+const absent=registrationReportChanges(null,b,1);
+assert.equal(absent.baselineFileAbsent,true);assert.ok(absent.tags.every(t=>t.type==="added"));
+const newFile={...b,registrationEdition:{...edition,seq:2},registrationChanges:absent};
+assert.match(studentModel(newFile).term,/این پرونده در مبنا وجود ندارد/);
+assert.match(studentPrintHtml(studentModel(newFile)),/این پرونده در مبنا وجود ندارد/);
+assert.ok(!JSON.stringify(registrationReportChanges(null,privateOnly,1)).includes("PRIVATE_MARKER"));
 console.log("Tagged historical active rows, separate removal notices, audience isolation and printable appendices passed.");

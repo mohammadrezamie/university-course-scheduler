@@ -37,10 +37,11 @@ async function close(server){if(server?.listening){server.closeAllConnections();
    assert.ok(["/scoped/v1/report/snapshot","/scoped/v1/registration/snapshot"].includes(req.url));assert.equal(req.headers.cookie,cookie);assert.equal(req.headers.origin,expectedOrigin);assert.equal(req.headers.host,new URL(expectedOrigin).host);
    let text="";for await(const b of req)text+=b;
    if(req.url==="/scoped/v1/registration/snapshot"){
-    const input=JSON.parse(text);assert.ok(["education","student"].includes(input.audience));assert.ok([2,3].includes(input.seq));assert.deepEqual(input,{...historicalQuery,seq:input.seq,audience:input.audience});calls++;
+    const input=JSON.parse(text);assert.ok(["education","student"].includes(input.audience));assert.ok([2,3].includes(input.seq));assert.deepEqual(input,{...historicalQuery,seq:input.seq,audience:input.audience,...(input.seq===2?{baselineFor:3}:{})});calls++;
     if(mode==="revoked"&&calls===2){res.writeHead(404).end();return;}
     const v=historical(input.audience);if(input.seq===2){v.manifest.seq=2;v.manifest.previous=1;v.manifest.sourceRevision=5;v.snapshot.revision=5;v.manifest.round.label="Synthetic baseline";v.snapshot.header={major:"Earlier major"};}
-    if(mode==="baseline-revoked"&&calls===4){res.writeHead(404).end();return;}
+    if(input.seq===2&&["absent-baseline","forged-absence","absent-revoked"].includes(mode)){if(mode!=="forged-absence")v.manifest.files=[];v.snapshot=null;v.snapshotDigest=null;v.baselineFileAbsent=true;v.baselineFor=3;}
+    if((mode==="baseline-revoked"||mode==="absent-revoked")&&calls===4){res.writeHead(404).end();return;}
     if(mode==="wrong-edition")v.manifest.seq=4;
     if(mode==="wrong-digest")v.snapshotDigest="9".repeat(64);
     if(mode==="wrong-audience")v.snapshot.audience="education";
@@ -100,6 +101,14 @@ async function close(server){if(server?.listening){server.closeAllConnections();
   }
   for(const [next,status,count] of [["wrong-edition",502,1],["wrong-audience",502,1],["baseline-revoked",404,4]]){
    mode=next;calls=0;const out=await post(comparison,{},"/scoped/v1/download/student");assert.equal(out.status,status);assert.equal(calls,count);assert.equal(out.headers["content-disposition"],undefined);
+  }
+  for(const audience of ["education","student"]){
+   mode="absent-baseline";calls=0;const route="/scoped/v1/download/"+audience;
+   const out=await post(comparison,{},route);assert.equal(out.status,200);assert.equal(calls,4);
+   const v=JSON.parse(out.bytes);assert.equal(v.baselineFileAbsent,true);assert.equal(v.delta.baselineRevision,null);assert.ok(v.delta.changes.length>0&&v.delta.changes.every(x=>x.type==="added"&&x.before===null));
+   calls=0;const attachment=await post({...comparison,format:"xlsx"},{},route);assert.equal(attachment.status,200);assert.equal(calls,4);
+   mode="forged-absence";calls=0;assert.equal((await post(comparison,{},route)).status,502);assert.equal(calls,2);
+   mode="absent-revoked";calls=0;assert.equal((await post(comparison,{},route)).status,404);assert.equal(calls,4);
   }
   mode="ok";calls=0;assert.equal((await post({...comparison,baselineSeq:3})).status,422);assert.equal((await post({...stamp,format:"changes"})).status,422);assert.equal(calls,0);
   assert.equal((await post()).status,200,"Export slot released after malformed upstream responses");

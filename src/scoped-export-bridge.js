@@ -48,7 +48,7 @@ function teachingSegments(x){
 }
 function reportChanges(s){
  const c=s.registrationChanges;if(c===undefined)return null;
- if(!s.registrationEdition||c.audience!==s.audience||!validInt(c.baselineSeq,1,s.registrationEdition.seq-1)||!Array.isArray(c.notices)||c.notices.length>3000||!Array.isArray(c.tags)||c.tags.length>3000)throw Error("Invalid change report");
+ if(!s.registrationEdition||(c.baselineFileAbsent!==undefined&&c.baselineFileAbsent!==true)||c.audience!==s.audience||!validInt(c.baselineSeq,1,s.registrationEdition.seq-1)||!Array.isArray(c.notices)||c.notices.length>3000||!Array.isArray(c.tags)||c.tags.length>3000)throw Error("Invalid change report");
  if(c.notices.some(n=>!["added","removed","changed","moved"].includes(n.type)||typeof n.text!=="string"||n.text.length>32000)||c.notices.reduce((n,x)=>n+x.text.length,0)>1000000||c.tags.some(t=>!["offering","session","external"].includes(t.kind)||typeof t.id!=="string"||!["added","changed","moved"].includes(t.type)||t.label!==({added:"اضافه شده",changed:"تغییر کرده",moved:"جابه‌جا شده"}[t.type])))throw Error("Invalid change labels");
  return c;
 }
@@ -60,7 +60,7 @@ function stamp(s){
  if(e!==undefined){
   if(!validInt(e.seq,1,Number.MAX_SAFE_INTEGER)||!validInt(e.edition,1,Number.MAX_SAFE_INTEGER)||!["main","supplementary","addDrop"].includes(e.phase)||typeof e.roundLabel!=="string"||!e.roundLabel.trim()||e.roundLabel.length>120)throw Error("Invalid historical edition");
   const changes=reportChanges(s);
-  history=" · نسخه داخلی تاریخی "+e.seq+" · "+({main:"انتخاب واحد اصلی",supplementary:"تکمیلی",addDrop:"حذف و اضافه"}[e.phase])+" · "+e.roundLabel+" · ویرایش "+e.edition+" · انتشار رسمی نشده"+(changes?" · مبنای مقایسه: نسخه "+changes.baselineSeq:"");
+  history=" · نسخه داخلی تاریخی "+e.seq+" · "+({main:"انتخاب واحد اصلی",supplementary:"تکمیلی",addDrop:"حذف و اضافه"}[e.phase])+" · "+e.roundLabel+" · ویرایش "+e.edition+" · انتشار رسمی نشده"+(changes?" · مبنای مقایسه: نسخه "+changes.baselineSeq+(changes.baselineFileAbsent?" (این پرونده در مبنا وجود ندارد)":""):"");
  }
  return text(s.termLabel)+" · "+text(s.fileLabel)+" · نسخه "+s.revision+"/"+s.termRevision+"/"+s.fileRevision+(s.archived?" · بایگانی":"")+history;
 }

@@ -48,8 +48,12 @@ function snapshot(port,host,origin,cookie,query,signal){
     const x=JSON.parse(Buffer.concat(chunks).toString("utf8"));
     if(Object.hasOwn(query,"seq")){
      const m=x.manifest,b=x.snapshot,hash=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v),rev=v=>Number.isSafeInteger(v)&&v>0;
-     requireStatus(x.publicationAllowed===false&&hash(x.reviewDigest)&&hash(x.snapshotDigest)&&m?.schema==="registration-checkpoint-v1"&&m.status==="internal-review-checkpoint"&&m.publicationAllowed===false&&m.seq===query.seq&&m.space===query.space&&m.term===query.term&&rev(m.sourceRevision)&&rev(m.termRevision)&&rev(m.edition)&&Number.isSafeInteger(m.roundIndex)&&m.roundIndex>=0&&m.roundIndex<1000&&typeof m.round?.label==="string"&&m.round.label.length<=120&&["main","supplementary","addDrop"].includes(m.round.phase)&&Array.isArray(m.files)&&m.files.length<=250,502);
-     requireStatus(b?.schema==="scoped-report-v1"&&b.publicationAllowed===false&&b.archived===false&&b.space===query.space&&b.term===query.term&&b.file===query.file&&b.audience===query.audience&&b.revision===m.sourceRevision&&b.termRevision===m.termRevision&&rev(b.fileRevision)&&m.files.filter(f=>f.file===query.file).length===1&&m.files.some(f=>f.file===query.file&&f.fileRevision===b.fileRevision&&f.digests?.[query.audience]===x.snapshotDigest),502);
+     requireStatus(x.publicationAllowed===false&&hash(x.reviewDigest)&&m?.schema==="registration-checkpoint-v1"&&m.status==="internal-review-checkpoint"&&m.publicationAllowed===false&&m.seq===query.seq&&m.space===query.space&&m.term===query.term&&rev(m.sourceRevision)&&rev(m.termRevision)&&rev(m.edition)&&Number.isSafeInteger(m.roundIndex)&&m.roundIndex>=0&&m.roundIndex<1000&&typeof m.round?.label==="string"&&m.round.label.length<=120&&["main","supplementary","addDrop"].includes(m.round.phase)&&Array.isArray(m.files)&&m.files.length<=250,502);
+     if(x.baselineFileAbsent===true){
+      requireStatus(Number.isSafeInteger(query.baselineFor)&&query.baselineFor>query.seq&&x.baselineFor===query.baselineFor&&b===null&&x.snapshotDigest===null&&!m.files.some(f=>f.file===query.file),502);
+     }else{
+     requireStatus(hash(x.snapshotDigest)&&b?.schema==="scoped-report-v1"&&b.publicationAllowed===false&&b.archived===false&&b.space===query.space&&b.term===query.term&&b.file===query.file&&b.audience===query.audience&&b.revision===m.sourceRevision&&b.termRevision===m.termRevision&&rev(b.fileRevision)&&m.files.filter(f=>f.file===query.file).length===1&&m.files.some(f=>f.file===query.file&&f.fileRevision===b.fileRevision&&f.digests?.[query.audience]===x.snapshotDigest),502);
+     }
     }else requireStatus(x.schema==="scoped-report-v1"&&x.publicationAllowed===false&&x.audience===query.audience&&x.space===query.space&&x.term===query.term&&x.file===query.file&&x.revision===query.expectedRevision&&x.termRevision===query.expectedTermRevision&&x.fileRevision===query.expectedFileRevision,502);
     resolve(x);
    }catch(e){reject(e instanceof HttpError?e:new HttpError(502));}});
@@ -131,11 +135,11 @@ function createHandler({backendPort,browser,origin,liveCheck}){
    const historical=Object.hasOwn(query,"seq"),body=historical?{...first.snapshot,registrationEdition:{seq:first.manifest.seq,edition:first.manifest.edition,roundLabel:first.manifest.round.label,phase:first.manifest.round.phase}}:first;
    const rev=historical?body.revision:query.expectedRevision;
    let out,baseline=null,baselineQuery=null;
-   if(baselineSeq!==undefined){baselineQuery={...query,seq:baselineSeq};baseline=await snapshot(backendPort,host,origin,cookies[0],baselineQuery,controller.signal);}
+   if(baselineSeq!==undefined){baselineQuery={...query,seq:baselineSeq,baselineFor:query.seq};baseline=await snapshot(backendPort,host,origin,cookies[0],baselineQuery,controller.signal);}
    if(baseline&&format!=="changes")body.registrationChanges=registrationReportChanges(baseline.snapshot,first.snapshot,baselineSeq);
    if(format==="changes"){
     const delta=compareRegistrationSnapshots(baseline.snapshot,first.snapshot);
-    const payload={schema:"registration-comparison-v1",baseline:baseline.manifest,target:first.manifest,delta,publicationAllowed:false};
+    const payload={schema:"registration-comparison-v1",baseline:baseline.manifest,target:first.manifest,delta,...(baseline.baselineFileAbsent===true?{baselineFileAbsent:true}:{}),publicationAllowed:false};
     out={bytes:Buffer.from(JSON.stringify(payload)),type:"application/json; charset=utf-8",name:null};
     requireStatus(out.bytes.length<=4*1024*1024,422);
    }

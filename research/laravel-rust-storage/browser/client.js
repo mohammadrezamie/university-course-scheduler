@@ -1002,9 +1002,9 @@
     const p=stamp();need(rev(baselineSeq)&&rev(seq)&&baselineSeq<seq&&["education","student"].includes(audience));
     const v=await send("/scoped/v1/download/"+audience,{space:p.space,term:p.term,file:p.file,baselineSeq,seq,format:"changes"});
     const baseline=checkedRegistrationManifest(v.baseline,p),target=checkedRegistrationManifest(v.target,p),d=v.delta;
-    received(v.schema==="registration-comparison-v1"&&v.publicationAllowed===false&&baseline.seq===baselineSeq&&target.seq===seq&&[baseline,target].every(m=>m.files.some(x=>x.file===p.file))&&d?.schema==="registration-delta-v1"&&d.space===p.space&&d.term===p.term&&d.file===p.file&&d.audience===audience&&d.baselineRevision===baseline.sourceRevision&&d.targetRevision===target.sourceRevision&&Array.isArray(d.changes)&&d.changes.length<=16002);
+    received(v.schema==="registration-comparison-v1"&&v.publicationAllowed===false&&baseline.seq===baselineSeq&&target.seq===seq&&target.files.some(x=>x.file===p.file)&&(v.baselineFileAbsent===true?!baseline.files.some(x=>x.file===p.file):v.baselineFileAbsent===undefined&&baseline.files.some(x=>x.file===p.file))&&d?.schema==="registration-delta-v1"&&d.space===p.space&&d.term===p.term&&d.file===p.file&&d.audience===audience&&d.baselineRevision===(v.baselineFileAbsent===true?null:baseline.sourceRevision)&&d.targetRevision===target.sourceRevision&&Array.isArray(d.changes)&&d.changes.length<=16002);
     received(d.changes.every(x=>typeof x.id==="string"&&["header","offering","session","external","demand"].includes(x.kind)&&["added","removed","changed","moved"].includes(x.type)&&Array.isArray(x.changedFields)&&x.changedFields.every(k=>typeof k==="string")&&(x.before===null||typeof x.before==="object")&&(x.after===null||typeof x.after==="object")));
-    if(audience==="student")received(d.changes.every(x=>x.kind!=="demand"));return copy(v);
+    if(v.baselineFileAbsent===true)received(d.changes.every(x=>x.type==="added"&&x.before===null));if(audience==="student")received(d.changes.every(x=>x.kind!=="demand"));return copy(v);
    }),
    readReportDetail:(kind,entity)=>run(async()=>{
     reportDetail=null;const p=stamp();need(details&&["header","offering","session","pending"].includes(kind));

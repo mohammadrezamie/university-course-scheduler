@@ -30,7 +30,7 @@ struct Confirm{capture:Capture,review_digest:String,confirmed:bool}
 struct History{scope:Scope,before:Option<i64>,limit:i64}
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
-struct Snapshot{space:String,term:String,seq:i64,file:String,audience:String}
+struct Snapshot{space:String,term:String,seq:i64,file:String,audience:String,baseline_for:Option<i64>}
 fn rounds_valid(rounds:&[Round])->bool{
  let mut ids=BTreeSet::new();let mut phase=0;
  !rounds.is_empty()&&rounds.len()<=1000&&rounds.iter().all(|r|{
@@ -142,12 +142,29 @@ pub(super) async fn history(request:Request)->laravel::Result<Response>{
  }).await?;Ok(reply(v))
 }
 pub(super) async fn snapshot(request:Request)->laravel::Result<Response>{
- let token=session(&request)?;let input:Snapshot=request.parse()?;laravel::abort_unless(input.seq>0&&matches!(input.audience.as_str(),"education"|"student"),422)?;
+ let token=session(&request)?;let input:Snapshot=request.parse()?;laravel::abort_unless(input.seq>0&&input.baseline_for.is_none_or(|target|target>input.seq)&&matches!(input.audience.as_str(),"education"|"student"),422)?;
  let conn=db::default_connection()?;
  let v=conn.transaction(async |tx|{
   access(tx,&token,&input.space).await?;
   let row=tx.query("SELECT s.body,s.body_digest,e.manifest,e.manifest_digest FROM scoped_registration_snapshots s JOIN scoped_registration_editions e ON e.space=s.space AND e.term=s.term AND e.seq=s.seq WHERE s.space=? AND s.term=? AND s.seq=? AND s.file=? AND s.audience=?").bind(&input.space).bind(&input.term).bind(input.seq).bind(&input.file).bind(&input.audience).select_one().await?;
-  laravel::abort_unless(row.is_some(),404)?;let row=row.expect("snapshot");let body:String=row.try_get("body")?;let hash:String=row.try_get("body_digest")?;let manifest:String=row.try_get("manifest")?;let mh:String=row.try_get("manifest_digest")?;
+  // Absence is an explicit, authenticated historical fact, never a fallback
+  // for a revoked scope, unknown edition or corrupt listed snapshot.
+  if row.is_none(){
+   let Some(target)=input.baseline_for else{laravel::abort_unless(false,404)?;unreachable!()};
+   let prior=tx.query("SELECT manifest,manifest_digest FROM scoped_registration_editions WHERE space=? AND term=? AND seq=?").bind(&input.space).bind(&input.term).bind(input.seq).select_one().await?;
+   laravel::abort_unless(prior.is_some(),404)?;let prior=prior.expect("baseline");
+   let text:String=prior.try_get("manifest")?;let hash:String=prior.try_get("manifest_digest")?;laravel::abort_unless(digest(&text)==hash,409)?;
+   let m:Value=serde_json::from_str(&text)?;
+   laravel::abort_unless(m["schema"]=="registration-checkpoint-v1"&&m["status"]=="internal-review-checkpoint"&&m["space"]==input.space.as_str()&&m["term"]==input.term.as_str()&&m["seq"]==input.seq&&m["publicationAllowed"]==false&&m["files"].as_array().is_some_and(|files|!files.iter().any(|f|f["file"]==input.file.as_str())),409)?;
+   let later=tx.query("SELECT s.body,s.body_digest,e.manifest,e.manifest_digest FROM scoped_registration_snapshots s JOIN scoped_registration_editions e ON e.space=s.space AND e.term=s.term AND e.seq=s.seq WHERE s.space=? AND s.term=? AND s.seq=? AND s.file=? AND s.audience=?").bind(&input.space).bind(&input.term).bind(target).bind(&input.file).bind(&input.audience).select_one().await?;
+   laravel::abort_unless(later.is_some(),404)?;let later=later.expect("target snapshot");
+   let body:String=later.try_get("body")?;let bh:String=later.try_get("body_digest")?;let manifest:String=later.try_get("manifest")?;let mh:String=later.try_get("manifest_digest")?;
+   laravel::abort_unless(digest(&body)==bh&&digest(&manifest)==mh,409)?;
+   let t:Value=serde_json::from_str(&manifest)?;let b:Value=serde_json::from_str(&body)?;
+   laravel::abort_unless(t["schema"]=="registration-checkpoint-v1"&&t["status"]=="internal-review-checkpoint"&&t["space"]==input.space.as_str()&&t["term"]==input.term.as_str()&&t["seq"]==target&&t["publicationAllowed"]==false&&t["files"].as_array().is_some_and(|files|files.iter().any(|f|f["file"]==input.file.as_str()&&f["digests"][input.audience.as_str()]==bh.as_str()&&f["fileRevision"]==b["fileRevision"]))&&b["schema"]=="scoped-report-v1"&&b["space"]==input.space.as_str()&&b["term"]==input.term.as_str()&&b["file"]==input.file.as_str()&&b["audience"]==input.audience.as_str()&&b["publicationAllowed"]==false,409)?;
+   return Ok(json!({"manifest":m,"reviewDigest":hash,"snapshot":null,"snapshotDigest":null,"baselineFileAbsent":true,"baselineFor":target,"publicationAllowed":false}));
+  }
+  let row=row.expect("snapshot");let body:String=row.try_get("body")?;let hash:String=row.try_get("body_digest")?;let manifest:String=row.try_get("manifest")?;let mh:String=row.try_get("manifest_digest")?;
   laravel::abort_unless(digest(&body)==hash&&digest(&manifest)==mh,409)?;
   let m:Value=serde_json::from_str(&manifest)?;let b:Value=serde_json::from_str(&body)?;
   laravel::abort_unless(m["files"].as_array().is_some_and(|files|files.iter().any(|f|f["file"]==input.file.as_str()&&f["digests"][input.audience.as_str()]==hash.as_str()&&f["fileRevision"]==b["fileRevision"]))&&b["space"]==input.space.as_str()&&b["term"]==input.term.as_str()&&b["file"]==input.file.as_str()&&b["audience"]==input.audience.as_str()&&b["publicationAllowed"]==false,409)?;
@@ -250,6 +267,21 @@ async fn registration_checkpoint_preserves_two_audiences_and_prior_rounds()->lar
  let latest=post!(&root,"/scoped/v1/registration/snapshot",read(7,"education"));latest.assert_ok();assert_eq!(latest.json()["snapshot"]["header"]["registrationInstruction"],"Synthetic correction");
  let h=post!(&root,"/scoped/v1/registration/history",json!({"scope":scope(rev),"before":null,"limit":2}));h.assert_ok();assert_eq!(h.json()["nextBefore"],6);
  assert_eq!(db.query("SELECT count(*) FROM scoped_registration_snapshots").scalar::<i64>().await?,Some(28));
+ // A file introduced in a later edition has an explicit absent baseline.
+ let third=post!(&root,"/scoped/v1/file/create",json!({"space":a,"term":t,"expectedRevision":rev,"expectedTermRevision":1,"name":"Program C"}));third.assert_ok();rev+=1;
+ let third=third.json()["file"]["id"].as_str().unwrap().to_owned();
+ let mut next=capture(rev,7,"a2",true,3);next["files"].as_array_mut().unwrap().push(json!({"file":third,"expectedFileRevision":1}));
+ let p=post!(&root,"/scoped/v1/registration/preview",next.clone());p.assert_ok();
+ post!(&root,"/scoped/v1/registration/checkpoint",json!({"capture":next,"reviewDigest":p.json()["reviewDigest"],"confirmed":true})).assert_ok();
+ for audience in ["education","student"]{
+  let q=json!({"space":a,"term":t,"seq":7,"file":third,"audience":audience});
+  post!(&root,"/scoped/v1/registration/snapshot",q.clone()).assert_status(404);
+  let mut q=q;q["baselineFor"]=json!(8);
+  let v=post!(&root,"/scoped/v1/registration/snapshot",q.clone());v.assert_ok();let v=v.json();assert_eq!(v["baselineFileAbsent"],true);assert_eq!(v["baselineFor"],8);assert_eq!(v["snapshot"],Value::Null);assert_eq!(v["snapshotDigest"],Value::Null);
+  post!(&other,"/scoped/v1/registration/snapshot",q.clone()).assert_status(404);
+  q["baselineFor"]=json!(9);post!(&root,"/scoped/v1/registration/snapshot",q.clone()).assert_status(404);
+  q["baselineFor"]=json!(7);post!(&root,"/scoped/v1/registration/snapshot",q).assert_status(422);
+ }
  assert!(db.query("UPDATE scoped_registration_snapshots SET body='{}'").update().await.is_err());
  assert!(db.query("DELETE FROM scoped_registration_editions").delete().await.is_err());
  db.transaction(async |tx|validate_persisted(tx).await).await?;
