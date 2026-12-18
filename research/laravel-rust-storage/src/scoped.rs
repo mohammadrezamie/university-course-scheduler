@@ -17,6 +17,7 @@ mod auth;
 pub(crate) mod file_recovery;
 mod report;
 mod registration;
+mod compensation;
 mod finalization;
 pub(crate) async fn validate_registration_finalizations(tx:&mut db::Transaction<'_>)->laravel::Result<()>{finalization::validate_persisted(tx).await}
 mod semesters;
@@ -420,6 +421,8 @@ fn scoped_app_inner(path:&std::path::Path,create:bool,testing:bool,gate:Option<c
             route.post("/scoped/v1/registration/finalize-preview",finalization::preview);
             route.post("/scoped/v1/registration/finalize",finalization::finalize);
             route.post("/scoped/v1/registration/open-round",registration::open_round);
+            route.post("/scoped/v1/registration/restore-time-preview",compensation::preview);
+            route.post("/scoped/v1/registration/restore-time",compensation::restore);
             route.post("/scoped/v1/registration/history",registration::history);
             route.post("/scoped/v1/registration/snapshot",registration::snapshot);
             route.post("/scoped/v1/report/details/read",domain::report_meta::read);

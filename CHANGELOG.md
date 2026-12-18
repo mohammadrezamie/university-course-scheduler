@@ -1,5 +1,7 @@
 # Changelog
 
+- #213 adds two authenticated endpoints for revision-pinned compensation of a moved session using immutable registration history. Native qualification pending.
+
 **Alpha package review (#203).** Both optimized review archives were recovered and checked against the pinned source. Keep evaluation isolated from production. See [package evidence and replay](docs/ALPHA_RUNTIME_PACKAGE.md). The registration, calendar and page-number changes require a new build.
 
 **Registration shell budget (#204):** Both typed entry routes now fit the unchanged 64 KiB gateway health limit. Regression coverage measures rendered UTF-8 bytes after asset injection.

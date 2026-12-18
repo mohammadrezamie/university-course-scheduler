@@ -59,7 +59,7 @@ async fn latest(tx:&mut db::Transaction<'_>,s:&Scope)->laravel::Result<Option<(i
  if let Some(row)=row{Ok(Some((row.try_get("seq")?,row.try_get("round_index")?,row.try_get("edition")?)))}else{Ok(None)}
 }
 // The append-only workspace audit is the durable source of explicit round opening.
-async fn active_round(tx:&mut db::Transaction<'_>,space:&str,term:&str)->laravel::Result<Value>{
+pub(super) async fn active_round(tx:&mut db::Transaction<'_>,space:&str,term:&str)->laravel::Result<Value>{
  let row=tx.query("SELECT f.seq,f.revision,e.round_index,e.round_id FROM scoped_registration_finalizations f JOIN scoped_registration_editions e ON e.space=f.space AND e.term=f.term AND e.seq=f.seq WHERE f.space=? AND f.term=? ORDER BY f.seq DESC LIMIT 1").bind(space).bind(term).select_one().await?;
  let Some(row)=row else{return Ok(json!({"state":"unmanaged"}))};
  let seq:i64=row.try_get("seq")?;let rev:i64=row.try_get("revision")?;let index:i64=row.try_get("round_index")?;let id:String=row.try_get("round_id")?;
