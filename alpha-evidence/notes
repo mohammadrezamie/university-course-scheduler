@@ -1,0 +1,29 @@
+# Vahedchi v0.12.0-alpha.4
+
+**Linux x86_64 evaluation release for isolated synthetic testing only.** Neither package is admitted for production, shared hosting or real data. Public release assets contain the checksums and four inventories. The executable archives are retained separately in GitHub Actions for review.
+
+## Changes since alpha.3
+
+- Restore the times of up to eight sessions from the latest finalized edition in a single reviewed correction. A failed operation leaves the whole draft unchanged.
+- Limit single-course group sizes to the smallest selected room across all required components. Count each physical enrolment once.
+- Preserve individual teaching minima during repairs and resolve inherited teaching rates in the scoped policy.
+- Observe writer permit withdrawal while idle and enforce a monotonic expiry deadline.
+- Validate a matched application and renderer against signed admission and exact revision evidence. Receive each approved package into protected inactive storage without switching the running service.
+
+## Downloads for reviewers
+
+[Application](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50437274263/artifacts/17289042529) · [Renderer](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50437274263/artifacts/17288048465)
+
+Sign in to GitHub and download before 26 December 2026 UTC. Check each ZIP against the attached SHA256SUMS. Extract into separate private empty directories and run `sha256sum -c SHA256SUMS` inside each directory. The notice evidence remains provisional. No activation permit or production receipt is included.
+
+## Qualification
+
+All 18 workflow runs on [905f6e8a3996878aaff15a0d02a5c98638b94e76](https://github.com/mohammadrezamie/university-course-scheduler/commit/905f6e8a3996878aaff15a0d02a5c98638b94e76) passed. See [storage and recovery](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50435544146), [native comparison](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50435544111), [renderer comparison](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50435569063), [combined and print tests](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50435544062), [dependency checks](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50435544128) and [runtime contract](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50435544139). The separate [packaging workflow](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50437274263) at a7bdae432680d074b8aad3c72d5f4a57a38ac42f checked out the tagged revision.
+
+The extracted synthetic candidate passed 13 health and rejection probes. The optimized application replay exercised 205 synthetic files, five editors, encrypted backup and isolated restore. The extracted renderer passed an offline sandboxed PNG test. Both RTL workbooks opened and rendered with LibreOffice Calc. Each direct sample PDF had two landscape A4 pages. The weekly PNG measured 3648 × 2950. Native Excel, private reference comparison and physical print approval remain pending.
+
+## Operating limits
+
+No new migration since alpha.3. Use disposable data, keep the public proxy closed and rehearse encrypted recovery in isolation. Stop writers before recovery. Never downgrade a migrated store. Reconcile intervening writes before switching versions. See the [runtime contract](https://github.com/mohammadrezamie/university-course-scheduler/blob/905f6e8a3996878aaff15a0d02a5c98638b94e76/docs/RUNTIME_ONLY_DEPLOYMENT.md) and [operator notes](https://github.com/mohammadrezamie/university-course-scheduler/blob/905f6e8a3996878aaff15a0d02a5c98638b94e76/deploy/scoped/README.md).
+
+Shared sizing across files, broader rollback between editions and institution-wide policy inheritance remain open. Independent academic, license and security reviews, controlled host recovery and owner/operator approval are still required. See #120.
