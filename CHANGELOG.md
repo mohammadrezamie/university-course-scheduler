@@ -1594,3 +1594,7 @@ Recompute eligibility, fixed-time and hard quota conflicts on authorized portfol
 ### Inactive application version receipt (#230)
 
 Add a separate protected receiver for an independently reviewed live application bundle. Bind root-controlled authority, exact binary identity and short-lived permission to immutable no-replace installation. Keep service activation and the synthetic receiver separate.
+
+### Inactive renderer receipt (#234)
+
+Verify the independently authorized renderer and inventory, reject unsafe GNU tar members and install a single immutable version under protected custody without starting any process.
