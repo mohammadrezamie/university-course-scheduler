@@ -38,3 +38,16 @@ const first=component(0,26,55),second=component(1,26,26);
 assert.equal(tally([first,second]).delta.get("f"),3);
 assert.deepEqual(tally([first,second]).groups,[0]);
 for(const rows of [[first],[second],[first,first],[first,component(1,25,26)],[first,{...second,sourceComponent:"c"}]])assert.throws(()=>tally(rows));
+
+const linked=[{file:"f",course:"math"},{file:"g",course:"math"}];
+const joint={...multi,participants:linked,files:["f","g"]};
+const split=(session,counts)=>({...session,assignment:{...session.assignment,sizing:{...session.assignment.sizing,
+ shares:counts.map((seats,i)=>({...linked[i],seats}))}}});
+const sharedTally=rows=>planDeltas([{file:"f"},{file:"g"}],[joint],rows);
+const firstShared=split(first,[20,6]),secondShared=split(second,[20,6]);
+assert.deepEqual([...sharedTally([firstShared,secondShared]).delta],[["f",3],["g",3]]);
+for(const counts of [[19,7],[20,5],[26,0],[27,-1],[20.5,5.5],[26]])assert.throws(()=>sharedTally([firstShared,split(second,counts)]));
+const duplicate=split(first,[20,6]);duplicate.assignment.sizing.shares[1].file="f";
+assert.throws(()=>sharedTally([duplicate,secondShared]));
+assert.throws(()=>sharedTally([first,second]));
+assert.throws(()=>tally([firstShared,secondShared]));

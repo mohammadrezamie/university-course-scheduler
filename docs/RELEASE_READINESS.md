@@ -1,5 +1,7 @@
 # Vahedchi Version 1 release readiness
 
+**Stable release target.** Owner direction supersedes the earlier incremental publication plan. The next GitHub release must be stable v1.0.0. Do not publish intermediate tags or prereleases. Retain all independent acceptance, exact revision qualification and secure deployment requirements.
+
 **Published evaluation baseline.** [v0.12.0-alpha.3](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.3) at fa174ddb3ed6b991226c66e9a23af2d8facd5b66 passed 20 exact-revision runs. Includes scoped correction, room fitting, teaching diagnostics, RTL print fixes and runtime custody checks. [Review artifacts](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190) are retention-limited. Further changes require fresh qualification. No production authorization.
 
 **VC-024 — incremental release (owner direction, 2026-12-18):** [v0.12.0-alpha.1](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.1) is the first published source prerelease, at exact `efa539021dfd6a8245ea27408298f87566c5b70b`; all 13 applicable main-target synthetic workflows passed. GitHub release and tag independently verified; #167 merged into main as `e1cbb7e61b4563031a48112065ebc73f7e479572`, #200 closed. Source evaluation with fictional data only, no attached production runtime, real-data use or live activation. Keep all V1 acceptance gates.

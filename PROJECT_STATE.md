@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**Stable release target.** The next public release must be stable v1.0.0. The last evaluation release was [v0.12.0-alpha.4](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.4) at 905f6e8. No further prereleases. Shared room fitting (#247), earlier finalized time sources (#245) and preservation of intentional blanks (#248) require integrated checks. #117, #118 and #119 remain mandatory.
+
 **Registration history (#245).** Earlier sealed education editions can supply times during an explicitly opened correction. Both source and baseline are pinned. Full lifecycle rollback remains open under #183.
 
 **Multi-component room fitting (#229).** Single-course room fitting now reconciles all components against the smallest selected room. Exact native and authenticated qualification pending. Shared allocation remains under #185.
@@ -1406,3 +1408,5 @@ The exact `ca7d24191a5b6f87170afd1cd2ee5bfaaea4cd44` passed [CI 49686244125](htt
 Current instructor editors now recalculate commitment and quota warnings on read. Native transaction and browser regressions added. Exact CI and academic acceptance are separate gates. The wider #168 qualification remains open.
 
 **#228** Joint correction of two to eight historical session times is implemented with an actor-bound digest, staged swaps and atomic rollback. Native and authenticated browser regression sources are included. Exact CI and full edition rollback remain open.
+
+**Shared room fitting (#247).** Shared group fitting now reconciles headcounts per participant across all components. Native HTTP verification and institutional acceptance remain pending.

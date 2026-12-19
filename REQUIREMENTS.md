@@ -1,5 +1,7 @@
 # Product requirements
 
+**Stable release target.** Proposed shared room allocations must be positive for every participant and stay within each remaining headcount. Group instructions and code series distinguish explicit blanks from inherited defaults.
+
 **Registration history (#245).** An earlier finalized time source requires explicit current baseline identity, fresh revisions, audited preview confirmation and revalidation of current resources. See [registration corrections](docs/REGISTRATION_ROUNDS.md).
 
 **Published evaluation baseline.** [v0.12.0-alpha.3](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.3) at fa174ddb3ed6b991226c66e9a23af2d8facd5b66 passed 20 exact-revision runs. Includes scoped correction, room fitting, teaching diagnostics, RTL print fixes and runtime custody checks. [Review artifacts](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190) are retention-limited. Further changes require fresh qualification. No production authorization.

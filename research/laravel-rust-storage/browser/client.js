@@ -76,8 +76,14 @@
     const size=x.sizing;
     received(t.autoDemand&&t.newGroups>0&&targets.length===1&&Number.isSafeInteger(size?.seats)&&Number.isSafeInteger(size.roomCapacity)&&size.seats>0&&size.seats<=size.roomCapacity&&size.roomCapacity<=55);
     received(Array.isArray(t.componentIds)&&t.componentIds.length>0&&x.part<t.componentIds.length&&t.componentIds[x.part]===a.sourceComponent);
-    const group=fitted.get(x.target)||{seats:size.seats,seen:0,expected:t.componentIds.length};
-    received(group.seats===size.seats);
+    const shares=size.shares;
+    if(t.participants?.length>1){
+     received(Array.isArray(shares)&&shares.length===t.participants.length&&shares.every((v,i)=>
+      v?.file===t.participants[i].file&&v.course===t.participants[i].course&&Number.isSafeInteger(v.seats)&&v.seats>0&&v.seats<=size.seats));
+     received(shares.reduce((sum,v)=>sum+v.seats,0)===size.seats);
+    }else received(shares===undefined);
+    const group=fitted.get(x.target)||{seats:size.seats,shares,seen:0,expected:t.componentIds.length};
+    received(group.seats===size.seats&&(!shares||shares.every((v,i)=>v.seats===group.shares[i].seats)));
     group.seen++;fitted.set(x.target,group);
    }else received(x.sizing===undefined);
    const previous=byTarget.get(x.target);received(!previous||previous===a.template);byTarget.set(x.target,a.template);
@@ -375,8 +381,8 @@
     const v=pinned(await api("offering/read",{...base(),id:t.offering}),at),o=v.offering;
     received(o?.id===t.offering&&o.state==="draft"&&o.publicationAllowed===false&&Array.isArray(o.participants)&&o.participants.length>0&&Array.isArray(o.components));
     const ids=[...new Set(o.participants.map(x=>x.file))];need(ids.includes(picked?.sourceFile??file.id)&&ids.every(id=>pins.some(p=>p.file===id)),"Every participant must be active in the context");
-    need(o.components.length>0,"Configure delivery components first");if(t.fitRooms)need(o.participants.length===1&&o.components.length<=32,"Select one course with at most 32 components");
-    targets.push({...t,files:ids,componentIds:o.components.map(x=>x.id)});
+    need(o.components.length>0,"Configure delivery components first");if(t.fitRooms)need(o.participants.length<=20&&o.components.length<=32&&o.participants.every(x=>Number.isSafeInteger(x.seats)&&x.seats>0),"Check participant seats and delivery components");
+    targets.push({...t,files:ids,participants:o.participants,componentIds:o.components.map(x=>x.id)});
    }
    const slots=policySlots(indices);
    const plan={...at,files:pins,targets:requested.map(({offering,newGroups,autoDemand,fitRooms})=>({offering,newGroups,...(autoDemand?{autoDemand:true}:{}),...(fitRooms?{fitRooms:true}:{})})),slots};
@@ -388,7 +394,16 @@
       received(room&&Object.hasOwn(ROOM_CEILINGS,room.class)&&room.capacity===x.sizing.roomCapacity&&room.capacity<=ROOM_CEILINGS[room.class]);
       return sum+(x.part===0?x.sizing.seats:0);
      },0);
-     received(candidate.studentCoverage===seats&&Number.isSafeInteger(candidate.unservedStudents)&&candidate.unservedStudents>=0&&value.targets[0].headcountBudgets[0].remainingStudents===seats+candidate.unservedStudents);
+     const budgets=value.targets[0].headcountBudgets,parts=targets[0].participants;
+     received(Array.isArray(budgets)&&budgets.length===parts.length);
+     let demand=0;
+     for(const [i,part] of parts.entries()){
+      const budget=budgets.find(x=>x.file===part.file&&x.course===part.course);
+      const used=candidate.assignments.reduce((n,{assignment:x})=>n+(x.part===0?(x.sizing.shares?.[i].seats??x.sizing.seats):0),0);
+      received(Number.isSafeInteger(budget?.remainingStudents)&&budget.remainingStudents>=used);
+      demand+=budget.remainingStudents;
+     }
+     received(candidate.studentCoverage===seats&&Number.isSafeInteger(candidate.unservedStudents)&&candidate.unservedStudents>=0&&demand===seats+candidate.unservedStudents);
     }
    }
    preview={plan,value,targets};return copy(value);

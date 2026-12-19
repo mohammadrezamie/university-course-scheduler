@@ -1,5 +1,7 @@
 # Changelog
 
+**Stable release target.** Added explicit suppression of inherited education instructions and code series per offering (#248). Shared group proposals now assign seats per enrolled course (#247).
+
 **Registration history (#245).** Added selection and atomic restoration of times from earlier finalized editions with a separately verified current correction baseline.
 
 **Multi-component room fitting (#229).** Support classified-room sizing for complete multi-component groups while counting each physical enrolment once.
@@ -1623,3 +1625,5 @@ Add a separate protected receiver for an independently reviewed live application
 ### Inactive renderer receipt (#234)
 
 Verify the independently authorized renderer and inventory, reject unsafe GNU tar members and install a single immutable version under protected custody without starting any process.
+
+**Shared room fitting (#247).** Added explicit per-course seat proposals for shared groups with classified rooms, including participant budget checks and atomic application.
