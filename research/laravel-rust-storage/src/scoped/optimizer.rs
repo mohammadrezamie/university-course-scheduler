@@ -37,8 +37,23 @@ fn duration(s:&Slot)->i64{s.end_minute-s.start_minute}
 fn valid_slot(s:&Slot)->bool{(0..=6).contains(&s.day)&&(0..1440).contains(&s.start_minute)&&(1..=1440).contains(&s.end_minute)&&s.start_minute<s.end_minute}
 // A new physical offering consumes demand once per linked course, not per component.
 // A skipped template consumes nothing. Competing templates share the original snapshot budget.
-// Room fitting is restricted to one course, one component and a single target input.
-// Each chosen candidate therefore consumes seats exactly once.
+// A single-course group has one enrolment shared by all of its components.
+// Beam expansion completes each target before starting another. Tighten earlier
+// room assignments on this branch only if a later component has fewer seats.
+fn fit_component(n:&mut Node,index:usize,size:&mut Sizing,budget:i64)->bool{
+ let used=n.chosen.iter().filter(|x|x.target!=index&&x.part==0)
+  .filter_map(|x|x.sizing.as_ref()).map(|x|x.seats).sum::<i64>();
+ size.seats=size.room_capacity.min(budget-used);
+ for c in n.chosen.iter().filter(|x|x.target==index){
+  let Some(previous)=&c.sizing else{return false};
+  size.seats=size.seats.min(previous.seats);
+ }
+ if size.seats<=0{return false}
+ for c in n.chosen.iter_mut().filter(|x|x.target==index){
+  if let Some(previous)=&mut c.sizing{previous.seats=size.seats;}
+ }
+ true
+}
 fn allocated(n:&Node,index:usize,fallback:i64)->i64{
  n.chosen.iter().find(|c|c.target==index).and_then(|c|c.sizing.as_ref()).map_or(fallback,|s|s.seats)
 }
@@ -315,10 +330,8 @@ fn beam_with_choices(targets:&[Target],candidates:&[Vec<Vec<Candidate>>],teacher
      if compatible(c,n,&teachers[&c.instructor],base,targets,configured,facts){
       let mut v=n.clone();let mut candidate=c.clone();
       if let Some(size)=&mut candidate.sizing{
-       let used=n.chosen.iter().filter_map(|x|x.sizing.as_ref()).map(|x|x.seats).sum::<i64>();
        let target=&targets[index];
-       size.seats=size.room_capacity.min(target.clone_limits[&target.courses[0]]-used);
-       if size.seats<=0{continue}
+       if !fit_component(&mut v,index,size,target.clone_limits[&target.courses[0]]){continue}
       }
       if let Some(p)=configured{
        // Count each soft pair exactly once, in application order, including existing sessions.
@@ -447,10 +460,10 @@ async fn load_mode(tx:&mut db::Transaction<'_>,token:&str,p:&Plan,manual:Option<
   // Auto mode derives the count from the exact pinned demand and template shares.
   // The caller's count remains a bounded ceiling; no room or teacher is invented.
   if fit_rooms{
-   laravel::abort_unless(courses.len()==1&&component_count==1&&headcount.contains(&courses[0])&&demand_known&&capacity_known&&seat_costs[&courses[0]]>0,422)?;
+   laravel::abort_unless(courses.len()==1&&(1..=32).contains(&component_count)&&headcount.contains(&courses[0])&&demand_known&&capacity_known&&seat_costs[&courses[0]]>0,422)?;
   }
   let requested_clones=if fit_rooms{
-   t.new_groups.min(clone_limits[&courses[0]])
+   t.new_groups.min(clone_limits[&courses[0]]).min(32/component_count)
   }else if t.auto_demand{
    let needed=courses.iter().map(|k|{let cost=seat_costs.get(k).copied().unwrap_or(1);let left=clone_limits[k].max(0);if cost>0{left/cost+if left%cost>0{1}else{0}}else{0}}).min().unwrap_or(0);
    needed.min(t.new_groups).min((32/parts.len().max(1)) as i64)
@@ -1124,15 +1137,35 @@ fn flexible_teacher_can_choose_two_of_three_without_preselecting_titles(){
 #[cfg(test)]
 #[tokio::test]
 async fn headcount_planning_uses_pinned_seats_and_prefers_less_surplus()->laravel::Result<()>{
- headcount_scenario(false).await
+ headcount_scenario(false,false).await
 }
 #[cfg(test)]
 #[tokio::test]
 async fn classified_rooms_limit_coverage_and_atomic_group_sizes()->laravel::Result<()>{
- headcount_scenario(true).await
+ headcount_scenario(true,false).await
 }
 #[cfg(test)]
-async fn headcount_scenario(fit:bool)->laravel::Result<()>{
+#[tokio::test]
+async fn fitted_groups_charge_headcount_once_across_components()->laravel::Result<()>{
+ headcount_scenario(true,true).await
+}
+#[cfg(test)]
+#[test]
+fn later_component_tightens_group_and_releases_budget_for_next_group(){
+ let mut n=Node::default();
+ let mut add=|target:usize,part:usize,cap:i64|{
+  let mut sizing=Sizing{room_capacity:cap,seats:cap};
+  if !fit_component(&mut n,target,&mut sizing,70){return false}
+  n.chosen.push(Candidate{sizing:Some(sizing),target,part,instructor_file:"f".into(),instructor:"t".into(),room:"r".into(),
+   slot:Slot{day:0,start_minute:480,end_minute:540},quality:vec![None],estimated:vec![false],policy_timing:None});
+  true
+ };
+ assert!(add(0,0,55)&&add(0,1,26)&&add(1,0,45)&&add(1,1,55));
+ assert!(!add(2,0,30));
+ assert_eq!(n.chosen.iter().map(|x|x.sizing.as_ref().unwrap().seats).collect::<Vec<_>>(),vec![26,26,44,44]);
+}
+#[cfg(test)]
+async fn headcount_scenario(fit:bool,multi:bool)->laravel::Result<()>{
  let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
  let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
  macro_rules! post {($path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,&root).json($body).await};}
@@ -1142,14 +1175,14 @@ async fn headcount_scenario(fit:bool)->laravel::Result<()>{
  let stamp=|r:i64,fr:i64|json!({"space":a,"term":t,"file":file,"expectedRevision":r,"expectedTermRevision":1,"expectedFileRevision":fr});
  let files=|fr:i64|json!([{"file":file,"expectedFileRevision":fr}]);
  let mut rev=2;let mut fr=1;
- let course=post!("/scoped/v1/catalog/course/create",json!({"stamp":stamp(rev,fr),"code":"001","name":"Synthetic course","theory100":100,"practical100":0}));course.assert_ok();let course=course.json()["course"]["id"].as_str().unwrap().to_owned();rev+=1;fr+=1;
+ let course=post!("/scoped/v1/catalog/course/create",json!({"stamp":stamp(rev,fr),"code":"001","name":"Synthetic course","theory100":if multi{200}else{100},"practical100":0}));course.assert_ok();let course=course.json()["course"]["id"].as_str().unwrap().to_owned();rev+=1;fr+=1;
  let teacher=post!("/scoped/v1/catalog/instructor/create",json!({"stamp":stamp(rev,fr),"name":"Synthetic teacher","appointment":"faculty","department":null,"external":false,"max100":null}));teacher.assert_ok();let teacher=teacher.json()["instructor"]["id"].as_str().unwrap().to_owned();rev+=1;fr+=1;
  post!("/scoped/v1/demand/save",json!({"stamp":stamp(rev,fr),"course":course,"expectedDemandRevision":0,"mode":"students","requested":null,"requestedStudents":if fit{140}else{100}})).assert_ok();rev+=1;fr+=1;
  let mut templates=Vec::new();
  for seats in [30,45]{
   let res=post!("/scoped/v1/offering/create",json!({"space":a,"term":t,"expectedRevision":rev,"expectedTermRevision":1,"capacity":seats,"participants":[{"file":file,"course":course,"expectedFileRevision":fr,"kind":"main","seats":seats,"coverage":"common","approvalRef":"Synthetic template","approver":"Synthetic reviewer","programLabel":"Program","cohortLabel":"Cohort"}]}));res.assert_ok();rev+=1;fr+=1;
   let id=res.json()["offering"]["id"].as_str().unwrap().to_owned();
-  post!("/scoped/v1/offering/components",json!({"space":a,"term":t,"offering":id,"expectedRevision":rev,"expectedTermRevision":1,"expectedOfferingRevision":1,"files":files(fr),"components":[{"theory100":100,"practical100":0,"participants":[{"file":file,"course":course}],"evidenceRef":"synthetic"}]})).assert_ok();rev+=1;fr+=1;templates.push(id);
+  post!("/scoped/v1/offering/components",json!({"space":a,"term":t,"offering":id,"expectedRevision":rev,"expectedTermRevision":1,"expectedOfferingRevision":1,"files":files(fr),"components":vec![json!({"theory100":100,"practical100":0,"participants":[{"file":file,"course":course}],"evidenceRef":"synthetic"});if multi{2}else{1}]})).assert_ok();rev+=1;fr+=1;templates.push(id);
  }
  let ctx=post!("/scoped/v1/teaching/context/create",json!({"space":a,"term":t,"expectedRevision":rev,"expectedTermRevision":1,"name":"Context","files":files(fr),"rooms":if fit{json!([{"name":"Small","capacity":26,"class":"small"},{"name":"Medium","capacity":41,"class":"medium"},{"name":"Unclassified","capacity":55}])}else{json!([{"name":"Small","capacity":30},{"name":"Medium","capacity":45}])}}));ctx.assert_ok();rev+=1;fr+=1;let ctx=ctx.json()["context"]["id"].as_str().unwrap().to_owned();
  post!("/scoped/v1/teaching/rules/create",json!({"space":a,"term":t,"context":ctx,"expectedRevision":rev,"expectedTermRevision":1,"files":files(fr),"instructorFile":file,"instructor":teacher,"eligible":[{"file":file,"course":course}],"availability":[{"day":0,"startMinute":480,"endMinute":720}],"maxOccupiedMinutes":240})).assert_ok();rev+=1;fr+=1;
@@ -1163,6 +1196,30 @@ async fn headcount_scenario(fit:bool)->laravel::Result<()>{
   let request=plan(rev,fr,targets);
   let mut limited=request.clone();limited["slots"]=json!([slots[0]]);
   let partial=post!("/scoped/v1/plan/preview",limited);partial.assert_ok();
+  if multi{
+   assert_eq!(partial.json()["proposals"],json!([]));
+   let preview=post!("/scoped/v1/plan/preview",request.clone());preview.assert_ok();
+   let v=preview.json();let best=&v["proposals"][0];
+   assert_eq!(best["studentCoverage"],41);assert_eq!(best["unservedStudents"],24);
+   let sessions=best["assignments"].as_array().unwrap();assert_eq!(sessions.len(),2);
+   assert_eq!(sessions[0]["assignment"]["target"],sessions[1]["assignment"]["target"]);
+   assert_ne!(sessions[0]["sourceComponent"],sessions[1]["sourceComponent"]);
+   assert!(sessions.iter().all(|x|x["assignment"]["sizing"]["seats"]==41));
+   let body=json!({"plan":request,"proposal":best["proposal"]});
+   db.query("CREATE TRIGGER reject_second_part BEFORE INSERT ON scoped_draft_sessions WHEN (SELECT count(*) FROM scoped_draft_sessions)>0 BEGIN SELECT RAISE(ABORT,'synthetic'); END").statement().await?;
+   post!("/scoped/v1/plan/apply",body.clone()).assert_status(500);
+   db.query("DROP TRIGGER reject_second_part").statement().await?;
+   assert_eq!(db.query("SELECT count(*) FROM scoped_offerings").scalar::<i64>().await?,Some(2));
+   assert_eq!(db.query("SELECT count(*) FROM scoped_draft_sessions").scalar::<i64>().await?,Some(0));
+   let applied=post!("/scoped/v1/plan/apply",body.clone());applied.assert_ok();
+   assert_eq!(applied.json()["createdOfferings"].as_array().unwrap().len(),1);
+   assert_eq!(applied.json()["sessions"].as_array().unwrap().len(),2);
+   post!("/scoped/v1/plan/apply",body).assert_status(409);
+   let read=post!("/scoped/v1/demand/page",json!({"stamp":stamp(rev+3,fr+3),"limit":10,"after":null}));read.assert_ok();
+   assert_eq!(read.json()["items"][0]["knownSeats"],116);
+   assert_eq!(db.query("SELECT sum(capacity) FROM scoped_offerings").scalar::<i64>().await?,Some(116));
+   db.close().await;return Ok(())
+  }
   assert_eq!(partial.json()["proposals"][0]["unservedStudents"],24);
   let preview=post!("/scoped/v1/plan/preview",request.clone());preview.assert_ok();
   let v=preview.json();let best=&v["proposals"][0];

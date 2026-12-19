@@ -221,6 +221,20 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   // Return to the Sunday fixture through the ordinary validated editor.
   await moveCard.click();await wait(a,"مقصدهای مجاز بررسی شدند");
   await destination.click();await a.locator("#move-confirm").click();await wait(a,"جلسه ویرایش شد");
+  // Multiple teaching sessions share one group's demand and one clone revision.
+  assert.deepEqual(await a.evaluate(()=>{
+   const pins=[{file:"f"}],targets=[{offering:"o",newGroups:12,autoDemand:true,fitRooms:true,files:["f"],componentIds:["c","d"]}];
+   const rows=["c","d"].map((sourceComponent,part)=>({template:"o",newGroup:true,sourceComponent,assignment:{
+    target:0,part,instructorFile:"f",slot:{day:part,startMinute:480,endMinute:540},sizing:{seats:26,roomCapacity:part?26:41}
+   }}));
+   const check=items=>globalThis.VahedchiScopedClient.planDeltas(pins,targets,items);
+   const full=check(rows);
+   let rejected=0;
+   for(const items of [rows.slice(0,1),[rows[0],rows[0]]]){
+    try{check(items);}catch{rejected++;}
+   }
+   return [full.groups.length,full.delta.get("f"),rejected];
+  }),[1,3,2]);
   await pickOffering();await submit(a,"auto-plan",{newGroups:"1"},"پیشنهاد آماده است");const proposal=await a.locator("#proposals option").nth(1).getAttribute("value");assert.ok(proposal);await a.locator("#proposals").selectOption(proposal);assert.ok(await a.locator("#proposal-detail .proposal-rows li").count()>0);assert.equal(await a.locator("#proposal-technical-box").isVisible(),true);assert.match(await a.locator("#proposal-detail").textContent(),/اهداف بدون تخصیص: ۰/);assert.match(await a.locator("#plan-best-outcomes").textContent(),/همه اهداف/);assert.doesNotMatch(await a.locator("#proposal-detail").textContent(),/اهداف بدون تخصیص: نامشخص/);assert.match(await a.locator("#proposal-detail").textContent(),/کمترین میانگین درس: ۸۰/);assert.match(await a.locator("#proposal-detail").textContent(),/میانگین کل: ۸۰/);assert.match(await a.locator("#proposal-detail").textContent(),/فاصله میان درس‌ها: ۰/);if(typedDir)assert.equal(await a.locator("#proposal-detail").getAttribute("data-renderer"),"react");await a.locator("#apply-plan").click();await wait(a,"پیشنهاد ثبت شد");assert.equal(await a.locator("#proposal-detail .proposal-rows li").count(),0);assert.equal(await a.locator("#proposal-technical").textContent(),"");
   assert.equal(await a.locator("#sessions tr").count(),2);
   // A fulfilled demand cannot authorize a further clone; no-proposal review stays visible.
@@ -372,6 +386,14 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   // Lock/unlock changes the identity signature: historical names must not silently project.
   await pickSession();await a.locator("#session-lock").click();await wait(a,"وضعیت جلسه ثبت شد");await pickSession();await a.locator("#session-unlock").click();await wait(a,"وضعیت جلسه ثبت شد");
   await readMeta("session",sessionId);assert.equal(await a.locator("#report-detail-save").isDisabled(),true);assert.equal(await a.locator("#report-stale-label").isVisible(),true);await a.locator("#report-detail [name=confirmStale]").check();assert.equal(await a.locator("#report-detail-save").isEnabled(),true);await submit(a,"report-detail",{givenName:"Synthetic revised given",familyName:"Synthetic revised family"},"اطلاعات آموزش ثبت شد");
+  // Checkpoint both sessions before a swap. Reopening retains the immutable baseline.
+  if(await a.locator("#registration-panel").getAttribute("open")===null)await a.locator("#registration-panel > summary").click();
+  await registrationStep("registration-read","نوبت‌ها و نسخه‌ها خوانده شدند");
+  await registrationStep("registration-correction","پیش‌نمایش نسخه داخلی آماده شد");
+  await registrationStep("registration-confirm","نسخه داخلی ذخیره شد",true);
+  await registrationStep("registration-finalize-preview","بررسی نهایی انجام شد");
+  await registrationStep("registration-finalize","نسخه داخلی نهایی شد",true);
+  await registrationStep("registration-open-correction","نوبت فعال باز شد",true);
   // Real browser batch edit: swap the two distinct days in one transaction.
   // Preview/cancel must preserve revisions; editing any field invalidates confirmation.
   if(await a.locator("#move-board").getAttribute("open")===null)await a.locator("#move-board summary").click();
@@ -413,6 +435,23 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   assert.match(await a.locator("#move-week [data-move-session='"+clone.id+"']").locator("..").locator("h4").textContent(),/یکشنبه/);
   assert.ok(observations.some(x=>x.path==="/scoped/v1/teaching/repair/preview"&&x.status===200));
   assert.ok(observations.some(x=>x.path==="/scoped/v1/teaching/repair/apply"&&x.status===200));
+  await registrationStep("registration-read","نوبت‌ها و نسخه‌ها خوانده شدند");
+  await a.locator("#registration-history-choice").selectOption("2");
+  await a.locator("#registration-audience").selectOption("education");
+  await registrationStep("registration-snapshot","نسخه تاریخی خوانده شد");
+  await a.locator("#restore-session").selectOption(sessionId);
+  const alsoRestore=a.locator("#restore-additional input");
+  assert.equal(await alsoRestore.count(),1);
+  await alsoRestore.check();
+  await registrationStep("restore-preview","زمان قبلی بررسی شد");
+  assert.match(await a.locator("#restore-summary").textContent(),/جلسه 2/);
+  assert.equal((await correctionRead()).revision,batchAfter.revision);
+  await alsoRestore.uncheck();assert.equal(await a.locator("#restore-apply").isDisabled(),true);
+  await alsoRestore.check();await registrationStep("restore-preview","زمان قبلی بررسی شد");
+  await registrationStep("restore-apply","زمان جلسه در اصلاحیه ثبت شد",true);
+  const restoredBatch=await correctionRead();
+  assert.equal(restoredBatch.revision,batchAfter.revision+2);
+  assert.equal(restoredBatch.file.revision,batchAfter.file.revision+2);
   await pickSession(clone.id);a.once("dialog",d=>d.accept());await a.locator("#session-cancel").click();await wait(a,"وضعیت جلسه ثبت شد");
   const beforeAudit=await call("file/read",{space:space.id,term:term.id,id},mgr);
   const audit=await call("history",{space:space.id,expectedRevision:beforeAudit.revision,limit:100,cursor:null},mgr);
@@ -547,6 +586,20 @@ module.exports=async function journey({temp,cli,start,stop,post,login,acceptFixt
   await day.getByText("حذف استراحت",{exact:true}).click();
   assert.equal(await generator.locator("#generator-save").isDisabled(),true);
   assert.equal(await generator.locator("#generator-preview-rows tr").count(),0);
+  // Local hierarchy changes require a fresh exact preview, including provenance-only edits.
+  const hierarchical=generator.getByLabel("محاسبه زمان بر اساس مقررات چندسطحی",{exact:true});
+  await hierarchical.check();
+  for(const title of ["دانشگاه","واحد دانشگاهی","دانشکده","گروه آموزشی"]){
+   await generator.getByLabel("مرجع "+title,{exact:true}).fill("Synthetic "+title);
+  }
+  await generator.getByLabel("دقیقه نظری واحد دانشگاهی",{exact:true}).fill("45");
+  await generator.getByLabel("دقیقه عملی دانشکده",{exact:true}).fill("90");
+  await generator.locator("button[type=submit]").click();
+  await generator.locator("#generator-preview-rows tr").first().waitFor();
+  assert.match(await generator.locator("#generator-status").textContent(),/45 دقیقه از واحد دانشگاهی.*90 دقیقه از دانشکده/);
+  await generator.getByLabel("مرجع دانشکده",{exact:true}).fill("Another reference");
+  assert.equal(await generator.locator("#generator-save").isDisabled(),true);
+  await hierarchical.uncheck();
   // Continue the established legacy/manual policy journey unchanged.
   await pickSplit();await a.locator("#shared-policy [name=confirm]").check();
   await submit(a,"shared-policy",{reference:"Synthetic split timing",theory:"60",practical:"120",gap:"0",day:"0",start:"08:00",day2:"1",start2:"08:00",day3:"0",start3:"10:00",minimum:""},"الگوی مشترک ثبت شد");

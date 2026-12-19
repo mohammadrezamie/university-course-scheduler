@@ -1,6 +1,8 @@
 # Roadmap — active work only
 
-**Published evaluation baseline.** [v0.12.0-alpha.2](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.2) at 6e6f67877d4c4be91f36ebdb257a3e6366f656e9 passed 19 exact-revision runs. Includes registration finalization, explicit reopening, structured calendar editing, PDF pagination and a filtered renderer. The [optimized review builds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841) have limited retention. Only synthetic testing is authorized. Independent release and host gates remain open. Subsequent changes need fresh qualification.
+**Multi-component room fitting (#229).** Verify multi-component fitting with #185. Shared resizing across courses and files still requires explicit allocation rules.
+
+**Published evaluation baseline.** [v0.12.0-alpha.3](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.3) at fa174ddb3ed6b991226c66e9a23af2d8facd5b66 passed 20 exact-revision runs. Includes scoped correction, room fitting, teaching diagnostics, RTL print fixes and runtime custody checks. [Review artifacts](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190) are retention-limited. Further changes require fresh qualification. No production authorization.
 
 - [ ] #213 qualify the pinned time correction API under #183. Verify the browser journey and follow with broader rollback.
 
@@ -1193,3 +1195,5 @@ Reconcile stacked `ca7d241` against actual main `9593ccc42718afb094e7f91d8faec31
 
 ## Exact stacked performance predecessor passed — #137
 The exact `ca7d24191a5b6f87170afd1cd2ee5bfaaea4cd44` passed [CI 49686244125](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/49686244125) and docs 49686244262: 55 locked Rust tests, actual scoped HTTPS/browser, pre-extraction allowlist of 46 files and both extracted typed/native replays. Chromium 160, 390 CSS pixels, two synthetic sessions: 20 filter samples per mode, p95 33.4 ms (two-frame timing), zero API requests; list grid had zero mounted columns, combined seven. Extracted typed report preview p95 100.74 ms, native 83.47 ms (five samples each, exactly one scoped snapshot per action); no equivalence claim or production Web Vitals. GitHub artifacts 16949896051 SHA-256 e7a3ecc25518642756d6c5dd6fc291e4a9b7ca5c01a29910e11e38eaadae73ab and visuals 16950055306 SHA-256 38eccde1b71c5d8c25e9aa9073e824856bc386c8b2160541513ba50c93c4fb2c, metadata only in this turn. Fast-forward the existing #137 to reconciled main and fresh advisory successor, then retarget main. Exact successor CI/advisories/independent security and license acceptance remain required. No new issue closure.
+
+- [ ] #183 Verify joint historical time corrections (#228), then qualify removed identities and full edition rollback separately.

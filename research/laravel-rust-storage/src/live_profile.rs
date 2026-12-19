@@ -626,13 +626,19 @@ fn unix_seconds()->io::Result<u64> {
 pub struct ManualActivationGuard {
     permit_sha256:String,
     identity:PermitIdentity,
+    deadline:std::time::Instant,
+    last_wall:std::sync::Mutex<u64>,
 }
 impl ManualActivationGuard {
     fn pin(raw:&[u8],identity:PermitIdentity,scope:&MatchedScope,now:u64)->io::Result<Self> {
         validate_manual_permit(raw,scope,now)?;
-        Ok(Self{permit_sha256:digest(raw),identity})
+        let permit:ManualPermit=serde_json::from_slice(raw).map_err(|_|refused())?;
+        let deadline=std::time::Instant::now()
+            .checked_add(std::time::Duration::from_secs(permit.expires_at-now)).ok_or_else(refused)?;
+        Ok(Self{permit_sha256:digest(raw),identity,deadline,last_wall:std::sync::Mutex::new(now)})
     }
     fn check_snapshot(&self,raw:&[u8],identity:&PermitIdentity,scope:&MatchedScope,now:u64)->io::Result<()> {
+        require(std::time::Instant::now()<self.deadline)?;
         require(identity==&self.identity && digest(raw)==self.permit_sha256)?;
         validate_manual_permit(raw,scope,now)
     }
@@ -642,7 +648,13 @@ impl ManualActivationGuard {
     }
     pub fn check(&self,scope:&MatchedScope)->io::Result<()> {
         let (raw,identity)=read_manual_permit()?;
-        self.check_snapshot(&raw,&identity,scope,unix_seconds()?)
+        // Serialize the wall-clock observation itself so concurrent checks cannot
+        // mistake out-of-order task scheduling for a clock rollback.
+        let mut last=self.last_wall.lock().map_err(|_|refused())?;
+        let now=unix_seconds()?;
+        require(now>=*last)?;
+        *last=now;
+        self.check_snapshot(&raw,&identity,scope,now)
     }
 }
 #[derive(Serialize)]
@@ -698,6 +710,11 @@ pub(crate) struct RequestGate {
 impl RequestGate {
     fn new(check:impl Fn()->io::Result<()>+Send+Sync+'static)->Self {
         Self{check:std::sync::Arc::new(check),revoked:std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false))}
+    }
+    async fn wait_for_withdrawal(&self, interval:std::time::Duration) {
+        while self.verify().is_ok() {
+            tokio::time::sleep(interval).await;
+        }
     }
     fn verify(&self)->io::Result<()> {
         use std::sync::atomic::Ordering::SeqCst;
@@ -762,9 +779,15 @@ async fn serve_live_inner(dir:&Path,scope:MatchedScope,port:u16,guard:ManualActi
     File::open(&db_path)?.sync_all()?;
     File::open(dir)?.sync_all()?;
     gate.verify()?;
-    let served=app.serve(("127.0.0.1",port)).await;
+    // Stop accepting new connections even when no browser is polling health.
+    // The existing middleware also checks before handling and before handoff.
+    let served=tokio::select! {
+        biased;
+        _=gate.wait_for_withdrawal(std::time::Duration::from_secs(1)) => None,
+        result=app.serve(("127.0.0.1",port)) => Some(result),
+    };
     conn.close().await;
-    served?;
+    served.ok_or_else(refused)??;
     Ok(())
 }
 
@@ -1402,6 +1425,9 @@ mod tests {
         let fresh=ManualActivationGuard::pin(&read,identity,&scope,150)?;
         let (read,identity)=read_protected_permit(&path,uid)?;
         fresh.check_snapshot(&read,&identity,&scope,150)?;
+        let mut elapsed=ManualActivationGuard::pin(&read,identity,&scope,150)?;
+        elapsed.deadline=std::time::Instant::now();
+        assert!(elapsed.check_snapshot(&read,&identity,&scope,151).is_err());
         assert!(read_protected_permit(&path,uid^1).is_err());
         let link=dir.path().join("link");std::os::unix::fs::symlink(&path,&link)?;
         assert!(read_protected_permit(&link,uid).is_err());
@@ -1409,6 +1435,18 @@ mod tests {
         assert!(read_protected_permit(&path,uid).is_err());
         Ok(())
     }
+    #[tokio::test]
+    async fn idle_permit_withdrawal_is_terminal() {
+        use std::sync::{Arc,atomic::{AtomicUsize,Ordering}};
+        let calls=Arc::new(AtomicUsize::new(0));
+        let counter=calls.clone();
+        let gate=RequestGate::new(move ||require(counter.fetch_add(1,Ordering::SeqCst)!=1));
+        tokio::time::timeout(std::time::Duration::from_secs(3),
+            gate.wait_for_withdrawal(std::time::Duration::from_millis(1))).await.unwrap();
+        assert!(gate.verify().is_err());
+        assert_eq!(calls.load(Ordering::SeqCst),2);
+    }
+
     #[tokio::test]
     async fn database_and_backup_modes_are_separated() -> laravel::Result<()> {
         let (raw, trusted) = fixture();

@@ -20,12 +20,39 @@ pub(super) struct Template{
 #[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]
 struct Cohort{file:String,course:String,cohort:String,mode:String}
+// These are local snapshots of documented defaults, never grants or global policy writes.
+#[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct RateLayer {
+ reference:String, theory:Option<i64>, practice:Option<i64>
+}
+#[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
+#[serde(deny_unknown_fields,rename_all="camelCase")]
+struct RateHierarchy {
+ institution:RateLayer, unit:RateLayer, faculty:RateLayer, group:RateLayer
+}
+impl RateHierarchy {
+ fn effective(&self)->laravel::Result<(i64,i64)>{
+  // Both roots are mandatory. Validate shadowed values as well as effective ones.
+  laravel::abort_unless(self.institution.theory.is_some()&&self.institution.practice.is_some(),422)?;
+  let mut theory=self.institution.theory.expect("required root theory rate");
+  let mut practice=self.institution.practice.expect("required root practical rate");
+  for layer in [&self.institution,&self.unit,&self.faculty,&self.group]{
+   laravel::abort_unless(label(&layer.reference)?==layer.reference,422)?;
+   theory=layer.theory.unwrap_or(theory);
+   practice=layer.practice.unwrap_or(practice);
+   laravel::abort_unless((1..=1440).contains(&theory)&&(1..=1440).contains(&practice),422)?;
+  }
+  Ok((theory,practice))
+ }
+}
 #[derive(Clone,Deserialize,Serialize,laravel::validation::Validate,PartialEq,Eq)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
 struct Config{
  evidence_reference:String,minutes_per_theory_credit:i64,minutes_per_practical_credit:i64,
  require_known_credit_cap:bool,minimum_direct_quality:Option<i64>,templates:Vec<Template>,cohorts:Vec<Cohort>,
- #[serde(default,skip_serializing_if="Option::is_none")] generation:Option<generation::Generation>
+ #[serde(default,skip_serializing_if="Option::is_none")] generation:Option<generation::Generation>,
+ #[serde(default,skip_serializing_if="Option::is_none")] rate_hierarchy:Option<RateHierarchy>
 }
 #[derive(Deserialize,laravel::validation::Validate)]
 #[serde(deny_unknown_fields,rename_all="camelCase")]
@@ -54,7 +81,15 @@ fn valid_template(t:&Template,c:&Config)->bool{
  };
  t.segments[0].start_minute==t.start_minute&&at==t.end_minute&&gaps==t.breaks&&exact
 }
+fn validate_rates(c:&Config)->laravel::Result<()>{
+ if let Some(chain)=&c.rate_hierarchy{
+  let effective=chain.effective()?;
+  laravel::abort_unless(c.generation.is_some()&&effective==(c.minutes_per_theory_credit,c.minutes_per_practical_credit),422)?;
+ }
+ Ok(())
+}
 fn validate(c:&Config)->laravel::Result<()>{
+ validate_rates(c)?;
  label(&c.evidence_reference)?;
  laravel::abort_unless((1..=1440).contains(&c.minutes_per_theory_credit)&&(1..=1440).contains(&c.minutes_per_practical_credit)&&c.minimum_direct_quality.is_none_or(|q|(0..=100).contains(&q))&&(1..=200).contains(&c.templates.len())&&c.cohorts.len()<=1000,422)?;
  if let Some(g)=&c.generation{laravel::abort_unless(generation::compile(g,c.minutes_per_theory_credit,c.minutes_per_practical_credit)?==c.templates,422)?;}
@@ -152,6 +187,8 @@ pub(super) async fn compile_preview(request:Request)->laravel::Result<Response>{
   let old=load(tx,&input.space,&input.term,&input.context).await?;
   let rr=old.as_ref().map_or(0,|p|p.revision);
   laravel::abort_unless(rr==input.expected_policy_revision,409)?;
+  laravel::abort_unless(old.as_ref().is_none_or(|p|p.config.rate_hierarchy.is_none()||input.policy.rate_hierarchy.is_some()),409)?;
+  validate_rates(&input.policy)?;
   input.policy.templates=generation::compile(input.policy.generation.as_ref().expect("checked"),input.policy.minutes_per_theory_credit,input.policy.minutes_per_practical_credit)?;
   validate(&input.policy)?;
   let blocked=tx.query("SELECT id FROM scoped_draft_sessions WHERE space=? AND term=? AND context=? AND cancelled=0 LIMIT 1").bind(&input.space).bind(&input.term).bind(&input.context).select_one().await?.is_some();
@@ -186,7 +223,8 @@ pub(super) async fn save(request:Request)->laravel::Result<Response>{
   // Never let an older client silently erase a configured calendar. Changes
   // to generated timing require explicit confirmation of the reviewed body.
   laravel::abort_unless(old.as_ref().is_none_or(|p|p.config.generation.is_none()||input.policy.generation.is_some()),409)?;
-  let timing_changed=old.as_ref().is_none_or(|p|p.config.generation!=input.policy.generation||p.config.templates!=input.policy.templates||p.config.minutes_per_theory_credit!=input.policy.minutes_per_theory_credit||p.config.minutes_per_practical_credit!=input.policy.minutes_per_practical_credit);
+  laravel::abort_unless(old.as_ref().is_none_or(|p|p.config.rate_hierarchy.is_none()||input.policy.rate_hierarchy.is_some()),409)?;
+  let timing_changed=old.as_ref().is_none_or(|p|p.config.rate_hierarchy!=input.policy.rate_hierarchy||p.config.generation!=input.policy.generation||p.config.templates!=input.policy.templates||p.config.minutes_per_theory_credit!=input.policy.minutes_per_theory_credit||p.config.minutes_per_practical_credit!=input.policy.minutes_per_practical_credit);
   if input.policy.generation.is_some()&&timing_changed{
    laravel::abort_unless(input.confirmed&&input.review_digest.as_deref()==Some(review_digest(&input,&files)?.as_str()),409)?;
   }
@@ -344,6 +382,15 @@ fn exact_fractional_segments_and_cohort_modes(){
 #[cfg(test)]
 #[tokio::test]
 async fn generated_policy_preview_is_scoped_read_only_and_exact()->laravel::Result<()>{
+ generated_policy_scenario(false).await
+}
+#[cfg(test)]
+#[tokio::test]
+async fn inherited_rates_are_pinned_scoped_and_recoverable()->laravel::Result<()>{
+ generated_policy_scenario(true).await
+}
+#[cfg(test)]
+async fn generated_policy_scenario(inherited:bool)->laravel::Result<()>{
  let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
  let db=connection(&app).await?;let secret=accounts::seed(&db,"root-id","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
  macro_rules! post {($who:expr,$path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,$who).json($body).await};}
@@ -356,9 +403,26 @@ async fn generated_policy_preview_is_scoped_read_only_and_exact()->laravel::Resu
  let ctx=post!(&root,"/scoped/v1/teaching/context/create",json!({"space":a,"term":t,"expectedRevision":2,"expectedTermRevision":1,"name":"Calendar","files":pins(1),"rooms":[]}));ctx.assert_ok();let ctx=ctx.json()["context"]["id"].as_str().unwrap().to_owned();
  let source=json!({"days":[{"day":2,"startMinute":540,"endMinute":780,"breaks":[{"startMinute":600,"endMinute":615,"kind":"protected"},{"startMinute":690,"endMinute":705,"kind":"protected"}]}],"rules":[{"theory100":150,"practical100":50,"theoryMinutes":null,"practicalMinutes":null,"mode":"manual","breakBehavior":"split","spacingMinutes":0,"days":[2],"starts":[{"day":2,"minute":570}],"excludedStarts":[],"pauses":[{"afterTeachingMinutes":30,"minutes":10}]}]});
  let policy=json!({"evidenceReference":"Synthetic","minutesPerTheoryCredit":40,"minutesPerPracticalCredit":80,"requireKnownCreditCap":false,"minimumDirectQuality":null,"templates":[],"cohorts":[],"generation":source});
+ let hierarchy=json!({
+  "institution":{"reference":"Institution rules","theory":50,"practice":90},
+  "unit":{"reference":"Local rules","theory":40,"practice":null},
+  "faculty":{"reference":"Faculty rules","theory":null,"practice":85},
+  "group":{"reference":"Group rules","theory":null,"practice":80}
+ });
+ let mut policy=policy;
+ if inherited{policy["rateHierarchy"]=hierarchy;}
  let body=json!({"space":a,"term":t,"context":ctx,"expectedRevision":3,"expectedTermRevision":1,"expectedPolicyRevision":0,"files":pins(2),"policy":policy});
  post!(&other,"/scoped/v1/teaching/policy/compile",body.clone()).assert_status(404);
  let mut stale=body.clone();stale["expectedRevision"]=json!(2);post!(&root,"/scoped/v1/teaching/policy/compile",stale).assert_status(409);
+ if inherited{
+  for (level,key,value) in [("institution","theory",Value::Null),("institution","practice",json!(0)),
+    ("unit","theory",json!(45)),("faculty","practice",json!(1441)),("group","practice",Value::Null),
+    ("faculty","reference",json!(" "))]{
+   let mut changed=body.clone();
+   changed["policy"]["rateHierarchy"][level][key]=value;
+   post!(&root,"/scoped/v1/teaching/policy/compile",changed).assert_status(422);
+  }
+ }
  let preview=post!(&root,"/scoped/v1/teaching/policy/compile",body.clone());preview.assert_ok();let preview=preview.json();
  assert_eq!(preview["policyRevision"],0);assert_eq!(preview["activationBlocked"],false);
  let tpl=&preview["policy"]["templates"][0];assert_eq!(tpl["startMinute"],570);assert_eq!(tpl["endMinute"],685);
@@ -371,7 +435,20 @@ async fn generated_policy_preview_is_scoped_read_only_and_exact()->laravel::Resu
  save["confirmed"]=json!(true);save["reviewDigest"]=json!("0".repeat(64));
  post!(&root,"/scoped/v1/teaching/policy/save",save.clone()).assert_status(409);
  save["reviewDigest"]=preview["reviewDigest"].clone();
+ if inherited{
+  let mut unreviewed=save.clone();
+  unreviewed["policy"]["rateHierarchy"]["group"]["reference"]=json!("Changed");
+  post!(&root,"/scoped/v1/teaching/policy/save",unreviewed).assert_status(409);
+ }
  post!(&root,"/scoped/v1/teaching/policy/save",save.clone()).assert_ok();
+ if inherited{
+  let mut next=save.clone();
+  next["expectedRevision"]=json!(4);next["expectedPolicyRevision"]=json!(1);next["files"]=pins(3);
+  next["policy"]["rateHierarchy"]["faculty"]["reference"]=json!("Another source");
+  post!(&root,"/scoped/v1/teaching/policy/save",next.clone()).assert_status(409);
+  next["policy"].as_object_mut().unwrap().remove("rateHierarchy");
+  post!(&root,"/scoped/v1/teaching/policy/save",next).assert_status(409);
+ }
  post!(&root,"/scoped/v1/teaching/policy/save",save).assert_status(409);
  let read=post!(&root,"/scoped/v1/teaching/policy/read",json!({"space":a,"term":t,"context":ctx,"expectedRevision":4,"expectedTermRevision":1}));read.assert_ok();assert_eq!(read.json()["record"]["policy"],preview["policy"]);
  db.transaction(async |tx|validate_persisted(tx).await).await?;

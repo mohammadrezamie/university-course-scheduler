@@ -92,6 +92,10 @@ def require_root_owned_ancestors(path):
 
 
 def read_private_archive(path, expected_sha):
+    return read_bounded_archive(path, expected_sha, MAX_BUNDLE)
+
+
+def read_bounded_archive(path, expected_sha, limit):
     require(isinstance(expected_sha, str) and HEX.fullmatch(expected_sha),
             "Trusted bundle SHA-256 required")
     path = Path(path)
@@ -108,13 +112,13 @@ def read_private_archive(path, expected_sha):
         before = os.fstat(descriptor)
         require(stat.S_ISREG(before.st_mode) and before.st_uid == 0 and before.st_gid == 0 and
                 before.st_nlink == 1 and stat.S_IMODE(before.st_mode) == 0o600 and
-                0 < before.st_size <= MAX_BUNDLE,
+                0 < before.st_size <= limit,
                 "Unsafe incoming bundle file")
         digest = hashlib.sha256()
         size = 0
         while chunk := stream.read(MIB):
             size += len(chunk)
-            require(size <= MAX_BUNDLE, "Incoming bundle exceeds compressed-size limit")
+            require(size <= limit, "Incoming bundle exceeds size limit")
             digest.update(chunk)
         after = os.fstat(descriptor)
         require(size == before.st_size and digest.hexdigest() == expected_sha and

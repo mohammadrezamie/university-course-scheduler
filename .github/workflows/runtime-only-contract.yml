@@ -9,8 +9,16 @@ on:
       - 'scripts/scoped_release.py'
       - 'scripts/scoped_candidate_preflight.py'
       - 'scripts/scoped_runtime_bundle.py'
+      - 'scripts/scoped_release_pair.py'
+      - 'tests/test_scoped_release_pair.py'
       - 'tests/test_scoped_runtime_bundle.py'
       - 'deploy/scoped/receive_synthetic_candidate.py'
+      - 'deploy/scoped/receive_live_application.py'
+      - 'deploy/scoped/receive_live_renderer.py'
+      - 'tests/test_live_renderer_receiver.py'
+      - 'scripts/scoped_renderer_inventory.py'
+      - 'deploy/scoped/live_custody.py'
+      - 'tests/test_live_application_receiver.py'
       - 'tests/test_scoped_candidate_receiver.py'
       - 'scripts/live-activation-scope.cjs'
       - 'scripts/cd-admission-preflight.cjs'
@@ -50,7 +58,10 @@ jobs:
           node-version: '26.15.0'
       - run: python3 tests/runtime-only-promotion.py
       - run: python3 tests/test_scoped_runtime_bundle.py
+      - run: python3 tests/test_scoped_release_pair.py
       - run: sudo env VAHEDCHI_TEST_RUNTIME_GID="$(id -g)" "$(command -v python3)" tests/test_scoped_candidate_receiver.py
+      - run: sudo env VAHEDCHI_TEST_RUNTIME_GID="$(id -g)" "$(command -v python3)" tests/test_live_application_receiver.py
+      - run: sudo env VAHEDCHI_TEST_RUNTIME_GID="$(id -g)" "$(command -v python3)" tests/test_live_renderer_receiver.py
       - run: node --test tests/live-activation-scope.test.cjs tests/cd-admission-preflight.test.cjs tests/cd-github-evidence.test.cjs
       - run: node --test tests/workflow-concurrency.test.cjs
       - run: node --test tests/workflow-attempt-contract.test.cjs

@@ -315,3 +315,36 @@ python3 scripts/scoped_release.py review-identity "$ARCHIVE" --commit "$COMMIT" 
 ```
 
 This authenticates the compressed snapshot, validates every member and computes the exact receipt bytes in memory with the same allowlist and modes used by promotion. Compare runtimeBinarySha256 and runtimeManifestSha256 with independent builds and include both in the reviewed activation scope. This command refuses draft-notice rehearsal archives. No files are staged. Preserve the external signed journal, checkpoint, independent review and CI admission steps. Compare the actual promoted receipt with the reviewed digest before packaging. A mismatch requires stopping and reconciling the exact inputs.
+
+## Matched release packaging (#232)
+
+Use an isolated, trusted Linux builder with GNU tar, Python 3.12 and the pinned Node runtime. Never pass a private key to the builder. The builder needs a read-only GitHub credential in GITHUB_TOKEN for the five exact-main workflow checks, independently held review files and an enabled protected admission policy. Use an empty, builder-owned parent directory with mode 0700. Reserve at least 3 GiB of temporary storage outside the checkout. The renderer input must be the canonical private directory named renderer with modes 0500 and 0400. Use the reviewed full application release archive. Draft notices and debug archives are refused.
+
+```sh
+umask 077
+python3 scripts/scoped_release_pair.py \
+  --scope "$SCOPE" --trusted "$TRUSTED_IDENTITIES" \
+  --trust "$REVIEW_REGISTRY" --decisions "$REVIEW_JOURNAL" \
+  --checkpoint "$EXTERNAL_CHECKPOINT" --policy "$ADMISSION_POLICY" \
+  --archive "$FULL_RELEASE_ARCHIVE" --renderer "$RENDERER_ROOT" \
+  --destination "$PRIVATE_OUTPUT_ROOT/$COMMIT"
+```
+
+The command runs complete admission before and after packaging. It requires the same reviewed scope, checkpoint and qualification runs. It matches the executable and receipt digests before promotion and checks the renderer manifest and reproducible archive digest. Linux atomically creates the output directory without replacing an earlier version. Treat any error as a refusal and inspect the private directory before retrying. Never reuse an occupied destination.
+
+Verify SHA256SUMS in the private output directory. The application is vahedchi-runtime.tar.gz. The renderer is renderer.tar, whose exact uncompressed digest is bound to the scope. Keep independent receipts and approvals outside both archives. The checksums alone grant no authority to transfer, activate, serve real records or publish binaries. An operator must separately verify custody and a current permit for the immutable versions. Do not copy the checkout or temporary staging tree to a host.
+## Inactive application version receiver (#230)
+
+The application receiver installs only an inactive immutable version. It does not activate a writer, change any pointer, grant permission to transfer files, initialize storage, or start a service. Independent signed off-host promotion, CI admission, review and operator approval remain mandatory before transfer. Runtime receipt flags remain unchanged and binding. A rehearsal archive is never an admissible release. Never send source, a draft-notice archive, a repository checkout or credentials to a release directory.
+
+The operator must independently verify the receiver code and supply receive_live_application.py, live_custody.py and receive_synthetic_candidate.py together only in a dedicated, temporary, root-controlled execution directory (no extra Python modules). The isolated entry point uses Python 3 with -I -S -B and takes a single absolute path to the exact incoming runtime bundle. Require a dedicated root:root 0700 incoming directory, single-link root:root 0600 archive, root:vahedchi-live-code 0750 /opt/vahedchi-live/releases directory, non-writable root-owned ancestors, Linux ACL inspection, fsync and atomic RENAME_NOREPLACE. No tool belongs in the runtime payload. Remove the temporary operator tools after reconciliation.
+
+Under /etc/vahedchi-live the receiver checks scope.json, trusted.json, activation.json and review-evidence.json against the same protected controls as the native service. It also requires receive-request.json, root-owned mode 0640, single link, canonical compact JSON with one trailing newline. Ordered fields are schema (vahedchi-live-application-receive-v1), scopeSha256, reviewEvidenceSha256, bundleSha256 (independently retained SHA-256 of the compressed transfer bundle), decision (approved) and officialPublication (false). Never derive authorizing controls from uploaded bytes. The manual permit binds opaque review evidence, cannot exceed one day and does not replace independent verification of the signed journal.
+
+The operator must keep custody stable and serialize version operations. The receiver verifies receipt, archive, executable and all allowlisted members, maps read-only group access, revalidates controls and installs only under the exact commit name. A late refusal can leave an inactive version or incoming archive. Reconcile both independently before another attempt. Never overwrite an existing version or delete prior versions to force a retry. Recovery and activation require a separate reviewed decision. No live transfer or host test has been performed by this change.
+
+## Protected inactive renderer receipt (#234)
+
+The separate renderer receiver consumes the independently reviewed, uncompressed GNU renderer.tar. The version directory is /opt/vahedchi-live/renderers/<rendererArchiveSha256> under a canonical root-owned mode-0750 parent assigned to vahedchi-live-code. Its operator helpers are receive_synthetic_candidate.py, live_custody.py, scoped_renderer_inventory.py and scoped_candidate_preflight.py. Supply them alongside receive_live_renderer.py in the reviewed root-owned private operator directory. Use Python with -I -S -B. Keep these operator tools outside the service directories.
+
+The receive-renderer-request.json control uses schema vahedchi-live-renderer-receive-v1 with the same ordered fields as the application receiver. Require bundleSha256 equal to the exact rendererArchiveSha256. The protected renderer-manifest.json must match the independent rendererManifestSha256. The receiver checks the permit before unpacking and committing, verifies all mapped bytes and installs exclusively without replacing an earlier version. It cannot change a service, pointer, application or database. A refusal after the rename may leave an inactive directory. Reconcile manually before retrying. No real host rehearsal or activation is implied.

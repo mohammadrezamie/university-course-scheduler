@@ -67,14 +67,18 @@
  }
  // Reconcile exactly the revisions touched by each physical group clone and session.
  function planDeltas(pins,targets,assignments){
-  const delta=new Map(pins.map(p=>[p.file,0])),byTarget=new Map(),groups=new Set(),parts=new Set();
+  const delta=new Map(pins.map(p=>[p.file,0])),byTarget=new Map(),groups=new Set(),parts=new Set(),fitted=new Map();
   received(Array.isArray(assignments)&&assignments.length>0&&assignments.length<=32);
   const add=ids=>{for(const id of new Set(ids)){received(delta.has(id));delta.set(id,delta.get(id)+1);}};
   for(const a of assignments){const t=targets.find(t=>t.offering===a.template),x=a.assignment;
    received(t&&x&&Number.isSafeInteger(x.target)&&x.target>=0&&Number.isSafeInteger(x.part)&&x.part>=0&&typeof a.newGroup==="boolean"&&a.newGroup===(t.newGroups>0)&&typeof x.instructorFile==="string"&&x.slot&&Number.isSafeInteger(x.slot.day)&&Number.isSafeInteger(x.slot.startMinute)&&Number.isSafeInteger(x.slot.endMinute));
    if(t.fitRooms){
     const size=x.sizing;
-    received(t.autoDemand&&t.newGroups>0&&targets.length===1&&x.part===0&&Number.isSafeInteger(size?.seats)&&Number.isSafeInteger(size.roomCapacity)&&size.seats>0&&size.seats<=size.roomCapacity&&size.roomCapacity<=55);
+    received(t.autoDemand&&t.newGroups>0&&targets.length===1&&Number.isSafeInteger(size?.seats)&&Number.isSafeInteger(size.roomCapacity)&&size.seats>0&&size.seats<=size.roomCapacity&&size.roomCapacity<=55);
+    received(Array.isArray(t.componentIds)&&t.componentIds.length>0&&x.part<t.componentIds.length&&t.componentIds[x.part]===a.sourceComponent);
+    const group=fitted.get(x.target)||{seats:size.seats,seen:0,expected:t.componentIds.length};
+    received(group.seats===size.seats);
+    group.seen++;fitted.set(x.target,group);
    }else received(x.sizing===undefined);
    const previous=byTarget.get(x.target);received(!previous||previous===a.template);byTarget.set(x.target,a.template);
    const part=x.target+":"+x.part;received(!parts.has(part));parts.add(part);
@@ -82,6 +86,7 @@
    add([...t.files,x.instructorFile]);
   }
   for(const t of targets){const count=[...byTarget.values()].filter(id=>id===t.offering).length;received(count<=Math.max(1,t.newGroups));}
+  for(const g of fitted.values())received(g.seen===g.expected);
   return {delta,groups:[...groups]};
  }
  function parseRuleWindows(value){
@@ -370,7 +375,8 @@
     const v=pinned(await api("offering/read",{...base(),id:t.offering}),at),o=v.offering;
     received(o?.id===t.offering&&o.state==="draft"&&o.publicationAllowed===false&&Array.isArray(o.participants)&&o.participants.length>0&&Array.isArray(o.components));
     const ids=[...new Set(o.participants.map(x=>x.file))];need(ids.includes(picked?.sourceFile??file.id)&&ids.every(id=>pins.some(p=>p.file===id)),"Every participant must be active in the context");
-    need(o.components.length>0,"Configure delivery components first");targets.push({...t,files:ids});
+    need(o.components.length>0,"Configure delivery components first");if(t.fitRooms)need(o.participants.length===1&&o.components.length<=32,"Select one course with at most 32 components");
+    targets.push({...t,files:ids,componentIds:o.components.map(x=>x.id)});
    }
    const slots=policySlots(indices);
    const plan={...at,files:pins,targets:requested.map(({offering,newGroups,autoDemand,fitRooms})=>({offering,newGroups,...(autoDemand?{autoDemand:true}:{}),...(fitRooms?{fitRooms:true}:{})})),slots};
@@ -380,7 +386,7 @@
      const seats=candidate.assignments.reduce((sum,{assignment:x})=>{
       const room=details.context.rooms.find(r=>r.id===x.room);
       received(room&&Object.hasOwn(ROOM_CEILINGS,room.class)&&room.capacity===x.sizing.roomCapacity&&room.capacity<=ROOM_CEILINGS[room.class]);
-      return sum+x.sizing.seats;
+      return sum+(x.part===0?x.sizing.seats:0);
      },0);
      received(candidate.studentCoverage===seats&&Number.isSafeInteger(candidate.unservedStudents)&&candidate.unservedStudents>=0&&value.targets[0].headcountBudgets[0].remainingStudents===seats+candidate.unservedStudents);
     }
@@ -622,6 +628,8 @@
     received(v.publicationAllowed===false&&v.policyRevision===expectedPolicyRevision&&typeof v.activationBlocked==="boolean"&&typeof v.reviewDigest==="string"&&/^[a-f0-9]{64}$/.test(v.reviewDigest)&&v.policy&&Array.isArray(v.policy.templates)&&v.policy.templates.length>=1&&v.policy.templates.length<=200);
     const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==="object"?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
     received(JSON.stringify(canonical(v.policy.generation))===JSON.stringify(canonical(generation)));
+    received(JSON.stringify(canonical(v.policy.rateHierarchy))===JSON.stringify(canonical(policy.rateHierarchy))&&
+     v.policy.minutesPerTheoryCredit===policy.minutesPerTheoryCredit&&v.policy.minutesPerPracticalCredit===policy.minutesPerPracticalCredit);
     for(const t of v.policy.templates)received(Number.isInteger(t.day)&&t.day>=0&&t.day<=6&&Number.isInteger(t.startMinute)&&Number.isInteger(t.endMinute)&&t.startMinute>=0&&t.endMinute<=1440&&t.startMinute<t.endMinute&&Array.isArray(t.segments)&&t.segments.length>=1&&t.segments.length<=20&&Array.isArray(t.breaks));
     generatedPolicyPreview={at,pins,expectedPolicyRevision,policy:copy(v.policy),reviewDigest:v.reviewDigest,blocked:v.activationBlocked};return copy(v);
    }),
@@ -997,12 +1005,41 @@
     const v=pinned(await api("history",{...p,limit:LIMIT,cursor}),p);return historyPageView(v,p,cursor);
    }),
    archiveFile:()=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"archive",name:null});received(v.file?.id===p.file&&v.file.archived===true&&v.file.revision===p.expectedFileRevision+1);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
-   registrationTimePreview:(snapshot,id)=>run(async()=>{
+   registrationTimePreview:(snapshot,id,additional=[])=>run(async()=>{
     const p=base();writable();timePreview=null;
     const seq=snapshot?.manifest?.seq,x=details?.sessions.find(x=>x.id===id);
     need(rev(seq)&&snapshot?.finalization?.seq===seq&&snapshot.snapshot.file===file.id&&snapshot.snapshot.audience==="education"&&x?.state==="draft"&&!x.locked&&x.component);
-    const prior=snapshot.snapshot.offerings.find(o=>o.id===x.offering)?.sessions.find(y=>y.id===id&&y.component===x.component);
-    need(prior);
+    const previous=x=>snapshot.snapshot.offerings.find(o=>o.id===x.offering)?.sessions.find(y=>y.id===x.id&&y.component===x.component);
+    const prior=previous(x);
+    need(prior&&Array.isArray(additional)&&additional.length<=7&&new Set([id,...additional]).size===1+additional.length);
+    if(additional.length){
+     const pins=fullPins(),delta=new Map(pins.map(p=>[p.file,0])),originals=[],changes=[];
+     for(const key of [id,...additional]){
+      const old=details.sessions.find(y=>y.id===key);
+      need(old?.state==="draft"&&!old.locked&&old.component);
+      const slot=previous(old),offering=await getOffering(old.offering);
+      need(slot&&offering.participants.some(y=>y.file===file.id));
+      for(const f of new Set([old.instructorFile,...offering.participants.map(y=>y.file)])){
+       need(delta.has(f));delta.set(f,delta.get(f)+1);
+      }
+      originals.push(old);
+      changes.push({id:key,expectedSessionRevision:old.revision,instructorFile:old.instructorFile,instructor:old.instructor,room:old.room,day:slot.day,startMinute:slot.startMinute,endMinute:slot.endMinute});
+     }
+     const body={...fullContext(),files:pins,changes};
+     const target={...p,context:body.context,file:file.id,seq,id,expectedSessionRevision:x.revision,files:pins,
+      additional:changes.slice(1).map(({id,expectedSessionRevision})=>({id,expectedSessionRevision}))};
+     const v=await api("registration/restore-time-preview",target),q=v.review;
+     received(v.publicationAllowed===false&&/^[a-f0-9]{64}$/.test(v.reviewDigest)&&q?.schema==="registration-time-batch-v1"&&q.publicationAllowed===false&&
+      q.context===target.context&&q.space===p.space&&q.term===p.term&&q.revision===p.expectedRevision&&q.termRevision===p.expectedTermRevision&&
+      q.source?.seq===seq&&q.source.file===file.id&&q.source.manifestDigest===snapshot.reviewDigest&&q.source.snapshotDigest===snapshot.snapshotDigest&&
+      Object.keys(q.files||{}).length===pins.length&&pins.every(f=>q.files[f.file]===f.expectedFileRevision)&&
+      Array.isArray(q.changes)&&q.changes.length===changes.length&&q.changes.every((d,i)=>
+       ["id","revision","offering","component","instructorFile","instructor","room","day","startMinute","endMinute"].every(k=>d.before?.[k]===originals[i][k])&&
+       ["day","startMinute","endMinute"].every(k=>Number.isSafeInteger(d.after?.[k])&&d.after[k]===changes[i][k])));
+     verifyRepair(v.result,body,originals,delta,true);
+     timePreview={target,reviewDigest:v.reviewDigest,review:q,body,originals,delta,result:v.result};
+     return copy(q);
+    }
     const o=await getOffering(x.offering),files=contextPins([x.instructorFile,...o.participants.map(y=>y.file)]);
     const target={...p,context:details.context.id,file:file.id,seq,id,expectedSessionRevision:x.revision,files};
     const v=await api("registration/restore-time-preview",target),q=v.review;
@@ -1014,10 +1051,17 @@
      ["day","startMinute","endMinute"].every(k=>Number.isSafeInteger(prior[k])&&q.after?.[k]===prior[k]));
     timePreview={target,reviewDigest:v.reviewDigest,review:q};return copy(q);
    }),
-   registrationTimeConfirm:(seq,id)=>run(async()=>{
+   registrationTimeConfirm:(seq,id,additional=[])=>run(async()=>{
     const p=base(),v=timePreview;writable();timePreview=null;
     need(v&&v.target.seq===seq&&v.target.id===id&&v.target.file===file.id&&Object.entries(p).every(([k,x])=>v.target[k]===x));
+    need(JSON.stringify(additional)===JSON.stringify((v.target.additional??[]).map(x=>x.id)));
     const result=await api("registration/restore-time",{target:v.target,reviewDigest:v.reviewDigest,confirmed:true});
+    if(v.body){
+     verifyRepair(result,v.body,v.originals,v.delta,false);
+     received(JSON.stringify(result.commitmentImpact)===JSON.stringify(v.result.commitmentImpact));
+     for(const f of files){const next=result.resultFiles.find(x=>x.file===f.id);if(next)f.revision=next.revision;}
+     return adopt({...result,fileRevision:result.resultFiles.find(x=>x.file===file.id).revision},v.body.changes.length,v.delta.get(file.id));
+    }
     received(result.session?.revision===v.target.expectedSessionRevision+1&&result.session.publicationAllowed===false&&
      ["id","offering","component","instructorFile","instructor","room"].every(k=>result.session[k]===v.review.before[k])&&
      ["day","startMinute","endMinute"].every(k=>result.session[k]===v.review.after[k]));

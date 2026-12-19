@@ -1,6 +1,8 @@
 # Project state — current authoritative handoff
 
-**Published evaluation baseline.** [v0.12.0-alpha.2](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.2) at 6e6f67877d4c4be91f36ebdb257a3e6366f656e9 passed 19 exact-revision runs. Includes registration finalization, explicit reopening, structured calendar editing, PDF pagination and a filtered renderer. The [optimized review builds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841) have limited retention. Only synthetic testing is authorized. Independent release and host gates remain open. Subsequent changes need fresh qualification.
+**Multi-component room fitting (#229).** Single-course room fitting now reconciles all components against the smallest selected room. Exact native and authenticated qualification pending. Shared allocation remains under #185.
+
+**Published evaluation baseline.** [v0.12.0-alpha.3](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.3) at fa174ddb3ed6b991226c66e9a23af2d8facd5b66 passed 20 exact-revision runs. Includes scoped correction, room fitting, teaching diagnostics, RTL print fixes and runtime custody checks. [Review artifacts](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190) are retention-limited. Further changes require fresh qualification. No production authorization.
 
 **VC-022 (#214)** [Room-sized group proposals](docs/CAPACITY_DEMAND_SEMESTERS.md) are implemented for one participant and one component with explicit opt-in. Exact-head native and integration checks remain pending.
 
@@ -1400,3 +1402,5 @@ The exact `ca7d24191a5b6f87170afd1cd2ee5bfaaea4cd44` passed [CI 49686244125](htt
 ## Teaching portfolio diagnostic review (#216)
 
 Current instructor editors now recalculate commitment and quota warnings on read. Native transaction and browser regressions added. Exact CI and academic acceptance are separate gates. The wider #168 qualification remains open.
+
+**#228** Joint correction of two to eight historical session times is implemented with an actor-bound digest, staged swaps and atomic rollback. Native and authenticated browser regression sources are included. Exact CI and full edition rollback remain open.

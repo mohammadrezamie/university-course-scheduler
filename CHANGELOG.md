@@ -1,6 +1,8 @@
 # Changelog
 
-**Published evaluation baseline.** [v0.12.0-alpha.2](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.2) at 6e6f67877d4c4be91f36ebdb257a3e6366f656e9 passed 19 exact-revision runs. Includes registration finalization, explicit reopening, structured calendar editing, PDF pagination and a filtered renderer. The [optimized review builds](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50283824841) have limited retention. Only synthetic testing is authorized. Independent release and host gates remain open. Subsequent changes need fresh qualification.
+**Multi-component room fitting (#229).** Support classified-room sizing for complete multi-component groups while counting each physical enrolment once.
+
+**Published evaluation baseline.** [v0.12.0-alpha.3](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.3) at fa174ddb3ed6b991226c66e9a23af2d8facd5b66 passed 20 exact-revision runs. Includes scoped correction, room fitting, teaching diagnostics, RTL print fixes and runtime custody checks. [Review artifacts](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190) are retention-limited. Further changes require fresh qualification. No production authorization.
 
 **Renderer custody (#217).** Bind both live version directories to the reviewed scope, enforce a monotonic permit deadline and close the renderer on idle withdrawal. Synthetic startup and deployment approvals are unchanged.
 
@@ -195,6 +197,7 @@ Add a separate non-activating `live-offline` command with exact protected inputs
 ## Unreleased — integrated live security and durable encrypted backup staging
 
 Reconcile guarded HTTP/permit identity and stopped recovery lanes without discarding exact predecessor histories. Add locked encrypted-only staging, digest receipt, authenticated readback, sync, duplicate/nested-destination/revocation/partial-stage regressions. Exact integrated CI pending; off-host custody and release remain unverified.
+
 ## Unreleased — stopped live backup and isolated recovery inspection
 
 Add guarded stopped-store encrypted capture and fresh isolated restore inspection with exact byte readback and internal schema/domain checks. No overwrite or startup receipts. Existing rehearsal size cap preserved; native CI pending.
@@ -1591,6 +1594,30 @@ Added a separate deny-by-default HTTPS origin profile with explicit methods, sam
 
 Recompute eligibility, fixed-time and hard quota conflicts on authorized portfolio and commitment reads. Show Persian reasons with affected labels and discard stale instructor forms on selection changes. No migration or student report change.
 
+### Matched application and renderer packaging (#232)
+
+Join independent CI and signed admission, runtime-only promotion and renderer reproduction on the off-host builder. A changed scope, receipt, checkpoint or archive prevents private output commitment.
+
 ### Teaching portfolio repair safeguards (#231)
 
 Prevent atomic repairs from trading one hard portfolio minimum for another. Show the remaining instructor count and suppress worsening single-session suggestions. Preserve nonbinding targets as advisory.
+
+### Context-local teaching rates (#233)
+
+Resolve documented institution, unit, faculty and group credit minutes independently. Pin explicit provenance to generated calendar review and validate the same rates on recovery.
+
+### Joint historical time corrections (#228)
+
+Restore two to eight session times in one reviewed correction, including reversed swaps. Preserve sealed editions and current resources. Roll back the entire selection on stale input, conflict or audit failure.
+
+### Live writer permit lifetime (#238)
+
+Enforce monotonic expiry and reject observed wall-clock rollback. The live writer now polls custody while idle and drops its listener on withdrawal. Preserve response checks and transaction recovery requirements.
+
+### Inactive application version receipt (#230)
+
+Add a separate protected receiver for an independently reviewed live application bundle. Bind root-controlled authority, exact binary identity and short-lived permission to immutable no-replace installation. Keep service activation and the synthetic receiver separate.
+
+### Inactive renderer receipt (#234)
+
+Verify the independently authorized renderer and inventory, reject unsafe GNU tar members and install a single immutable version under protected custody without starting any process.
