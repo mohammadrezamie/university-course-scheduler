@@ -405,7 +405,7 @@
    for(const [name,label] of reportKeys[k]){
     add(name,label,fields[name]);
     if(k!=="offering"||!name.startsWith("registration"))continue;
-    const field=e.elements.namedItem(name),option=document.createElement("label"),blank=document.createElement("input");
+    const field=e.namedItem(name),option=document.createElement("label"),blank=document.createElement("input");
     blank.type="checkbox";blank.name=name+"Blank";blank.checked=fields[name]==="";
     const update=()=>{field.readOnly=blank.checked;field.hidden=blank.checked;};
     blank.onchange=update;update();
