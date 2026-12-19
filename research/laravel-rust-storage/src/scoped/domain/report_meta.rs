@@ -82,6 +82,19 @@ async fn fields(tx:&mut db::Transaction<'_>,s:&Stamp,kind:&str,id:&str,v:&Value)
 }
 // Institution-specific code series are opaque instructions, not academic codes.
 const REGISTRATION_FIELDS:[&str;2]=["registrationCodeSeries","registrationInstruction"];
+// HTTP middleware trims strings and converts empty strings to null. A bounded
+// sequence of UTF-16 units preserves the exact browser value, including blank.
+fn registration_input(v:&Value)->laravel::Result<Value>{
+ if !v.is_object(){return registration_text(v)}
+ exact(v,&["utf16"])?;
+ let units=v["utf16"].as_array();
+ laravel::abort_unless(units.is_some_and(|a|a.len()<=250),422)?;
+ let codes=units.expect("checked units").iter()
+  .map(|x|x.as_u64().and_then(|n|u16::try_from(n).ok())).collect::<Option<Vec<_>>>();
+ let decoded=codes.and_then(|c|String::from_utf16(&c).ok());
+ laravel::abort_unless(decoded.is_some(),422)?;
+ registration_text(&Value::String(decoded.expect("checked UTF-16")))
+}
 fn registration_text(v:&Value)->laravel::Result<Value>{
  if v.is_null(){return Ok(Value::Null)}
  let s=v.as_str().unwrap_or("");
@@ -117,7 +130,7 @@ pub(crate) async fn save(request:Request)->laravel::Result<Response>{
   let mut base=input.fields.clone();let mut extension=serde_json::Map::new();
   if matches!(input.kind.as_str(),"header"|"offering"){
    if let Some(obj)=base.as_object_mut(){for k in REGISTRATION_FIELDS{
-    if let Some(value)=obj.remove(k){extension.insert(k.to_owned(),registration_text(&value)?);}
+    if let Some(value)=obj.remove(k){extension.insert(k.to_owned(),registration_input(&value)?);}
     else if let Some(value)=before["fields"].get(k){extension.insert(k.to_owned(),registration_text(value)?);}
    }}
   }

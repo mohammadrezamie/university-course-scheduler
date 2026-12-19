@@ -1141,7 +1141,13 @@
     const extra=kind==="header"||kind==="offering"?["registrationCodeSeries","registrationInstruction"]:[];
     need(keys&&fields&&keys.every(k=>Object.hasOwn(fields,k))&&Object.keys(fields).every(k=>keys.includes(k)||extra.includes(k))&&extra.every(k=>!Object.hasOwn(fields,k)||fields[k]===null||typeof fields[k]==="string"&&fields[k].length<=250&&!/[\u0000-\u001f\u007f-\u009f]/.test(fields[k])));
     if(kind==="offering"){need(Array.isArray(fields.equivalents)&&fields.equivalents.length===d.equivalents.length);const key=x=>JSON.stringify([x.file,x.course]);need(new Set(fields.equivalents.map(key)).size===d.equivalents.length&&fields.equivalents.every(e=>d.equivalents.some(x=>key(x)===key(e))&&Object.keys(e).length===4&&Object.hasOwn(e,"type")&&Object.hasOwn(e,"programCode")));}
-    const expectedRecordRevision=d.record?.revision??0,v=await api("report/details/save",{stamp:writable(),kind,entity,expectedRecordRevision,fields});
+    const wire={...fields};
+    for(const k of extra)if(typeof fields[k]==="string"){
+     const value=fields[k];
+     wire[k]={utf16:Array.from({length:value.length},(_,i)=>value.charCodeAt(i))};
+    }
+    const expectedRecordRevision=d.record?.revision??0,v=await api("report/details/save",{stamp:writable(),kind,entity,expectedRecordRevision,fields:wire});
+    received(extra.every(k=>!Object.hasOwn(fields,k)||v.record?.fields?.[k]===fields[k]));
     received(v.publicationAllowed===false&&v.record?.revision===expectedRecordRevision+1);
     return adopt(v);
    }),

@@ -61,3 +61,7 @@ The server resolves each original identity and time from the sealed snapshot. Th
 During a correction of the latest finalized edition, select any earlier finalized education snapshot in the same workspace, term and file. The panel identifies both editions. Select moved sessions, review the exact old and new times and confirm. The source must have a matching finalization and sealed manifest. A checkpoint without finalization cannot supply a time. Neither edition is modified.
 
 For single and joint requests, send the selected source as `seq` and the current correction baseline as `expectedFinalizedSeq`. Omitting the latter retains the latest-only behavior. The actor-bound review and audit include both `source.seq` and `source.baselineSeq`. Fresh scope, session and file revisions remain mandatory. This operation preserves current resources and never recreates removed entities.
+
+### Literal instructions over HTTP
+
+For either registration text field the browser sends an object with a single `utf16` array of at most 250 unsigned 16-bit integers. An empty array records an explicit blank. Null inherits and an omitted field preserves the previous value. This avoids framework trimming and empty-string normalization. Unpaired surrogates, control characters, unknown properties and out-of-range values are rejected. Stored fields, audit and read responses remain ordinary Unicode strings or null. The browser verifies the acknowledged value.

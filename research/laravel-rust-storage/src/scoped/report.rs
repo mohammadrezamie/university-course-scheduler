@@ -123,9 +123,17 @@ async fn scoped_export_snapshot_and_existing_generators()->laravel::Result<()>{
  let mut legacy=header.clone();legacy.as_object_mut().unwrap().remove("registrationCodeSeries");legacy.as_object_mut().unwrap().remove("registrationInstruction");legacy["headName"]=json!("Synthetic Head Revised");
  let legacy_save=post!(&root,"/scoped/v1/report/details/save",meta("header",Value::Null,legacy,rev,fr1,1));legacy_save.assert_ok();assert_eq!(legacy_save.json()["record"]["fields"]["registrationCodeSeries"],"00X-۰۱");rev+=1;fr1+=1;
  let group=json!({"notes":"Synthetic administrative note","examDate":"1405/10/20","examTime":"09:30","groupNumber":"007","registrationCodeSeries":"00Y","registrationInstruction":null,"equivalents":[{"file":f2,"course":cb,"type":"Theory","programCode":"0009"}]});
+ for invalid in [json!({"utf16":[55296]}),json!({"utf16":[65536]}),json!({"utf16":[10]}),json!({"utf16":[65],"extra":true}),json!({"utf16":vec![65;251]})]{
+  let mut bad=group.clone();bad["registrationInstruction"]=invalid;
+  post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(422);
+ }
  let mut bad=group.clone();bad["examTime"]=json!("25:00");post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(422);
  let mut bad=group.clone();bad["equivalents"][0]["course"]=json!(ca);post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),bad,rev,fr1,0)).assert_status(404);
- post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),group,rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
+ let mut wire=group.clone();
+ wire["registrationCodeSeries"]=json!({"utf16":[48,48,89]});
+ wire["registrationInstruction"]=json!({"utf16":[]});
+ let saved=post!(&root,"/scoped/v1/report/details/save",meta("offering",json!(oid),wire,rev,fr1,0));
+ saved.assert_ok();assert_eq!(saved.json()["record"]["fields"]["registrationInstruction"],"");rev+=1;fr1+=1;
  let names=json!({"givenName":"Synthetic Given","familyName":"Synthetic Family"});
  post!(&root,"/scoped/v1/report/details/save",meta("session",json!(session_ids[0]),names.clone(),rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
  post!(&root,"/scoped/v1/report/details/save",meta("session",json!(session_ids[1]),names.clone(),rev,fr1,0)).assert_ok();rev+=1;fr1+=1;
