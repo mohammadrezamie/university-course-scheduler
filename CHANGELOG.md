@@ -1590,3 +1590,7 @@ Added a separate deny-by-default HTTPS origin profile with explicit methods, sam
 ### Teaching portfolio diagnostics (#216)
 
 Recompute eligibility, fixed-time and hard quota conflicts on authorized portfolio and commitment reads. Show Persian reasons with affected labels and discard stale instructor forms on selection changes. No migration or student report change.
+
+### Live writer permit lifetime (#238)
+
+Enforce monotonic expiry and reject observed wall-clock rollback. The live writer now polls custody while idle and drops its listener on withdrawal. Preserve response checks and transaction recovery requirements.
