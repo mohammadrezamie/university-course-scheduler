@@ -1,5 +1,7 @@
 # Project state — current authoritative handoff
 
+**Registration history (#245).** Earlier sealed education editions can supply times during an explicitly opened correction. Both source and baseline are pinned. Full lifecycle rollback remains open under #183.
+
 **Multi-component room fitting (#229).** Single-course room fitting now reconciles all components against the smallest selected room. Exact native and authenticated qualification pending. Shared allocation remains under #185.
 
 **Published evaluation baseline.** [v0.12.0-alpha.3](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.3) at fa174ddb3ed6b991226c66e9a23af2d8facd5b66 passed 20 exact-revision runs. Includes scoped correction, room fitting, teaching diagnostics, RTL print fixes and runtime custody checks. [Review artifacts](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190) are retention-limited. Further changes require fresh qualification. No production authorization.

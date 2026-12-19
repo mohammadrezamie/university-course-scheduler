@@ -1,5 +1,7 @@
 # Product requirements
 
+**Registration history (#245).** An earlier finalized time source requires explicit current baseline identity, fresh revisions, audited preview confirmation and revalidation of current resources. See [registration corrections](docs/REGISTRATION_ROUNDS.md).
+
 **Published evaluation baseline.** [v0.12.0-alpha.3](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.3) at fa174ddb3ed6b991226c66e9a23af2d8facd5b66 passed 20 exact-revision runs. Includes scoped correction, room fitting, teaching diagnostics, RTL print fixes and runtime custody checks. [Review artifacts](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190) are retention-limited. Further changes require fresh qualification. No production authorization.
 
 A single-session time correction must preserve the current room and instructor, use the sealed source, require explicit review and produce a fresh audited draft revision (#183, #213).

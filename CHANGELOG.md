@@ -1,5 +1,7 @@
 # Changelog
 
+**Registration history (#245).** Added selection and atomic restoration of times from earlier finalized editions with a separately verified current correction baseline.
+
 **Multi-component room fitting (#229).** Support classified-room sizing for complete multi-component groups while counting each physical enrolment once.
 
 **Published evaluation baseline.** [v0.12.0-alpha.3](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.3) at fa174ddb3ed6b991226c66e9a23af2d8facd5b66 passed 20 exact-revision runs. Includes scoped correction, room fitting, teaching diagnostics, RTL print fixes and runtime custody checks. [Review artifacts](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190) are retention-limited. Further changes require fresh qualification. No production authorization.

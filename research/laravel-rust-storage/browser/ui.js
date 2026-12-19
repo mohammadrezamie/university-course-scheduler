@@ -1075,7 +1075,11 @@
  const timeLabel=x=>days[x.day]+" "+clock(x.startMinute)+" تا "+clock(x.endMinute);
  function renderRestore(s){
   const active=regPlan?.activeRound,b=regSnapshot?.snapshot;
-  const eligible=registrationWritable(s)&&!registrationDirty()&&active?.state==="draft"&&active.correction&&b?.audience==="education"&&regSnapshot.finalization?.seq===active.finalizedSeq;
+  const eligible=registrationWritable(s)&&!registrationDirty()&&active?.state==="draft"&&active.correction&&b?.audience==="education"&&regSnapshot.finalization?.seq===regSnapshot.manifest.seq&&regSnapshot.manifest.seq<=active.finalizedSeq;
+  if(restoreSnapshot!==regSnapshot||restoreReview&&restoreReview.source.baselineSeq!==active?.finalizedSeq){
+   restoreReview=null;restoreMore.replaceChildren();
+  }
+  if(eligible)restoreTitle.textContent="بازگردانی زمان جلسه از نسخهٔ "+regSnapshot.manifest.seq+" در اصلاحیهٔ نسخهٔ "+active.finalizedSeq;
   const selected=restoreSnapshot===regSnapshot?restoreSelect.value:"";
   restoreSnapshot=eligible?regSnapshot:null;
   const options=[];
@@ -1104,7 +1108,7 @@
   restoreSelect.disabled=!options.length;
   restorePreview.disabled=!restoreSelect.value||ids.length>8;
   restoreApply.disabled=!restoreReview;
-  restoreText.textContent=restoreReview?rows.map((r,i)=>(rows.length>1?"جلسه "+(i+1)+"، ":"")+"زمان فعلی "+timeLabel(r.before)+"، زمان نسخه "+restoreReview.source.seq+" "+timeLabel(r.after)).join("؛ ")+"؛ استاد و کلاس فعلی حفظ می‌شوند.":ids.length>8?"حداکثر هشت جلسه انتخاب کنید.":options.length?"فقط زمان جلسه تغییر می‌کند. نسخه نهایی محفوظ می‌ماند.":"در صفحه فعلی جلسات و گروه‌ها، جلسه جابه‌جاشده و قابل ویرایش پیدا نشد.";
+  restoreText.textContent=restoreReview?rows.map((r,i)=>(rows.length>1?"جلسه "+(i+1)+"، ":"")+"زمان فعلی "+timeLabel(r.before)+"، زمان نسخه "+restoreReview.source.seq+" "+timeLabel(r.after)).join("؛ ")+"؛ اصلاحیهٔ نسخهٔ "+restoreReview.source.baselineSeq+"؛ استاد و کلاس فعلی حفظ می‌شوند.":ids.length>8?"حداکثر هشت جلسه انتخاب کنید.":options.length?"فقط زمان جلسه تغییر می‌کند. نسخه نهایی محفوظ می‌ماند.":"در صفحه فعلی جلسات و گروه‌ها، جلسه جابه‌جاشده و قابل ویرایش پیدا نشد.";
  }
  restoreSelect.onchange=()=>{restoreReview=null;restoreMore.replaceChildren();renderRestore(c.state());};
  restoreMore.onchange=()=>{
@@ -1113,7 +1117,7 @@
   restorePreview.disabled=count>7;
   restoreText.textContent=count>7?"حداکثر هشت جلسه انتخاب کنید.":"تعداد جلسات انتخاب‌شده: "+(count+1)+"؛ پیش از ثبت زمان‌ها را بررسی کنید.";
  };
- restorePreview.onclick=()=>act(async()=>{restoreReview=null;restoreReview=await c.registrationTimePreview(regSnapshot,restoreSelect.value,checkedRestores());},"زمان قبلی بررسی شد");
+ restorePreview.onclick=()=>act(async()=>{restoreReview=null;restoreReview=await c.registrationTimePreview(regSnapshot,restoreSelect.value,checkedRestores(),regPlan.activeRound.finalizedSeq);},"زمان قبلی بررسی شد");
  restoreApply.onclick=()=>{
   if(restoreReview&&confirm(restoreText.textContent+" تغییر در پیش‌نویس ثبت شود؟"))act(async()=>{
    restoreReview=null;await c.registrationTimeConfirm(regSnapshot.manifest.seq,restoreSelect.value,checkedRestores());

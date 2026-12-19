@@ -1005,10 +1005,10 @@
     const v=pinned(await api("history",{...p,limit:LIMIT,cursor}),p);return historyPageView(v,p,cursor);
    }),
    archiveFile:()=>run(async()=>{const p=writable(),v=await api("file/change",{...base(),id:p.file,expectedFileRevision:p.expectedFileRevision,operation:"archive",name:null});received(v.file?.id===p.file&&v.file.archived===true&&v.file.revision===p.expectedFileRevision+1);adopt({...v,fileRevision:v.file.revision});file=copy(v.file);files=files.map(x=>x.id===file.id?copy(file):x);return copy(file);}),
-   registrationTimePreview:(snapshot,id,additional=[])=>run(async()=>{
+   registrationTimePreview:(snapshot,id,additional=[],expectedFinalizedSeq=snapshot?.manifest?.seq)=>run(async()=>{
     const p=base();writable();timePreview=null;
     const seq=snapshot?.manifest?.seq,x=details?.sessions.find(x=>x.id===id);
-    need(rev(seq)&&snapshot?.finalization?.seq===seq&&snapshot.snapshot.file===file.id&&snapshot.snapshot.audience==="education"&&x?.state==="draft"&&!x.locked&&x.component);
+    need(rev(expectedFinalizedSeq)&&seq<=expectedFinalizedSeq&&rev(seq)&&snapshot?.finalization?.seq===seq&&snapshot.snapshot.file===file.id&&snapshot.snapshot.audience==="education"&&x?.state==="draft"&&!x.locked&&x.component);
     const previous=x=>snapshot.snapshot.offerings.find(o=>o.id===x.offering)?.sessions.find(y=>y.id===x.id&&y.component===x.component);
     const prior=previous(x);
     need(prior&&Array.isArray(additional)&&additional.length<=7&&new Set([id,...additional]).size===1+additional.length);
@@ -1026,12 +1026,12 @@
       changes.push({id:key,expectedSessionRevision:old.revision,instructorFile:old.instructorFile,instructor:old.instructor,room:old.room,day:slot.day,startMinute:slot.startMinute,endMinute:slot.endMinute});
      }
      const body={...fullContext(),files:pins,changes};
-     const target={...p,context:body.context,file:file.id,seq,id,expectedSessionRevision:x.revision,files:pins,
+     const target={...p,context:body.context,file:file.id,seq,id,expectedFinalizedSeq,expectedSessionRevision:x.revision,files:pins,
       additional:changes.slice(1).map(({id,expectedSessionRevision})=>({id,expectedSessionRevision}))};
      const v=await api("registration/restore-time-preview",target),q=v.review;
      received(v.publicationAllowed===false&&/^[a-f0-9]{64}$/.test(v.reviewDigest)&&q?.schema==="registration-time-batch-v1"&&q.publicationAllowed===false&&
       q.context===target.context&&q.space===p.space&&q.term===p.term&&q.revision===p.expectedRevision&&q.termRevision===p.expectedTermRevision&&
-      q.source?.seq===seq&&q.source.file===file.id&&q.source.manifestDigest===snapshot.reviewDigest&&q.source.snapshotDigest===snapshot.snapshotDigest&&
+      q.source?.seq===seq&&q.source.baselineSeq===expectedFinalizedSeq&&q.source.file===file.id&&q.source.manifestDigest===snapshot.reviewDigest&&q.source.snapshotDigest===snapshot.snapshotDigest&&
       Object.keys(q.files||{}).length===pins.length&&pins.every(f=>q.files[f.file]===f.expectedFileRevision)&&
       Array.isArray(q.changes)&&q.changes.length===changes.length&&q.changes.every((d,i)=>
        ["id","revision","offering","component","instructorFile","instructor","room","day","startMinute","endMinute"].every(k=>d.before?.[k]===originals[i][k])&&
@@ -1041,11 +1041,11 @@
      return copy(q);
     }
     const o=await getOffering(x.offering),files=contextPins([x.instructorFile,...o.participants.map(y=>y.file)]);
-    const target={...p,context:details.context.id,file:file.id,seq,id,expectedSessionRevision:x.revision,files};
+    const target={...p,context:details.context.id,file:file.id,seq,id,expectedFinalizedSeq,expectedSessionRevision:x.revision,files};
     const v=await api("registration/restore-time-preview",target),q=v.review;
     received(v.publicationAllowed===false&&/^[a-f0-9]{64}$/.test(v.reviewDigest)&&q?.schema==="registration-time-correction-v1"&&q.publicationAllowed===false&&
      q.space===p.space&&q.term===p.term&&q.revision===p.expectedRevision&&q.termRevision===p.expectedTermRevision&&
-     q.source?.seq===seq&&q.source.file===file.id&&q.source.manifestDigest===snapshot.reviewDigest&&q.source.snapshotDigest===snapshot.snapshotDigest&&
+     q.source?.seq===seq&&q.source.baselineSeq===expectedFinalizedSeq&&q.source.file===file.id&&q.source.manifestDigest===snapshot.reviewDigest&&q.source.snapshotDigest===snapshot.snapshotDigest&&
      Object.keys(q.files||{}).length===files.length&&files.every(f=>q.files[f.file]===f.expectedFileRevision)&&
      ["id","revision","offering","component","instructorFile","instructor","room","day","startMinute","endMinute"].every(k=>q.before?.[k]===x[k])&&
      ["day","startMinute","endMinute"].every(k=>Number.isSafeInteger(prior[k])&&q.after?.[k]===prior[k]));

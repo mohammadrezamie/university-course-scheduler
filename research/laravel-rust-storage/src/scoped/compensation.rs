@@ -9,6 +9,7 @@ struct SessionPin { id:String, expected_session_revision:i64 }
 struct Target {
     space:String, term:String, context:String, file:String, seq:i64, id:String,
     expected_revision:i64, expected_term_revision:i64, expected_session_revision:i64,
+    expected_finalized_seq:Option<i64>,
     files:Vec<teaching::FileRevision>, additional:Option<Vec<SessionPin>>,
 }
 #[derive(Deserialize,laravel::validation::Validate)]
@@ -32,7 +33,10 @@ async fn compensate(tx:&mut db::Transaction<'_>, token:&str, t:Target, confirmat
     let tr=teaching::term_revision(tx,&t.term,true).await?;
     laravel::abort_unless(revision==t.expected_revision && tr==t.expected_term_revision,409)?;
     let state=registration::active_round(tx,&t.space,&t.term).await?;
-    laravel::abort_unless(state["state"]=="draft" && state["correction"]==true && state["finalizedSeq"]==t.seq,409)?;
+    // A legacy request may only target its own current baseline.
+    let baseline=t.expected_finalized_seq.unwrap_or(t.seq);
+    laravel::abort_unless(state["state"]=="draft" && state["correction"]==true &&
+        state["finalizedSeq"]==baseline && t.seq>0 && t.seq<=baseline,409)?;
     let files=teaching::revisions(&t.files)?;
     laravel::abort_unless(files.contains_key(&t.file),422)?;
     let row=tx.query("SELECT s.body,s.body_digest,e.manifest,e.manifest_digest FROM scoped_registration_snapshots s JOIN scoped_registration_editions e USING(space,term,seq) JOIN scoped_registration_finalizations f USING(space,term,seq) WHERE s.space=? AND s.term=? AND s.seq=? AND s.file=? AND s.audience='education' AND e.manifest_digest=f.manifest_digest")
@@ -72,7 +76,7 @@ async fn compensate(tx:&mut db::Transaction<'_>, token:&str, t:Target, confirmat
             diff.push(json!({"before":old,"after":{"day":change.day,"startMinute":change.start_minute,"endMinute":change.end_minute}}));
             changes.push(change);
         }
-        let mut source=json!({"seq":t.seq,"file":t.file,"manifestDigest":mh,"snapshotDigest":hash});
+        let mut source=json!({"seq":t.seq,"baselineSeq":baseline,"file":t.file,"manifestDigest":mh,"snapshotDigest":hash});
         let review=json!({"schema":"registration-time-batch-v1","space":t.space,"term":t.term,"context":t.context,
             "revision":revision,"termRevision":tr,"source":source,"files":files,"changes":diff,"publicationAllowed":false});
         let text=serde_json::to_string(&json!([actor,review]))?;
@@ -121,7 +125,7 @@ async fn compensate(tx:&mut db::Transaction<'_>, token:&str, t:Target, confirmat
         checks["eligibilityAvailabilityChecked"]==true && !checks["policyTiming"].is_null() &&
         checks["commitmentImpact"]["after"].as_array().is_some_and(|a|a.iter().all(|c|c["satisfied"]==true)) &&
         checks["teachingChoiceReview"].as_array().is_some_and(|a|a.iter().all(|c|c["satisfied"]==true)),409)?;
-    let mut source=json!({"seq":t.seq,"file":t.file,"manifestDigest":mh,"snapshotDigest":hash});
+    let mut source=json!({"seq":t.seq,"baselineSeq":baseline,"file":t.file,"manifestDigest":mh,"snapshotDigest":hash});
     let review=json!({"schema":"registration-time-correction-v1","space":edit.space,"term":edit.term,
         "revision":revision,"termRevision":tr,"source":source,"files":files,"before":old,
         "after":{"day":edit.day,"startMinute":edit.start_minute,"endMinute":edit.end_minute},
@@ -160,15 +164,21 @@ pub(super) async fn restore(request:Request)->laravel::Result<Response>{
 #[cfg(test)]
 #[tokio::test]
 async fn restore_finalized_time_is_an_explicit_pinned_correction()->laravel::Result<()>{
-    correction_fixture(false).await
+    correction_fixture(false,false).await
 }
 #[cfg(test)]
 #[tokio::test]
 async fn reverse_swap_is_atomic_and_immutable()->laravel::Result<()>{
-    correction_fixture(true).await
+    correction_fixture(true,false).await
 }
 #[cfg(test)]
-async fn correction_fixture(batch:bool)->laravel::Result<()>{
+#[tokio::test]
+async fn earlier_sealed_source_requires_current_baseline()->laravel::Result<()>{
+    correction_fixture(false,true).await?;
+    correction_fixture(true,true).await
+}
+#[cfg(test)]
+async fn correction_fixture(batch:bool,earlier:bool)->laravel::Result<()>{
  let dir=tempfile::tempdir()?;let app=scoped_app(dir.path(),true,true);app.command("migrate").await.assert_successful();
  let db=connection(&app).await?;let secret=accounts::seed(&db,"root","root","root").await?;let root=accounts::login_token(&app,"root",&secret).await;
  macro_rules! post {($path:expr,$body:expr)=>{browser(&app,$path).cookie(SESSION_COOKIE,&root).json($body).await};}
@@ -219,15 +229,40 @@ async fn correction_fixture(batch:bool)->laravel::Result<()>{
  let snapshot=json!({"space":space,"term":term,"file":file_a,"seq":1,"audience":"education"});
  let frozen=post!("/scoped/v1/registration/snapshot",snapshot.clone());frozen.assert_ok();
  post!("/scoped/v1/registration/open-round",json!({"scope":scope!(),"expectedPlanRevision":1,"expectedFinalizedSeq":1,"roundId":"m1","correction":true,"confirmed":true})).assert_ok();
+ macro_rules! seal_changes {()=>{
+  if earlier{
+   let capture=json!({"scope":scope!(),"expectedPlanRevision":1,"expectedPrevious":1,"roundId":"m1","correction":true,"files":pins!()});
+   let preview=post!("/scoped/v1/registration/preview",capture.clone());preview.assert_ok();
+   let digest=preview.json()["reviewDigest"].clone();
+   post!("/scoped/v1/registration/checkpoint",json!({"capture":capture,"reviewDigest":digest,"confirmed":true})).assert_ok();
+   let target=json!({"space":space,"term":term,"expectedRevision":revision!(),"expectedTermRevision":1,"seq":2,"manifestDigest":digest});
+   let review=post!("/scoped/v1/registration/finalize-preview",target.clone());review.assert_ok();
+   post!("/scoped/v1/registration/finalize",json!({"target":target,"reviewDigest":review.json()["reviewDigest"],"confirmed":true})).assert_ok();
+   post!("/scoped/v1/registration/open-round",json!({"scope":scope!(),"expectedPlanRevision":1,"expectedFinalizedSeq":2,"roundId":"m1","correction":true,"confirmed":true})).assert_ok();
+  }
+ };}
+ macro_rules! pin_baseline {($request:ident)=>{
+  if earlier{
+   post!("/scoped/v1/registration/restore-time-preview",$request.clone()).assert_status(409);
+   $request["expectedFinalizedSeq"]=json!(3);
+   post!("/scoped/v1/registration/restore-time-preview",$request.clone()).assert_status(409);
+   $request["expectedFinalizedSeq"]=json!(2);
+   let checked=post!("/scoped/v1/registration/restore-time-preview",$request.clone());checked.assert_ok();
+   assert_eq!(checked.json()["review"]["source"]["baselineSeq"],2);
+   assert_eq!(checked.json()["review"]["source"]["seq"],1);
+  }
+ };}
  if batch{
   let swap=json!({"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":pins!(),
       "changes":[{"id":id,"expectedSessionRevision":1,"instructorFile":file_a,"instructor":instructor,"room":room_a,"day":0,"startMinute":540,"endMinute":590},
                  {"id":second,"expectedSessionRevision":1,"instructorFile":file_a,"instructor":instructor,"room":room_a,"day":0,"startMinute":480,"endMinute":530}]});
   post!("/scoped/v1/teaching/repair/apply",swap).assert_ok();
+  seal_changes!();
   let rev=revision!();
   let file_rev=file_revision!(&file_a);
-  let request=json!({"space":space,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":pins!(),"file":file_a,"seq":1,"id":id,"expectedSessionRevision":2,
+  let mut request=json!({"space":space,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":pins!(),"file":file_a,"seq":1,"id":id,"expectedSessionRevision":2,
       "additional":[{"id":second,"expectedSessionRevision":2}]});
+  pin_baseline!(request);
   let mut duplicate=request.clone();duplicate["additional"][0]["id"]=id.clone();
   post!("/scoped/v1/registration/restore-time-preview",duplicate).assert_status(422);
   let mut stale=request.clone();stale["additional"][0]["expectedSessionRevision"]=json!(1);
@@ -253,8 +288,10 @@ async fn correction_fixture(batch:bool)->laravel::Result<()>{
   db.close().await;return Ok(())
  }
  post!("/scoped/v1/teaching/session/edit",json!({"id":id,"expectedSessionRevision":1,"session":{"space":space,"term":term,"context":context,"expectedRevision":revision!(),"expectedTermRevision":1,"files":edits!(),"offering":offering_a,"component":component_a,"instructorFile":file_a,"instructor":instructor,"room":room_a,"day":0,"startMinute":540,"endMinute":590}})).assert_ok();
+ seal_changes!();
  let rev=revision!();
- let request=json!({"space":space,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":edits!(),"file":file_a,"seq":1,"id":id,"expectedSessionRevision":2});
+ let mut request=json!({"space":space,"term":term,"context":context,"expectedRevision":rev,"expectedTermRevision":1,"files":edits!(),"file":file_a,"seq":1,"id":id,"expectedSessionRevision":2});
+ pin_baseline!(request);
  let mut stale=request.clone();stale["expectedSessionRevision"]=json!(1);
  post!("/scoped/v1/registration/restore-time-preview",stale).assert_status(409);
  let p=post!("/scoped/v1/registration/restore-time-preview",request.clone());p.assert_ok();

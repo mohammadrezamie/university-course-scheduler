@@ -1,5 +1,7 @@
 # Roadmap — active work only
 
+**Registration history (#245).** Verify historical time restoration and keep resource changes, removed identities and full edition reconciliation open under #183.
+
 **Multi-component room fitting (#229).** Verify multi-component fitting with #185. Shared resizing across courses and files still requires explicit allocation rules.
 
 **Published evaluation baseline.** [v0.12.0-alpha.3](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.3) at fa174ddb3ed6b991226c66e9a23af2d8facd5b66 passed 20 exact-revision runs. Includes scoped correction, room fitting, teaching diagnostics, RTL print fixes and runtime custody checks. [Review artifacts](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50407238190) are retention-limited. Further changes require fresh qualification. No production authorization.
