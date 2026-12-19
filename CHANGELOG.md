@@ -1621,3 +1621,5 @@ Add a separate protected receiver for an independently reviewed live application
 ### Inactive renderer receipt (#234)
 
 Verify the independently authorized renderer and inventory, reject unsafe GNU tar members and install a single immutable version under protected custody without starting any process.
+
+**Shared room fitting (#247).** Added explicit per-course seat proposals for shared groups with classified rooms, including participant budget checks and atomic application.
