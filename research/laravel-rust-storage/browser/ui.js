@@ -394,7 +394,16 @@
   if(!matching){clearReportFields();$("report-detail-state").textContent="ابتدا اطلاعات دقیق این مورد را بخوانید.";return;}
   if(reportFormKey!==key){clearReportFields();reportFormKey=key;const box=$("report-detail-fields"),fields=v.record?.fields||{};
    const add=(name,label,value)=>{const l=document.createElement("label"),i=document.createElement("input");l.textContent=label;i.name=name;i.value=value??"";if(name==="capacity")i.inputMode="numeric";if(name.startsWith("registration"))i.maxLength=250;l.append(i);box.append(l);};
-   for(const [name,label] of reportKeys[k])add(name,label,fields[name]);
+   for(const [name,label] of reportKeys[k]){
+    add(name,label,fields[name]);
+    if(k!=="offering"||!name.startsWith("registration"))continue;
+    const field=e.elements.namedItem(name),option=document.createElement("label"),blank=document.createElement("input");
+    blank.type="checkbox";blank.name=name+"Blank";blank.checked=fields[name]==="";
+    const update=()=>{field.readOnly=blank.checked;field.hidden=blank.checked;};
+    blank.onchange=update;update();
+    option.append(blank,document.createTextNode(name==="registrationCodeSeries"?"سری کد این گروه خالی بماند و از پیش‌فرض استفاده نشود":"دستور اجرایی این گروه خالی بماند و از پیش‌فرض استفاده نشود"));
+    box.append(option);
+   }
    if(k==="offering")for(const [i,x] of v.equivalents.entries()){const prior=(fields.equivalents||[]).find(y=>y.file===x.file&&y.course===x.course);const p=document.createElement("p");p.textContent="درس معادل: "+x.name+" · "+x.course.slice(0,8);box.append(p);add("eqType"+i,"نوع درس معادل",prior?.type);add("eqCode"+i,"کد برنامه معادل",prior?.programCode);}
   }
   $("report-detail-state").textContent=!v.record?"رکوردی ثبت نشده است":v.current?"رکورد فعلی، نسخه "+v.record.revision:"اطلاعات قدیمی است؛ تا بازبینی در خروجی استفاده نمی‌شود.";
@@ -1217,7 +1226,7 @@
  form("report-detail").entity.onchange=()=>{clearReportFields();renderReportEditor(c.state());};
  form("report-detail").confirmStale.onchange=()=>renderReportEditor(c.state());
  $("report-detail-read").onclick=()=>act(()=>{const e=form("report-detail"),kind=e.kind.value;clearReportFields();return c.readReportDetail(kind,kind==="header"?null:e.entity.value);},"اطلاعات آموزش خوانده شد");
- submit("report-detail",(v,f)=>act(()=>{const s=c.state(),kind=v.kind,entity=kind==="header"?null:v.entity,fields={};for(const [name] of reportKeys[kind])fields[name]=name==="capacity"?bound(v[name],1000000):name.startsWith("registration")?(v[name]===""?null:v[name]):textField(v[name]);if(kind==="offering")fields.equivalents=s.reportDetail.equivalents.map((x,i)=>({file:x.file,course:x.course,type:textField(v["eqType"+i]),programCode:textField(v["eqCode"+i])}));return c.saveReportDetail(kind,entity,fields,f.elements.confirmStale.checked);},"اطلاعات آموزش ثبت شد",true));
+ submit("report-detail",(v,f)=>act(()=>{const s=c.state(),kind=v.kind,entity=kind==="header"?null:v.entity,fields={};for(const [name] of reportKeys[kind])fields[name]=name==="capacity"?bound(v[name],1000000):name.startsWith("registration")?(kind==="offering"&&v[name+"Blank"]==="on"?"":v[name]===""?null:v[name]):textField(v[name]);if(kind==="offering")fields.equivalents=s.reportDetail.equivalents.map((x,i)=>({file:x.file,course:x.course,type:textField(v["eqType"+i]),programCode:textField(v["eqCode"+i])}));return c.saveReportDetail(kind,entity,fields,f.elements.confirmStale.checked);},"اطلاعات آموزش ثبت شد",true));
  $("report").onclick=async()=>{let v;await act(async()=>{v=studentAgenda(await c.report("student"));},"گزارش پیش‌نویس دریافت شد");if(v){
    agendaView=v;
    const courses=new Map(v.days.flatMap(d=>d.sessions.flatMap(x=>x.courses||[])).map(x=>[x.id,x]));
