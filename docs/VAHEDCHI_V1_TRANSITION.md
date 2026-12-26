@@ -1,6 +1,8 @@
-# Vahedchi Version 1 and full successor contract
+# VahedChi Version 1 and full successor contract
 
-Owner decision `OWN-VAHEDCHI-V1-TRANSITION-20261215`, 2026-12-15. Owner explicitly directs that this repository provide **Vahedchi Version 1 (واحدچی)** for the immediate department-scheduling need. The [DarsChin repository](https://github.com/mohammadrezamie/DarsChin) continues the full product; once complete and verified, it replaces or incorporates the initial service under the same product/domain. The domain `vahedchi.ir` is reserved but not delivered. No live release until owner announces readiness. This supersedes the older distinct-brand decision; technical repo/package name and existing storage/auth identifiers remain unchanged.
+**Current consolidation decision:** [DarsChin #577](https://github.com/mohammadrezamie/DarsChin/issues/577) directs one intended canonical VahedChi repository with Scheduler as the isolated department-manager module, superseding any permanent two-repository product assumption. The original source repositories, independent validation and runtime boundaries remain authoritative until reviewed parity and safe provenance are established. Preserve all source history, issues, PRs, release metadata and evidence; a private structural snapshot does not constitute migration, acceptance or a production replacement. [DarsChin security incident #4](https://github.com/mohammadrezamie/DarsChin/issues/4) must be remediated before sensitive-history publication; do not rewrite history or force-push, copy real data or credentials, archive either source, or deploy/cut over without the separately authorized gates below.
+
+Owner decision `OWN-VAHEDCHI-V1-TRANSITION-20261215`, 2026-12-15. Owner explicitly directs that this repository provide **VahedChi Version 1** for the immediate department-scheduling need. The [DarsChin repository](https://github.com/mohammadrezamie/DarsChin) continues the full product; once complete and verified, it replaces or incorporates the initial service under the same product/domain. The domain `vahedchi.ir` is reserved but not delivered. No live release until owner announces readiness. This supersedes the older distinct-brand decision; technical repo/package name and existing storage/auth identifiers remain unchanged.
 
 ## Roles and non-goals
 
@@ -15,7 +17,7 @@ User authorization permits reuse of needed approved assets/skills/compatible cod
 
 ## Shared identity
 
-Canonical SVG blob c6bea903427301feb456522339b3c73b4d87c014 at DarsChin #506 (pinned 6f0154d812e3b6154b366e5783fb25a9f186dd7e), selectable Persian name and VAHEDCHI lockup, approved palette. VACHI / واچی remains the same fox; defer unapproved renders. Keep six existing partner logos. This is a presentation-only migration: backups with existing `vahedchin-synthetic` and `vahedchin-private-pilot` format IDs remain readable; DB tables, session protocol and service name remain stable. New export filenames/labels use the brand. Do not treat a brand rename as data migration.
+Canonical SVG blob c6bea903427301feb456522339b3c73b4d87c014 at DarsChin #506 (pinned 6f0154d812e3b6154b366e5783fb25a9f186dd7e), selectable Persian name and VAHEDCHI lockup, approved palette. VACHI remains the same fox; defer unapproved renders. Keep six existing partner logos. This is a presentation-only migration: backups with existing `vahedchin-synthetic` and `vahedchin-private-pilot` format IDs remain readable; DB tables, session protocol and service name remain stable. New export filenames/labels use the brand. Do not treat a brand rename as data migration.
 
 ## Replacement gate
 

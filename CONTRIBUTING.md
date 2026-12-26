@@ -1,9 +1,9 @@
-# Contributing to Vahedchin
+# Contributing to VahedChi
 
 Read [AGENTS.md](AGENTS.md), [PROJECT_STATE.md](PROJECT_STATE.md) and the [roadmap](TODO.md). Use an existing issue or open a focused one with acceptance criteria. Public technical contributions are English; Persian user-facing labels and accessibility are required.
 
 ## Local checks
-Use Node.js 22.
+Use the pinned Node.js 26.15.0 development lane (`.node-version`) or patched Node.js 22.24.0 compatibility lane, matching the CI matrix.
 ```sh
 npm test
 npm run build:demo
