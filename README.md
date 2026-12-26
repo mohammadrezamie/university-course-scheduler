@@ -1,7 +1,6 @@
 <div align="center">
-  <img src="assets/branding/vahedchi-icon.svg" width="86" alt="Vahedchi">
-  <h1>Vahedchi | واحدچی — v0.12.0-alpha.3</h1>
-  <p dir="rtl">واحدچی؛ دستیار هوشمند مدیر گروه</p>
+  <img src="assets/branding/vahedchi-icon.svg" width="86" alt="VahedChi">
+  <h1>VahedChi — v0.12.0-alpha.4</h1>
   <p>The intelligent assistant for academic department managers.</p>
 </div>
 
@@ -14,9 +13,9 @@
 
 Product direction: support academic decisions, not merely generate a timetable. Confirmed teaching commitments, faculty priority, comparable ratings, editable proposals and automatic conflict review are mandatory V1 requirements; see [VC-020](docs/TEACHING_COMMITMENTS.md). These capabilities are under integration and not yet all release-qualified.
 
-Vahedchi (واحدچی) Version 1 helps academic departments turn course demand, instructor eligibility, availability and optional assessments into a conflict-checked semester plan. This is the initial department-scheduling release of the unified Vahedchi product; the [DarsChin repository](https://github.com/mohammadrezamie/DarsChin) develops its future full successor and will incorporate the mature department-manager scheduler module. The original repository name and internal identifiers are retained. The [transition contract](docs/VAHEDCHI_V1_TRANSITION.md) requires verified migration and parity before replacement.
+VahedChi Version 1 helps academic departments turn course demand, instructor eligibility, availability and optional assessments into a conflict-checked semester plan. This is the independent department-manager Scheduler source for the intended unified VahedChi product. [DarsChin #577](https://github.com/mohammadrezamie/DarsChin/issues/577) records DarsChin as the intended canonical full product with Scheduler as an isolated module. The original repository name and internal identifiers are retained; the [transition contract](docs/VAHEDCHI_V1_TRANSITION.md) requires verified migration, security clearance and parity before replacement.
 
-**Current status: [v0.12.0-alpha.3 evaluation prerelease](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.3), not production-ready.** Live activation at vahedchi.ir remains pending. An older private Apps Script pilot was opened by the owner; the latest code has not been installed or validated with real users or records.
+**Current status: [v0.12.0-alpha.4 evaluation prerelease](https://github.com/mohammadrezamie/university-course-scheduler/releases/tag/v0.12.0-alpha.4), not production-ready.** The prerelease targets `905f6e8a3996878aaff15a0d02a5c98638b94e76` and retains five manifest, inventory and checksum files, not an installer. The linked application and renderer workflow artifacts are no longer listed in the [packaging run](https://github.com/mohammadrezamie/university-course-scheduler/actions/runs/50437274263). No verified executable download or stable release is claimed. Live activation at vahedchi.ir remains pending. An older private Apps Script pilot was opened by the owner; the latest code has not been installed or validated with real users or records.
 
 | Capability | Current evidence |
 | --- | --- |
